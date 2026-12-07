@@ -1,0 +1,19 @@
+PASS 5 個固定種子 × 10 步行動，完整狀態逐步重現 [1,42,12345,20261208,4294967295]
+PASS 初始狀態與拓撲 null
+PASS 同城買賣無正收益、無時間推進 {"before":60,"after":58}
+PASS 拒絕無資金、無庫存與無持有商品交易 null
+PASS 非鄰接城鎮移動拒絕；合法移動消耗一天與一糧 null
+PASS 實際跨城運輸及交付路徑 {"day":2,"loc":1,"gold":73}
+PASS 旅館花 5 金幣、推進時間、回滿體力 null
+PASS 委託交付一次、重複交付不重複結算 null
+PASS 委託逾期扣聲望；匪患消失取消不扣聲望 null
+PASS 戰鬥勝利、危險度、經驗、重複攻擊拒絕 null
+PASS 藥草治療及戰鬥反擊 null
+PASS 逃跑成功及失敗兩條路徑 null
+PASS 戰敗是合法結束，禁止移動與交易 null
+PASS JSON roundtrip 與續玩亂數一致 null
+PASS 5 種子各 30 日補給世界基準（測試專用） [{"seed":1,"hash":"8d00ae985ab5a71c33583ff48c95a5f81331f12293943e6096da15a1a14ff341","stocks":[[27,23],[18,30],[30,30],[6,30],[12,30]],"npcGold":1047,"activeQuests":0},{"seed":42,"hash":"f77271bdfdce092f83d43ef21b0e1656a8c4c9963721e01d07353e61b8181bd6","stocks":[[30,27],[20,29],[30,30],[13,30],[22,29]],"npcGold":967,"activeQuests":0},{"seed":12345,"hash":"7caa0b0d8bbc13e21a347269ba11671aa94e3b098f0a8d267fb59df5ed1a10cf","stocks":[[30,28],[11,28],[30,29],[16,30],[20,27]],"npcGold":1135,"activeQuests":0},{"seed":20261208,"hash":"8d35d3f34b483ca323467eb0d7d8135ac0ccd23a07e0aa90f28528f9cf41af79","stocks":[[30,30],[28,30],[28,30],[15,30],[17,29]],"npcGold":1015,"activeQuests":0},{"seed":4294967295,"hash":"d339bb3a939aee8ad0a8d6ea73ef263056bd986ddb17178131e952dc89c3e4d5","stocks":[[29,30],[15,30],[30,30],[18,30],[23,29]],"npcGold":871,"activeQuests":0}]
+OBSERVATION 無玩家補給的等待會正常死亡，不能直接當作長期世界測試 {"day":13,"hp":0,"dead":true}
+OBSERVATION 存檔驗證接受非法負庫存、負金額與缺欄位 NPC [true,true,true]
+OBSERVATION 交易與交付不推進時間；交付滿庫存時超量貨物消失 {"day":1,"stock":30,"playerGoods":0,"delivered":2}
+OBSERVATION 死亡當日 tick 在 NPC 與城鎮更新之前返回 {"day":2,"dead":true,"townsUnchanged":true,"npcsUnchanged":true,"rngUnchanged":true}

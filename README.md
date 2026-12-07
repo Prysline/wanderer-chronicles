@@ -1,0 +1,26 @@
+# 旅人紀事｜Wanderer Chronicles
+
+受《俠客遊 IV》啟發的程序化沙盒 RPG 原型。沒有指定英雄或強制主線；透過移動、交易、委託、戰鬥及 NPC 自主行動，讓世界隨遊戲時間推進。
+
+## 遊玩
+- [GitHub Pages 試玩網址（須先啟用 Pages）](https://prysline.github.io/wanderer-chronicles/)
+- 或直接下載並在瀏覽器開啟 `index.html`，不需伺服器、外部資源或 LLM API。
+- 本機檔案與網站的存檔空間可能不同；請從原版匯出自己的 JSON 存檔，再於網站匯入。原型請僅匯入自己信任的存檔。
+
+## 開發狀態
+v0.1 原始可玩版已匯入。v0.1.1-A 程式層基準已建立（原有 15 組通過、4 組觀察），真實瀏覽器驗收與實際玩家存檔驗證仍待補。下一步 B：數值與邏輯分離，不改原始數值或玩法。
+
+- [開發協議](AGENTS.md)
+- [變更紀錄](CHANGELOG.md)
+- [待辦與已知問題](BACKLOG.md)
+- [原版基準及測試說明](baseline/v0.1/README.md)
+
+## 回歸測試
+從 Repo 根目錄執行：
+```sh
+node baseline/v0.1/tests/baseline.cjs index.html
+```
+比對原始基準，不覆寫原始快照與測試存檔。候選結果檔不納入版本控制。
+
+## 發布方式
+GitHub Pages：Deploy from a branch，main / (root)。維持單一 HTML 遊戲入口。不需要額外部署 workflow。公開 Repo 不包含私人設計紀錄、憑證或實際玩家存檔；目前未指定開源授權。

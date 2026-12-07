@@ -1,0 +1,11 @@
+# Local player saves and test outputs
+wanderer-save*.json
+saves/
+.env
+.env.*
+node_modules/
+__pycache__/
+*.pyc
+candidate-results.json
+browser-smoke.json
+.DS_Store

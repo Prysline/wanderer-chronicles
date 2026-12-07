@@ -1,0 +1,851 @@
+{
+  "sourceSHA256": "78ac7c280dd4c4d55a776482cf2a3dbb72cee91bec3c6f338c62131e83ed2d94",
+  "node": "v22.16.0",
+  "results": [
+    {
+      "name": "5 個固定種子 × 10 步行動，完整狀態逐步重現",
+      "status": "PASS",
+      "detail": [
+        1,
+        42,
+        12345,
+        20261208,
+        4294967295
+      ]
+    },
+    {
+      "name": "初始狀態與拓撲",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "同城買賣無正收益、無時間推進",
+      "status": "PASS",
+      "detail": {
+        "before": 60,
+        "after": 58
+      }
+    },
+    {
+      "name": "拒絕無資金、無庫存與無持有商品交易",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "非鄰接城鎮移動拒絕；合法移動消耗一天與一糧",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "實際跨城運輸及交付路徑",
+      "status": "PASS",
+      "detail": {
+        "day": 2,
+        "loc": 1,
+        "gold": 73
+      }
+    },
+    {
+      "name": "旅館花 5 金幣、推進時間、回滿體力",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "委託交付一次、重複交付不重複結算",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "委託逾期扣聲望；匪患消失取消不扣聲望",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "戰鬥勝利、危險度、經驗、重複攻擊拒絕",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "藥草治療及戰鬥反擊",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "逃跑成功及失敗兩條路徑",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "戰敗是合法結束，禁止移動與交易",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "JSON roundtrip 與續玩亂數一致",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "5 種子各 30 日補給世界基準（測試專用）",
+      "status": "PASS",
+      "detail": [
+        {
+          "seed": 1,
+          "hash": "8d00ae985ab5a71c33583ff48c95a5f81331f12293943e6096da15a1a14ff341",
+          "stocks": [
+            [
+              27,
+              23
+            ],
+            [
+              18,
+              30
+            ],
+            [
+              30,
+              30
+            ],
+            [
+              6,
+              30
+            ],
+            [
+              12,
+              30
+            ]
+          ],
+          "npcGold": 1047,
+          "activeQuests": 0
+        },
+        {
+          "seed": 42,
+          "hash": "f77271bdfdce092f83d43ef21b0e1656a8c4c9963721e01d07353e61b8181bd6",
+          "stocks": [
+            [
+              30,
+              27
+            ],
+            [
+              20,
+              29
+            ],
+            [
+              30,
+              30
+            ],
+            [
+              13,
+              30
+            ],
+            [
+              22,
+              29
+            ]
+          ],
+          "npcGold": 967,
+          "activeQuests": 0
+        },
+        {
+          "seed": 12345,
+          "hash": "7caa0b0d8bbc13e21a347269ba11671aa94e3b098f0a8d267fb59df5ed1a10cf",
+          "stocks": [
+            [
+              30,
+              28
+            ],
+            [
+              11,
+              28
+            ],
+            [
+              30,
+              29
+            ],
+            [
+              16,
+              30
+            ],
+            [
+              20,
+              27
+            ]
+          ],
+          "npcGold": 1135,
+          "activeQuests": 0
+        },
+        {
+          "seed": 20261208,
+          "hash": "8d35d3f34b483ca323467eb0d7d8135ac0ccd23a07e0aa90f28528f9cf41af79",
+          "stocks": [
+            [
+              30,
+              30
+            ],
+            [
+              28,
+              30
+            ],
+            [
+              28,
+              30
+            ],
+            [
+              15,
+              30
+            ],
+            [
+              17,
+              29
+            ]
+          ],
+          "npcGold": 1015,
+          "activeQuests": 0
+        },
+        {
+          "seed": 4294967295,
+          "hash": "d339bb3a939aee8ad0a8d6ea73ef263056bd986ddb17178131e952dc89c3e4d5",
+          "stocks": [
+            [
+              29,
+              30
+            ],
+            [
+              15,
+              30
+            ],
+            [
+              30,
+              30
+            ],
+            [
+              18,
+              30
+            ],
+            [
+              23,
+              29
+            ]
+          ],
+          "npcGold": 871,
+          "activeQuests": 0
+        }
+      ]
+    },
+    {
+      "name": "無玩家補給的等待會正常死亡，不能直接當作長期世界測試",
+      "status": "OBSERVATION",
+      "detail": {
+        "day": 13,
+        "hp": 0,
+        "dead": true
+      }
+    },
+    {
+      "name": "存檔驗證接受非法負庫存、負金額與缺欄位 NPC",
+      "status": "OBSERVATION",
+      "detail": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "交易與交付不推進時間；交付滿庫存時超量貨物消失",
+      "status": "OBSERVATION",
+      "detail": {
+        "day": 1,
+        "stock": 30,
+        "playerGoods": 0,
+        "delivered": 2
+      }
+    },
+    {
+      "name": "死亡當日 tick 在 NPC 與城鎮更新之前返回",
+      "status": "OBSERVATION",
+      "detail": {
+        "day": 2,
+        "dead": true,
+        "townsUnchanged": true,
+        "npcsUnchanged": true,
+        "rngUnchanged": true
+      }
+    }
+  ],
+  "traces": [
+    {
+      "seed": 1,
+      "steps": [
+        {
+          "action": "newGame",
+          "sha256": "087a33dbcf45a98f9066c527dae4a6358b28669ae90027f104724566d607478d",
+          "day": 1,
+          "r": 3571407874,
+          "gold": 60,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,true)",
+          "sha256": "e0136ae024b865eb75bf5d56cab11801bc765336e5fc0752e9f4622b06326cb1",
+          "day": 1,
+          "r": 3571407874,
+          "gold": 55,
+          "hp": 30,
+          "food": 5,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,false)",
+          "sha256": "0249f7c2b39b49d4201a3d18c360d1485b53231f76ad9b867f0968cf9f90a4c4",
+          "day": 1,
+          "r": 3571407874,
+          "gold": 58,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "accept(s.quests.find(q=>q.from===0&&q.type==='delivery').id)",
+          "sha256": "5f4115533e0b88e5104c236e0331ddb84adcb3f06803d7d2152c0536537b2ae2",
+          "day": 1,
+          "r": 3571407874,
+          "gold": 58,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,true)",
+          "sha256": "e43583e90f8e5f0a1c193cd64ec348fbdd3ec05d105078592edf9f18ed501f7c",
+          "day": 1,
+          "r": 3571407874,
+          "gold": 53,
+          "hp": 30,
+          "food": 5,
+          "loc": 0
+        },
+        {
+          "action": "rest()",
+          "sha256": "9902105db07182fe18cbe5763c189cf08bb50cd14d6f1f977f1c6898b4ff0cbc",
+          "day": 2,
+          "r": 3874460346,
+          "gold": 48,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "travel(1)",
+          "sha256": "42707e1516dd91f0461928f1901b0200db275527ed1094c04660c5f02d624ccf",
+          "day": 3,
+          "r": 2838923892,
+          "gold": 48,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)attack()",
+          "sha256": "42707e1516dd91f0461928f1901b0200db275527ed1094c04660c5f02d624ccf",
+          "day": 3,
+          "r": 2838923892,
+          "gold": 48,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)heal()",
+          "sha256": "42707e1516dd91f0461928f1901b0200db275527ed1094c04660c5f02d624ccf",
+          "day": 3,
+          "r": 2838923892,
+          "gold": 48,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)flee()",
+          "sha256": "42707e1516dd91f0461928f1901b0200db275527ed1094c04660c5f02d624ccf",
+          "day": 3,
+          "r": 2838923892,
+          "gold": 48,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(!blocked())waitDay()",
+          "sha256": "a2b64cc5cfad3a453aa5ae8cfc70d8ca3beef25fcedb216e5a4b7bbc093a0291",
+          "day": 4,
+          "r": 76067969,
+          "gold": 48,
+          "hp": 30,
+          "food": 2,
+          "loc": 1
+        }
+      ]
+    },
+    {
+      "seed": 42,
+      "steps": [
+        {
+          "action": "newGame",
+          "sha256": "18a9102bbf54fd2214f4878346812892b80a7e8592a61dd6cbc53eb1bdef2cbc",
+          "day": 1,
+          "r": 1434383087,
+          "gold": 60,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,true)",
+          "sha256": "645b4e71cd62edca1594fb38dbcab9df0b62c53a7c567b6fd1fb151813542b48",
+          "day": 1,
+          "r": 1434383087,
+          "gold": 55,
+          "hp": 30,
+          "food": 5,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,false)",
+          "sha256": "09ec3bdd1838207d7b88732537d3cf164c98905c827917a47c7e365075ef8f59",
+          "day": 1,
+          "r": 1434383087,
+          "gold": 58,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "accept(s.quests.find(q=>q.from===0&&q.type==='delivery').id)",
+          "sha256": "62f5e35f5807f1ab20dff6d114c65d16b7a1055e6f0244cd82e99d01475737ad",
+          "day": 1,
+          "r": 1434383087,
+          "gold": 58,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,true)",
+          "sha256": "7b2c02c40082b87c99438cd55e46bf6ddb9a8e69c5107953bc1b6742c39d0ef9",
+          "day": 1,
+          "r": 1434383087,
+          "gold": 53,
+          "hp": 30,
+          "food": 5,
+          "loc": 0
+        },
+        {
+          "action": "rest()",
+          "sha256": "8c4f47c3f0424936cb4da94c9e7d89fb526d6d8fa1305dc7943e7a482c40ef62",
+          "day": 2,
+          "r": 504120201,
+          "gold": 48,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "travel(1)",
+          "sha256": "8802c2a7e3779f853d16a5257eaa190fefe7528eab3e697a490f10e98d2c87b7",
+          "day": 3,
+          "r": 331796631,
+          "gold": 48,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)attack()",
+          "sha256": "89a7b4a68bf1e015c60486bfe6bc23e6e034ae6e96154b0d6ea01539153a9507",
+          "day": 3,
+          "r": 4203618529,
+          "gold": 48,
+          "hp": 27,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)heal()",
+          "sha256": "8ac8c9e32beee29606091d8a833a276691cd6cbd4aefdfeb49ef2cc6818ff5d2",
+          "day": 3,
+          "r": 3434693836,
+          "gold": 48,
+          "hp": 27,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)flee()",
+          "sha256": "9ec35180e94e575bb097a60d02a4149af28e8b5c5c2b118bdd7a5cdfda42f73f",
+          "day": 3,
+          "r": 724351419,
+          "gold": 48,
+          "hp": 27,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(!blocked())waitDay()",
+          "sha256": "a6210e6c1602b246ef884b9dd37af1aac9b9fad30cecebe3510db9c4cf09f83c",
+          "day": 4,
+          "r": 1631366850,
+          "gold": 48,
+          "hp": 27,
+          "food": 2,
+          "loc": 1
+        }
+      ]
+    },
+    {
+      "seed": 12345,
+      "steps": [
+        {
+          "action": "newGame",
+          "sha256": "90ce18f49b8a54b4565ba8b2112f8e081ab9184d7bf4f4d779936d4f840c9411",
+          "day": 1,
+          "r": 1901546522,
+          "gold": 60,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,true)",
+          "sha256": "bf0418df31ded74881f72344a677ddda98d3718fa47598c8e99486a1d06f4557",
+          "day": 1,
+          "r": 1901546522,
+          "gold": 54,
+          "hp": 30,
+          "food": 5,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,false)",
+          "sha256": "0b5a65df700eb8e08b6d55e0dcaa1f1162e3b4f9296d6680418367de57c02d7a",
+          "day": 1,
+          "r": 1901546522,
+          "gold": 58,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "accept(s.quests.find(q=>q.from===0&&q.type==='delivery').id)",
+          "sha256": "910ed0fd260fa1f971365ae91c2bee97b4612c07d8fabd337a596e5d5198bc7e",
+          "day": 1,
+          "r": 1901546522,
+          "gold": 58,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,true)",
+          "sha256": "edb0ff6af5035d74b30a19b4d2546484e70974b7c6cbb80bfa4c4fa67d93418f",
+          "day": 1,
+          "r": 1901546522,
+          "gold": 52,
+          "hp": 30,
+          "food": 5,
+          "loc": 0
+        },
+        {
+          "action": "rest()",
+          "sha256": "15fbf9ce42b021d52991b8f00d5a6278ed482d4b08cb5a5f6a75a0adaec5826d",
+          "day": 2,
+          "r": 1683386784,
+          "gold": 47,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "travel(1)",
+          "sha256": "3215fea4c0b60376df704d37b6c65a52591670a0546f45e61f20b976c0dc7d25",
+          "day": 3,
+          "r": 1187301412,
+          "gold": 47,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)attack()",
+          "sha256": "3215fea4c0b60376df704d37b6c65a52591670a0546f45e61f20b976c0dc7d25",
+          "day": 3,
+          "r": 1187301412,
+          "gold": 47,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)heal()",
+          "sha256": "3215fea4c0b60376df704d37b6c65a52591670a0546f45e61f20b976c0dc7d25",
+          "day": 3,
+          "r": 1187301412,
+          "gold": 47,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)flee()",
+          "sha256": "3215fea4c0b60376df704d37b6c65a52591670a0546f45e61f20b976c0dc7d25",
+          "day": 3,
+          "r": 1187301412,
+          "gold": 47,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(!blocked())waitDay()",
+          "sha256": "038247e2add5ac0b3e16decb932c7a6f0ede2389c5ffd44644a70b2c8f200c31",
+          "day": 4,
+          "r": 2195307310,
+          "gold": 47,
+          "hp": 30,
+          "food": 2,
+          "loc": 1
+        }
+      ]
+    },
+    {
+      "seed": 20261208,
+      "steps": [
+        {
+          "action": "newGame",
+          "sha256": "a9ff13dd3a3e51097b6abf04f3c29896922853b2bf2f474f5977c917d2f9aaf0",
+          "day": 1,
+          "r": 370427029,
+          "gold": 60,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,true)",
+          "sha256": "192b9b7d91329d4697470ed0a72ba729905132a274b628902aa98ac475bf5627",
+          "day": 1,
+          "r": 370427029,
+          "gold": 56,
+          "hp": 30,
+          "food": 5,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,false)",
+          "sha256": "37574d6a4a77c50a05f1e7021c0a852592b76bec82f819eefe7df71ebe343123",
+          "day": 1,
+          "r": 370427029,
+          "gold": 58,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "accept(s.quests.find(q=>q.from===0&&q.type==='delivery').id)",
+          "sha256": "6c157648443e40331838aade361fd2c1f5a3dc689ad5c02da972092418674872",
+          "day": 1,
+          "r": 370427029,
+          "gold": 58,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,true)",
+          "sha256": "acb6308ebc66032c6c5102e46caf188dc73bc744e4a95739199a94a8ef1e664f",
+          "day": 1,
+          "r": 370427029,
+          "gold": 54,
+          "hp": 30,
+          "food": 5,
+          "loc": 0
+        },
+        {
+          "action": "rest()",
+          "sha256": "f33200053b931a773971bc2475ac4cccbdf9859d54f56eb859a031d0a57ede43",
+          "day": 2,
+          "r": 2317247811,
+          "gold": 49,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "travel(1)",
+          "sha256": "761926b9121593c3267d55293d35e60661f522af2957d2a783a1317fea02afc3",
+          "day": 3,
+          "r": 2164652330,
+          "gold": 49,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)attack()",
+          "sha256": "761926b9121593c3267d55293d35e60661f522af2957d2a783a1317fea02afc3",
+          "day": 3,
+          "r": 2164652330,
+          "gold": 49,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)heal()",
+          "sha256": "761926b9121593c3267d55293d35e60661f522af2957d2a783a1317fea02afc3",
+          "day": 3,
+          "r": 2164652330,
+          "gold": 49,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)flee()",
+          "sha256": "761926b9121593c3267d55293d35e60661f522af2957d2a783a1317fea02afc3",
+          "day": 3,
+          "r": 2164652330,
+          "gold": 49,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(!blocked())waitDay()",
+          "sha256": "d4bc6cc450cc2188b64c795f43cc5e7db2f539c18cd4ed81bd56e3c98b842211",
+          "day": 4,
+          "r": 3971677922,
+          "gold": 49,
+          "hp": 30,
+          "food": 2,
+          "loc": 1
+        }
+      ]
+    },
+    {
+      "seed": 4294967295,
+      "steps": [
+        {
+          "action": "newGame",
+          "sha256": "b9b4a9da9cfa2bcc7b6b74b86a00f680f2ea0402455d23f7111e9c857bc973fe",
+          "day": 1,
+          "r": 1056770488,
+          "gold": 60,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,true)",
+          "sha256": "b0c47d68e0a284f7920d6ae9c9f3f39805e9b30ef741bbc437cad1c92f52ce29",
+          "day": 1,
+          "r": 1056770488,
+          "gold": 55,
+          "hp": 30,
+          "food": 5,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,false)",
+          "sha256": "146369def0f3da1758f817a4339a333300b48ff1234db106720d025aa88ebc7d",
+          "day": 1,
+          "r": 1056770488,
+          "gold": 58,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "accept(s.quests.find(q=>q.from===0&&q.type==='delivery').id)",
+          "sha256": "c9e9e065aac47d9d7fe869486341174f70c800af7bee9025b62e2cedf73a2e25",
+          "day": 1,
+          "r": 1056770488,
+          "gold": 58,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "trade(0,true)",
+          "sha256": "fe2d1088fff81e52723982b9e7ff4ed8099ee5a9df5c9db2aa69f71452bbe865",
+          "day": 1,
+          "r": 1056770488,
+          "gold": 53,
+          "hp": 30,
+          "food": 5,
+          "loc": 0
+        },
+        {
+          "action": "rest()",
+          "sha256": "c4952c91109439722a1271e74894622a1668f585dc84012b720d8b1f129cbc96",
+          "day": 2,
+          "r": 481470818,
+          "gold": 48,
+          "hp": 30,
+          "food": 4,
+          "loc": 0
+        },
+        {
+          "action": "travel(1)",
+          "sha256": "80d1664ff3475ba88f16cc80e9366300f5958683b06c869b93b4052f1687259b",
+          "day": 3,
+          "r": 773819560,
+          "gold": 48,
+          "hp": 30,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)attack()",
+          "sha256": "f202c1d854812df2933d369560303bdb80af439ea7dfade5345439faf9b80ce7",
+          "day": 3,
+          "r": 3983565850,
+          "gold": 48,
+          "hp": 24,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)heal()",
+          "sha256": "1114ff4a88bc198420405f1ea12bc2f5e2f9258e0ea2f26b9f4ebd66e489816c",
+          "day": 3,
+          "r": 3650118833,
+          "gold": 48,
+          "hp": 24,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(s.battle)flee()",
+          "sha256": "5177365b2fdaf6ece0a699ed836adafc9b080c9f9505c1421b07e012ae5e54c2",
+          "day": 3,
+          "r": 2787874396,
+          "gold": 48,
+          "hp": 24,
+          "food": 3,
+          "loc": 1
+        },
+        {
+          "action": "if(!blocked())waitDay()",
+          "sha256": "71049c3c88b665aa78694354eb217a4c49f17c371b4c9b8cfad03bbdd3c6ab70",
+          "day": 4,
+          "r": 3807940873,
+          "gold": 48,
+          "hp": 24,
+          "food": 2,
+          "loc": 1
+        }
+      ]
+    }
+  ]
+}

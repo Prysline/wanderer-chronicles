@@ -1,0 +1,343 @@
+{
+  "v": 1,
+  "r": 2195307310,
+  "seed": 12345,
+  "day": 4,
+  "loc": 1,
+  "hp": 30,
+  "maxhp": 30,
+  "gold": 47,
+  "food": 2,
+  "herb": 1,
+  "xp": 0,
+  "level": 1,
+  "rep": 0,
+  "name": "基準旅人",
+  "towns": [
+    {
+      "stock": [
+        9,
+        9
+      ],
+      "danger": 3
+    },
+    {
+      "stock": [
+        16,
+        13
+      ],
+      "danger": 0
+    },
+    {
+      "stock": [
+        15,
+        11
+      ],
+      "danger": 3
+    },
+    {
+      "stock": [
+        18,
+        11
+      ],
+      "danger": 1
+    },
+    {
+      "stock": [
+        20,
+        5
+      ],
+      "danger": 3
+    }
+  ],
+  "npcs": [
+    {
+      "n": "伊蓮",
+      "role": "商人",
+      "loc": 1,
+      "gold": 63,
+      "bold": 88,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "尋找商機"
+    },
+    {
+      "n": "羅恩",
+      "role": "獵人",
+      "loc": 2,
+      "gold": 74,
+      "bold": 90,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "採集並販售藥草"
+    },
+    {
+      "n": "米拉",
+      "role": "傭兵",
+      "loc": 3,
+      "gold": 60,
+      "bold": 55,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 2,
+      "action": "巡邏"
+    },
+    {
+      "n": "格雷",
+      "role": "商人",
+      "loc": 3,
+      "gold": 62,
+      "bold": 67,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "尋找商機"
+    },
+    {
+      "n": "菲恩",
+      "role": "獵人",
+      "loc": 0,
+      "gold": 35,
+      "bold": 80,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "採集並販售藥草"
+    },
+    {
+      "n": "莉塔",
+      "role": "傭兵",
+      "loc": 3,
+      "gold": 25,
+      "bold": 52,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "巡邏"
+    },
+    {
+      "n": "賽恩",
+      "role": "商人",
+      "loc": 2,
+      "gold": 67,
+      "bold": 88,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "尋找商機"
+    },
+    {
+      "n": "諾拉",
+      "role": "獵人",
+      "loc": 0,
+      "gold": 66,
+      "bold": 41,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "採集並販售藥草"
+    },
+    {
+      "n": "卡洛",
+      "role": "傭兵",
+      "loc": 3,
+      "gold": 76,
+      "bold": 58,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 1,
+      "action": "巡邏"
+    },
+    {
+      "n": "艾達",
+      "role": "商人",
+      "loc": 3,
+      "gold": 73,
+      "bold": 64,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "出售藥草"
+    }
+  ],
+  "quests": [
+    {
+      "id": 1,
+      "type": "delivery",
+      "from": 0,
+      "to": 1,
+      "g": 1,
+      "qty": 2,
+      "reward": 27,
+      "until": 8,
+      "status": "active"
+    },
+    {
+      "id": 2,
+      "type": "hunt",
+      "from": 0,
+      "to": 0,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    },
+    {
+      "id": 3,
+      "type": "delivery",
+      "from": 1,
+      "to": 4,
+      "g": 1,
+      "qty": 2,
+      "reward": 40,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 4,
+      "type": "delivery",
+      "from": 2,
+      "to": 3,
+      "g": 1,
+      "qty": 2,
+      "reward": 45,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 5,
+      "type": "hunt",
+      "from": 2,
+      "to": 2,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    },
+    {
+      "id": 6,
+      "type": "delivery",
+      "from": 3,
+      "to": 4,
+      "g": 1,
+      "qty": 2,
+      "reward": 41,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 7,
+      "type": "hunt",
+      "from": 3,
+      "to": 3,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    },
+    {
+      "id": 8,
+      "type": "delivery",
+      "from": 4,
+      "to": 1,
+      "g": 1,
+      "qty": 2,
+      "reward": 24,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 9,
+      "type": "hunt",
+      "from": 4,
+      "to": 4,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    }
+  ],
+  "qid": 9,
+  "log": [
+    {
+      "day": 3,
+      "t": "抵達白河港。"
+    },
+    {
+      "day": 3,
+      "t": "艾達帶著藥草離開赤松村。"
+    },
+    {
+      "day": 3,
+      "t": "卡洛在白河港附近清剿匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "米拉在灰岩城附近清剿匪徒。"
+    },
+    {
+      "day": 2,
+      "t": "在旅館休息，體力恢復。"
+    },
+    {
+      "day": 2,
+      "t": "賽恩帶著藥草離開白河港。"
+    },
+    {
+      "day": 2,
+      "t": "格雷帶著藥草離開白河港。"
+    },
+    {
+      "day": 2,
+      "t": "米拉在灰岩城附近清剿匪徒。"
+    },
+    {
+      "day": 2,
+      "t": "伊蓮帶著藥草離開赤松村。"
+    },
+    {
+      "day": 1,
+      "t": "購入糧食 ×1，−6 G。"
+    },
+    {
+      "day": 1,
+      "t": "接受委託：運送藥草至白河港"
+    },
+    {
+      "day": 1,
+      "t": "出售糧食 ×1，+4 G。"
+    },
+    {
+      "day": 1,
+      "t": "購入糧食 ×1，−6 G。"
+    },
+    {
+      "day": 1,
+      "t": "你帶著少量旅費抵達青石鎮。往後的人生由你決定。"
+    }
+  ],
+  "battle": null,
+  "dead": false
+}

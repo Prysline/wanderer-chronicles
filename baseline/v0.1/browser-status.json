@@ -1,0 +1,1 @@
+{"status":"BLOCKED","detail":"執行環境的 Chromium 拒絕 file:// 與測試頁面導覽（ERR_BLOCKED_BY_ADMINISTRATOR）。未完成真實瀏覽器 UI、檔案選擇器、下載及離線驗收。browser_smoke.py 留作可用環境的重測腳本。"}
