@@ -1,21 +1,19 @@
 # 版本變更紀錄
 
-## 2026-12-08｜v0.2-A 角色架構重構與範圍修正（候選）
-- 玩家／NPC 共用 id、name、loc、gold，保留原有專屬欄位；世界狀態包含 player、npcs、nextCharacterId。角色身份不因同名、移動或重載而改變，原 CONFIG／DATA 與遊戲規則不變；[PR #4](https://github.com/Prysline/wanderer-chronicles/pull/4) 未合併。
-- 擁有者確認重構階段不保留舊檔遷移、不要求人工試玩。移除 v:1 轉換與相容載入，v:2 重新開局，保留獨立鍵及本版存檔功能，明示拒絕 v:1；舊檔不主動刪除。回歸投影只在測試工具，不屬遊戲功能。首次修正 CI 因測試轉接字串換行語法失敗，修正後 [最新候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612) 成功（`f8f5f896710b3a00608f5a7a85f750f97fe7082e`，遊戲 blob `a2f31088e86931f9a22d634031e15c67632948f8`）。15 組原版測例與全部 traces（僅 D 預期差異）、19 種非法 v:2 拒絕、v:1 拒絕且不刪除舊檔、角色身份、同版存檔／重啟、模擬與貿易比對、真實 Chromium 離線核心操作皆通過。原版基準未變。[Artifacts](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612/artifacts/16168494421)。未合併，Pages 按設計跳過，合併部署後在 main 手動執行 Release validation；人工試玩豁免，舊檔遷移不適用。
-
-## 2026-12-08｜v0.2-A 角色資料與唯一身份（先前含遷移的候選，歷史）
-- 玩家／NPC 共用 id、name、loc、gold，角色 ID 在同一旅程唯一；世界狀態含 player、npcs、nextCharacterId。保留原有玩家與 NPC 專屬欄位、玩法及數值。
-- v:1→v:2 明示轉換，保留 v:1 本機鍵與原始 JSON；使用新版獨立鍵。候選測試以 v:1 反向投影原版基準，不覆寫快照。第一輪候選 [CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48061757325) 回歸、存檔與離線瀏覽器均通過；收尾發現模擬工具世界欄位轉接錯置，已修正。[第二輪候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48062101078) 成功，受測 commit `c44a88aac1be5fb0373ad8ab290b2b054f106ad2`，遊戲 blob `c88732583eb011d886cebba0f038f5a985cc40a4`。原版 15 組測例、5 種子全部 traces、兩份合成舊檔、20 組非法匯入拒絕、角色身份、原檔保護、v:2 JSON roundtrip、模擬工具重現／續跑與世界等價、貿易觀測 v1/v2 完全一致、真實 Chromium 離線 UI（本機舊檔遷移、重啟、存檔、交易、移動、委託、戰鬥）均通過。原版基準及 CONFIG／DATA 不變。[Artifacts](https://github.com/Prysline/wanderer-chronicles/actions/runs/48062101078/artifacts/16166984585)。
-- 開發分支未合併；新版 Pages 步驟因仍部署 v0.1.1 而按設計跳過，合併部署後手動執行 Release validation。實際玩家舊檔及人工試玩尚未驗證；不將合成檔、CI 或 v0.1.1 的玩家回饋當成 v0.2-A 人工驗收。不開始 B。
+## 2026-12-08｜v0.2-A 角色資料架構重構
+- 玩家／NPC 共用 id、name、loc、gold，世界狀態含 player、npcs、nextCharacterId；角色 ID 在同一旅程唯一，同名、移動與重載不改變身份。保留既有 10 名 NPC、專屬欄位、CONFIG／DATA、原玩法及數值。
+- 存檔改為 v:2，獨立鍵 `wanderer_sandbox_v2`，不提供 v:1 遷移或相容載入；明示拒絕 v:1，不覆寫或主動刪除舊鍵。保留當版自動存檔、JSON 匯出匯入及驗證。回歸投影只在測試工具，不屬正式遊戲功能。
+- [CI 驗收證據](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612)：受測 commit `f8f5f896710b3a00608f5a7a85f750f97fe7082e`、遊戲 blob `a2f31088e86931f9a22d634031e15c67632948f8`。15 組原版測例與全部固定種子 traces（僅 D 預期差異）、19 種非法 v:2 拒絕、v:1 拒絕且不刪除舊檔、身份、同版存檔／重啟、模擬及貿易比對、真實 Chromium 離線核心操作均通過；原版基準不變。[Artifacts](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612/artifacts/16168494421)。此 run 未執行 Pages 步驟；人工試玩依擁有者決策豁免，舊檔遷移不適用。
+- [PR #4](https://github.com/Prysline/wanderer-chronicles/pull/4)；開發過程曾試作舊檔遷移，後依擁有者決策移除，相關測試轉接錯誤亦已修正。先前含遷移的試作及 CI 歷史保留在 [原紀錄](https://github.com/Prysline/wanderer-chronicles/blob/0167a6262c091975d2d86a16471b8595250cab39/CHANGELOG.md)，非本版功能。
 
 ## 2026-12-08｜v0.1.1 驗收完成（當時結案紀錄）
 - 專案擁有者確認新開局及延續實際 v0.1 舊存檔均已試玩，體感與舊版一致，除已知經濟消費問題外未發現其他問題；私人 JSON 未提供獨立逐欄驗證。結合[CI 通過證據](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642)，無已確認阻斷問題。
-- 經濟消費及長期財富／商品飽和仍按既有設計延後；不修改遊戲、數值、基準或快照。未另建 GitHub Release／標籤，未開始 v0.2-A；其他裝置／瀏覽器不宣稱全面驗證。
+- 經濟消費及長期財富／商品飽和仍按既有設計延後；不修改遊戲、數值、基準或快照。當時未另建 GitHub Release／標籤；其他裝置／瀏覽器不宣稱全面驗證。
+- v0.1.1 完整歷史驗收步驟、CI 嘗試、已解決技術項目與限制，見 [原待辦歸檔](https://github.com/Prysline/wanderer-chronicles/blob/c8fc116cf7d873abaecc1081fdf77eec40942b78/BACKLOG.md)；歷史遊玩／發布說明與部署連結見 [原 README](https://github.com/Prysline/wanderer-chronicles/blob/c8fc116cf7d873abaecc1081fdf77eec40942b78/README.md)。已完成事項不再列入現行待辦。
 
 ## 2026-12-08｜v0.1.1 CI 驗收結果（當時候選，歷史）
 - [第三輪 Release validation](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642) 成功（`bc71c0c`、Chromium 134.0.6998.35、Ubuntu 24.04），遊戲 blob 與 D 相同。15 組原版測試及全部 traces 一致，僅 D 預期差異；兩份合成舊檔及 12 種非法存檔專項通過。真實瀏覽器離線、交易／休息／移動、委託、戰鬥、完整重啟、JSON 匯出匯入與三種非法檔保護均通過。Pages 回應與候選 HTML 完全一致並通過實際操作，[部署成功](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056707839)。
-- 前兩輪分別因 Runner／Playwright 不相容、測試 JSON 字串比對逾時而未通過；只修正 CI 環境與測試判定。原版、遊戲規則、基準與快照均未改。當時實際玩家舊檔及人工試玩尚未驗收（後續擁有者已確認，見上方驗收完成紀錄）；其他裝置／瀏覽器未全面驗證，未另建正式 Release，未開始 v0.2-A。
+- 前兩輪分別因 Runner／Playwright 不相容、測試 JSON 字串比對逾時而未通過；只修正 CI 環境與測試判定。原版、遊戲規則、基準與快照均未改。當時實際玩家舊檔及人工試玩尚未驗收（後續擁有者已確認，見 v0.1.1 驗收完成紀錄）；其他裝置／瀏覽器未全面驗證，未另建正式 Release，未開始 v0.2-A。
 
 ## 2026-12-08｜v0.1.1 CI 驗收補強（候選，歷史）
 - 新增候選版 Playwright 驗收與 GitHub Actions 一次性初始觸發／手動重跑入口，原版快照不變。區分 D 預期差異、Pages 內容與瀏覽器操作；CI 尚待執行證據，實際玩家存檔及人工試玩未驗收。
