@@ -16,7 +16,7 @@ v0.1 原始可玩版已匯入。v0.1.1-A 程式層基準已建立（原有 15 �
 - [原版基準及測試說明](baseline/v0.1/README.md)
 
 ## v0.2-A 開發分支候選（尚未合併）
-此分支實作共用角色欄位與 v:2 存檔。舊版 v:1 本機存檔保留，入口明示轉換；匯入原版 JSON 時需確認轉換，原始檔不改寫。新版使用 `wanderer_sandbox_v2`，不覆寫 v:1。本次候選交付時 main 仍為 v0.1.1。第一輪候選 [CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48061757325) 的原版回歸、存檔及離線瀏覽器已通過；修正模擬測試轉接後待第二輪確認，不代表正式發布。
+此分支實作共用角色欄位與 v:2 存檔。舊版 v:1 本機存檔保留，入口明示轉換；匯入原版 JSON 時需確認轉換，原始檔不改寫。新版使用 `wanderer_sandbox_v2`，不覆寫 v:1。本次候選交付時 main 仍為 v0.1.1。[候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48062101078) 已通過（受測 commit `c44a88a`）：15 組原版測試與全部固定種子 traces 反向投影一致（僅 D 預期差異）、存檔與 ID 專項、模擬轉接、貿易觀測比對及 Chromium 離線操作。候選尚未合併；新版 Pages、實際玩家舊檔轉換及人工試玩仍待驗收。
 
 ## 回歸測試
 從 Repo 根目錄執行：
@@ -34,7 +34,7 @@ node tests/simulate.cjs simulation-results.json
 ```
 使用真實核心規則執行五種子純世界及三種固定玩家策略，輸出 JSON；詳 [C 階段觀測](docs/simulation-v0.1.1-c.md)。生成結果不納入版本控制。工具不修改玩家實際存檔。
 
-補充貿易策略：`node tests/trade-observation.cjs`。詳 [D 階段紀錄](docs/stability-v0.1.1-d.md)。
+模擬工具短版自我驗證：`node tests/simulate.cjs --verify-only`；補充貿易策略：`node tests/trade-observation.cjs`。詳 [D 階段紀錄](docs/stability-v0.1.1-d.md)。
 
 ## 發布方式
 GitHub Pages：Deploy from a branch，main / (root)。專案擁有者已確認 Pages 設定完成；2026-12-08 [Pages 部署](https://github.com/Prysline/wanderer-chronicles/actions/runs/47986982023) 對 main 候選提交 `6262b63` 成功。[候選提交 bc71c0c 的 Pages 部署](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056707839) 已成功，且 CI 實際開啟網站並確認回應與候選 HTML 完全一致；專案擁有者試玩確認已補足驗收；[驗收收尾提交 64dcd32 的 Pages 部署](https://github.com/Prysline/wanderer-chronicles/actions/runs/48058811312) 亦成功。未另建 GitHub Release 或標籤。維持單一 HTML 遊戲入口。不需要額外部署 workflow。公開 Repo 不包含私人設計紀錄、憑證或實際玩家存檔；目前未指定開源授權。
