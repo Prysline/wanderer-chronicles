@@ -1,6 +1,9 @@
 # 版本變更紀錄
 
-## 2026-12-08｜v0.2-A 角色資料與唯一身份（開發分支候選）
+## 2026-12-08｜v0.2-A 範圍修正（候選）
+- 擁有者確認重構階段不保留舊檔遷移、不要求人工試玩。移除 v:1 轉換與相容載入，v:2 重新開局，保留獨立鍵及本版存檔功能，明示拒絕 v:1；舊檔不主動刪除。回歸投影只在測試工具，不屬遊戲功能。候選 CI 待驗收，合併後仍驗收 Pages。
+
+## 2026-12-08｜v0.2-A 角色資料與唯一身份（先前含遷移的候選，歷史）
 - 玩家／NPC 共用 id、name、loc、gold，角色 ID 在同一旅程唯一；世界狀態含 player、npcs、nextCharacterId。保留原有玩家與 NPC 專屬欄位、玩法及數值。
 - v:1→v:2 明示轉換，保留 v:1 本機鍵與原始 JSON；使用新版獨立鍵。候選測試以 v:1 反向投影原版基準，不覆寫快照。第一輪候選 [CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48061757325) 回歸、存檔與離線瀏覽器均通過；收尾發現模擬工具世界欄位轉接錯置，已修正。[第二輪候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48062101078) 成功，受測 commit `c44a88aac1be5fb0373ad8ab290b2b054f106ad2`，遊戲 blob `c88732583eb011d886cebba0f038f5a985cc40a4`。原版 15 組測例、5 種子全部 traces、兩份合成舊檔、20 組非法匯入拒絕、角色身份、原檔保護、v:2 JSON roundtrip、模擬工具重現／續跑與世界等價、貿易觀測 v1/v2 完全一致、真實 Chromium 離線 UI（本機舊檔遷移、重啟、存檔、交易、移動、委託、戰鬥）均通過。原版基準及 CONFIG／DATA 不變。[Artifacts](https://github.com/Prysline/wanderer-chronicles/actions/runs/48062101078/artifacts/16166984585)。
 - 開發分支未合併；新版 Pages 步驟因仍部署 v0.1.1 而按設計跳過，合併部署後手動執行 Release validation。實際玩家舊檔及人工試玩尚未驗證；不將合成檔、CI 或 v0.1.1 的玩家回饋當成 v0.2-A 人工驗收。不開始 B。

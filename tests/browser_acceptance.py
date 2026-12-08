@@ -12,9 +12,8 @@ FIX = ROOT / "baseline/v0.1/fixtures"
 OUT = ROOT / "acceptance-results"
 OUT.mkdir(exist_ok=True)
 legacy_initial = json.loads((FIX / "seed12345_initial.json").read_text(encoding="utf-8"))
-legacy_mid = json.loads((FIX / "seed12345_midgame.json").read_text(encoding="utf-8"))
 
-def upgraded(old):
+def expected_v2(old):
     x = copy.deepcopy(old)
     p = {k: x.pop(k) for k in ("name", "loc", "gold", "hp", "maxhp", "food", "herb", "xp", "level", "rep")}
     p["id"] = 1
@@ -26,7 +25,7 @@ def upgraded(old):
     x["nextCharacterId"] = len(x["npcs"]) + 2
     return x
 
-initial, mid = upgraded(legacy_initial), upgraded(legacy_mid)
+initial = expected_v2(legacy_initial)
 results = []
 
 def passed(label):
@@ -109,16 +108,9 @@ def offline_checks(p):
             page.evaluate("(raw) => localStorage.setItem('wanderer_sandbox_v1', raw)", raw)
             page.reload()
             assert state(page) is None and storage(page) is None
-            dialogs["accept"] = False
-            button(page, "轉換舊版存檔").click()
-            assert state(page) is None and storage(page) is None
-            dialogs["accept"] = True
-            button(page, "轉換舊版存檔").click()
-            assert state(page) == initial == storage(page)
+            assert button(page, "轉換舊版存檔").count() == 0
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v1')") == raw
-            page.reload()
-            assert state(page) == initial and button(page, "轉換舊版存檔").count() == 0
-            passed("explicit local v1 conversion, cancel, unchanged original bytes and v2 reload")
+            passed("v1 local save ignored without deletion")
             start(page)
             assert state(page) == initial == storage(page)
             assert [initial["player"]["id"]] + [n["id"] for n in initial["npcs"]] == list(range(1, 12))
@@ -147,14 +139,15 @@ def offline_checks(p):
             passed("reload and full browser restart")
             exported = download(page)
             assert exported == before
-            upload(page, legacy_mid, dialogs, before, accept=False)
+            upload(page, initial, dialogs, before, accept=False)
             assert dialogs["messages"][0][0] == "confirm"
-            upload(page, legacy_initial, dialogs, initial)
-            upload(page, legacy_mid, dialogs, mid)
+            upload(page, legacy_initial, dialogs, before)
+            assert dialogs["messages"][0][0] == "alert" and "不支援 v:1" in dialogs["messages"][0][1]
+            upload(page, initial, dialogs, initial)
             upload(page, exported, dialogs, before)
             assert download(page) == before
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v1')") == raw
-            passed("JSON download, cancel, both original fixtures, v2 roundtrip and original bytes preserved")
+            passed("JSON download, cancel, v1 rejection, v2 roundtrip and original bytes preserved")
             for mutate in (lambda x: x["player"].update(gold=-1),
                            lambda x: x["towns"][0]["stock"].__setitem__(0, -1),
                            lambda x: x.update(npcs=[{}]),
@@ -167,7 +160,7 @@ def offline_checks(p):
                 page.reload()
                 assert state(page) == storage(page) == before
             passed("D rejections and invalid identity preserve state and persistent save")
-            upload(page, legacy_initial, dialogs, initial)
+            upload(page, initial, dialogs, initial)
             q = next(q for q in initial["quests"] if q["from"] == 0 and q["type"] == "delivery")
             page.locator(f'button[onclick="accept({q["id"]})"]').click()
             while state(page)["player"]["herb" if q["g"] else "food"] < q["qty"] + (q["g"] == 0):
@@ -243,10 +236,13 @@ def pages_checks(p):
         before = state(page)
         page.reload()
         assert state(page) == before == download(page)
-        upload(page, legacy_mid, dialogs, mid)
+        upload(page, initial, dialogs, initial)
+        upload(page, before, dialogs, before)
+        upload(page, legacy_initial, dialogs, before)
+        assert dialogs["messages"][0][0] == "alert" and "不支援 v:1" in dialogs["messages"][0][1]
         assert not errors, errors
         page.screenshot(path=OUT / "pages.png", full_page=True)
-        passed("Pages exact HTML, online UI, reload, export and old fixture import")
+        passed("Pages exact HTML, online UI, reload, v2 export/import and v1 rejection")
     finally:
         browser.close()
 
