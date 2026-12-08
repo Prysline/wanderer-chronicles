@@ -1,6 +1,6 @@
 # v0.1.1-D｜基礎穩定性與經濟觀測（2026-12-08）
 
-> 本文件保留 D 階段當時的測試與經濟觀測，不代表目前驗收狀態。後續 [真實瀏覽器 CI 已通過](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642)，擁有者亦確認新開局與實際舊檔試玩；目前狀態及證據限制見 [CHANGELOG](../CHANGELOG.md) 與 [BACKLOG](../BACKLOG.md)。
+> 本文件保留 D 階段當時的測試與經濟觀測，不代表目前驗收狀態。後續 [真實瀏覽器 CI 已通過](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642)，擁有者亦確認新開局與實際舊檔試玩；目前狀態及證據限制見 [CHANGELOG](../CHANGELOG.md) 與 [BACKLOG](../BACKLOG.md)。下方重現指令以 [D 受測提交](https://github.com/Prysline/wanderer-chronicles/commit/6262b63bc506fae82a40224a96ae9f6d10a95871) 的 v:1 HTML 與工具為準；現行版本測試入口見 [README](../README.md)。v:1 相容承諾僅屬 v0.1.1；v0.2-A 依擁有者新決策不提供跨版遷移。
 
 ## 決策
 

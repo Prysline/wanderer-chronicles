@@ -8,12 +8,17 @@
 - 本機檔案與網站的存檔空間可能不同；請從原版匯出自己的 JSON 存檔，再於網站匯入。原型請僅匯入自己信任的存檔。
 
 ## 開發狀態
-v0.1 原始可玩版已匯入。v0.1.1-A 程式層基準已建立（原有 15 組通過、4 組觀察），當時尚待瀏覽器及玩家存檔驗收。v0.1.1-B 已完成數值與邏輯分離及程式層基準比對，PR #1 已合併至 main；C 已完成獨立世界模擬及觀測，PR #2 已合併；D 已修正存檔驗證並完成基礎經濟評估，保留原數值，PR #3 已合併；v0.1.1 技術驗收及專案擁有者新開局／舊存檔試玩確認完成，具備結案條件；未另建 GitHub Release 或標籤，尚未開始 v0.2-A。現有設定集中於 `index.html` 的 CONFIG／DATA；單檔離線方式不變。詳見 CHANGELOG、BACKLOG。
+v0.1 原始可玩版已匯入。v0.1.1-A 程式層基準已建立（原有 15 組通過、4 組觀察），當時尚待瀏覽器及玩家存檔驗收。v0.1.1-B 已完成數值與邏輯分離及程式層基準比對，PR #1 已合併至 main；C 已完成獨立世界模擬及觀測，PR #2 已合併；D 已修正存檔驗證並完成基礎經濟評估，保留原數值，PR #3 已合併；v0.1.1 技術驗收及專案擁有者新開局／舊存檔試玩確認完成，具備結案條件；未另建 GitHub Release 或標籤。現有設定集中於 `index.html` 的 CONFIG／DATA；單檔離線方式不變。詳見 CHANGELOG、BACKLOG。
 
 - [開發協議與每輪 AI 工作流（開工前必讀）](AGENTS.md)
 - [變更紀錄](CHANGELOG.md)
 - [待辦與已知問題](BACKLOG.md)
 - [原版基準及測試說明](baseline/v0.1/README.md)
+
+## 目前開發分支（未合併，不是線上遊戲版本）
+v0.2-A 為角色資料架構重構，[PR #4](https://github.com/Prysline/wanderer-chronicles/pull/4) 已完成候選實作；[候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612) 通過（受測 commit `f8f5f89`），待擁有者確認合併。v:2 重新開局，只支援當版存檔；不提供 v:1→v:2 遷移，舊鍵不自動刪除。舊檔遷移不適用，人工試玩已豁免。合併後核對部署並在 main 手動執行 Release validation 驗收新版 Pages，A 結案前不開始 B。
+
+本頁以下遊玩、存檔及測試指令仍適用 main 的 v0.1.1（v:1）；候選版指令見 [開發分支 README](https://github.com/Prysline/wanderer-chronicles/blob/feature/v0.2-a-character-foundation/README.md)。
 
 ## 回歸測試
 從 Repo 根目錄執行：

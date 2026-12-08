@@ -1,6 +1,10 @@
 # 版本變更紀錄
 
-## 2026-12-08｜v0.1.1 驗收完成（具備結案條件）
+## 2026-12-08｜v0.2-A 開發狀態（未合併）
+- v0.2-A 為角色資料架構重構，[PR #4](https://github.com/Prysline/wanderer-chronicles/pull/4) 已完成候選實作；[候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612) 通過（受測 commit `f8f5f89`），待擁有者確認合併。v:2 重新開局，只支援當版存檔；不提供 v:1→v:2 遷移，舊鍵不自動刪除。舊檔遷移不適用，人工試玩已豁免。合併後核對部署並在 main 手動執行 Release validation 驗收新版 Pages，A 結案前不開始 B。
+- 此項只記錄候選進度，不表示 main 程式已變更或正式發布；完整候選紀錄見 [開發分支 CHANGELOG](https://github.com/Prysline/wanderer-chronicles/blob/feature/v0.2-a-character-foundation/CHANGELOG.md)。
+
+## 2026-12-08｜v0.1.1 驗收完成（當時結案紀錄）
 - 專案擁有者確認新開局及延續實際 v0.1 舊存檔均已試玩，體感與舊版一致，除已知經濟消費問題外未發現其他問題；私人 JSON 未提供獨立逐欄驗證。結合[CI 通過證據](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642)，無已確認阻斷問題。
 - 經濟消費及長期財富／商品飽和仍按既有設計延後；不修改遊戲、數值、基準或快照。未另建 GitHub Release／標籤，未開始 v0.2-A；其他裝置／瀏覽器不宣稱全面驗證。
 
@@ -11,7 +15,7 @@
 ## 2026-12-08｜v0.1.1 CI 驗收補強（候選，歷史）
 - 新增候選版 Playwright 驗收與 GitHub Actions 一次性初始觸發／手動重跑入口，原版快照不變。區分 D 預期差異、Pages 內容與瀏覽器操作；CI 尚待執行證據，實際玩家存檔及人工試玩未驗收。
 
-## 2026-12-08｜v0.1.1 正式驗收嘗試（仍為候選）
+## 2026-12-08｜v0.1.1 正式驗收嘗試（當時候選，歷史）
 - 核對 main `6262b63bc506fae82a40224a96ae9f6d10a95871`，遊戲 blob 與 D 已測候選一致；[Pages 部署](https://github.com/Prysline/wanderer-chronicles/actions/runs/47986982023) 成功，未確認網站實際操作。
 - Chromium 144.0.7559.96 啟動成功，但離線本機 HTML 導覽仍遭 `ERR_BLOCKED_BY_ADMINISTRATOR` 阻擋；直接 GitHub／Pages 連線 DNS 失敗。既有 browser_smoke.py 預設測原版，未執行或改寫。候選瀏覽器測試、手動循環及實際玩家存檔未驗證；本輪未重跑 Node 測試，D 的程式層證據及預期差異仍照原紀錄。未發現新的已確認回歸，不宣稱正式發行完成。
 - 僅同步文件與剩餘驗收步驟；不改遊戲、數值、原基準或測試快照，不啟動 v0.2-A。

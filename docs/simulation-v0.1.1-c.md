@@ -1,7 +1,7 @@
 # v0.1.1-C｜世界模擬觀測（2026-12-08）
 
 候選來源 Git blob：5a6821fdbcee626bb6413b39e2b61eb5a546b014；模擬器 blob：b8dc7eb14fc1571c2c19a4c05b353fc0e7be4b2a。
-本紀錄為 C 階段基準，不是 D 的平衡定案。
+本紀錄為 C 階段歷史基準，不是 D 的平衡定案或現行驗收指令。重現當時結果請使用 [C 合併提交](https://github.com/Prysline/wanderer-chronicles/commit/9e013d7acf5328fdbc4077871810d200f527e7a1) 的對應 HTML 與工具；現行版本測試方式見 [README](../README.md)。後續驗收見 [CHANGELOG](../CHANGELOG.md)。
 
 ## 重現方式
 
