@@ -1,5 +1,11 @@
 # 版本變更紀錄
 
+## 2026-12-08｜v0.2-A 角色資料架構重構
+- 玩家／NPC 共用 id、name、loc、gold，世界狀態含 player、npcs、nextCharacterId；角色 ID 在同一旅程唯一，同名、移動與重載不改變身份。保留既有 10 名 NPC、專屬欄位、CONFIG／DATA、原玩法及數值。
+- 存檔改為 v:2，獨立鍵 `wanderer_sandbox_v2`，不提供 v:1 遷移或相容載入；明示拒絕 v:1，不覆寫或主動刪除舊鍵。保留當版自動存檔、JSON 匯出匯入及驗證。回歸投影只在測試工具，不屬正式遊戲功能。
+- [CI 驗收證據](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612)：受測 commit `f8f5f896710b3a00608f5a7a85f750f97fe7082e`、遊戲 blob `a2f31088e86931f9a22d634031e15c67632948f8`。15 組原版測例與全部固定種子 traces（僅 D 預期差異）、19 種非法 v:2 拒絕、v:1 拒絕且不刪除舊檔、身份、同版存檔／重啟、模擬及貿易比對、真實 Chromium 離線核心操作均通過；原版基準不變。[Artifacts](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612/artifacts/16168494421)。此 run 未執行 Pages 步驟；人工試玩依擁有者決策豁免，舊檔遷移不適用。
+- [PR #4](https://github.com/Prysline/wanderer-chronicles/pull/4)；開發過程曾試作舊檔遷移，後依擁有者決策移除，相關測試轉接錯誤亦已修正。先前含遷移的試作及 CI 歷史保留在 [原紀錄](https://github.com/Prysline/wanderer-chronicles/blob/0167a6262c091975d2d86a16471b8595250cab39/CHANGELOG.md)，非本版功能。
+
 ## 2026-12-08｜v0.1.1 驗收完成（當時結案紀錄）
 - 專案擁有者確認新開局及延續實際 v0.1 舊存檔均已試玩，體感與舊版一致，除已知經濟消費問題外未發現其他問題；私人 JSON 未提供獨立逐欄驗證。結合[CI 通過證據](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642)，無已確認阻斷問題。
 - 經濟消費及長期財富／商品飽和仍按既有設計延後；不修改遊戲、數值、基準或快照。當時未另建 GitHub Release／標籤；其他裝置／瀏覽器不宣稱全面驗證。

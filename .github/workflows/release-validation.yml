@@ -2,15 +2,15 @@ name: Release validation
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [feature/v0.2-a-character-foundation]
     paths:
       - '.github/workflows/release-validation.yml'
 permissions:
   contents: read
 jobs:
   acceptance:
-    # The initial commit runs once; later runs are manual only.
-    if: github.event_name == 'workflow_dispatch' || github.event.before == '407a9177b1143ed42753eed0a2fcabf90a529c10'
+    # One candidate push; future runs manual, Pages only after merge.
+    if: github.event_name == 'workflow_dispatch' || github.event.before == 'd8a4623559c875ecc430b3266cbe5e8c7307f14c'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -26,30 +26,21 @@ jobs:
           git rev-parse HEAD
           git hash-object index.html
           sha256sum index.html
-      - name: Baseline comparison (only D difference allowed)
-        run: |
-          set +e
-          node baseline/v0.1/tests/baseline.cjs index.html
-          status=$?
-          set -e
-          test "$status" -eq 1
-          node <<'NODE'
-          const fs = require('node:fs'), assert = require('node:assert/strict');
-          const root = 'baseline/v0.1/';
-          const a = JSON.parse(fs.readFileSync(root+'baseline.json'));
-          const b = JSON.parse(fs.readFileSync(root+'candidate-results.json'));
-          const row = a.results.find(x => x.name === '存檔驗證接受非法負庫存、負金額與缺欄位 NPC');
-          assert.deepEqual(row.detail, [true,true,true]);
-          row.detail = [false,false,false];
-          assert.deepEqual(b.results, a.results);
-          assert.deepEqual(b.traces, a.traces);
-          assert.equal(b.results.filter(x => x.status === 'PASS').length, 15);
-          assert(!b.results.some(x => x.status === 'FAIL'));
-          console.log('PASS: 15 baseline tests, all traces, only expected D difference');
-          NODE
+      - name: Baseline comparison (v2 projection, only D difference allowed)
+        run: node tests/character-baseline.cjs
       - name: Save validation
         if: always()
         run: node tests/save-validation.cjs
+      - name: Check adapted simulation tools (no balance changes)
+        run: |
+          node tests/simulate.cjs --verify-only
+          git fetch --no-tags --depth=1 origin d3d0a5fbecc18d68719fe5945affaf9490e57964
+          git show d3d0a5fbecc18d68719fe5945affaf9490e57964:index.html > "$RUNNER_TEMP/v1-reference.html"
+          node tests/trade-observation.cjs "$RUNNER_TEMP/v1-reference.html" > "$RUNNER_TEMP/trade-v1.json"
+          node tests/trade-observation.cjs > "$RUNNER_TEMP/trade-v2.json"
+          diff -u "$RUNNER_TEMP/trade-v1.json" "$RUNNER_TEMP/trade-v2.json"
+          git diff --exit-code d3d0a5fbecc18d68719fe5945affaf9490e57964 -- baseline/v0.1
+          echo "PASS: trade observations identical, baseline unchanged"
       - name: Install real Chromium
         id: chromium
         if: always()
@@ -60,7 +51,7 @@ jobs:
         if: always() && steps.chromium.outcome == 'success'
         run: python tests/browser_acceptance.py offline
       - name: Pages browser acceptance
-        if: always() && steps.chromium.outcome == 'success'
+        if: always() && steps.chromium.outcome == 'success' && github.ref == 'refs/heads/main'
         run: python tests/browser_acceptance.py pages
       - name: Preserve original baseline and game
         if: always()
@@ -72,5 +63,5 @@ jobs:
           path: |
             acceptance-results/*.json
             acceptance-results/*.png
-            baseline/v0.1/candidate-results.json
+            acceptance-results/candidate-results.json
           retention-days: 7
