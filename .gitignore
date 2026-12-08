@@ -9,3 +9,4 @@ __pycache__/
 candidate-results.json
 browser-smoke.json
 .DS_Store
+simulation-results.json
