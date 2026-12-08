@@ -31,4 +31,4 @@ node tests/simulate.cjs simulation-results.json
 補充貿易策略：`node tests/trade-observation.cjs`。詳 [D 階段紀錄](docs/stability-v0.1.1-d.md)。
 
 ## 發布方式
-GitHub Pages：Deploy from a branch，main / (root)。專案擁有者已確認 Pages 設定完成；網站實際可用性與瀏覽器驗收仍待確認。維持單一 HTML 遊戲入口。不需要額外部署 workflow。公開 Repo 不包含私人設計紀錄、憑證或實際玩家存檔；目前未指定開源授權。
+GitHub Pages：Deploy from a branch，main / (root)。專案擁有者已確認 Pages 設定完成；2026-12-08 [Pages 部署](https://github.com/Prysline/wanderer-chronicles/actions/runs/47986982023) 對 main 候選提交 `6262b63` 成功。網站實際可用性、真實瀏覽器及玩家存檔驗收仍待確認，尚非正式發行。維持單一 HTML 遊戲入口。不需要額外部署 workflow。公開 Repo 不包含私人設計紀錄、憑證或實際玩家存檔；目前未指定開源授權。
