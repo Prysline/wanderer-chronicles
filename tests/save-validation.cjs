@@ -23,7 +23,7 @@ async function imported(x){ctx.importSave();chooser.files=[{text:async()=>JSON.s
   allow=true;await imported(first);assert.deepEqual(state(),first);assert.deepEqual(JSON.parse(memory.get(KEY)),first);
   await imported(second);assert.deepEqual(state(),second);assert.equal(memory.get(OLD),original);
   const injected=copy(second);injected.npcs[0].name='<img src=x onerror=alert(1)>';injected.npcs[0].action='<script>bad</script>';await imported(injected);assert(!app.innerHTML.includes('<img src=x onerror=alert(1)>'));assert(app.innerHTML.includes('&lt;img'));assert(app.innerHTML.includes('&lt;script&gt;bad'));
-  ctx.newGame('測試','42');const ids=()=>[state().player.id,...state().npcs.map(n=>n.id)];const originalIds=ids();ctx.travel(1);assert.deepEqual(ids(),originalIds);if(!state().battle)ctx.startBattle(false);assert.equal(ctx.valid(state()),true);vm.runInContext('s.player.hp=1;enemyTurn()',ctx);assert.equal(ctx.valid(state()),true);
+  ctx.newGame('測試','42');const ids=()=>[state().player.id,...state().npcs.filter(n=>!Object.hasOwn(n,'visitorUntil')).map(n=>n.id)];const originalIds=ids();ctx.travel(1);assert.deepEqual(ids(),originalIds);if(!state().battle)ctx.startBattle(false);assert.equal(ctx.valid(state()),true);vm.runInContext('s.player.hp=1;enemyTurn()',ctx);assert.equal(ctx.valid(state()),true);
   ctx.resetGame();assert.equal(memory.get(OLD),original);assert.equal(memory.has(KEY),false);
   console.log('PASS: v2 fresh start, old v1 rejected without deletion, unique stable IDs, '+bad.length+' malformed v2 imports rejected, v2 roundtrip, escaped strings, battle/dead saves');
 })().catch(e=>{console.error(e);process.exitCode=1});

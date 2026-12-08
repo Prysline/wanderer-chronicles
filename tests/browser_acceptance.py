@@ -121,10 +121,18 @@ def offline_checks(p):
             button(page, "賣 1").first.click()
             assert (state(page)["player"]["gold"], state(page)["day"], state(page)["player"]["food"]) == (58, 1, 4)
             button(page, "旅館休息 · 5 G").click()
+            visitors = [n for n in state(page)["npcs"] if "visitorUntil" in n]
+            assert len(visitors) == 1 and visitors[0]["loc"] == 0
+            expect(page.get_by_text(f'訪客 #{visitors[0]["id"]}', exact=False).first).to_be_visible()
+            local = state(page)
+            page.reload()
+            assert state(page) == storage(page) == local
+            passed("visitor appears after day advance; UI and reload preserve identity")
             button(page, "前往白河港").click()
             assert (state(page)["player"]["loc"], state(page)["day"], state(page)["player"]["food"]) == (1, 3, 2)
             assert state(page)["npcs"] != initial["npcs"]
-            assert [n["id"] for n in state(page)["npcs"]] == [n["id"] for n in initial["npcs"]]
+            assert [n["id"] for n in state(page)["npcs"] if "visitorUntil" not in n] == [n["id"] for n in initial["npcs"]]
+            assert any("visitorUntil" in n for n in state(page)["npcs"])
             assert state(page)["player"]["id"] == initial["player"]["id"]
             passed("trade, rest, travel and NPC update")
             before = state(page)
@@ -233,6 +241,9 @@ def pages_checks(p):
         start(page)
         assert state(page) == initial == storage(page)
         button(page, "買 1").first.click()
+        button(page, "等待一天").click()
+        assert any("visitorUntil" in n for n in state(page)["npcs"])
+        expect(page.get_by_role("heading", name="城鎮臨時訪客")).to_be_visible()
         before = state(page)
         page.reload()
         assert state(page) == before == download(page)

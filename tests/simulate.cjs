@@ -33,6 +33,7 @@ function run(seed,mode,days,checkpoints){
     assert(s.player.gold>=0&&s.player.food>=0&&s.player.herb>=0&&s.player.hp>=0&&s.player.hp<=s.player.maxhp);
     for(const t of s.towns){assert(t.stock.every(n=>Number.isInteger(n)&&n>=0&&n<=c.market.stockCap));assert(Number.isInteger(t.danger)&&t.danger>=0&&t.danger<=c.world.dangerMax);}
     for(const n of s.npcs)assert(n.gold>=0&&Number.isInteger(n.loc)&&n.loc>=0&&n.loc<data.towns.length&&n.cargo.every(x=>Number.isInteger(x)&&x>=0));
+    assert(ctx.valid(s),`Invalid state at ${seed}/${mode}/${s.day}`);
     assert.equal(new Set(s.quests.map(q=>q.id)).size,s.quests.length);assert(s.quests.filter(q=>q.status==='active').length<=c.quest.activeMax);
   }
   function action(fn,args=[],purpose){
@@ -61,7 +62,7 @@ function run(seed,mode,days,checkpoints){
     if(previous)for(const n of s.npcs)counts.npcActions[n.role+':'+n.action]=(counts.npcActions[n.role+':'+n.action]||0)+1;
   }
   function snapshot(elapsed){
-    return {elapsed,day:s.day,hash:hash(s),player:{gold:s.player.gold,hp:s.player.hp,food:s.player.food,herb:s.player.herb,level:s.player.level,rep:s.player.rep,dead:s.dead,loc:s.player.loc},towns:s.towns.map((t,i)=>({name:data.towns[i].n,danger:t.danger,stock:[...t.stock],buy:data.goods.map((_,g)=>ctx.price(i,g)),sell:data.goods.map((_,g)=>ctx.sellPrice(i,g)),observed:copy(markets[i])})),npcs:s.npcs.map(n=>({name:n.name,role:n.role,loc:n.loc,gold:n.gold,action:n.action,wins:n.wins,cargo:[...n.cargo]})),npcGold:sum(s.npcs.map(n=>n.gold)),questStatus:Object.fromEntries(['open','active','done','expired'].map(k=>[k,s.quests.filter(q=>q.status===k).length])),counts:copy(counts)};
+    return {elapsed,day:s.day,hash:hash(s),player:{gold:s.player.gold,hp:s.player.hp,food:s.player.food,herb:s.player.herb,level:s.player.level,rep:s.player.rep,dead:s.dead,loc:s.player.loc},towns:s.towns.map((t,i)=>({name:data.towns[i].n,danger:t.danger,stock:[...t.stock],buy:data.goods.map((_,g)=>ctx.price(i,g)),sell:data.goods.map((_,g)=>ctx.sellPrice(i,g)),observed:copy(markets[i])})),npcs:s.npcs.map(n=>({id:n.id,name:n.name,role:n.role,loc:n.loc,gold:n.gold,action:n.action,wins:n.wins,cargo:[...n.cargo],visitorUntil:n.visitorUntil??null})),npcGold:sum(s.npcs.map(n=>n.gold)),residentGold:sum(s.npcs.filter(n=>!Object.hasOwn(n,'visitorUntil')).map(n=>n.gold)),visitorCount:s.npcs.filter(n=>Object.hasOwn(n,'visitorUntil')).length,questStatus:Object.fromEntries(['open','active','done','expired'].map(k=>[k,s.quests.filter(q=>q.status===k).length])),counts:copy(counts)};
   }
   function buy(g,qty,purpose,reserve=0){for(let i=0;i<qty;i++){if(s.player.gold<ctx.price(s.player.loc,g)+reserve||s.towns[s.player.loc].stock[g]===0)break;action('trade',[g,true],purpose);}}
   function move(to){const j=nextHop(ctx,s.player.loc,to);if(j===null)action('waitDay');else action('travel',[j]);}
@@ -108,7 +109,7 @@ function verify(){
   for(const mode of ['world','trade','quest','mixed'])assert.deepEqual(copy(run(12345,mode,30,[30])),copy(run(12345,mode,30,[30])));
   const a=engine(42);for(let i=0;i<30;i++)a.ctx.advanceWorldDay();const b=engine(42,copy(a.s));assert.deepEqual(copy(a.s),copy(b.s));for(let i=0;i<60;i++){a.ctx.advanceWorldDay();b.ctx.advanceWorldDay();}assert.deepEqual(copy(a.s),copy(b.s));
   // Headless world uses exactly the same update order and RNG as a fed player.
-  const w=engine(42),p=engine(42);p.s.player.food=100;for(let i=0;i<30;i++){w.ctx.advanceWorldDay();p.ctx.tick();}for(const k of ['day','r','towns','npcs','quests','qid','log'])assert.deepEqual(copy(w.s[k]),copy(p.s[k]));
+  const w=engine(42),p=engine(42);p.s.player.food=100;for(let i=0;i<30;i++){w.ctx.advanceWorldDay();p.ctx.tick();}for(const k of ['day','r','towns','npcs','nextCharacterId','quests','qid','log'])assert.deepEqual(copy(w.s[k]),copy(p.s[k]));
 }
 verify();
 if(process.argv[2]==='--verify-only'){console.log('PASS: simulation adapter repeat, JSON resume and fed tick/world equivalence');process.exit(0);}
