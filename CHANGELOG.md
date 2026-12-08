@@ -1,14 +1,15 @@
 # 版本變更紀錄
 
-## 2026-12-08｜v0.2-A 範圍修正（候選）
-- 擁有者確認重構階段不保留舊檔遷移、不要求人工試玩。移除 v:1 轉換與相容載入，v:2 重新開局，保留獨立鍵及本版存檔功能，明示拒絕 v:1；舊檔不主動刪除。回歸投影只在測試工具，不屬遊戲功能。首次修正 CI 因測試轉接字串換行語法失敗，修正後 [最新候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612) 成功（`f8f5f896710b3a00608f5a7a85f750f97fe7082e`，遊戲 blob `a2f31088e86931f9a22d634031e15c67632948f8`）。15 組原版測例與全部 traces（僅 D 預期差異）、19 種非法 v:2 拒絕、v:1 拒絕且不刪除舊檔、角色身份、同版存檔／重啟、模擬與貿易比對、真實 Chromium 離線核心操作皆通過。原版基準未變。[Artifacts](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612/artifacts/16168494421)。未合併，Pages 按設計跳過，合併部署後仍需驗收；人工試玩豁免，舊檔遷移不適用。
+## 2026-12-08｜v0.2-A 角色架構重構與範圍修正（候選）
+- 玩家／NPC 共用 id、name、loc、gold，保留原有專屬欄位；世界狀態包含 player、npcs、nextCharacterId。角色身份不因同名、移動或重載而改變，原 CONFIG／DATA 與遊戲規則不變；[PR #4](https://github.com/Prysline/wanderer-chronicles/pull/4) 未合併。
+- 擁有者確認重構階段不保留舊檔遷移、不要求人工試玩。移除 v:1 轉換與相容載入，v:2 重新開局，保留獨立鍵及本版存檔功能，明示拒絕 v:1；舊檔不主動刪除。回歸投影只在測試工具，不屬遊戲功能。首次修正 CI 因測試轉接字串換行語法失敗，修正後 [最新候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612) 成功（`f8f5f896710b3a00608f5a7a85f750f97fe7082e`，遊戲 blob `a2f31088e86931f9a22d634031e15c67632948f8`）。15 組原版測例與全部 traces（僅 D 預期差異）、19 種非法 v:2 拒絕、v:1 拒絕且不刪除舊檔、角色身份、同版存檔／重啟、模擬與貿易比對、真實 Chromium 離線核心操作皆通過。原版基準未變。[Artifacts](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612/artifacts/16168494421)。未合併，Pages 按設計跳過，合併部署後在 main 手動執行 Release validation；人工試玩豁免，舊檔遷移不適用。
 
 ## 2026-12-08｜v0.2-A 角色資料與唯一身份（先前含遷移的候選，歷史）
 - 玩家／NPC 共用 id、name、loc、gold，角色 ID 在同一旅程唯一；世界狀態含 player、npcs、nextCharacterId。保留原有玩家與 NPC 專屬欄位、玩法及數值。
 - v:1→v:2 明示轉換，保留 v:1 本機鍵與原始 JSON；使用新版獨立鍵。候選測試以 v:1 反向投影原版基準，不覆寫快照。第一輪候選 [CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48061757325) 回歸、存檔與離線瀏覽器均通過；收尾發現模擬工具世界欄位轉接錯置，已修正。[第二輪候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48062101078) 成功，受測 commit `c44a88aac1be5fb0373ad8ab290b2b054f106ad2`，遊戲 blob `c88732583eb011d886cebba0f038f5a985cc40a4`。原版 15 組測例、5 種子全部 traces、兩份合成舊檔、20 組非法匯入拒絕、角色身份、原檔保護、v:2 JSON roundtrip、模擬工具重現／續跑與世界等價、貿易觀測 v1/v2 完全一致、真實 Chromium 離線 UI（本機舊檔遷移、重啟、存檔、交易、移動、委託、戰鬥）均通過。原版基準及 CONFIG／DATA 不變。[Artifacts](https://github.com/Prysline/wanderer-chronicles/actions/runs/48062101078/artifacts/16166984585)。
 - 開發分支未合併；新版 Pages 步驟因仍部署 v0.1.1 而按設計跳過，合併部署後手動執行 Release validation。實際玩家舊檔及人工試玩尚未驗證；不將合成檔、CI 或 v0.1.1 的玩家回饋當成 v0.2-A 人工驗收。不開始 B。
 
-## 2026-12-08｜v0.1.1 驗收完成（具備結案條件）
+## 2026-12-08｜v0.1.1 驗收完成（當時結案紀錄）
 - 專案擁有者確認新開局及延續實際 v0.1 舊存檔均已試玩，體感與舊版一致，除已知經濟消費問題外未發現其他問題；私人 JSON 未提供獨立逐欄驗證。結合[CI 通過證據](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642)，無已確認阻斷問題。
 - 經濟消費及長期財富／商品飽和仍按既有設計延後；不修改遊戲、數值、基準或快照。未另建 GitHub Release／標籤，未開始 v0.2-A；其他裝置／瀏覽器不宣稱全面驗證。
 
@@ -19,7 +20,7 @@
 ## 2026-12-08｜v0.1.1 CI 驗收補強（候選，歷史）
 - 新增候選版 Playwright 驗收與 GitHub Actions 一次性初始觸發／手動重跑入口，原版快照不變。區分 D 預期差異、Pages 內容與瀏覽器操作；CI 尚待執行證據，實際玩家存檔及人工試玩未驗收。
 
-## 2026-12-08｜v0.1.1 正式驗收嘗試（仍為候選）
+## 2026-12-08｜v0.1.1 正式驗收嘗試（當時候選，歷史）
 - 核對 main `6262b63bc506fae82a40224a96ae9f6d10a95871`，遊戲 blob 與 D 已測候選一致；[Pages 部署](https://github.com/Prysline/wanderer-chronicles/actions/runs/47986982023) 成功，未確認網站實際操作。
 - Chromium 144.0.7559.96 啟動成功，但離線本機 HTML 導覽仍遭 `ERR_BLOCKED_BY_ADMINISTRATOR` 阻擋；直接 GitHub／Pages 連線 DNS 失敗。既有 browser_smoke.py 預設測原版，未執行或改寫。候選瀏覽器測試、手動循環及實際玩家存檔未驗證；本輪未重跑 Node 測試，D 的程式層證據及預期差異仍照原紀錄。未發現新的已確認回歸，不宣稱正式發行完成。
 - 僅同步文件與剩餘驗收步驟；不改遊戲、數值、原基準或測試快照，不啟動 v0.2-A。

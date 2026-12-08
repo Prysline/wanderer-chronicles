@@ -5,7 +5,7 @@
 ## 遊玩
 - [GitHub Pages 試玩網址](https://prysline.github.io/wanderer-chronicles/)
 - 或直接下載並在瀏覽器開啟 `index.html`，不需伺服器、外部資源或 LLM API。
-- 本機檔案與網站的存檔空間可能不同；請在同一存檔版本間匯出及匯入 JSON。v0.2-A 只支援 v:2，v:1 不相容，請重新開局；舊檔可留在舊版遊戲。原型請僅匯入自己信任的存檔。
+- 本機檔案與網站的存檔空間可能不同；請在同一存檔版本間匯出及匯入 JSON。此分支的 v0.2-A 只支援 v:2，v:1 不相容，請重新開局；PR 合併前，線上 Pages 仍為 v0.1.1（v:1）。舊檔可留在舊版遊戲。原型請僅匯入自己信任的存檔。
 
 ## 開發狀態
 v0.1 原始可玩版已匯入。v0.1.1-A 程式層基準已建立（原有 15 組通過、4 組觀察），當時尚待瀏覽器及玩家存檔驗收。v0.1.1-B 已完成數值與邏輯分離及程式層基準比對，PR #1 已合併至 main；C 已完成獨立世界模擬及觀測，PR #2 已合併；D 已修正存檔驗證並完成基礎經濟評估，保留原數值，PR #3 已合併；v0.1.1 技術驗收及專案擁有者新開局／舊存檔試玩確認完成，具備結案條件；未另建 GitHub Release 或標籤。現有設定集中於 `index.html` 的 CONFIG／DATA；單檔離線方式不變。詳見 CHANGELOG、BACKLOG。
@@ -16,14 +16,14 @@ v0.1 原始可玩版已匯入。v0.1.1-A 程式層基準已建立（原有 15 �
 - [原版基準及測試說明](baseline/v0.1/README.md)
 
 ## v0.2-A 開發分支候選（尚未合併）
-此分支實作共用角色欄位與 v:2 存檔。依擁有者最新決策，不提供 v:1 遷移，重新開局；獨立鍵 `wanderer_sandbox_v2` 不覆寫或刪除舊鍵。v:1 JSON 明示拒絕。[最新候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612) 已通過（受測 commit `f8f5f89`）：15 組原版回歸及全部固定種子 traces、19 種非法 v:2 存檔拒絕、v:1 拒絕且不刪除舊檔、角色身份、同版匯出匯入及 Chromium 離線操作、模擬與貿易比對均通過。main 仍為 v0.1.1，合併後驗收 Pages。人工試玩已豁免，舊檔遷移不適用。
+此分支實作共用角色欄位與 v:2 存檔。依擁有者最新決策，不提供 v:1 遷移，重新開局；獨立鍵 `wanderer_sandbox_v2` 不覆寫或刪除舊鍵。v:1 JSON 明示拒絕。[最新候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612) 已通過（受測 commit `f8f5f89`）：15 組原版回歸及全部固定種子 traces、19 種非法 v:2 存檔拒絕、v:1 拒絕且不刪除舊檔、角色身份、同版匯出匯入及 Chromium 離線操作、模擬與貿易比對均通過。本次候選交付時 main 仍為 v0.1.1；待擁有者確認 [PR #4](https://github.com/Prysline/wanderer-chronicles/pull/4) 合併，部署成功後在 main 手動執行 Release validation 驗收新版 Pages。人工試玩已豁免，舊檔遷移不適用；A 結案前不開始 B。
 
 ## 回歸測試
 從 Repo 根目錄執行：
 ```sh
 node tests/character-baseline.cjs
 ```
-候選版透過 v:1 反向投影重用原始基準測例，原版快照與 fixtures 不修改；只有 D 已記錄的非法存檔拒絕差異可接受。另執行 `node tests/save-validation.cjs` 驗證存檔安全。候選結果檔不納入版本控制。
+候選版只在測試工具中進行 v:1 反向投影與測試資料整形，重用原始基準測例；不提供遊戲內舊檔遷移，原版快照與 fixtures 不修改；只有 D 已記錄的非法存檔拒絕差異可接受。另執行 `node tests/save-validation.cjs` 驗證存檔安全。候選結果檔不納入版本控制。
 
 ## 正式版本 CI 驗收
 使用 [Release validation](https://github.com/Prysline/wanderer-chronicles/actions/workflows/release-validation.yml) 手動 Run workflow（選取目標分支）；v0.2-A 候選及本階段必要修正以限定提交觸發，後續驗收採手動執行，無排程或一般 push 自動驗收。CI 使用 checkout 的 index.html、原版基準及真正 Chromium；開發分支驗證離線候選，main 手動驗收時另比對 Pages 回應內容。2026-12-08 v0.1.1 [歷史 CI 驗收通過](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642)，測試提交 `bc71c0c`，Chromium 134.0.6998.35／Ubuntu 24.04；專案擁有者另確認新開局及延續實際舊檔均正常，遊玩感受與舊版一致；未取得玩家 JSON 供獨立檢查。亦可在安裝 Playwright／Chromium 後執行 `python tests/browser_acceptance.py offline` 或 `python tests/browser_acceptance.py pages`。測試輸出不納入 Git。
