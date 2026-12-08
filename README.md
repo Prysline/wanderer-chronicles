@@ -8,7 +8,7 @@
 - 本機檔案與網站的存檔空間可能不同；請從原版匯出自己的 JSON 存檔，再於網站匯入。原型請僅匯入自己信任的存檔。
 
 ## 開發狀態
-v0.1 原始可玩版已匯入。v0.1.1-A 程式層基準已建立（原有 15 組通過、4 組觀察），真實瀏覽器驗收與實際玩家存檔驗證仍待補。v0.1.1-B 已完成數值與邏輯分離及程式層基準比對，PR #1 已合併至 main，尚非 v0.1.1 正式發行版；C 已完成獨立世界模擬及觀測，PR #2 已合併；下一階段 D。現有設定集中於 `index.html` 的 CONFIG／DATA；單檔離線方式不變。詳見 CHANGELOG、BACKLOG。
+v0.1 原始可玩版已匯入。v0.1.1-A 程式層基準已建立（原有 15 組通過、4 組觀察），真實瀏覽器驗收與實際玩家存檔驗證仍待補。v0.1.1-B 已完成數值與邏輯分離及程式層基準比對，PR #1 已合併至 main，尚非 v0.1.1 正式發行版；C 已完成獨立世界模擬及觀測，PR #2 已合併；D 候選版已修正存檔驗證並完成基礎經濟評估，保留原數值，待 PR 驗收／合併；正式 v0.1.1 瀏覽器與玩家存檔驗收待補。現有設定集中於 `index.html` 的 CONFIG／DATA；單檔離線方式不變。詳見 CHANGELOG、BACKLOG。
 
 - [開發協議與每輪 AI 工作流（開工前必讀）](AGENTS.md)
 - [變更紀錄](CHANGELOG.md)
@@ -20,13 +20,15 @@ v0.1 原始可玩版已匯入。v0.1.1-A 程式層基準已建立（原有 15 �
 ```sh
 node baseline/v0.1/tests/baseline.cjs index.html
 ```
-比對原始基準，不覆寫原始快照與測試存檔。候選結果檔不納入版本控制。
+比對原始基準，不覆寫原始快照與測試存檔。D 起預期原版非法存檔觀察由接受改為拒絕，因此原基準指令會回報 BASELINE DIFF；其餘狀態指紋與測試結果應一致。另執行 `node tests/save-validation.cjs` 驗證存檔安全。候選結果檔不納入版本控制。
 
 ## 世界模擬（開發用）
 ```sh
 node tests/simulate.cjs simulation-results.json
 ```
 使用真實核心規則執行五種子純世界及三種固定玩家策略，輸出 JSON；詳 [C 階段觀測](docs/simulation-v0.1.1-c.md)。生成結果不納入版本控制。工具不修改玩家實際存檔。
+
+補充貿易策略：`node tests/trade-observation.cjs`。詳 [D 階段紀錄](docs/stability-v0.1.1-d.md)。
 
 ## 發布方式
 GitHub Pages：Deploy from a branch，main / (root)。專案擁有者已確認 Pages 設定完成；網站實際可用性與瀏覽器驗收仍待確認。維持單一 HTML 遊戲入口。不需要額外部署 workflow。公開 Repo 不包含私人設計紀錄、憑證或實際玩家存檔；目前未指定開源授權。
