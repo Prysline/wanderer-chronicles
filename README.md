@@ -25,7 +25,10 @@ node tests/character-baseline.cjs
 另執行 `node tests/save-validation.cjs` 與 `node tests/visitor-lifecycle.cjs`，驗證存檔安全、訪客生命週期、身份、資源退出、可重現續玩與人口上限。測試結果檔不納入版本控制。
 
 ## CI 驗收
-使用 [Release validation](https://github.com/Prysline/wanderer-chronicles/actions/workflows/release-validation.yml) 手動 Run workflow（選取目標分支）。CI 使用 checkout 的 index.html、原版基準與真實 Chromium，驗證核心 UI、離線、自動存檔、重啟、匯出匯入及委託／戰鬥；開發分支驗證離線，main 的發布驗收另比對 Pages 回應與受測 HTML。部署成功後再執行 Pages 驗收。無排程或一般 push 自動驗收。
+[Release validation](https://github.com/Prysline/wanderer-chronicles/actions/workflows/release-validation.yml) 自動區分候選與發布驗收：
+- PR 對 main 的遊戲、tests、原版基準或 CI workflow 變更觸發候選 CI（checkout PR head），驗證核心、存檔、相關模擬及離線 Chromium。純文件 PR 不觸發；同一 PR 後續僅文件歸檔時，若相關檔案與已成功的前一候選一致則沿用證據，不重跑整套測試。
+- main 上述相關變更啟動發布驗收，等待該 commit 的 GitHub Pages 部署成功（最多約 6 分鐘），再比對線上 HTML 與 checkout 檔案並驗證真實瀏覽器核心操作、存檔；不重跑候選長期模擬。部署失敗、逾時或 HTML 不一致即驗收失敗。
+- 手動備援：Run workflow 選目標分支，scope `auto` 在 main 執行 Pages 驗收、其他分支執行候選驗收；`candidate` 執行完整候選驗收。無排程或自動修復。
 
 亦可在安裝 Playwright／Chromium 後執行 `python tests/browser_acceptance.py offline` 或 `python tests/browser_acceptance.py pages`。測試輸出不納入 Git。歷史驗收證據見 [CHANGELOG](CHANGELOG.md)，CI／部署實際狀態見 [Actions](https://github.com/Prysline/wanderer-chronicles/actions)。
 
