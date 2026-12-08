@@ -10,7 +10,7 @@ permissions:
 jobs:
   acceptance:
     # One candidate push; future runs manual, Pages only after merge.
-    if: github.event_name == 'workflow_dispatch' || github.event.before == '4d8ae11e5b29b1ad7b71837829c7601c6bda49fd'
+    if: github.event_name == 'workflow_dispatch' || github.event.before == 'd8a4623559c875ecc430b3266cbe5e8c7307f14c'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
