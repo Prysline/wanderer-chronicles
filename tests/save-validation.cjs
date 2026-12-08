@@ -20,6 +20,7 @@ async function imported(x){ctx.importSave();chooser.files=[{text:async()=>JSON.s
   assert.deepEqual(project(first),initial);assert.deepEqual(project(second),mid);
   assert.deepEqual([first.player.id,...first.npcs.map(n=>n.id)],Array.from({length:11},(_,i)=>i+1));assert.equal(first.nextCharacterId,12);
   assert.deepEqual(migrate(initial),first);assert.equal(JSON.stringify(initial),original);
+  const allocation=copy(first),priorR=allocation.r;const newCharacter=ctx.createCharacter(allocation,'同名旅人',0,0);assert.equal(newCharacter.id,12);assert.equal(allocation.nextCharacterId,13);assert.equal(allocation.r,priorR);const another=ctx.createCharacter(allocation,'同名旅人',0,0);assert.equal(another.id,13);assert.equal(allocation.nextCharacterId,14);
   const same=copy(mid);same.npcs[1].n=same.npcs[0].n;const converted=migrate(same);assert.equal(converted.npcs[0].name,converted.npcs[1].name);assert.notEqual(converted.npcs[0].id,converted.npcs[1].id);
   const bad=[x=>x.gold=-1,x=>x.towns[0].stock[0]=-1,x=>x.npcs=[{}],x=>x.towns[0]=null,x=>x.r=-1,x=>x.npcs[0].loc=99,x=>x.quests[0].to=99,x=>x.quests.push(copy(x.quests[0])),x=>x.log=[null],x=>x.hp=x.maxhp+1,x=>delete x.battle,x=>x.battle={hp:0,max:12,atk:2,hunt:false}];
   const badV2=[x=>x.player.gold=-1,x=>x.npcs[0].id=x.player.id,x=>x.npcs[0].id=x.npcs[1].id,x=>x.player.id=0,x=>x.nextCharacterId=11,x=>delete x.player,x=>x.npcs[0].name=null,x=>x.nextCharacterId=1.5];

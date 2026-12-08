@@ -10,7 +10,7 @@ permissions:
 jobs:
   acceptance:
     # One candidate push; future runs manual, Pages only after merge.
-    if: github.event_name == 'workflow_dispatch' || github.event.before == 'd3d0a5fbecc18d68719fe5945affaf9490e57964'
+    if: github.event_name == 'workflow_dispatch' || github.event.before == 'a8549150c7afba5aef16815934f4f7031470c4e2'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -31,6 +31,16 @@ jobs:
       - name: Save validation
         if: always()
         run: node tests/save-validation.cjs
+      - name: Check adapted simulation tools (no balance changes)
+        run: |
+          node tests/simulate.cjs --verify-only
+          git fetch --no-tags --depth=1 origin d3d0a5fbecc18d68719fe5945affaf9490e57964
+          git show d3d0a5fbecc18d68719fe5945affaf9490e57964:index.html > "$RUNNER_TEMP/v1-reference.html"
+          node tests/trade-observation.cjs "$RUNNER_TEMP/v1-reference.html" > "$RUNNER_TEMP/trade-v1.json"
+          node tests/trade-observation.cjs > "$RUNNER_TEMP/trade-v2.json"
+          diff -u "$RUNNER_TEMP/trade-v1.json" "$RUNNER_TEMP/trade-v2.json"
+          git diff --exit-code d3d0a5fbecc18d68719fe5945affaf9490e57964 -- baseline/v0.1
+          echo "PASS: trade observations identical, baseline unchanged"
       - name: Install real Chromium
         id: chromium
         if: always()

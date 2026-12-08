@@ -108,9 +108,10 @@ function verify(){
   for(const mode of ['world','trade','quest','mixed'])assert.deepEqual(copy(run(12345,mode,30,[30])),copy(run(12345,mode,30,[30])));
   const a=engine(42);for(let i=0;i<30;i++)a.ctx.advanceWorldDay();const b=engine(42,copy(a.s));assert.deepEqual(copy(a.s),copy(b.s));for(let i=0;i<60;i++){a.ctx.advanceWorldDay();b.ctx.advanceWorldDay();}assert.deepEqual(copy(a.s),copy(b.s));
   // Headless world uses exactly the same update order and RNG as a fed player.
-  const w=engine(42),p=engine(42);p.s.player.food=100;for(let i=0;i<30;i++){w.ctx.advanceWorldDay();p.ctx.tick();}for(const k of ['day','r','towns','npcs','quests','qid','log'])assert.deepEqual(copy(w.s.player[k]),copy(p.s.player[k]));
+  const w=engine(42),p=engine(42);p.s.player.food=100;for(let i=0;i<30;i++){w.ctx.advanceWorldDay();p.ctx.tick();}for(const k of ['day','r','towns','npcs','quests','qid','log'])assert.deepEqual(copy(w.s[k]),copy(p.s[k]));
 }
 verify();
+if(process.argv[2]==='--verify-only'){console.log('PASS: simulation adapter repeat, JSON resume and fed tick/world equivalence');process.exit(0);}
 const runs=[];for(const seed of seeds){runs.push(run(seed,'world',1825,[30,90,365,1825]));for(const mode of ['trade','quest','mixed'])runs.push(run(seed,mode,90,[30,90]));}
 const report={sourceSHA256:crypto.createHash('sha256').update(html).digest('hex'),seeds,verification:'repeat each mode; JSON world resume 30+60; fed tick/world equivalence',notes:'World: fresh inert player, no active quests. Policies: simple illustrative fixed choices, not optimal. Daily end-of-day net stock rises/falls are not gross production/consumption. NPC action counts sample end-of-day labels, not unique events. Cancelled/expired classified by core disappearance-before-deadline rule. Initial generated includes starting quests.',runs};
 const out=process.argv[2];if(out)fs.writeFileSync(out,JSON.stringify(report,null,2)+'\n');else console.log(JSON.stringify(report,null,2));
