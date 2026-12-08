@@ -11,8 +11,22 @@ HTML = ROOT / "index.html"
 FIX = ROOT / "baseline/v0.1/fixtures"
 OUT = ROOT / "acceptance-results"
 OUT.mkdir(exist_ok=True)
-initial = json.loads((FIX / "seed12345_initial.json").read_text(encoding="utf-8"))
-mid = json.loads((FIX / "seed12345_midgame.json").read_text(encoding="utf-8"))
+legacy_initial = json.loads((FIX / "seed12345_initial.json").read_text(encoding="utf-8"))
+legacy_mid = json.loads((FIX / "seed12345_midgame.json").read_text(encoding="utf-8"))
+
+def upgraded(old):
+    x = copy.deepcopy(old)
+    p = {k: x.pop(k) for k in ("name", "loc", "gold", "hp", "maxhp", "food", "herb", "xp", "level", "rep")}
+    p["id"] = 1
+    x["player"] = p
+    for i, n in enumerate(x["npcs"], 2):
+        n["name"] = n.pop("n")
+        n["id"] = i
+    x["v"] = 2
+    x["nextCharacterId"] = len(x["npcs"]) + 2
+    return x
+
+initial, mid = upgraded(legacy_initial), upgraded(legacy_mid)
 results = []
 
 def passed(label):
@@ -26,7 +40,7 @@ def button(page, name):
     return page.get_by_role("button", name=name, exact=True)
 
 def storage(page):
-    return page.evaluate("JSON.parse(localStorage.getItem('wanderer_sandbox_v1'))")
+    return page.evaluate("JSON.parse(localStorage.getItem('wanderer_sandbox_v2'))")
 
 def start(page, seed=12345):
     if button(page, "新旅程").count():
@@ -91,17 +105,35 @@ def offline_checks(p):
         attach(page, errors, dialogs)
         try:
             page.goto(HTML.as_uri())
+            raw = json.dumps(legacy_initial, ensure_ascii=False)
+            page.evaluate("(raw) => localStorage.setItem('wanderer_sandbox_v1', raw)", raw)
+            page.reload()
+            assert state(page) is None and storage(page) is None
+            dialogs["accept"] = False
+            button(page, "轉換舊版存檔").click()
+            assert state(page) is None and storage(page) is None
+            dialogs["accept"] = True
+            button(page, "轉換舊版存檔").click()
+            assert state(page) == initial == storage(page)
+            assert page.evaluate("localStorage.getItem('wanderer_sandbox_v1')") == raw
+            page.reload()
+            assert state(page) == initial and button(page, "轉換舊版存檔").count() == 0
+            passed("explicit local v1 conversion, cancel, unchanged original bytes and v2 reload")
             start(page)
             assert state(page) == initial == storage(page)
-            passed("offline launch, fixed seed and autosave")
+            assert [initial["player"]["id"]] + [n["id"] for n in initial["npcs"]] == list(range(1, 12))
+            assert initial["nextCharacterId"] == 12
+            passed("offline launch, fixed seed, unique IDs and autosave")
             button(page, "買 1").first.click()
-            assert state(page)["gold"] < 60 and state(page)["food"] == 5
+            assert state(page)["player"]["gold"] < 60 and state(page)["player"]["food"] == 5
             button(page, "賣 1").first.click()
-            assert (state(page)["gold"], state(page)["day"], state(page)["food"]) == (58, 1, 4)
+            assert (state(page)["player"]["gold"], state(page)["day"], state(page)["player"]["food"]) == (58, 1, 4)
             button(page, "旅館休息 · 5 G").click()
             button(page, "前往白河港").click()
-            assert (state(page)["loc"], state(page)["day"], state(page)["food"]) == (1, 3, 2)
+            assert (state(page)["player"]["loc"], state(page)["day"], state(page)["player"]["food"]) == (1, 3, 2)
             assert state(page)["npcs"] != initial["npcs"]
+            assert [n["id"] for n in state(page)["npcs"]] == [n["id"] for n in initial["npcs"]]
+            assert state(page)["player"]["id"] == initial["player"]["id"]
             passed("trade, rest, travel and NPC update")
             before = state(page)
             page.reload()
@@ -115,27 +147,30 @@ def offline_checks(p):
             passed("reload and full browser restart")
             exported = download(page)
             assert exported == before
-            upload(page, mid, dialogs, before, accept=False)
+            upload(page, legacy_mid, dialogs, before, accept=False)
             assert dialogs["messages"][0][0] == "confirm"
-            upload(page, initial, dialogs, initial)
-            upload(page, mid, dialogs, mid)
+            upload(page, legacy_initial, dialogs, initial)
+            upload(page, legacy_mid, dialogs, mid)
             upload(page, exported, dialogs, before)
             assert download(page) == before
-            passed("JSON download, cancel, both original fixtures and roundtrip")
-            for mutate in (lambda x: x.update(gold=-1),
+            assert page.evaluate("localStorage.getItem('wanderer_sandbox_v1')") == raw
+            passed("JSON download, cancel, both original fixtures, v2 roundtrip and original bytes preserved")
+            for mutate in (lambda x: x["player"].update(gold=-1),
                            lambda x: x["towns"][0]["stock"].__setitem__(0, -1),
-                           lambda x: x.update(npcs=[{}])):
+                           lambda x: x.update(npcs=[{}]),
+                           lambda x: x["npcs"][0].update(id=x["player"]["id"]),
+                           lambda x: x.update(nextCharacterId=11)):
                 bad = copy.deepcopy(before)
                 mutate(bad)
                 upload(page, bad, dialogs, before)
                 assert dialogs["messages"] == [("alert", "存檔無法讀取或格式不符。")]
                 page.reload()
                 assert state(page) == storage(page) == before
-            passed("three expected D rejections preserve state and persistent save")
-            upload(page, initial, dialogs, initial)
+            passed("D rejections and invalid identity preserve state and persistent save")
+            upload(page, legacy_initial, dialogs, initial)
             q = next(q for q in initial["quests"] if q["from"] == 0 and q["type"] == "delivery")
             page.locator(f'button[onclick="accept({q["id"]})"]').click()
-            while state(page)["herb" if q["g"] else "food"] < q["qty"] + (q["g"] == 0):
+            while state(page)["player"]["herb" if q["g"] else "food"] < q["qty"] + (q["g"] == 0):
                 button(page, "買 1").nth(q["g"]).click()
             page.locator(f'button[onclick="travel({q["to"]})"]').click()
             for _ in range(10):
@@ -147,7 +182,7 @@ def offline_checks(p):
             delivery = page.locator(f'button[onclick="complete({q["id"]})"]')
             delivery.click()
             after = state(page)
-            assert after["gold"] == prior["gold"] + q["reward"] and after["rep"] == prior["rep"] + 2
+            assert after["player"]["gold"] == prior["player"]["gold"] + q["reward"] and after["player"]["rep"] == prior["player"]["rep"] + 2
             assert next(x for x in after["quests"] if x["id"] == q["id"])["status"] == "done"
             assert delivery.count() == 0
             passed("accept, travel, deliver and remove completed quest UI")
@@ -163,10 +198,10 @@ def offline_checks(p):
             button(page, "攻擊").click()
             attacked = state(page)
             assert attacked["battle"] and attacked["battle"]["hp"] < battle["battle"]["hp"]
-            assert attacked["hp"] < battle["hp"]
+            assert attacked["player"]["hp"] < battle["player"]["hp"]
             button(page, "使用藥草").first.click()
             healed = state(page)
-            assert healed["herb"] == attacked["herb"] - 1 and healed["battle"]
+            assert healed["player"]["herb"] == attacked["player"]["herb"] - 1 and healed["battle"]
             assert healed["day"] == battle["day"]
             saved_battle = download(page)
             page.reload()
@@ -182,8 +217,8 @@ def offline_checks(p):
                     break
                 button(page, "攻擊").click()
             assert not state(page)["dead"] and not state(page)["battle"]
-            assert state(page)["xp"] == saved_battle["xp"] + 10
-            assert state(page)["gold"] > saved_battle["gold"]
+            assert state(page)["player"]["xp"] == saved_battle["player"]["xp"] + 10
+            assert state(page)["player"]["gold"] > saved_battle["player"]["gold"]
             passed("combat attack, herb, flee, reload/import and victory")
             assert not errors, errors
             page.screenshot(path=OUT / "offline.png", full_page=True)
@@ -208,7 +243,7 @@ def pages_checks(p):
         before = state(page)
         page.reload()
         assert state(page) == before == download(page)
-        upload(page, mid, dialogs, mid)
+        upload(page, legacy_mid, dialogs, mid)
         assert not errors, errors
         page.screenshot(path=OUT / "pages.png", full_page=True)
         passed("Pages exact HTML, online UI, reload, export and old fixture import")

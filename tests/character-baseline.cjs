@@ -1,0 +1,32 @@
+'use strict';
+// Reuse the original test suite and snapshots without changing either. Only bridge v:2 state to v:1.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),dir=path.join(root,'baseline/v0.1');
+const original=fs.readFileSync(path.join(dir,'tests/baseline.cjs'),'utf8');
+const start=original.indexOf('function engine('),end=original.indexOf('const fresh=',start);
+assert(start>=0&&end>start);
+const bridge=`function engine(initial=null){
+  const mem=new Map(),app={innerHTML:''};
+  const ctx=vm.createContext({document:{getElementById:()=>app},localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)},confirm:()=>true});
+  vm.runInContext(source,ctx);
+  if(initial){ctx.fixture=initial;vm.runInContext('s=migrateV1(fixture);save();render()',ctx);}
+  const translate=code=>code.replace(/\\bs\\.(loc|hp|maxhp|gold|food|herb|xp|level|rep|name)\\b/g,'s.player.$1').replace(/\\bs\\[(?=inventory\\()/g,'s.player[').replace(/JSON\\.stringify\\(s\\)/g,'JSON.stringify(projectV1(s))').replace(/\\bvalid\\(x\\)/g,'validV1(x)');
+  return {run:code=>vm.runInContext(translate(code),ctx),state:()=>JSON.parse(vm.runInContext('JSON.stringify(projectV1(s))',ctx)),mem,app};
+}
+`;
+let harness=original.slice(0,start)+bridge+original.slice(end);
+harness=harness.replace("path.join(dir,'candidate-results.json')","path.join(dir,'../../acceptance-results/candidate-results.json')");
+assert(harness.includes("../../acceptance-results/candidate-results.json"));
+fs.mkdirSync(path.join(root,'acceptance-results'),{recursive:true});
+// Force candidate mode; never allow the original script to regenerate the baseline.
+const candidate=path.resolve(process.argv[2]||path.join(root,'index.html'));
+const scopedProcess={argv:[process.argv[0],process.argv[1],candidate],version:process.version,exitCode:0};
+vm.runInNewContext(harness,{require,__dirname:path.join(dir,'tests'),process:scopedProcess,console},{filename:'v2-baseline-adapter'});
+assert.equal(scopedProcess.exitCode,1,'Expected only the recorded D difference');
+const a=JSON.parse(fs.readFileSync(path.join(dir,'baseline.json'),'utf8'));
+const b=JSON.parse(fs.readFileSync(path.join(root,'acceptance-results/candidate-results.json'),'utf8'));
+const row=a.results.find(x=>x.name==='存檔驗證接受非法負庫存、負金額與缺欄位 NPC');
+assert.deepEqual(row.detail,[true,true,true]);row.detail=[false,false,false];
+assert.deepEqual(b.results,a.results);assert.deepEqual(b.traces,a.traces);
+assert.equal(b.results.filter(x=>x.status==='PASS').length,15);
+console.log('PASS: v2 projection preserves 15 original tests and all traces, only D difference');
