@@ -1,0 +1,75 @@
+name: Release validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-validation.yml'
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    # The initial commit runs once; later runs are manual only.
+    if: github.event_name == 'workflow_dispatch' || github.event.before == '084198e9bd01c52e4ed30c10a9e1389ef5c471c7'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Candidate identity
+        run: |
+          git rev-parse HEAD
+          git hash-object index.html
+          sha256sum index.html
+      - name: Baseline comparison (only D difference allowed)
+        run: |
+          set +e
+          node baseline/v0.1/tests/baseline.cjs index.html
+          status=$?
+          set -e
+          test "$status" -eq 1
+          node <<'NODE'
+          const fs = require('node:fs'), assert = require('node:assert/strict');
+          const root = 'baseline/v0.1/';
+          const a = JSON.parse(fs.readFileSync(root+'baseline.json'));
+          const b = JSON.parse(fs.readFileSync(root+'candidate-results.json'));
+          const row = a.results.find(x => x.name === '存檔驗證接受非法負庫存、負金額與缺欄位 NPC');
+          assert.deepEqual(row.detail, [true,true,true]);
+          row.detail = [false,false,false];
+          assert.deepEqual(b.results, a.results);
+          assert.deepEqual(b.traces, a.traces);
+          assert.equal(b.results.filter(x => x.status === 'PASS').length, 15);
+          assert(!b.results.some(x => x.status === 'FAIL'));
+          console.log('PASS: 15 baseline tests, all traces, only expected D difference');
+          NODE
+      - name: Save validation
+        if: always()
+        run: node tests/save-validation.cjs
+      - name: Install real Chromium
+        if: always()
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Offline browser acceptance
+        if: always()
+        run: python tests/browser_acceptance.py offline
+      - name: Pages browser acceptance
+        if: always()
+        run: python tests/browser_acceptance.py pages
+      - name: Preserve original baseline and game
+        if: always()
+        run: git diff --exit-code -- index.html baseline/v0.1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-validation
+          path: |
+            acceptance-results/*.json
+            acceptance-results/*.png
+            baseline/v0.1/candidate-results.json
+          retention-days: 7

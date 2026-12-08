@@ -1,0 +1,213 @@
+"""Release candidate acceptance: real Chromium, actual UI and file IO."""
+import copy
+import json
+import os
+from pathlib import Path
+import tempfile
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+HTML = ROOT / "index.html"
+FIX = ROOT / "baseline/v0.1/fixtures"
+OUT = ROOT / "acceptance-results"
+OUT.mkdir(exist_ok=True)
+initial = json.loads((FIX / "seed12345_initial.json").read_text(encoding="utf-8"))
+mid = json.loads((FIX / "seed12345_midgame.json").read_text(encoding="utf-8"))
+results = []
+
+def passed(label):
+    results.append(label)
+    print("PASS:", label, flush=True)
+
+def state(page):
+    return page.evaluate("JSON.parse(JSON.stringify(s))")
+
+def button(page, name):
+    return page.get_by_role("button", name=name, exact=True)
+
+def storage(page):
+    return page.evaluate("JSON.parse(localStorage.getItem('wanderer_sandbox_v1'))")
+
+def start(page, seed=12345):
+    if button(page, "新旅程").count():
+        button(page, "新旅程").click()
+    page.locator("#name").fill("基準旅人")
+    page.locator("#seed").fill(str(seed))
+    button(page, "踏上旅途").click()
+
+def download(page):
+    with page.expect_download() as d:
+        button(page, "匯出存檔").click()
+    return json.loads(Path(d.value.path()).read_text(encoding="utf-8"))
+
+def upload(page, obj, dialogs, expected, accept=True):
+    path = OUT / "temporary-import.json"
+    path.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+    dialogs["accept"] = accept
+    dialogs["messages"].clear()
+    with page.expect_file_chooser() as fc:
+        button(page, "匯入").click()
+    with page.expect_event("dialog"):
+        fc.value.set_files(path)
+    page.wait_for_function("(expected) => JSON.stringify(s) === JSON.stringify(expected)", arg=expected)
+    assert state(page) == expected and storage(page) == expected
+    dialogs["accept"] = True
+    path.unlink()
+
+def attach(page, errors, dialogs):
+    page.set_default_timeout(10000)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    def handle(dialog):
+        dialogs["messages"].append((dialog.type, dialog.message))
+        if dialog.type == "confirm" and not dialogs["accept"]:
+            dialog.dismiss()
+        else:
+            dialog.accept()
+    page.on("dialog", handle)
+
+def offline_checks(p):
+    errors = []
+    dialogs = {"accept": True, "messages": []}
+    with tempfile.TemporaryDirectory() as profile:
+        def open_context():
+            c = p.chromium.launch_persistent_context(profile, headless=True, accept_downloads=True)
+            c.set_offline(True)
+            return c
+        context = open_context()
+        page = context.pages[0] if context.pages else context.new_page()
+        attach(page, errors, dialogs)
+        try:
+            page.goto(HTML.as_uri())
+            start(page)
+            assert state(page) == initial == storage(page)
+            passed("offline launch, fixed seed and autosave")
+            button(page, "買 1").first.click()
+            assert state(page)["gold"] < 60 and state(page)["food"] == 5
+            button(page, "賣 1").first.click()
+            assert (state(page)["gold"], state(page)["day"], state(page)["food"]) == (58, 1, 4)
+            button(page, "旅館休息 · 5 G").click()
+            button(page, "前往白河港").click()
+            assert (state(page)["loc"], state(page)["day"], state(page)["food"]) == (1, 3, 2)
+            assert state(page)["npcs"] != initial["npcs"]
+            passed("trade, rest, travel and NPC update")
+            before = state(page)
+            page.reload()
+            assert state(page) == storage(page) == before
+            context.close()
+            context = open_context()
+            page = context.pages[0] if context.pages else context.new_page()
+            attach(page, errors, dialogs)
+            page.goto(HTML.as_uri())
+            assert state(page) == storage(page) == before
+            passed("reload and full browser restart")
+            exported = download(page)
+            assert exported == before
+            upload(page, mid, dialogs, before, accept=False)
+            assert dialogs["messages"][0][0] == "confirm"
+            upload(page, initial, dialogs, initial)
+            upload(page, mid, dialogs, mid)
+            upload(page, exported, dialogs, before)
+            assert download(page) == before
+            passed("JSON download, cancel, both original fixtures and roundtrip")
+            for mutate in (lambda x: x.update(gold=-1),
+                           lambda x: x["towns"][0]["stock"].__setitem__(0, -1),
+                           lambda x: x.update(npcs=[{}])):
+                bad = copy.deepcopy(before)
+                mutate(bad)
+                upload(page, bad, dialogs, before)
+                assert dialogs["messages"] == [("alert", "存檔無法讀取或格式不符。")]
+                page.reload()
+                assert state(page) == storage(page) == before
+            passed("three expected D rejections preserve state and persistent save")
+            upload(page, initial, dialogs, initial)
+            q = next(q for q in initial["quests"] if q["from"] == 0 and q["type"] == "delivery")
+            page.locator(f'button[onclick="accept({q["id"]})"]').click()
+            while state(page)["herb" if q["g"] else "food"] < q["qty"] + (q["g"] == 0):
+                button(page, "買 1").nth(q["g"]).click()
+            page.locator(f'button[onclick="travel({q["to"]})"]').click()
+            for _ in range(10):
+                if not state(page)["battle"]:
+                    break
+                button(page, "逃跑").click()
+            prior = state(page)
+            assert not prior["dead"] and not prior["battle"]
+            delivery = page.locator(f'button[onclick="complete({q["id"]})"]')
+            delivery.click()
+            after = state(page)
+            assert after["gold"] == prior["gold"] + q["reward"] and after["rep"] == prior["rep"] + 2
+            assert next(x for x in after["quests"] if x["id"] == q["id"])["status"] == "done"
+            assert delivery.count() == 0
+            passed("accept, travel, deliver and remove completed quest UI")
+            # Enter naturally generated combat through the UI, no state or RNG mutation.
+            for seed in (12345, 42, 1, 20261208):
+                start(page, seed)
+                if button(page, "討伐匪徒").is_enabled():
+                    button(page, "討伐匪徒").click()
+                if state(page)["battle"]:
+                    break
+            battle = state(page)
+            assert battle["battle"], "No battle reached using fixed seeds"
+            button(page, "攻擊").click()
+            attacked = state(page)
+            assert attacked["battle"] and attacked["battle"]["hp"] < battle["battle"]["hp"]
+            assert attacked["hp"] < battle["hp"]
+            button(page, "使用藥草").first.click()
+            healed = state(page)
+            assert healed["herb"] == attacked["herb"] - 1 and healed["battle"]
+            assert healed["day"] == battle["day"]
+            saved_battle = download(page)
+            page.reload()
+            assert state(page) == saved_battle
+            for _ in range(10):
+                if not state(page)["battle"]:
+                    break
+                button(page, "逃跑").click()
+            assert not state(page)["battle"] and not state(page)["dead"]
+            upload(page, saved_battle, dialogs, saved_battle)
+            for _ in range(12):
+                if not state(page)["battle"]:
+                    break
+                button(page, "攻擊").click()
+            assert not state(page)["dead"] and not state(page)["battle"]
+            assert state(page)["xp"] == saved_battle["xp"] + 10
+            assert state(page)["gold"] > saved_battle["gold"]
+            passed("combat attack, herb, flee, reload/import and victory")
+            assert not errors, errors
+            page.screenshot(path=OUT / "offline.png", full_page=True)
+        finally:
+            (OUT / "offline-errors.json").write_text(json.dumps(errors, ensure_ascii=False), encoding="utf-8")
+            context.close()
+
+def pages_checks(p):
+    browser = p.chromium.launch()
+    page = browser.new_page()
+    errors = []
+    dialogs = {"accept": True, "messages": []}
+    attach(page, errors, dialogs)
+    try:
+        url = "https://prysline.github.io/wanderer-chronicles/?acceptance=" + os.environ.get("GITHUB_SHA", "local")
+        response = page.goto(url, wait_until="load")
+        assert response and response.ok
+        assert response.body() == HTML.read_bytes(), "Pages response differs from checked-out candidate"
+        start(page)
+        assert state(page) == initial == storage(page)
+        button(page, "買 1").first.click()
+        before = state(page)
+        page.reload()
+        assert state(page) == before == download(page)
+        upload(page, mid, dialogs, mid)
+        assert not errors, errors
+        page.screenshot(path=OUT / "pages.png", full_page=True)
+        passed("Pages exact HTML, online UI, reload, export and old fixture import")
+    finally:
+        browser.close()
+
+if __name__ == "__main__":
+    import sys
+    mode = sys.argv[1]
+    assert mode in ("offline", "pages")
+    try:
+        with sync_playwright() as p:
+            (offline_checks if mode == "offline" else pages_checks)(p)
+    finally:
+        (OUT / (mode + "-results.json")).write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")

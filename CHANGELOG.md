@@ -1,5 +1,8 @@
 # 版本變更紀錄
 
+## 2026-12-08｜v0.1.1 CI 驗收補強（候選）
+- 新增候選版 Playwright 驗收與 GitHub Actions 一次性初始觸發／手動重跑入口，原版快照不變。區分 D 預期差異、Pages 內容與瀏覽器操作；CI 尚待執行證據，實際玩家存檔及人工試玩未驗收。
+
 ## 2026-12-08｜v0.1.1 正式驗收嘗試（仍為候選）
 - 核對 main `6262b63bc506fae82a40224a96ae9f6d10a95871`，遊戲 blob 與 D 已測候選一致；[Pages 部署](https://github.com/Prysline/wanderer-chronicles/actions/runs/47986982023) 成功，未確認網站實際操作。
 - Chromium 144.0.7559.96 啟動成功，但離線本機 HTML 導覽仍遭 `ERR_BLOCKED_BY_ADMINISTRATOR` 阻擋；直接 GitHub／Pages 連線 DNS 失敗。既有 browser_smoke.py 預設測原版，未執行或改寫。候選瀏覽器測試、手動循環及實際玩家存檔未驗證；本輪未重跑 Node 測試，D 的程式層證據及預期差異仍照原紀錄。未發現新的已確認回歸，不宣稱正式發行完成。

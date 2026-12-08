@@ -22,6 +22,9 @@ node baseline/v0.1/tests/baseline.cjs index.html
 ```
 比對原始基準，不覆寫原始快照與測試存檔。D 起預期原版非法存檔觀察由接受改為拒絕，因此原基準指令會回報 BASELINE DIFF；其餘狀態指紋與測試結果應一致。另執行 `node tests/save-validation.cjs` 驗證存檔安全。候選結果檔不納入版本控制。
 
+## 正式版本 CI 驗收
+使用 [Release validation](https://github.com/Prysline/wanderer-chronicles/actions/workflows/release-validation.yml) 手動 Run workflow（main）；首次新增 workflow 的提交另觸發一次。無排程、一般 push 不執行驗收。CI 使用 checkout 的 index.html、原版基準及真正 Chromium；比對 Pages 回應內容、離線 UI、存檔與委託／戰鬥。CI 結果與實際玩家存檔及人工遊玩體感分開判定。亦可在安裝 Playwright／Chromium 後執行 `python tests/browser_acceptance.py offline` 或 `python tests/browser_acceptance.py pages`。測試輸出不納入 Git。
+
 ## 世界模擬（開發用）
 ```sh
 node tests/simulate.cjs simulation-results.json
