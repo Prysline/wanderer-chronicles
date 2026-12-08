@@ -1,6 +1,10 @@
 # 版本變更紀錄
 
-## 2026-12-08｜v0.1.1 CI 驗收補強（候選）
+## 2026-12-08｜v0.1.1 CI 驗收結果（候選）
+- [第三輪 Release validation](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642) 成功（`bc71c0c`、Chromium 134.0.6998.35、Ubuntu 24.04），遊戲 blob 與 D 相同。15 組原版測試及全部 traces 一致，僅 D 預期差異；兩份合成舊檔及 12 種非法存檔專項通過。真實瀏覽器離線、交易／休息／移動、委託、戰鬥、完整重啟、JSON 匯出匯入與三種非法檔保護均通過。Pages 回應與候選 HTML 完全一致並通過實際操作，[部署成功](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056707839)。
+- 前兩輪分別因 Runner／Playwright 不相容、測試 JSON 字串比對逾時而未通過；只修正 CI 環境與測試判定。原版、遊戲規則、基準與快照均未改。實際玩家舊檔、人工試玩及其他裝置／瀏覽器未驗收，不宣稱正式發行，未開始 v0.2-A。
+
+## 2026-12-08｜v0.1.1 CI 驗收補強（候選，歷史）
 - 新增候選版 Playwright 驗收與 GitHub Actions 一次性初始觸發／手動重跑入口，原版快照不變。區分 D 預期差異、Pages 內容與瀏覽器操作；CI 尚待執行證據，實際玩家存檔及人工試玩未驗收。
 
 ## 2026-12-08｜v0.1.1 正式驗收嘗試（仍為候選）
