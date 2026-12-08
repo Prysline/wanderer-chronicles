@@ -16,7 +16,7 @@ v0.1 原始可玩版已匯入。v0.1.1-A 程式層基準已建立（原有 15 �
 - [原版基準及測試說明](baseline/v0.1/README.md)
 
 ## v0.2-A 開發分支候選（尚未合併）
-此分支實作共用角色欄位與 v:2 存檔。依擁有者最新決策，不提供 v:1 遷移，重新開局；獨立鍵 `wanderer_sandbox_v2` 不覆寫或刪除舊鍵。v:1 JSON 明示拒絕。此前候選 CI 為歷史證據，本次修正待 CI；main 仍為 v0.1.1，合併後驗收 Pages。人工試玩與實際舊檔遷移不列本階段驗收。
+此分支實作共用角色欄位與 v:2 存檔。依擁有者最新決策，不提供 v:1 遷移，重新開局；獨立鍵 `wanderer_sandbox_v2` 不覆寫或刪除舊鍵。v:1 JSON 明示拒絕。[最新候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48063479612) 已通過（受測 commit `f8f5f89`）：15 組原版回歸及全部固定種子 traces、19 種非法 v:2 存檔拒絕、v:1 拒絕且不刪除舊檔、角色身份、同版匯出匯入及 Chromium 離線操作、模擬與貿易比對均通過。main 仍為 v0.1.1，合併後驗收 Pages。人工試玩已豁免，舊檔遷移不適用。
 
 ## 回歸測試
 從 Repo 根目錄執行：
@@ -26,7 +26,7 @@ node tests/character-baseline.cjs
 候選版透過 v:1 反向投影重用原始基準測例，原版快照與 fixtures 不修改；只有 D 已記錄的非法存檔拒絕差異可接受。另執行 `node tests/save-validation.cjs` 驗證存檔安全。候選結果檔不納入版本控制。
 
 ## 正式版本 CI 驗收
-使用 [Release validation](https://github.com/Prysline/wanderer-chronicles/actions/workflows/release-validation.yml) 手動 Run workflow（選取目標分支）；v0.2-A 候選及一次轉接修正以限定提交觸發，後續驗收採手動執行，無排程或一般 push 自動驗收。CI 使用 checkout 的 index.html、原版基準及真正 Chromium；開發分支驗證離線候選，main 手動驗收時另比對 Pages 回應內容。2026-12-08 v0.1.1 [歷史 CI 驗收通過](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642)，測試提交 `bc71c0c`，Chromium 134.0.6998.35／Ubuntu 24.04；專案擁有者另確認新開局及延續實際舊檔均正常，遊玩感受與舊版一致；未取得玩家 JSON 供獨立檢查。亦可在安裝 Playwright／Chromium 後執行 `python tests/browser_acceptance.py offline` 或 `python tests/browser_acceptance.py pages`。測試輸出不納入 Git。
+使用 [Release validation](https://github.com/Prysline/wanderer-chronicles/actions/workflows/release-validation.yml) 手動 Run workflow（選取目標分支）；v0.2-A 候選及本階段必要修正以限定提交觸發，後續驗收採手動執行，無排程或一般 push 自動驗收。CI 使用 checkout 的 index.html、原版基準及真正 Chromium；開發分支驗證離線候選，main 手動驗收時另比對 Pages 回應內容。2026-12-08 v0.1.1 [歷史 CI 驗收通過](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642)，測試提交 `bc71c0c`，Chromium 134.0.6998.35／Ubuntu 24.04；專案擁有者另確認新開局及延續實際舊檔均正常，遊玩感受與舊版一致；未取得玩家 JSON 供獨立檢查。亦可在安裝 Playwright／Chromium 後執行 `python tests/browser_acceptance.py offline` 或 `python tests/browser_acceptance.py pages`。測試輸出不納入 Git。
 
 ## 世界模擬（開發用）
 ```sh
