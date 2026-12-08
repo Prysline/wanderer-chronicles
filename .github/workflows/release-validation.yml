@@ -10,7 +10,7 @@ permissions:
 jobs:
   acceptance:
     # The initial commit runs once; later runs are manual only.
-    if: github.event_name == 'workflow_dispatch' || github.event.before == '2abf29de5a12fe4c585ba6340af8a8255a91202e'
+    if: github.event_name == 'workflow_dispatch' || github.event.before == '407a9177b1143ed42753eed0a2fcabf90a529c10'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

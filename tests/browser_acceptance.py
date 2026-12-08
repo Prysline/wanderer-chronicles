@@ -49,8 +49,21 @@ def upload(page, obj, dialogs, expected, accept=True):
         button(page, "匯入").click()
     with page.expect_event("dialog"):
         fc.value.set_files(path)
-    page.wait_for_function("(expected) => JSON.stringify(s) === JSON.stringify(expected)", arg=expected)
+    # Compare parsed structures, not key order or Playwright argument serialization.
+    # Allow the asynchronous File.text() / confirm handler to finish.
+    import time
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        actual, persisted = state(page), storage(page)
+        if actual == expected and persisted == expected:
+            break
+        page.wait_for_timeout(50)
+    else:
+        changed = [k for k in expected if actual.get(k) != expected[k]]
+        stored_changed = [k for k in expected if persisted.get(k) != expected[k]]
+        raise AssertionError(f"import mismatch: dialogs={dialogs['messages']}, state fields={changed}, storage fields={stored_changed}")
     assert state(page) == expected and storage(page) == expected
+    print("Import dialog:", dialogs["messages"], flush=True)
     dialogs["accept"] = True
     path.unlink()
 
