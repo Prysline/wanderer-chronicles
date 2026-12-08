@@ -1,5 +1,9 @@
 # 版本變更紀錄
 
+## 2026-12-08｜v0.1.1 驗收完成（具備結案條件）
+- 專案擁有者確認新開局及延續實際 v0.1 舊存檔均已試玩，體感與舊版一致，除已知經濟消費問題外未發現其他問題；私人 JSON 未提供獨立逐欄驗證。結合[CI 通過證據](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642)，無已確認阻斷問題。
+- 經濟消費及長期財富／商品飽和仍按既有設計延後；不修改遊戲、數值、基準或快照。未另建 GitHub Release／標籤，未開始 v0.2-A；其他裝置／瀏覽器不宣稱全面驗證。
+
 ## 2026-12-08｜v0.1.1 CI 驗收結果（候選）
 - [第三輪 Release validation](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056709642) 成功（`bc71c0c`、Chromium 134.0.6998.35、Ubuntu 24.04），遊戲 blob 與 D 相同。15 組原版測試及全部 traces 一致，僅 D 預期差異；兩份合成舊檔及 12 種非法存檔專項通過。真實瀏覽器離線、交易／休息／移動、委託、戰鬥、完整重啟、JSON 匯出匯入與三種非法檔保護均通過。Pages 回應與候選 HTML 完全一致並通過實際操作，[部署成功](https://github.com/Prysline/wanderer-chronicles/actions/runs/48056707839)。
 - 前兩輪分別因 Runner／Playwright 不相容、測試 JSON 字串比對逾時而未通過；只修正 CI 環境與測試判定。原版、遊戲規則、基準與快照均未改。實際玩家舊檔、人工試玩及其他裝置／瀏覽器未驗收，不宣稱正式發行，未開始 v0.2-A。
