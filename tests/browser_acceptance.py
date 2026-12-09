@@ -128,6 +128,32 @@ def offline_checks(p):
             page.reload()
             assert state(page) == storage(page) == local
             passed("visitor appears after day advance; UI and reload preserve identity")
+            fid = visitors[0]["id"]
+            page.locator(f'button[onclick="toggleFollow({fid})"]').first.click()
+            assert state(page)["day"] == local["day"] and state(page)["r"] == local["r"]
+            expect(page.get_by_role("heading", name="人物名冊")).to_be_visible()
+            expect(page.get_by_text("保留訪客 1/20 名", exact=False)).to_be_visible()
+            followed = state(page)
+            page.reload()
+            assert state(page) == storage(page) == followed
+            for _ in range(3):
+                button(page, "等待一天").click()
+            dormant = state(page)
+            assert any(n["id"] == fid for n in dormant["dormantVisitors"])
+            assert not any(n["id"] == fid for n in dormant["npcs"])
+            expect(page.get_by_text("最後已知：", exact=False)).to_be_visible()
+            page.reload()
+            assert state(page) == storage(page) == dormant == download(page)
+            upload(page, dormant, dialogs, dormant)
+            dialogs["accept"] = False
+            page.locator(f'button[onclick="toggleFollow({fid})"]').click()
+            assert state(page) == dormant
+            dialogs["accept"] = True
+            page.locator(f'button[onclick="toggleFollow({fid})"]').click()
+            assert not state(page).get("dormantVisitors")
+            expect(page.get_by_text("保留訪客 0/20 名", exact=False)).to_be_visible()
+            upload(page, local, dialogs, local)
+            passed("follow roster, dormancy, export/reload/import, cancel/remove and A/B-format continuation")
             button(page, "前往白河港").click()
             assert (state(page)["player"]["loc"], state(page)["day"], state(page)["player"]["food"]) == (1, 3, 2)
             assert state(page)["npcs"] != initial["npcs"]
