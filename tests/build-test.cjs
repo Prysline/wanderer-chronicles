@@ -1,0 +1,37 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const root = path.resolve(__dirname, '..');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wanderer-build-'));
+const target = path.join(tmp, 'index.html');
+function run(...args) {
+  const result = spawnSync(process.execPath, [path.join(tmp, 'build.cjs'), ...args], { cwd: os.tmpdir(), encoding: 'utf8' });
+  if (result.error) throw result.error;
+  return result;
+}
+function ok(result) {
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+}
+try {
+  fs.cpSync(path.join(root, 'src'), path.join(tmp, 'src'), { recursive: true });
+  fs.copyFileSync(path.join(root, 'build.cjs'), path.join(tmp, 'build.cjs'));
+  const expected = fs.readFileSync(path.join(root, 'index.html'));
+  assert.notEqual(run('--check').status, 0, 'missing output must fail');
+  ok(run());
+  assert.deepEqual(fs.readFileSync(target), expected, 'fresh build must reproduce checked-in game');
+  ok(run('--check'));
+  fs.appendFileSync(path.join(tmp, 'src', 'style.css'), '\n/* build-test source change */\n');
+  const stale = run('--check');
+  assert.equal(stale.status, 1);
+  assert.match(stale.stderr, /missing or stale/);
+  assert.deepEqual(fs.readFileSync(target), expected, '--check must not overwrite stale output');
+  ok(run());
+  assert.notDeepEqual(fs.readFileSync(target), expected, 'source edits must reach output');
+  ok(run('--check'));
+  console.log('PASS: single-file generation, reproducibility, missing/stale output rejection and rebuild');
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}

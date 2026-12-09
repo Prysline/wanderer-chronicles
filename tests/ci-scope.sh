@@ -14,7 +14,7 @@ if ! git diff --quiet "$base...$head" -- baseline/v0.1 tests/simulate.cjs tests/
   echo full
   exit 0
 fi
-if ! message=$(git log --first-parent -1 --format=%B "$base..$head" -- index.html tests baseline/v0.1 .github/workflows/release-validation.yml); then
+if ! message=$(git log --first-parent -1 --format=%B "$base..$head" -- index.html src build.cjs .gitattributes tests baseline/v0.1 .github/workflows/release-validation.yml); then
   echo full
   exit 0
 fi

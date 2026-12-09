@@ -1,0 +1,26 @@
+
+'use strict';
+const KEY='wanderer_sandbox_v2';
+// 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
+const CONFIG = {
+  start: { day: 1, loc: 0, hp: 30, gold: 60, food: 4, herb: 1, xp: 0, level: 1, rep: 0 },
+  market: { foodStock: [8,20], herbStock: [5,15], stockTarget: 12, priceStockStep: 3, buyMin: 2, buyMax: 25, sellMin: 1, spread: 2, stockCap: 30, cheapBaseMax: 7, cheapProduction: 2, normalProduction: 1, consumption: [0,2] },
+  world: { initialDanger: [1,4], dangerMax: 5, dangerRiseChance: .14, dangerRise: 1, travelEncounterPerDanger: .08 },
+  survival: { dailyFood: 1, hungerDamage: 4, innCost: 5, herbCost: 1, herbRecovery: 12 },
+  quest: { activeMax: 3, deliveryQty: 2, deliveryBonus: [9,15], deliveryDays: 7, huntMinDanger: 2, huntBaseReward: 15, huntRewardPerDanger: 5, huntDays: 6, completeRep: 2, completeXp: 8, expiryRepLoss: 1, historyDays: 8 },
+  combat: { enemyBaseHp: 12, enemyHpPerDanger: 3, enemyBaseAtk: 2, enemyDamageMin: 1, playerDamage: [3,6], loot: [6,14], victoryXp: 10, dangerReduction: 1, fleeChance: .65 },
+  growth: { xpPerLevel: 20, hpPerLevel: 5 },
+  npc: { initialGold: [25,70], initialBold: [20,90], tradeQty: 2, sellStockBelow: 26, seekChance: .4, hunterIncome: 2, mercBoldDivisor: 140, mercIncome: 8, patrolMoveChance: .5 },
+  visitor: { maxActive: 4, stayDays: 3, maxRetained: 20, reunionDays: 2, reunionChance: .25 },
+  journal: { maxEntries: 70 }
+};
+// 靜態內容定義（非動態遊戲狀態）。索引順序維持 v0.1。
+const DATA = {
+  towns: [{n:'青石鎮',x:92,y:108,food:5,herb:12},{n:'白河港',x:280,y:57,food:8,herb:7},{n:'赤松村',x:280,y:174,food:4,herb:5},{n:'灰岩城',x:470,y:110,food:10,herb:15},{n:'北境要塞',x:465,y:25,food:12,herb:12}],
+  roads: [[0,1],[0,2],[1,2],[1,3],[2,3],[3,4],[1,4]],
+  goods: ['糧食','藥草'],
+  roles: ['商人','獵人','傭兵'],
+  names: ['伊蓮','羅恩','米拉','格雷','菲恩','莉塔','賽恩','諾拉','卡洛','艾達'],
+  visitorNames: ['洛伊','艾琳','雷恩','露娜','莫爾','希拉','維克','萊娜','提歐','瑟拉']
+};
+const {towns,roads,goods,roles,names}=DATA;
