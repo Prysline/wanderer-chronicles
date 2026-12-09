@@ -1,26 +1,87 @@
 name: Release validation
 on:
-  workflow_dispatch:
-  push:
-    branches: [feature/v0.2-b-temporary-visitors]
+  pull_request:
+    branches: [main]
     paths:
+      - 'index.html'
+      - 'tests/**'
+      - 'baseline/v0.1/**'
       - '.github/workflows/release-validation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'tests/**'
+      - 'baseline/v0.1/**'
+      - '.github/workflows/release-validation.yml'
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'auto: main = Pages only, other branch = candidate; candidate = full offline checks'
+        type: choice
+        options: [auto, candidate]
+        default: auto
 permissions:
   contents: read
+  actions: read
+concurrency:
+  group: release-validation-${{ github.event.pull_request.number || github.ref }}-${{ inputs.scope || 'auto' }}
+  cancel-in-progress: true
 jobs:
-  acceptance:
-    # One candidate push; future runs manual, Pages only after merge.
-    if: github.event_name == 'workflow_dispatch' || github.event.before == 'babb4fe17eb96fa59150b8338a3427c5fc2eaffe'
+  candidate-gate:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (github.ref != 'refs/heads/main' || inputs.scope == 'candidate'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Determine whether prior candidate evidence can be reused
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          BEFORE: ${{ github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          echo "Candidate head: $HEAD"
+          # PR path filters use the entire PR diff, not the last commit.
+          # Reuse only a successful prior run and identical relevant files.
+          if [[ "$EVENT" == pull_request && "$ACTION" == synchronize && -n "$BEFORE" ]] &&
+             git cat-file -e "$BEFORE^{commit}" 2>/dev/null &&
+             git diff --quiet "$BEFORE" "$HEAD" -- index.html tests baseline/v0.1 .github/workflows/release-validation.yml; then
+            prior=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$BEFORE&event=pull_request&status=success&per_page=100" --jq '.workflow_runs[] | select(.name == "Release validation" and .conclusion == "success") | .html_url' | head -n 1) || prior=''
+            if [[ -n "$prior" ]]; then
+              echo "Relevant files unchanged; reuse $prior (head $BEFORE)"
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+  candidate:
+    needs: candidate-gate
+    if: needs.candidate-gate.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Verify deployment wait helper
+        run: bash tests/wait-for-pages-test.sh
       - name: Candidate identity
         run: |
           git rev-parse HEAD
@@ -51,9 +112,6 @@ jobs:
       - name: Offline browser acceptance
         if: always() && steps.chromium.outcome == 'success'
         run: python tests/browser_acceptance.py offline
-      - name: Pages browser acceptance
-        if: always() && steps.chromium.outcome == 'success' && github.ref == 'refs/heads/main'
-        run: python tests/browser_acceptance.py pages
       - name: Preserve original baseline and game
         if: always()
         run: git diff --exit-code -- index.html baseline/v0.1
@@ -64,5 +122,39 @@ jobs:
           path: |
             acceptance-results/*.json
             acceptance-results/*.png
-            acceptance-results/candidate-results.json
+          retention-days: 7
+  pages:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'auto'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Wait for the matching successful Pages deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tests/wait-for-pages.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+      - name: Deployed candidate identity
+        run: |
+          git rev-parse HEAD
+          git hash-object index.html
+          sha256sum index.html
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install real Chromium
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Pages browser acceptance
+        run: python tests/browser_acceptance.py pages
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pages-validation
+          path: |
+            acceptance-results/*.json
+            acceptance-results/*.png
           retention-days: 7
