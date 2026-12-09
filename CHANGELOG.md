@@ -2,6 +2,12 @@
 
 以下條目保存各次變更當時的實作與受測範圍，並非即時進度表。舊候選 CI 的「未執行 Pages」不代表後續發布驗收未完成；正式部署與結案證據見對應 PR／Actions，現行測試及操作見 README／AGENTS。v0.1.1 A–D 與 v0.2 A–D 為不同開發階段。
 
+## 2026-12-10｜v0.2-C 人物關注、休眠與重逢原型
+- 增加常駐人物與當地訪客的關注／解除關注、人物名冊。沿用 10 名常駐 NPC、4 名活動訪客設定上限、3 日活動期限；活動及休眠保留訪客合計上限 20 名，常駐不占名額。滿額拒絕新增訪客關注，解除休眠人物關注前確認永久移除，不自動淘汰。關注不推進遊戲時間、消耗亂數或改變人物行程。
+- 關注訪客到期轉休眠，保存唯一 ID、既有財產／貨物、性格、戰鬥成果及離開近況，不補算背景活動；在原有訪客補入流程以時間、道路距離判定重逢資格，共用活動名額，恢復原身份及資產。可調整原型預設：離開 2 日加最短道路距離、合格熟面孔 25% 抽選、重逢沿用 3 日期限。不新增自動保留、其他玩法或調整既有經濟數值。
+- 延續 v:2，新增可選 NPC `followed` 與世界 `dormantVisitors` 欄位，無需 A／B 存檔遷移；沿用 `wanderer_sandbox_v2`。C 降版續玩不受支援，舊版可能接受但不理解新增狀態，須先匯出備份。v:1 仍拒絕、不刪原鍵。新增跨活動／休眠 ID 唯一性、保留容量及休眠狀態驗證。
+- [完整候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48378634501)：受測 commit `af268b88ba492312f34d7f78d44152e25e71dff2`、遊戲 blob `4c3b5e9cd38e2e9da03664ea1a08e4afabf13817`。15 組原版隔離回歸與全部 traces（僅 D 預期差異）、存檔安全、關注／凍結／重逢資格與身份資產延續、容量／移除／非法 C 狀態、可重現續玩、五種子各 365 日訪客測試（未關注時峰值 3 名）、20 個世界／玩家策略情境及當版／A 貿易觀測、真實 Chromium 離線驗收均通過；瀏覽器涵蓋關注、休眠名冊、匯出／讀檔／重啟、解除關注確認及原有玩法。完整模擬不主動關注人物；重逢的核心驗證不代表自然遊玩頻率已驗證。原版基準不變。此 run 未執行 Pages 發布驗收或人工試玩，未取得實際玩家 JSON。[PR #9](https://github.com/Prysline/wanderer-chronicles/pull/9)、[受測 artifacts](https://github.com/Prysline/wanderer-chronicles/actions/runs/48378634501/artifacts/16323791345)。
+
 ## 2026-12-09｜CI 驗收範圍分流（v0.2-B 遊戲不變）
 - PR 預設 full，核對完整 diff 確認不影響世界／經濟／NPC 運算時才由最新相關 commit 的理由與 Git trailer `CI-Scope: core-only` 選擇核心驗收。新相關提交無 trailer 恢復 full；模擬器、貿易觀測或原版基準變更強制 full；手動候選始終 full。兩種範圍皆保留核心、存檔、訪客、原版基準保護與真實離線瀏覽器，只有 full 加入長期模擬與貿易觀測。相同相關檔案及 scope 才能沿用相應成功證據，無須另維護 PR 標籤。一般文件不觸發的條件限於 CI 監控路徑之外。AGENTS／README 同步；發布 job 不變。
 - [候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48259847818)：受測 commit `746f70522a3ac74428dd409c6ef41494e8843bc2`，遊戲 blob `902cb4b92fee02a5bba9011c65a182b5245a9f9d`。實際 PR 選 core，範圍選擇測例（含預設 full、文件沿用、新相關提交恢復 full、模擬／基準強制 full、缺少基準）、部署等待測例、原版隔離回歸、存檔、訪客、原版基準比對及 Chromium 離線驗收均通過。長期模擬按 scope 跳過；此 run 未執行 full 長期模擬或 Pages 發布 job，不宣稱本輪重新驗收這兩項。首次 workflow 提交因 shell 字串逸出造成 YAML 損壞，已在同 PR 修正，未影響 main。遊戲、既有功能測試、模擬工具與原版基準不變。[PR #7](https://github.com/Prysline/wanderer-chronicles/pull/7)。
