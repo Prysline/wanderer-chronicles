@@ -65,7 +65,18 @@ jobs:
             previous_scope=$(bash tests/ci-scope.sh "$BASE" "$BEFORE")
             if [[ "$previous_scope" == "$scope" ]]; then
               runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$BEFORE&event=pull_request&status=success&per_page=100" --jq '.workflow_runs[] | select(.name == "Release validation" and .conclusion == "success") | [.id,.html_url] | @tsv') || runs=''
-              while IFS=
+              while IFS=$'\t' read -r run_id url; do
+                [[ -n "$run_id" ]] || continue
+                # A successful candidate or an already verified same-scope reuse.
+                if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" | jq -e --arg name "candidate-$scope" '
+                  any(.jobs[]; .name == "candidate-gate" and .conclusion == "success") and
+                  any(.jobs[]; .name == $name and (.conclusion == "success" or .conclusion == "skipped"))' >/dev/null; then
+                  echo "Relevant files and scope unchanged; reuse $url (head $BEFORE; scope $scope)"
+                  echo "run=false" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
+              done <<< "$runs"
+            fi
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
   candidate:
@@ -112,114 +123,6 @@ jobs:
           git show babb4fe17eb96fa59150b8338a3427c5fc2eaffe:index.html > "$RUNNER_TEMP/v2-a-reference.html"
           node tests/trade-observation.cjs "$RUNNER_TEMP/v2-a-reference.html" > acceptance-results/trade-a.json
           node tests/trade-observation.cjs > acceptance-results/trade-b.json
-          echo "PASS: B simulation and trade observations; differences expected, baseline unchanged"
-      - name: Install real Chromium
-        id: chromium
-        if: always()
-        run: |
-          python -m pip install playwright==1.51.0
-          python -m playwright install --with-deps chromium
-      - name: Offline browser acceptance
-        if: always() && steps.chromium.outcome == 'success'
-        run: python tests/browser_acceptance.py offline
-      - name: Preserve original baseline and game
-        if: always()
-        run: git diff --exit-code -- index.html baseline/v0.1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: release-validation
-          path: |
-            acceptance-results/*.json
-            acceptance-results/*.png
-          retention-days: 7
-  pages:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'auto'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Wait for the matching successful Pages deployment
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash tests/wait-for-pages.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
-      - name: Deployed candidate identity
-        run: |
-          git rev-parse HEAD
-          git hash-object index.html
-          sha256sum index.html
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install real Chromium
-        run: |
-          python -m pip install playwright==1.51.0
-          python -m playwright install --with-deps chromium
-      - name: Pages browser acceptance
-        run: python tests/browser_acceptance.py pages
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: pages-validation
-          path: |
-            acceptance-results/*.json
-            acceptance-results/*.png
-          retention-days: 7
-\t' read -r run_id url; do
-                [[ -n "$run_id" ]] || continue
-                # A successful candidate or an already verified same-scope reuse.
-                if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" | jq -e --arg name "candidate-$scope" '
-                  any(.jobs[]; .name == "candidate-gate" and .conclusion == "success") and
-                  any(.jobs[]; .name == $name and (.conclusion == "success" or .conclusion == "skipped"))' >/dev/null; then
-                  echo "Relevant files and scope unchanged; reuse $url (head $BEFORE; scope $scope)"
-                  echo "run=false" >> "$GITHUB_OUTPUT"
-                  exit 0
-                fi
-              done <<< "$runs"
-            fi
-          fi
-          echo "run=true" >> "$GITHUB_OUTPUT"
-  candidate:
-    needs: candidate-gate
-    if: needs.candidate-gate.outputs.run == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Verify deployment wait helper
-        run: bash tests/wait-for-pages-test.sh
-      - name: Candidate identity
-        run: |
-          git rev-parse HEAD
-          git hash-object index.html
-          sha256sum index.html
-      - name: Legacy regression with visitors disabled (only D difference)
-        run: node tests/character-baseline.cjs
-      - name: Save validation
-        if: always()
-        run: node tests/save-validation.cjs
-      - name: Visitor lifecycle and save safety
-        run: node tests/visitor-lifecycle.cjs
-      - name: World and economy observation (B gameplay enabled)
-        run: |
-          node tests/simulate.cjs acceptance-results/visitor-simulation.json
-          git fetch --no-tags --depth=1 origin babb4fe17eb96fa59150b8338a3427c5fc2eaffe
-          git show babb4fe17eb96fa59150b8338a3427c5fc2eaffe:index.html > "$RUNNER_TEMP/v2-a-reference.html"
-          node tests/trade-observation.cjs "$RUNNER_TEMP/v2-a-reference.html" > acceptance-results/trade-a.json
-          node tests/trade-observation.cjs > acceptance-results/trade-b.json
-          git diff --exit-code babb4fe17eb96fa59150b8338a3427c5fc2eaffe -- baseline/v0.1
           echo "PASS: B simulation and trade observations; differences expected, baseline unchanged"
       - name: Install real Chromium
         id: chromium
