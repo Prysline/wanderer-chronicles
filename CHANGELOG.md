@@ -1,5 +1,9 @@
 # 版本變更紀錄
 
+## 2026-12-09｜CI 驗收範圍分流（v0.2-B 遊戲不變）
+- PR 預設 full，核對完整 diff 確認不影響世界／經濟／NPC 運算時才由最新相關 commit 的理由與 Git trailer `CI-Scope: core-only` 選擇核心驗收。新相關提交無 trailer 恢復 full；模擬器、貿易觀測或原版基準變更強制 full；手動候選始終 full。兩種範圍皆保留核心、存檔、訪客、原版基準保護與真實離線瀏覽器，只有 full 加入長期模擬與貿易觀測。相同相關檔案及 scope 才能沿用相應成功證據，無須另維護 PR 標籤。一般文件不觸發的條件限於 CI 監控路徑之外。AGENTS／README 同步；發布 job 不變。
+- [候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48259847818)：受測 commit `746f70522a3ac74428dd409c6ef41494e8843bc2`，遊戲 blob `902cb4b92fee02a5bba9011c65a182b5245a9f9d`。實際 PR 選 core，範圍選擇測例（含預設 full、文件沿用、新相關提交恢復 full、模擬／基準強制 full、缺少基準）、部署等待測例、原版隔離回歸、存檔、訪客、原版基準比對及 Chromium 離線驗收均通過。長期模擬按 scope 跳過；此 run 未執行 full 長期模擬或 Pages 發布 job，不宣稱本輪重新驗收這兩項。首次 workflow 提交因 shell 字串逸出造成 YAML 損壞，已在同 PR 修正，未影響 main。遊戲、既有功能測試、模擬工具與原版基準不變。[PR #7](https://github.com/Prysline/wanderer-chronicles/pull/7)。
+
 ## 2026-12-09｜CI 維護（v0.2-B 遊戲不變）
 - Release validation 改為 PR 相關變更觸發候選驗收；同 PR 僅文件變更且已具相同相關檔案的成功證據時沿用。main 相關變更觸發發布驗收，有限等待對應 commit 的 Pages 成功部署，才執行 HTML 一致性及線上 Chromium，不重跑長期模擬。純文件 PR 不觸發；保留手動備援，無排程、自動修復或每階段硬編碼觸發。AGENTS 與 README 同步操作及範例。
 - [PR 事件 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48139692486)：受測 commit `46abc95dec295d0f0cc95279f9f5eadaf9be18ef`、遊戲 blob `902cb4b92fee02a5bba9011c65a182b5245a9f9d`。部署等待助手的模擬成功／失敗／未完成／不同提交／缺少部署案例通過，既有原版隔離回歸、存檔、訪客、20 個模擬情境與真實 Chromium 離線驗收通過。此 run 未執行 main 發布 job；不將模擬 API 測例視為線上部署驗收。遊戲、既有測試及原版基準不變。[PR #6](https://github.com/Prysline/wanderer-chronicles/pull/6)。

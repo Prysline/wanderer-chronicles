@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.scope.outputs.run }}
+      scope: ${{ steps.scope.outputs.scope }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,23 +49,38 @@ jobs:
           ACTION: ${{ github.event.action }}
           BEFORE: ${{ github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           echo "Candidate head: $HEAD"
+          scope=full
+          if [[ "$EVENT" == pull_request ]]; then scope=$(bash tests/ci-scope.sh "$BASE" "$HEAD"); fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "Candidate scope: $scope"
           # PR path filters use the entire PR diff, not the last commit.
           # Reuse only a successful prior run and identical relevant files.
           if [[ "$EVENT" == pull_request && "$ACTION" == synchronize && -n "$BEFORE" ]] &&
              git cat-file -e "$BEFORE^{commit}" 2>/dev/null &&
              git diff --quiet "$BEFORE" "$HEAD" -- index.html tests baseline/v0.1 .github/workflows/release-validation.yml; then
-            prior=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$BEFORE&event=pull_request&status=success&per_page=100" --jq '.workflow_runs[] | select(.name == "Release validation" and .conclusion == "success") | .html_url' | head -n 1) || prior=''
-            if [[ -n "$prior" ]]; then
-              echo "Relevant files unchanged; reuse $prior (head $BEFORE)"
-              echo "run=false" >> "$GITHUB_OUTPUT"
-              exit 0
+            previous_scope=$(bash tests/ci-scope.sh "$BASE" "$BEFORE")
+            if [[ "$previous_scope" == "$scope" ]]; then
+              runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$BEFORE&event=pull_request&status=success&per_page=100" --jq '.workflow_runs[] | select(.name == "Release validation" and .conclusion == "success") | [.id,.html_url] | @tsv') || runs=''
+              while IFS=$'\t' read -r run_id url; do
+                [[ -n "$run_id" ]] || continue
+                # A successful candidate or an already verified same-scope reuse.
+                if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" | jq -e --arg name "candidate-$scope" '
+                  any(.jobs[]; .name == "candidate-gate" and .conclusion == "success") and
+                  any(.jobs[]; .name == $name and (.conclusion == "success" or .conclusion == "skipped"))' >/dev/null; then
+                  echo "Relevant files and scope unchanged; reuse $url (head $BEFORE; scope $scope)"
+                  echo "run=false" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
+              done <<< "$runs"
             fi
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
   candidate:
+    name: candidate-${{ needs.candidate-gate.outputs.scope }}
     needs: candidate-gate
     if: needs.candidate-gate.outputs.run == 'true'
     runs-on: ubuntu-24.04
@@ -81,7 +97,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Verify deployment wait helper
-        run: bash tests/wait-for-pages-test.sh
+        run: |
+          bash tests/wait-for-pages-test.sh
+          bash tests/ci-scope-test.sh
       - name: Candidate identity
         run: |
           git rev-parse HEAD
@@ -94,14 +112,17 @@ jobs:
         run: node tests/save-validation.cjs
       - name: Visitor lifecycle and save safety
         run: node tests/visitor-lifecycle.cjs
+      - name: Verify immutable original baseline
+        run: |
+          git fetch --no-tags --depth=1 origin babb4fe17eb96fa59150b8338a3427c5fc2eaffe
+          git diff --exit-code babb4fe17eb96fa59150b8338a3427c5fc2eaffe -- baseline/v0.1
       - name: World and economy observation (B gameplay enabled)
+        if: needs.candidate-gate.outputs.scope == 'full'
         run: |
           node tests/simulate.cjs acceptance-results/visitor-simulation.json
-          git fetch --no-tags --depth=1 origin babb4fe17eb96fa59150b8338a3427c5fc2eaffe
           git show babb4fe17eb96fa59150b8338a3427c5fc2eaffe:index.html > "$RUNNER_TEMP/v2-a-reference.html"
           node tests/trade-observation.cjs "$RUNNER_TEMP/v2-a-reference.html" > acceptance-results/trade-a.json
           node tests/trade-observation.cjs > acceptance-results/trade-b.json
-          git diff --exit-code babb4fe17eb96fa59150b8338a3427c5fc2eaffe -- baseline/v0.1
           echo "PASS: B simulation and trade observations; differences expected, baseline unchanged"
       - name: Install real Chromium
         id: chromium

@@ -26,9 +26,9 @@ node tests/character-baseline.cjs
 
 ## CI 驗收
 [Release validation](https://github.com/Prysline/wanderer-chronicles/actions/workflows/release-validation.yml) 自動區分候選與發布驗收：
-- PR 對 main 的遊戲、tests、原版基準或 CI workflow 變更觸發候選 CI（checkout PR head），驗證核心、存檔、相關模擬及離線 Chromium。純文件 PR 不觸發；同一 PR 後續僅文件歸檔時，若相關檔案與已成功的前一候選一致則沿用證據，不重跑整套測試。
+- PR 對 main 的遊戲、tests、原版基準或 CI workflow 變更觸發候選 CI（checkout PR head），驗證核心、存檔、身份、離線 Chromium 與原版基準保護。預設 full 另執行長期模擬／經濟觀測；經開發者核對整個 PR diff、確認不影響相關世界運算時，在最新相關 commit 說明理由並加 Git trailer `CI-Scope: core-only`，只執行核心驗收。模擬工具或原版基準變更強制 full；新相關 commit 無 trailer 時恢復 full。未涉及 CI 監控路徑（index.html、tests/**、baseline/v0.1/**、release-validation workflow）的一般文件 PR 不觸發；同一 PR 後續僅一般文件歸檔且相關檔案與驗收 scope 不變時，沿用前一成功候選的對應證據，不重跑整套測試。
 - main 上述相關變更啟動發布驗收，等待該 commit 的 GitHub Pages 部署成功（最多約 6 分鐘），再比對線上 HTML 與 checkout 檔案並驗證真實瀏覽器核心操作、存檔；不重跑候選長期模擬。部署失敗、逾時或 HTML 不一致即驗收失敗。
-- 手動備援：Run workflow 選目標分支，scope `auto` 在 main 執行 Pages 驗收、其他分支執行候選驗收；`candidate` 執行完整候選驗收。無排程或自動修復。
+- 手動備援：Run workflow 選目標分支，scope `auto` 在 main 執行 Pages 驗收、其他分支執行候選驗收；`candidate` 執行完整候選驗收（手動候選不採 core-only trailer）。無排程或自動修復。
 
 亦可在安裝 Playwright／Chromium 後執行 `python tests/browser_acceptance.py offline` 或 `python tests/browser_acceptance.py pages`。測試輸出不納入 Git。歷史驗收證據見 [CHANGELOG](CHANGELOG.md)，CI／部署實際狀態見 [Actions](https://github.com/Prysline/wanderer-chronicles/actions)。
 
