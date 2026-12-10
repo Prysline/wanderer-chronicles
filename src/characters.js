@@ -36,7 +36,7 @@ function eligibleForReunion(n,loc){return s.day-n.visitorUntil>=CONFIG.visitor.r
 function expireVisitors(){
   s.npcs=s.npcs.filter(n=>{
     if(!isVisitor(n)||s.day<n.visitorUntil)return true;
-    log(n.name+'（訪客 #'+n.id+'）帶著 '+n.gold+' G、糧食 '+n.cargo[0]+'、藥草 '+n.cargo[1]+' 離開地區。');
+    log(n.name+'（訪客 #'+n.id+'）帶著 '+n.gold+' G、糧食 '+n.cargo[0]+'、藥草 '+n.cargo[1]+(CONFIG.life.enabled?'、自用糧食 '+personalFood(n):'')+' 離開地區。');
     // 在休眠池中，visitorUntil 記錄原活動結束日（即離開日）。
     if(n.followed===true){(s.dormantVisitors??=[]).push({...n,visitorUntil:s.day});log(n.name+'（訪客 #'+n.id+'）的資料已保留於人物名冊。')}
     return false;

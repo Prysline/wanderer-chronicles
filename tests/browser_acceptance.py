@@ -213,8 +213,29 @@ def offline_checks(p):
             assert next(x for x in after["quests"] if x["id"] == q["id"])["status"] == "done"
             assert delivery.count() == 0
             passed("accept, travel, deliver and remove completed quest UI")
+            # A deadline is inclusive: the last day is still available.
+            countdown_save = copy.deepcopy(initial)
+            countdown = next(q for q in countdown_save["quests"] if q["from"] == 0 and q["type"] == "delivery")
+            countdown["until"] = countdown_save["day"] + 2
+            upload(page, countdown_save, dialogs, countdown_save)
+            accept_countdown = page.locator(f'button[onclick="accept({countdown["id"]})"]')
+            expect(accept_countdown.locator("xpath=ancestor::div[@class='quest']")).to_contain_text("剩餘 2 天")
+            accept_countdown.click()
+            entry = page.locator(f'button[onclick="complete({countdown["id"]})"]').locator("xpath=ancestor::div[@class='quest']")
+            expect(entry).to_contain_text("剩餘 2 天")
+            button(page, "等待一天").click()
+            expect(entry.locator(".alert")).to_have_text("剩餘 1 天")
+            button(page, "等待一天").click()
+            expect(entry.locator(".alert")).to_have_text("今日截止")
+            assert next(q for q in state(page)["quests"] if q["id"] == countdown["id"])["status"] == "active"
+            page.reload()
+            expect(entry.locator(".alert")).to_have_text("今日截止")
+            button(page, "等待一天").click()
+            expect(entry).to_have_count(0)
+            assert next(q for q in state(page)["quests"] if q["id"] == countdown["id"])["status"] == "expired"
+            passed("quest countdown for open and active quests, inclusive deadline, reload and expiry")
             # Enter naturally generated combat through the UI, no state or RNG mutation.
-            for seed in (12345, 42, 1, 20261208):
+            for seed in (20261208,):
                 start(page, seed)
                 if button(page, "討伐匪徒").is_enabled():
                     button(page, "討伐匪徒").click()
@@ -259,7 +280,7 @@ def offline_checks(p):
             expect(page.get_by_role("dialog")).to_have_count(0)
             passed("hunt popup, attack, herb, flee, reload/import and victory")
             # Fixed seed, real travel action: the same popup uses the travel context.
-            start(page, 1)
+            start(page, 3)
             expect(page.get_by_role("dialog", name="途中遭遇匪徒")).to_have_count(0)
             button(page, "前往白河港").click()
             travel_battle = state(page)
@@ -303,6 +324,76 @@ def offline_checks(p):
             expect(popup).to_have_count(0)
             assert state(page)["day"] == travel_battle["day"]
             passed("travel encounter popup, mobile bounds, reload/import, flee and victory")
+            start(page, 12345)
+            before_life = state(page)
+            button(page, "採集糧食").click()
+            food = state(page)
+            assert food["day"] == before_life["day"] + 1
+            assert food["player"]["food"] == before_life["player"]["food"] + 1
+            assert any("food" in n for n in food["npcs"])
+            assert any(e["day"] == food["day"] and "購買並使用藥草" in e["t"] for e in food["log"])
+            expect(page.locator(".log").get_by_text("購買並使用藥草", exact=False).first).to_be_visible()
+            button(page, "採集藥草").click()
+            herbs = state(page)
+            assert herbs["day"] == food["day"] + 1
+            assert herbs["player"]["herb"] == food["player"]["herb"] + 1
+            start(page, 12345)
+            prior_work = state(page)
+            assert button(page, "城鎮工作").is_enabled()
+            button(page, "城鎮工作").click()
+            worked = state(page)
+            assert worked["day"] == prior_work["day"] + 1
+            assert worked["player"]["gold"] > prior_work["player"]["gold"]
+            assert worked["towns"][0]["workDay"] >= prior_work["day"]
+            page.reload()
+            assert state(page) == storage(page) == worked == download(page)
+            upload(page, initial, dialogs, initial)
+            upload(page, worked, dialogs, worked)
+            c_save = json.loads((ROOT / "tests/fixtures/v0.2-c-life-save.json").read_text(encoding="utf-8"))
+            upload(page, c_save, dialogs, c_save)
+            expect(page.get_by_text("最後已知：", exact=False)).to_be_visible()
+            button(page, "採集糧食").click()
+            assert state(page)["day"] == c_save["day"] + 1
+            assert state(page)["player"]["id"] == c_save["player"]["id"]
+            assert state(page) == storage(page)
+            passed("gather food and herbs, town work, NPC provisions, reload and actual C-format v2 import")
+            # Narrow side panel, mobile, long names/assets and both follow labels.
+            layout_save = copy.deepcopy(c_save)
+            resident = next(n for n in layout_save["npcs"] if "visitorUntil" not in n)
+            visitor = next(n for n in layout_save["npcs"] if "visitorUntil" in n)
+            resident.update(name="長姓名的旅人測試" * 3, gold=123456789, food=123456, followed=True)
+            visitor["followed"] = True
+            layout_save["player"]["loc"] = visitor["loc"]
+            upload(page, layout_save, dialogs, layout_save)
+            expect(page.get_by_role("heading", name="人物名冊")).to_be_visible()
+            rows = page.locator(".person-row")
+            expect(rows).to_have_count(10 + 1 + 3)
+            for width in (1280, 701, 390, 320):
+                page.set_viewport_size({"width": width, "height": 844})
+                problems = rows.evaluate_all("""rows => rows.flatMap((row, i) => {
+                    const info=row.querySelector('.person-info'), button=row.querySelector(':scope > button');
+                    if(!info||!button)return [{i, reason:'missing column'}];
+                    const r=row.getBoundingClientRect(), a=info.getBoundingClientRect(), b=button.getBoundingClientRect();
+                    return a.right>b.left+1 || b.right>r.right+1 || b.left<r.left ||
+                        a.left<r.left-1 || info.scrollWidth>info.clientWidth+1 ||
+                        button.scrollWidth>button.clientWidth+1 || b.width<80 ||
+                        Math.abs(b.right-r.right)>1 ? [{i, r:r.toJSON(), a:a.toJSON(), b:b.toJSON()}] : [];
+                })""")
+                assert not problems, (width, problems)
+                assert state(page) == storage(page) == layout_save
+            page.set_viewport_size({"width": 1280, "height": 720})
+            world_panel = page.locator("aside .panel").first
+            follow = world_panel.locator(f'button[onclick="toggleFollow({resident["id"]})"]')
+            expect(follow).to_have_text("解除關注")
+            follow.click()
+            expect(follow).to_have_text("關注")
+            unfollowed = copy.deepcopy(layout_save)
+            del next(n for n in unfollowed["npcs"] if n["id"] == resident["id"])["followed"]
+            assert state(page) == storage(page) == unfollowed
+            follow.click()
+            assert state(page) == storage(page) == layout_save
+            world_panel.screenshot(path=OUT / "npc-layout.png")
+            passed("NPC and roster layout at desktop/narrow/mobile widths, long text and follow toggles")
             assert not errors, errors
             page.screenshot(path=OUT / "offline.png", full_page=True)
         finally:

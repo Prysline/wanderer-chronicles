@@ -1,4 +1,4 @@
-function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// v:2: C adds optional followed / dormantVisitors; A/B saves need no conversion.
+function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// v:2: C optional followed/dormantVisitors; D optional personal food and workDay; old saves require no conversion.
 function valid(x){
   const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
   const integer=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -12,8 +12,8 @@ function valid(x){
   if(!ids.every(i=>integer(i,1,x.nextCharacterId-1))||new Set(ids).size!==ids.length)return false;
   const p=x.player;
   if(!text(p.name)||!town(p.loc)||!integer(x.day,1)||!uint(x.seed)||!uint(x.r)||!integer(p.maxhp,1)||!integer(p.hp,0,p.maxhp)||!integer(p.level,1)||!integer(p.xp)||!Number.isSafeInteger(p.rep)||!integer(x.qid)||!['gold','food','herb'].every(k=>integer(p[k]))||typeof x.dead!=='boolean'||x.dead!==(p.hp===0))return false;
-  if(!Array.isArray(x.towns)||x.towns.length!==towns.length||!x.towns.every(t=>obj(t)&&Array.isArray(t.stock)&&t.stock.length===goods.length&&t.stock.every(v=>integer(v,0,CONFIG.market.stockCap))&&integer(t.danger,0,CONFIG.world.dangerMax)))return false;
-  const npc=n=>obj(n)&&text(n.name)&&roles.includes(n.role)&&town(n.loc)&&integer(n.gold)&&integer(n.bold,0,100)&&Array.isArray(n.cargo)&&n.cargo.length===goods.length&&n.cargo.every(v=>integer(v))&&integer(n.wins)&&text(n.action)&&(!Object.hasOwn(n,'followed')||n.followed===true);
+  if(!Array.isArray(x.towns)||x.towns.length!==towns.length||!x.towns.every(t=>obj(t)&&Array.isArray(t.stock)&&t.stock.length===goods.length&&t.stock.every(v=>integer(v,0,CONFIG.market.stockCap))&&integer(t.danger,0,CONFIG.world.dangerMax)&&(!Object.hasOwn(t,'workDay')||integer(t.workDay,1,x.day))))return false;
+  const npc=n=>obj(n)&&text(n.name)&&roles.includes(n.role)&&town(n.loc)&&integer(n.gold)&&integer(n.bold,0,100)&&Array.isArray(n.cargo)&&n.cargo.length===goods.length&&n.cargo.every(v=>integer(v))&&integer(n.wins)&&text(n.action)&&(!Object.hasOwn(n,'followed')||n.followed===true)&&(!Object.hasOwn(n,'food')||integer(n.food));
   if(x.npcs.filter(n=>!isVisitor(n)).length!==names.length||x.npcs.filter(isVisitor).length>CONFIG.visitor.maxActive||!x.npcs.every(n=>npc(n)&&(!isVisitor(n)||integer(n.visitorUntil,x.day+(x.dead?0:1),x.day+CONFIG.visitor.stayDays))))return false;
   if(!dormant.every(n=>npc(n)&&n.followed===true&&isVisitor(n)&&integer(n.visitorUntil,1,x.day))||retainedCount(x)>CONFIG.visitor.maxRetained)return false;
   if(!Array.isArray(x.quests)||!x.quests.every(q=>obj(q)&&integer(q.id,1,x.qid)&&town(q.from)&&town(q.to)&&integer(q.reward)&&integer(q.until,1)&&['open','active','done','expired'].includes(q.status)&&(q.type==='delivery'?good(q.g)&&integer(q.qty,1)&&adj(q.from).includes(q.to):q.type==='hunt'&&q.from===q.to&&typeof q.done==='boolean')))return false;

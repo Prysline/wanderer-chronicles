@@ -115,13 +115,15 @@ jobs:
           git rev-parse HEAD
           git hash-object index.html
           sha256sum index.html
-      - name: Legacy regression with visitors disabled (only D difference)
+      - name: Legacy regression with visitors and life rules disabled (only historical D difference)
         run: node tests/character-baseline.cjs
       - name: Save validation
         if: always()
         run: node tests/save-validation.cjs
       - name: Visitor lifecycle and save safety
         run: node tests/visitor-lifecycle.cjs
+      - name: Living cycle and supply observation
+        run: node tests/life-cycle.cjs
       - name: Verify immutable original baseline
         run: |
           git fetch --no-tags --depth=1 origin babb4fe17eb96fa59150b8338a3427c5fc2eaffe

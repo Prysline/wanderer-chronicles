@@ -9,8 +9,8 @@ const bridge=`function engine(initial=null){
   const mem=new Map(),app={innerHTML:''};
   const ctx=vm.createContext({document:{getElementById:()=>app},localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)},confirm:()=>true});
   vm.runInContext(source,ctx);
-  // Test-only isolate original gameplay; production B deliberately changes world outcomes.
-  vm.runInContext('if(CONFIG.visitor)CONFIG.visitor.maxActive=0',ctx);
+  // Test-only isolate original gameplay; B visitors and D life rules intentionally change outcomes.
+  vm.runInContext('if(CONFIG.visitor)CONFIG.visitor.maxActive=0;if(CONFIG.life)CONFIG.life.enabled=false',ctx);
   vm.runInContext("function projectV1(x){   const p=x.player;   return {v:1,r:x.r,seed:x.seed,day:x.day,loc:p.loc,hp:p.hp,maxhp:p.maxhp,gold:p.gold,food:p.food,herb:p.herb,xp:p.xp,level:p.level,rep:p.rep,name:p.name,towns:x.towns,npcs:x.npcs.map(n=>({n:n.name,role:n.role,loc:n.loc,gold:n.gold,bold:n.bold,cargo:n.cargo,wins:n.wins,action:n.action})),quests:x.quests,qid:x.qid,log:x.log,battle:x.battle,dead:x.dead}; }",ctx);
   vm.runInContext("function fixtureV2(x){const {v,name,loc,gold,hp,maxhp,food,herb,xp,level,rep,npcs,...world}=JSON.parse(JSON.stringify(x));return {...world,v:2,player:{id:1,name,loc,gold,hp,maxhp,food,herb,xp,level,rep},npcs:npcs.map(({n,...other},i)=>({...other,id:i+2,name:n})),nextCharacterId:npcs.length+2};}",ctx);
   if(initial){ctx.fixture=initial;vm.runInContext('s=fixtureV2(fixture);save();render()',ctx);}
@@ -33,4 +33,4 @@ const row=a.results.find(x=>x.name==='存檔驗證接受非法負庫存、負金
 assert.deepEqual(row.detail,[true,true,true]);row.detail=[false,false,false];
 assert.deepEqual(b.results,a.results);assert.deepEqual(b.traces,a.traces);
 assert.equal(b.results.filter(x=>x.status==='PASS').length,15);
-console.log('PASS: visitors disabled for legacy isolation; v2 projection preserves 15 original tests and all traces, only D difference');
+console.log('PASS: visitors and life rules disabled for legacy isolation; v2 projection preserves 15 original tests and all traces, only D difference');
