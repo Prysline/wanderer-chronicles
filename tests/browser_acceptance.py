@@ -223,33 +223,42 @@ def offline_checks(p):
             battle = state(page)
             assert battle["battle"], "No battle reached using fixed seeds"
             assert battle["battle"]["hunt"]
-            expect(page.get_by_role("dialog", name="途中遭遇匪徒")).to_have_count(0)
-            button(page, "攻擊").click()
+            popup = page.get_by_role("dialog", name="主動討伐匪徒")
+            expect(page.get_by_role("dialog")).to_have_count(1)
+            expect(popup).to_be_visible()
+            expect(popup.get_by_role("heading", name="討伐戰 · 匪徒")).to_be_visible()
+            expect(popup.get_by_text("你找到一夥匪徒。", exact=True)).to_be_visible()
+            expect(popup.get_by_text(f'你的體力 {battle["player"]["hp"]}/{battle["player"]["maxhp"]}')).to_be_visible()
+            popup.get_by_role("button", name="攻擊", exact=True).click()
             attacked = state(page)
             assert attacked["battle"] and attacked["battle"]["hp"] < battle["battle"]["hp"]
             assert attacked["player"]["hp"] < battle["player"]["hp"]
-            button(page, "使用藥草").first.click()
+            popup.get_by_role("button", name="使用藥草", exact=True).click()
             healed = state(page)
             assert healed["player"]["herb"] == attacked["player"]["herb"] - 1 and healed["battle"]
             assert healed["day"] == battle["day"]
             saved_battle = download(page)
             page.reload()
-            assert state(page) == saved_battle
+            assert state(page) == saved_battle == storage(page)
+            expect(popup).to_be_visible()
             for _ in range(10):
                 if not state(page)["battle"]:
                     break
-                button(page, "逃跑").click()
+                popup.get_by_role("button", name="逃跑", exact=True).click()
             assert not state(page)["battle"] and not state(page)["dead"]
+            expect(page.get_by_role("dialog")).to_have_count(0)
             upload(page, saved_battle, dialogs, saved_battle)
+            expect(popup).to_be_visible()
             for _ in range(12):
                 if not state(page)["battle"]:
                     break
-                button(page, "攻擊").click()
+                popup.get_by_role("button", name="攻擊", exact=True).click()
             assert not state(page)["dead"] and not state(page)["battle"]
             assert state(page)["player"]["xp"] == saved_battle["player"]["xp"] + 10
             assert state(page)["player"]["gold"] > saved_battle["player"]["gold"]
-            passed("combat attack, herb, flee, reload/import and victory")
-            # Fixed seed, real travel action: only an encounter caused by travel uses the popup.
+            expect(page.get_by_role("dialog")).to_have_count(0)
+            passed("hunt popup, attack, herb, flee, reload/import and victory")
+            # Fixed seed, real travel action: the same popup uses the travel context.
             start(page, 1)
             expect(page.get_by_role("dialog", name="途中遭遇匪徒")).to_have_count(0)
             button(page, "前往白河港").click()
@@ -258,6 +267,9 @@ def offline_checks(p):
             assert travel_battle["battle"] and not travel_battle["battle"]["hunt"]
             popup = page.get_by_role("dialog", name="途中遭遇匪徒")
             expect(popup).to_be_visible()
+            expect(page.get_by_role("dialog")).to_have_count(1)
+            expect(popup.get_by_role("heading", name="遭遇戰 · 匪徒")).to_be_visible()
+            expect(popup.get_by_text("途中遭遇匪徒襲擊！", exact=True)).to_be_visible()
             expect(popup.get_by_text("你的體力 30/30")).to_be_visible()
             page.set_viewport_size({"width": 390, "height": 844})
             box = popup.bounding_box()
