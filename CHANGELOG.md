@@ -9,6 +9,8 @@
 - [完整候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48517579176) 成功：受測 commit `3ae9df778cc34b926e1514d8317d1b43f3a4573e`、遊戲 blob `07f04f88c410eeb2660f65edfd08757aa13cc4a6`。原版隔離回歸明確關閉訪客與生活規則，15 組原版測試及 traces 保留（僅歷史 v0.1.1-D 預期差異）；23 個非法 v:2 匯入拒絕、人物生命週期、原版基準、生活專項、20 個長期情境及貿易觀測、生成一致性與真實離線 Chromium 通過。瀏覽器涵蓋採集、工作、NPC 口糧、重載／匯入實際 C 格式合成存檔、原有戰鬥彈窗及其他操作。
 - 五種子各 365 日世界觀測：9,125 城鎮日中糧食空庫存 212、滿庫存 628、五城同日均空 0、NPC 工作 3,238 城鎮日。固定 seed 1 採集維生 90 日存活、期末糧食 94；工作與補給混合 90 日存活、50 次工作、期末 358 G。數據是固定策略觀測，不代表所有玩法、經濟平衡或主觀體驗均通過。未獨立驗證實際玩家存檔、人工試玩或 Pages 發布。[PR #12](https://github.com/Prysline/wanderer-chronicles/pull/12)。
 
+- 試玩回饋修正：常駐 NPC、訪客及人物名冊使用固定操作欄，財產與自用糧食移至近況下方，長文字可換行，避免窄欄關注按鈕擠壓資訊。只修改 UI、CSS、生成檔及瀏覽器測例，不改核心、數值或存檔。[更新後完整候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48560505323) 成功，受測 `5944e104df46b8bf14c77e3ea10bfc6881c04e03`、遊戲 blob `971d01d8f13055e3c552f39c743d8bec8e219598`；1280／701／390／320 px 實際 Chromium 欄位檢查、長姓名與大額資產、關注切換及既有完整驗收均通過。使用者修正版實際排版及玩法體感未確認。
+
 ## 2026-12-10｜共用戰鬥彈窗（v0.2-C 介面微調）
 - 移動遇襲與主動討伐共用置中小視窗，依既有 `battle.hunt` 區分標題及提示；顯示雙方體力，保留攻擊、藥草、逃跑，戰鬥結束自動消失，重載或匯入戰鬥中存檔恢復對應彈窗。只改 UI、CSS、生成 HTML 及瀏覽器驗收，不改世界／戰鬥運算、機率、數值、亂數或 v:2 存檔及儲存鍵；無新依賴。
 - [核心候選 CI](https://github.com/Prysline/wanderer-chronicles/actions/runs/48478530086) 成功：受測 commit `96119bc97e9ab79c60f657d248a27417a82c3531`、遊戲 blob `23b8a5b5217bfb3a0251a4b6f8a800566da57aa7`；生成一致性、原版隔離回歸、存檔、人物生命週期及原版基準保護通過。真實離線 Chromium 驗證兩種情境的提示、攻擊、逃跑、重載／匯入、勝利及彈窗消失，另驗證討伐藥草及移動遇襲手機視窗置中。以 main `d12d6ab680beb5643f0df0e84e5ca82e07a71ada` 實際核心作隔離 V8 比對，18 固定種子情境（11 場戰鬥）完整狀態一致。純介面變更採 core-only，本次未重新執行 full 專屬長期經濟模擬、Pages 發布驗收、實際玩家存檔或人工試玩。[PR #11](https://github.com/Prysline/wanderer-chronicles/pull/11)。
