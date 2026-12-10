@@ -235,7 +235,7 @@ def offline_checks(p):
             assert next(q for q in state(page)["quests"] if q["id"] == countdown["id"])["status"] == "expired"
             passed("quest countdown for open and active quests, inclusive deadline, reload and expiry")
             # Enter naturally generated combat through the UI, no state or RNG mutation.
-            for seed in (1,):
+            for seed in (20261208,):
                 start(page, seed)
                 if button(page, "討伐匪徒").is_enabled():
                     button(page, "討伐匪徒").click()
@@ -280,7 +280,7 @@ def offline_checks(p):
             expect(page.get_by_role("dialog")).to_have_count(0)
             passed("hunt popup, attack, herb, flee, reload/import and victory")
             # Fixed seed, real travel action: the same popup uses the travel context.
-            start(page, 20261208)
+            start(page, 3)
             expect(page.get_by_role("dialog", name="途中遭遇匪徒")).to_have_count(0)
             button(page, "前往白河港").click()
             travel_battle = state(page)
@@ -331,6 +331,8 @@ def offline_checks(p):
             assert food["day"] == before_life["day"] + 1
             assert food["player"]["food"] == before_life["player"]["food"] + 1
             assert any("food" in n for n in food["npcs"])
+            assert any(e["day"] == food["day"] and "購買並使用藥草" in e["t"] for e in food["log"])
+            expect(page.locator(".log").get_by_text("購買並使用藥草", exact=False).first).to_be_visible()
             button(page, "採集藥草").click()
             herbs = state(page)
             assert herbs["day"] == food["day"] + 1

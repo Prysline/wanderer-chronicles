@@ -13,7 +13,7 @@ const CONFIG = {
   npc: { initialGold: [25,70], initialBold: [20,90], tradeQty: 2, sellStockBelow: 26, seekChance: .4, hunterIncome: 2, mercBoldDivisor: 140, mercIncome: 8, patrolMoveChance: .5 },
   visitor: { maxActive: 4, stayDays: 3, maxRetained: 20, reunionDays: 2, reunionChance: .25 },
   // D prototype: abstract town consumption is separate from named characters.
-  life: { enabled: true, npcReserve: 3, gatherFood: 2, gatherHerb: 1, workStockLimit: 18, workOutput: 2, workWageExtra: 3 },
+  life: { enabled: true, npcReserve: 3, gatherFood: 2, gatherHerb: 1, workStockLimit: 18, workOutput: 2, workWageExtra: 3, herbCombatChance: 1, herbLaborChance: .8, herbOtherChance: .4 },
   journal: { maxEntries: 70 }
 };
 // 靜態內容定義（非動態遊戲狀態）。索引順序維持 v0.1。
