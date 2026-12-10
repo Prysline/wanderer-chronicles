@@ -213,6 +213,27 @@ def offline_checks(p):
             assert next(x for x in after["quests"] if x["id"] == q["id"])["status"] == "done"
             assert delivery.count() == 0
             passed("accept, travel, deliver and remove completed quest UI")
+            # A deadline is inclusive: the last day is still available.
+            countdown_save = copy.deepcopy(initial)
+            countdown = next(q for q in countdown_save["quests"] if q["from"] == 0 and q["type"] == "delivery")
+            countdown["until"] = countdown_save["day"] + 2
+            upload(page, countdown_save, dialogs, countdown_save)
+            accept_countdown = page.locator(f'button[onclick="accept({countdown["id"]})"]')
+            expect(accept_countdown.locator("xpath=ancestor::div[@class='quest']")).to_contain_text("剩餘 2 天")
+            accept_countdown.click()
+            entry = page.locator(f'button[onclick="complete({countdown["id"]})"]').locator("xpath=ancestor::div[@class='quest']")
+            expect(entry).to_contain_text("剩餘 2 天")
+            button(page, "等待一天").click()
+            expect(entry.locator(".alert")).to_have_text("剩餘 1 天")
+            button(page, "等待一天").click()
+            expect(entry.locator(".alert")).to_have_text("今日截止")
+            assert next(q for q in state(page)["quests"] if q["id"] == countdown["id"])["status"] == "active"
+            page.reload()
+            expect(entry.locator(".alert")).to_have_text("今日截止")
+            button(page, "等待一天").click()
+            expect(entry).to_have_count(0)
+            assert next(q for q in state(page)["quests"] if q["id"] == countdown["id"])["status"] == "expired"
+            passed("quest countdown for open and active quests, inclusive deadline, reload and expiry")
             # Enter naturally generated combat through the UI, no state or RNG mutation.
             for seed in (1,):
                 start(page, seed)
