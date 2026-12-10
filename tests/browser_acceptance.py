@@ -334,6 +334,43 @@ def offline_checks(p):
             assert state(page)["player"]["id"] == c_save["player"]["id"]
             assert state(page) == storage(page)
             passed("gather food and herbs, town work, NPC provisions, reload and actual C-format v2 import")
+            # Narrow side panel, mobile, long names/assets and both follow labels.
+            layout_save = copy.deepcopy(c_save)
+            resident = next(n for n in layout_save["npcs"] if "visitorUntil" not in n)
+            visitor = next(n for n in layout_save["npcs"] if "visitorUntil" in n)
+            resident.update(name="長姓名的旅人測試" * 3, gold=123456789, food=123456, followed=True)
+            visitor["followed"] = True
+            layout_save["player"]["loc"] = visitor["loc"]
+            upload(page, layout_save, dialogs, layout_save)
+            expect(page.get_by_role("heading", name="人物名冊")).to_be_visible()
+            rows = page.locator(".person-row")
+            expect(rows).to_have_count(10 + 1 + 3)
+            for width in (1280, 701, 390, 320):
+                page.set_viewport_size({"width": width, "height": 844})
+                problems = rows.evaluate_all("""rows => rows.flatMap((row, i) => {
+                    const info=row.querySelector('.person-info'), button=row.querySelector(':scope > button');
+                    if(!info||!button)return [{i, reason:'missing column'}];
+                    const r=row.getBoundingClientRect(), a=info.getBoundingClientRect(), b=button.getBoundingClientRect();
+                    return a.right>b.left+1 || b.right>r.right+1 || b.left<r.left ||
+                        a.left<r.left-1 || info.scrollWidth>info.clientWidth+1 ||
+                        button.scrollWidth>button.clientWidth+1 || b.width<80 ||
+                        Math.abs(b.right-r.right)>1 ? [{i, r:r.toJSON(), a:a.toJSON(), b:b.toJSON()}] : [];
+                })""")
+                assert not problems, (width, problems)
+                assert state(page) == storage(page) == layout_save
+            page.set_viewport_size({"width": 1280, "height": 720})
+            world_panel = page.locator("aside .panel").first
+            follow = world_panel.locator(f'button[onclick="toggleFollow({resident["id"]})"]')
+            expect(follow).to_have_text("解除關注")
+            follow.click()
+            expect(follow).to_have_text("關注")
+            unfollowed = copy.deepcopy(layout_save)
+            del next(n for n in unfollowed["npcs"] if n["id"] == resident["id"])["followed"]
+            assert state(page) == storage(page) == unfollowed
+            follow.click()
+            assert state(page) == storage(page) == layout_save
+            world_panel.screenshot(path=OUT / "npc-layout.png")
+            passed("NPC and roster layout at desktop/narrow/mobile widths, long text and follow toggles")
             assert not errors, errors
             page.screenshot(path=OUT / "offline.png", full_page=True)
         finally:
