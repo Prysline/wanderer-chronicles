@@ -21,8 +21,19 @@ v0.2-C：保留原有 10 名常駐 NPC 及共用角色身份。推進遊戲時�
 - [待辦與已知問題](BACKLOG.md)
 - [原版基準及測試說明](baseline/v0.1/README.md)
 
+## 開發與單檔生成
+開發原始碼位於 `src/`：HTML 外殼與 CSS、`config.js`（設定及資料）、`state.js`（共用狀態與時間）、`characters.js`（人物生命週期）、`core.js`（世界及玩家運算）、`ui.js`、`storage.js`（存檔及啟動）。維持原生 JavaScript 與原 script 執行順序。
+
+從 Repo 根目錄使用 Node.js（CI 使用 22）執行，無需安裝第三方依賴：
+```sh
+node build.cjs
+node build.cjs --check
+node tests/build-test.cjs
+```
+只修改來源，再生成並提交根目錄 `index.html`；不直接修改生成檔。`--check` 比較完整位元組，產物缺失或過期即失敗，不覆寫；建置測試使用暫存目錄驗證重現性、過期拒絕與重建。玩家仍只需單一 HTML，不需 Node.js。
+
 ## 回歸測試
-從 Repo 根目錄執行：
+先確認 `node build.cjs --check` 通過，再從 Repo 根目錄執行：
 ```sh
 node tests/character-baseline.cjs
 ```
@@ -32,8 +43,8 @@ node tests/character-baseline.cjs
 
 ## CI 驗收
 [Release validation](https://github.com/Prysline/wanderer-chronicles/actions/workflows/release-validation.yml) 自動區分候選與發布驗收：
-- PR 對 main 的遊戲、tests、原版基準或 CI workflow 變更觸發候選 CI（checkout PR head），驗證核心、存檔、身份、離線 Chromium 與原版基準保護。core 仍執行訪客生命週期（五種子各 365 日）及存檔等功能驗收；預設 full 額外執行 20 情境世界／玩家策略模擬及 A 版與當前版貿易觀測。經開發者核對整個 PR diff、確認不影響相關世界運算時，在最新相關 commit 說明理由並加 Git trailer `CI-Scope: core-only`，只執行核心驗收。此 trailer 是對完整 diff 的人工／AI 審查宣告，並非 CI 自動判斷遊戲邏輯。`tests/simulate.cjs`、`tests/trade-observation.cjs` 或 `baseline/v0.1/**` 變更強制 full；新相關 commit 無 trailer 時恢復 full。未涉及 CI 監控路徑（index.html、tests/**、baseline/v0.1/**、release-validation workflow）的一般文件 PR 不觸發；同一 PR 後續僅一般文件歸檔且相關檔案與驗收 scope 不變時，可沿用前一成功候選的對應證據，不重跑整套測試；證據不足時保守補驗（連續文件追加亦可能發生）。
-- main 上述相關變更啟動發布驗收，等待該 commit 的 GitHub Pages 部署成功（最多約 6 分鐘），再比對線上 HTML 與 checkout 檔案並驗證真實瀏覽器核心操作、存檔；不重跑候選長期模擬。部署失敗、逾時或 HTML 不一致即驗收失敗。
+- PR 對 main 的遊戲、來源、建置腳本、相關換行設定、tests、原版基準或 CI workflow 變更觸發候選 CI（checkout PR head），檢查生成產物及建置安全，再驗證核心、存檔、身份、離線 Chromium 與原版基準保護。core 仍執行訪客生命週期（五種子各 365 日）及存檔等功能驗收；預設 full 額外執行 20 情境世界／玩家策略模擬及 A 版與當前版貿易觀測。經開發者核對整個 PR diff、確認不影響相關世界運算時，在最新相關 commit 說明理由並加 Git trailer `CI-Scope: core-only`，只執行核心驗收。此 trailer 是對完整 diff 的人工／AI 審查宣告，並非 CI 自動判斷遊戲邏輯。`tests/simulate.cjs`、`tests/trade-observation.cjs` 或 `baseline/v0.1/**` 變更強制 full；新相關 commit 無 trailer 時恢復 full。未涉及 CI 監控路徑（index.html、src/**、build.cjs、.gitattributes、tests/**、baseline/v0.1/**、release-validation workflow）的一般文件 PR 不觸發；同一 PR 後續僅一般文件歸檔且相關檔案與驗收 scope 不變時，可沿用前一成功候選的對應證據，不重跑整套測試；證據不足時保守補驗（連續文件追加亦可能發生）。
+- main 上述相關變更啟動發布驗收，等待該 commit 的 GitHub Pages 部署成功（最多約 6 分鐘），再檢查生成產物、比對線上 HTML 與 checkout 檔案並驗證真實瀏覽器核心操作、存檔；不重跑候選長期模擬。部署失敗、逾時或 HTML 不一致即驗收失敗。
 - 手動備援：Run workflow 選目標分支，scope `auto` 在 main 執行 Pages 驗收、其他分支執行完整候選驗收；`candidate` 執行完整候選驗收（手動候選不採 core-only trailer）。無排程或自動修復。
 
 亦可在安裝 Playwright／Chromium 後執行 `python tests/browser_acceptance.py offline`；`python tests/browser_acceptance.py pages` 只適用 checkout 的 HTML 與已部署網站完全一致時。測試輸出不納入 Git。歷史驗收證據見 [CHANGELOG](CHANGELOG.md)，CI／部署實際狀態見 [Actions](https://github.com/Prysline/wanderer-chronicles/actions)。

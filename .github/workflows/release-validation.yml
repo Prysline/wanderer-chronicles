@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'src/**'
+      - 'build.cjs'
+      - '.gitattributes'
       - 'tests/**'
       - 'baseline/v0.1/**'
       - '.github/workflows/release-validation.yml'
@@ -11,6 +14,9 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'src/**'
+      - 'build.cjs'
+      - '.gitattributes'
       - 'tests/**'
       - 'baseline/v0.1/**'
       - '.github/workflows/release-validation.yml'
@@ -61,7 +67,7 @@ jobs:
           # Reuse only a successful prior run and identical relevant files.
           if [[ "$EVENT" == pull_request && "$ACTION" == synchronize && -n "$BEFORE" ]] &&
              git cat-file -e "$BEFORE^{commit}" 2>/dev/null &&
-             git diff --quiet "$BEFORE" "$HEAD" -- index.html tests baseline/v0.1 .github/workflows/release-validation.yml; then
+             git diff --quiet "$BEFORE" "$HEAD" -- index.html src build.cjs .gitattributes tests baseline/v0.1 .github/workflows/release-validation.yml; then
             previous_scope=$(bash tests/ci-scope.sh "$BASE" "$BEFORE")
             if [[ "$previous_scope" == "$scope" ]]; then
               runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$BEFORE&event=pull_request&status=success&per_page=100" --jq '.workflow_runs[] | select(.name == "Release validation" and .conclusion == "success") | [.id,.html_url] | @tsv') || runs=''
@@ -100,6 +106,10 @@ jobs:
         run: |
           bash tests/wait-for-pages-test.sh
           bash tests/ci-scope-test.sh
+      - name: Verify generated game and build safety
+        run: |
+          node build.cjs --check
+          node tests/build-test.cjs
       - name: Candidate identity
         run: |
           git rev-parse HEAD
@@ -135,7 +145,7 @@ jobs:
         run: python tests/browser_acceptance.py offline
       - name: Preserve original baseline and game
         if: always()
-        run: git diff --exit-code -- index.html baseline/v0.1
+        run: git diff --exit-code -- index.html src build.cjs .gitattributes baseline/v0.1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -157,6 +167,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash tests/wait-for-pages.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify generated game
+        run: node build.cjs --check
       - name: Deployed candidate identity
         run: |
           git rev-parse HEAD

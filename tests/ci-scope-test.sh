@@ -56,5 +56,15 @@ git reset -q --hard "$base"
 echo changed >> .github/workflows/release-validation.yml
 reviewed 'Reviewed CI-only maintenance'
 expect core
+for relevant in src/core.js build.cjs .gitattributes; do
+  git reset -q --hard "$base"
+  mkdir -p src
+  echo source > "$relevant"
+  reviewed 'Reviewed source/build change'
+  expect core
+  echo changed >> "$relevant"
+  normal 'Unreviewed source/build change invalidates earlier review'
+  expect full
+done
 expect full 0000000000000000000000000000000000000000
 echo 'PASS: CI scope defaults full, reviewed relevant trailer selects core, docs preserve scope, new relevant edits require review, simulation/baseline force full, missing base defaults full'

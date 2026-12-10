@@ -1,0 +1,4 @@
+# Keep the generated single-file game byte-reproducible across platforms.
+/index.html text eol=lf
+/build.cjs text eol=lf
+/src/** text eol=lf
