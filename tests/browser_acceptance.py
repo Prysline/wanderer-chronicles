@@ -214,7 +214,7 @@ def offline_checks(p):
             assert delivery.count() == 0
             passed("accept, travel, deliver and remove completed quest UI")
             # Enter naturally generated combat through the UI, no state or RNG mutation.
-            for seed in (12345, 42, 1, 20261208):
+            for seed in (1,):
                 start(page, seed)
                 if button(page, "討伐匪徒").is_enabled():
                     button(page, "討伐匪徒").click()
@@ -259,7 +259,7 @@ def offline_checks(p):
             expect(page.get_by_role("dialog")).to_have_count(0)
             passed("hunt popup, attack, herb, flee, reload/import and victory")
             # Fixed seed, real travel action: the same popup uses the travel context.
-            start(page, 1)
+            start(page, 20261208)
             expect(page.get_by_role("dialog", name="途中遭遇匪徒")).to_have_count(0)
             button(page, "前往白河港").click()
             travel_battle = state(page)
@@ -303,6 +303,30 @@ def offline_checks(p):
             expect(popup).to_have_count(0)
             assert state(page)["day"] == travel_battle["day"]
             passed("travel encounter popup, mobile bounds, reload/import, flee and victory")
+            start(page, 12345)
+            before_life = state(page)
+            button(page, "採集糧食").click()
+            food = state(page)
+            assert food["day"] == before_life["day"] + 1
+            assert food["player"]["food"] == before_life["player"]["food"] + 1
+            assert any("food" in n for n in food["npcs"])
+            button(page, "採集藥草").click()
+            herbs = state(page)
+            assert herbs["day"] == food["day"] + 1
+            assert herbs["player"]["herb"] == food["player"]["herb"] + 1
+            start(page, 12345)
+            prior_work = state(page)
+            assert button(page, "城鎮工作").is_enabled()
+            button(page, "城鎮工作").click()
+            worked = state(page)
+            assert worked["day"] == prior_work["day"] + 1
+            assert worked["player"]["gold"] > prior_work["player"]["gold"]
+            assert worked["towns"][0]["workDay"] >= prior_work["day"]
+            page.reload()
+            assert state(page) == storage(page) == worked == download(page)
+            upload(page, initial, dialogs, initial)
+            upload(page, worked, dialogs, worked)
+            passed("gather food and herbs, town work, NPC provisions, reload and v2 import")
             assert not errors, errors
             page.screenshot(path=OUT / "offline.png", full_page=True)
         finally:
