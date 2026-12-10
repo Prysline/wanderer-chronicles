@@ -1,0 +1,414 @@
+{
+  "v": 2,
+  "r": 2770596587,
+  "seed": 42,
+  "day": 5,
+  "player": {
+    "hp": 30,
+    "maxhp": 30,
+    "food": 0,
+    "herb": 1,
+    "xp": 0,
+    "level": 1,
+    "rep": 0,
+    "id": 1,
+    "name": "基準旅人",
+    "loc": 0,
+    "gold": 60
+  },
+  "towns": [
+    {
+      "stock": [
+        12,
+        8
+      ],
+      "danger": 0
+    },
+    {
+      "stock": [
+        12,
+        8
+      ],
+      "danger": 0
+    },
+    {
+      "stock": [
+        17,
+        16
+      ],
+      "danger": 4
+    },
+    {
+      "stock": [
+        17,
+        18
+      ],
+      "danger": 1
+    },
+    {
+      "stock": [
+        20,
+        16
+      ],
+      "danger": 3
+    }
+  ],
+  "npcs": [
+    {
+      "role": "商人",
+      "bold": 87,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "出售藥草",
+      "id": 2,
+      "name": "伊蓮",
+      "loc": 0,
+      "gold": 45
+    },
+    {
+      "role": "獵人",
+      "bold": 59,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "採集並販售藥草",
+      "id": 3,
+      "name": "羅恩",
+      "loc": 4,
+      "gold": 73
+    },
+    {
+      "role": "傭兵",
+      "bold": 38,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 2,
+      "action": "清剿匪徒",
+      "id": 4,
+      "name": "米拉",
+      "loc": 1,
+      "gold": 66
+    },
+    {
+      "role": "商人",
+      "bold": 31,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "出售糧食",
+      "id": 5,
+      "name": "格雷",
+      "loc": 4,
+      "gold": 68
+    },
+    {
+      "role": "獵人",
+      "bold": 24,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "採集並販售藥草",
+      "id": 6,
+      "name": "菲恩",
+      "loc": 4,
+      "gold": 54
+    },
+    {
+      "role": "傭兵",
+      "bold": 78,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 1,
+      "action": "巡邏",
+      "id": 7,
+      "name": "莉塔",
+      "loc": 1,
+      "gold": 57
+    },
+    {
+      "role": "商人",
+      "bold": 47,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "出售糧食",
+      "id": 8,
+      "name": "賽恩",
+      "loc": 4,
+      "gold": 60
+    },
+    {
+      "role": "獵人",
+      "bold": 70,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "採集並販售藥草",
+      "id": 9,
+      "name": "諾拉",
+      "loc": 2,
+      "gold": 65
+    },
+    {
+      "role": "傭兵",
+      "bold": 51,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 2,
+      "action": "清剿匪徒",
+      "id": 10,
+      "name": "卡洛",
+      "loc": 2,
+      "gold": 86
+    },
+    {
+      "role": "商人",
+      "bold": 51,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "出售藥草",
+      "id": 11,
+      "name": "艾達",
+      "loc": 0,
+      "gold": 43
+    },
+    {
+      "role": "傭兵",
+      "bold": 21,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "巡邏",
+      "visitorUntil": 7,
+      "id": 13,
+      "name": "瑟拉",
+      "loc": 0,
+      "gold": 51
+    }
+  ],
+  "nextCharacterId": 14,
+  "quests": [
+    {
+      "id": 1,
+      "type": "delivery",
+      "from": 0,
+      "to": 1,
+      "g": 1,
+      "qty": 2,
+      "reward": 30,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 2,
+      "type": "hunt",
+      "from": 0,
+      "to": 0,
+      "reward": 30,
+      "until": 7,
+      "status": "expired",
+      "done": false
+    },
+    {
+      "id": 3,
+      "type": "delivery",
+      "from": 1,
+      "to": 3,
+      "g": 1,
+      "qty": 2,
+      "reward": 42,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 4,
+      "type": "delivery",
+      "from": 2,
+      "to": 1,
+      "g": 1,
+      "qty": 2,
+      "reward": 26,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 5,
+      "type": "hunt",
+      "from": 2,
+      "to": 2,
+      "reward": 35,
+      "until": 7,
+      "status": "open",
+      "done": false
+    },
+    {
+      "id": 6,
+      "type": "delivery",
+      "from": 3,
+      "to": 1,
+      "g": 1,
+      "qty": 2,
+      "reward": 25,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 7,
+      "type": "hunt",
+      "from": 3,
+      "to": 3,
+      "reward": 25,
+      "until": 7,
+      "status": "open",
+      "done": false
+    },
+    {
+      "id": 8,
+      "type": "delivery",
+      "from": 4,
+      "to": 3,
+      "g": 1,
+      "qty": 2,
+      "reward": 39,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 9,
+      "type": "hunt",
+      "from": 4,
+      "to": 4,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    }
+  ],
+  "qid": 9,
+  "log": [
+    {
+      "day": 5,
+      "t": "卡洛在赤松村附近清剿匪徒。"
+    },
+    {
+      "day": 5,
+      "t": "米拉在白河港附近清剿匪徒。"
+    },
+    {
+      "day": 5,
+      "t": "雷恩（訪客 #12）的資料已保留於人物名冊。"
+    },
+    {
+      "day": 5,
+      "t": "雷恩（訪客 #12）帶著 60 G、糧食 0、藥草 0 離開地區。"
+    },
+    {
+      "day": 4,
+      "t": "瑟拉（訪客 #13）從外地抵達青石鎮。"
+    },
+    {
+      "day": 4,
+      "t": "艾達帶著藥草離開白河港。"
+    },
+    {
+      "day": 4,
+      "t": "賽恩帶著糧食離開灰岩城。"
+    },
+    {
+      "day": 4,
+      "t": "格雷帶著糧食離開灰岩城。"
+    },
+    {
+      "day": 4,
+      "t": "伊蓮帶著藥草離開白河港。"
+    },
+    {
+      "day": 4,
+      "t": "赤松村附近出現新的匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "雷恩在青石鎮附近清剿匪徒。"
+    },
+    {
+      "day": 2,
+      "t": "雷恩（訪客 #12）從外地抵達青石鎮。"
+    },
+    {
+      "day": 2,
+      "t": "艾達帶著糧食離開青石鎮。"
+    },
+    {
+      "day": 2,
+      "t": "卡洛在灰岩城附近清剿匪徒。"
+    },
+    {
+      "day": 2,
+      "t": "賽恩帶著藥草離開北境要塞。"
+    },
+    {
+      "day": 2,
+      "t": "莉塔在青石鎮附近清剿匪徒。"
+    },
+    {
+      "day": 2,
+      "t": "格雷帶著藥草離開北境要塞。"
+    },
+    {
+      "day": 2,
+      "t": "米拉在青石鎮附近清剿匪徒。"
+    },
+    {
+      "day": 2,
+      "t": "伊蓮帶著糧食離開青石鎮。"
+    },
+    {
+      "day": 1,
+      "t": "你帶著少量旅費抵達青石鎮。往後的人生由你決定。"
+    }
+  ],
+  "battle": null,
+  "dead": false,
+  "dormantVisitors": [
+    {
+      "role": "傭兵",
+      "bold": 54,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 1,
+      "action": "巡邏",
+      "visitorUntil": 5,
+      "id": 12,
+      "name": "雷恩",
+      "loc": 2,
+      "gold": 60,
+      "followed": true
+    }
+  ]
+}

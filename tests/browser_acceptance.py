@@ -326,7 +326,14 @@ def offline_checks(p):
             assert state(page) == storage(page) == worked == download(page)
             upload(page, initial, dialogs, initial)
             upload(page, worked, dialogs, worked)
-            passed("gather food and herbs, town work, NPC provisions, reload and v2 import")
+            c_save = json.loads((ROOT / "tests/fixtures/v0.2-c-life-save.json").read_text(encoding="utf-8"))
+            upload(page, c_save, dialogs, c_save)
+            expect(page.get_by_text("最後已知：", exact=False)).to_be_visible()
+            button(page, "採集糧食").click()
+            assert state(page)["day"] == c_save["day"] + 1
+            assert state(page)["player"]["id"] == c_save["player"]["id"]
+            assert state(page) == storage(page)
+            passed("gather food and herbs, town work, NPC provisions, reload and actual C-format v2 import")
             assert not errors, errors
             page.screenshot(path=OUT / "offline.png", full_page=True)
         finally:
