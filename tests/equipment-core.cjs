@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=fs.readFileSync(path.join(__dirname,'../src/equipment.js'),'utf8');
+const source=['config.js','equipment.js'].map(p=>fs.readFileSync(path.join(__dirname,'../src',p),'utf8')).join('');
 const ctx=vm.createContext({});
 vm.runInContext(source,ctx);
 const E=vm.runInContext('Equipment',ctx),copy=x=>JSON.parse(JSON.stringify(x));

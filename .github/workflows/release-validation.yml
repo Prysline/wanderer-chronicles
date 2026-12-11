@@ -126,6 +126,8 @@ jobs:
         run: node tests/life-cycle.cjs
       - name: Ability growth, old journey and world observation
         run: node tests/ability-growth.cjs
+      - name: Equipment core and integrated lifecycle
+        run: node tests/equipment-core.cjs && node tests/equipment-integration.cjs
       - name: Verify immutable original baseline
         run: |
           git fetch --no-tags --depth=1 origin babb4fe17eb96fa59150b8338a3427c5fc2eaffe

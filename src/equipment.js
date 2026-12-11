@@ -1,14 +1,7 @@
-// D third batch equipment core. Integrate with game activity and storage boundaries before enabling.
+// D third batch equipment core. Type definitions and prototype parameters live in CONFIG / DATA.
 const Equipment = (function equipmentCore(){
   // Reversible prototype defaults, not final balance. No game RNG is consumed here.
-  const types=Object.freeze({
-    sword:Object.freeze({name:'短劍',slot:'weapon',action:'attack',bonus:2,price:32,wear:4}),
-    armor:Object.freeze({name:'皮甲',slot:'armor',action:'defend',bonus:1,price:40,wear:4}),
-    huntingKnife:Object.freeze({name:'獵刀',slot:'tool',action:'food',bonus:1,price:20,wear:8}),
-    herbKnife:Object.freeze({name:'採藥刀',slot:'tool',action:'herb',bonus:1,price:24,wear:8}),
-    workTool:Object.freeze({name:'勞作工具',slot:'tool',action:'work',bonus:2,price:20,wear:8})
-  });
-  const config=Object.freeze({maxDurability:100,repairLoss:10,stockPerType:2,restockDays:4});
+  const types=DATA.equipmentTypes,config=CONFIG.equipment;
   const slots=['weapon','armor','tool'];
   const keys=Object.keys(types);
   const own=(o,k)=>Object.hasOwn(o,k);
@@ -29,8 +22,7 @@ const Equipment = (function equipmentCore(){
     const gear=empty(),type=initialType(w,n);
     if(type){
       const item=allocate(e,type);
-      if(!item)return null;
-      gear.items.push(item);gear.slots[types[type].slot]=item.id;
+      if(item){gear.items.push(item);gear.slots[types[type].slot]=item.id;}
     }
     return gear;
   }
@@ -147,7 +139,7 @@ const Equipment = (function equipmentCore(){
     if(!object(e)||!int(e.nextId,1)||!int(e.restockDay,1,w.day)||!Array.isArray(e.markets)||e.markets.length!==w.towns.length)return false;
     const ids=new Set();
     function itemOK(i){
-      if(!object(i)||!int(i.id,1,e.nextId-1)||ids.has(i.id)||!own(types,i.type)||
+      if(!object(i)||!int(i.id,1,e.nextId-1)||ids.has(i.id)||typeof i.type!=='string'||!own(types,i.type)||
         !int(i.maxDurability,config.repairLoss,config.maxDurability)||i.maxDurability%config.repairLoss!==0||
         !int(i.durability,0,i.maxDurability)||(i.durability===0&&i.maxDurability<=config.repairLoss))return false;
       ids.add(i.id);return true;
@@ -165,3 +157,92 @@ const Equipment = (function equipmentCore(){
   }
   return Object.freeze({types,config,initialize,initializeActor,equip,unequip,bonus,wear,buyPrice,sellPrice,repairPrice,buy,sell,repair,grant,restock,valid});
 })();
+
+/* Game integration: read-only previews do not materialize an old save.
+   A successful equipment action or actual world/activity settlement does so once. */
+function ensureEquipment(){return CONFIG.equipment.enabled&&Equipment.initialize(s)}
+function gearBonus(n,action){return CONFIG.equipment.enabled?Equipment.bonus(n,action):0}
+function gearWear(n,action){
+  if(!CONFIG.equipment.enabled)return;
+  const worn=Equipment.wear(s,n,action);
+  if(worn?.retired)log(n.name+'的裝備 #'+worn.id+' 已永久損毀。');
+  else if(worn?.durability===0)log(n.name+'的裝備 #'+worn.id+' 已失效，需要維修。');
+}
+function gearWorldView(){
+  if(s.equipment)return s;
+  const preview=JSON.parse(JSON.stringify(s));
+  return Equipment.initialize(preview)?preview:s;
+}
+function gearActorView(n){
+  if(n.gear)return n;
+  const w=gearWorldView();
+  return [w.player,...w.npcs,...(w.dormantVisitors||[])].find(p=>p.id===n.id)||n;
+}
+function bestOwned(n,type){
+  return n.gear?.items.filter(i=>i.type===type).sort((a,b)=>b.durability-a.durability||b.maxDurability-a.maxDurability||a.id-b.id)||[];
+}
+function prepareNpcGear(n,action){
+  if(!CONFIG.equipment.enabled||n===s.player||!n.gear)return;
+  const type=Object.keys(Equipment.types).find(k=>Equipment.types[k].action===action);
+  const item=bestOwned(n,type)[0];
+  if(item?.durability>0)Equipment.equip(s,n,item.id);
+}
+function npcEquipmentDecision(n){
+  if(!CONFIG.equipment.enabled||!n.gear)return;
+  const c=CONFIG.equipment,market=s.equipment.markets[n.loc];
+  const wanted=n.action==='採集自用糧食'?['huntingKnife']:
+    n.action==='城鎮工作並補給'?['workTool']:
+    n.role==='傭兵'?['sword','armor']:n.role==='獵人'?['herbKnife']:[];
+  // After food and herbs: keep at least the cost of the next two rations not held.
+  const reserve=Math.max(0,c.npcReserveFood-personalFood(n))*price(n.loc,0);
+  for(const type of wanted){
+    const owned=bestOwned(n,type),item=owned[0];
+    if(item){
+      if(item.durability<=c.npcRepairAt&&Equipment.repair(s,n,item.id,reserve)){
+        Equipment.equip(s,n,item.id);log(n.name+'維修'+Equipment.types[type].name+' #'+item.id+'。');return;
+      }
+      if(item.durability>0&&Equipment.equip(s,n,item.id))return;
+      continue;
+    }
+    const offer=market.filter(i=>i.type===type&&i.durability>0)
+      .sort((a,b)=>b.durability-a.durability||Equipment.buyPrice(a)-Equipment.buyPrice(b)||a.id-b.id)[0];
+    if(offer&&Equipment.buy(s,n,offer.id,reserve)){
+      Equipment.equip(s,n,offer.id);trainAbility(n,'trade');
+      log(n.name+'購買'+Equipment.types[type].name+' #'+offer.id+'。');return;
+    }
+  }
+  // Sell only duplicate spare gear (never a currently equipped item).
+  for(const item of n.gear.items.slice()){
+    if(Object.values(n.gear.slots).includes(item.id)||bestOwned(n,item.type).length<2)continue;
+    if(Equipment.sell(s,n,item.id)){
+      trainAbility(n,'trade');log(n.name+'出售備用'+Equipment.types[item.type].name+' #'+item.id+'。');return;
+    }
+  }
+}
+function equipmentDrop(n){
+  if(!CONFIG.equipment.enabled||!n.gear)return;
+  // The existing completed encounter supplies a deterministic roll; no free refresh.
+  const hash=(s.r^Math.imul(s.day>>>0,2654435761)^Math.imul(n.id>>>0,2246822519))>>>0;
+  if(hash/4294967296>=CONFIG.equipment.dropChance)return;
+  const type=(hash&1)?'armor':'sword',item=Equipment.grant(s,n,type);
+  if(item)log(n.name+'在戰鬥中取得'+Equipment.types[type].name+' #'+item.id+'。');
+}
+function playerGearAction(action,id,tab){
+  if(!s||blocked()||!CONFIG.equipment.enabled)return false;
+  const w=s.equipment?s:gearWorldView(),p=w.player;
+  let ok=false;
+  if(action==='equip')ok=Equipment.equip(w,p,id);
+  else if(action==='unequip')ok=Equipment.unequip(w,p,id);
+  else if(action==='buy')ok=Equipment.buy(w,p,id);
+  else if(action==='sell')ok=Equipment.sell(w,p,id);
+  else if(action==='repair')ok=Equipment.repair(w,p,id);
+  if(!ok)return false;
+  s=w;
+  if(action==='buy'||action==='sell')trainAbility(s.player,'trade');
+  const message={equip:'裝備',unequip:'卸下',buy:'購買',sell:'出售',repair:'維修'}[action];
+  log('你'+message+(typeof id==='number'?'物品 #'+id:'裝備欄位')+'。');
+  commit();
+  if(tab===2||tab===3){openPerson(s.player.id);personTab(tab)}
+  else if(['buy','sell','repair'].includes(action))document.getElementById('equipment-market')?.setAttribute?.('open','');
+  return true;
+}

@@ -55,6 +55,7 @@ const returned=rw.npcs.find(n=>n.id===fid);
 assert(returned);assert.equal(returned.loc,other);assert.equal(returned.visitorUntil,rw.day+3);assert.equal(rw.nextCharacterId,nextBefore);assert.equal(rc.retainedCount(),1);
 for(const k of ['id','name','role','bold','gold','cargo','wins','food','followed'])assert.deepEqual(copy(returned[k]),copy(frozen[k]));
 assert.deepEqual(copy(returned.ability??null),copy(frozen.ability??null));
+assert.deepEqual(copy(returned.gear),copy(frozen.gear));
 assert.equal((rw.dormantVisitors||[]).length,0);assert(rc.valid(rw));
 rc.toggleFollow(fid);assert.equal(rc.retainedCount(),0);assert(rw.npcs.some(n=>n.id===fid));
 rw.day=returned.visitorUntil;rc.expireVisitors();assert(!rw.npcs.some(n=>n.id===fid));assert(!rw.dormantVisitors);
@@ -67,7 +68,7 @@ uc.confirm=()=>true;uc.toggleFollow(fid);assert.equal(uc.retainedCount(),0);asse
 assert.equal(remove.raw().nextCharacterId,dormantState.nextCharacterId);
 // Capacity counts retained visitors, not residents; full roster never evicts.
 const full=engine(arrived),fullw=full.raw(),fullc=full.ctx;
-fullw.day+=0;fullw.dormantVisitors=Array.from({length:20},()=>({...copy(frozen),id:fullw.nextCharacterId++,visitorUntil:fullw.day}));
+fullw.day+=0;fullw.dormantVisitors=Array.from({length:20},()=>({...copy(frozen),id:fullw.nextCharacterId++,visitorUntil:fullw.day,gear:{items:[],slots:{weapon:null,armor:null,tool:null}}}));
 assert(fullc.valid(fullw));const fullBefore=full.state();let warned=false;fullc.alert=()=>{warned=true};
 fullc.toggleFollow(first.id);assert(warned);assert.deepEqual(full.state(),fullBefore);
 fullc.toggleFollow(fullw.npcs[0].id);assert.equal(fullc.retainedCount(),20);assert(fullw.npcs[0].followed);

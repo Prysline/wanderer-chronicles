@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = __dirname;
 const read = name => fs.readFileSync(path.join(root, 'src', name), 'utf8');
-const scriptFiles = ['config.js', 'state.js', 'characters.js', 'core.js', 'ui.js', 'storage.js'];
+const scriptFiles = ['config.js', 'state.js', 'characters.js', 'equipment.js', 'core.js', 'ui.js', 'storage.js'];
 const template = read('template.html');
 const slots = {
   '@@STYLE@@': read('style.css'),

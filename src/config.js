@@ -20,6 +20,9 @@ const CONFIG = {
     attackStep:180, attackMax:3, defenseStep:230, defenseMax:2,
     gatherStep:150, gatherMax:1, herbBonusStep:150, herbBonusPeriod:4, tradeStep:150, tradeMax:1, wageStep:250, wageMax:2,
     mercScale:2400, mercMin:.85, mercMax:1.25 },
+  // D third batch: reversible equipment prototype values; no final balance claim.
+  equipment: { enabled:true, maxDurability:100, repairLoss:10, stockPerType:2, restockDays:4,
+    dropChance:.20, mercChancePerPoint:.03, npcRepairAt:25, npcReserveFood:2 },
   journal: { maxEntries: 70 }
 };
 // 靜態內容定義（非動態遊戲狀態）。索引順序維持 v0.1。
@@ -34,6 +37,13 @@ const DATA = {
   // [skill, primary attribute, secondary attribute]
   abilityActions:{attack:[0,0,1],defend:[1,2,1],food:[2,4,2],herb:[2,4,3],trade:[3,5,3],work:[4,0,2]},
   abilityRoles:{'商人':[3,3,5],'獵人':[2,4,2],'傭兵':[0,0,2]},
+  equipmentTypes: {
+    sword:{name:'短劍',slot:'weapon',action:'attack',bonus:2,price:32,wear:4},
+    armor:{name:'皮甲',slot:'armor',action:'defend',bonus:1,price:40,wear:4},
+    huntingKnife:{name:'獵刀',slot:'tool',action:'food',bonus:1,price:20,wear:8},
+    herbKnife:{name:'採藥刀',slot:'tool',action:'herb',bonus:1,price:24,wear:8},
+    workTool:{name:'勞作工具',slot:'tool',action:'work',bonus:2,price:20,wear:8}
+  },
   visitorNames: ['洛伊','艾琳','雷恩','露娜','莫爾','希拉','維克','萊娜','提歐','瑟拉']
 };
 const {towns,roads,goods,roles,names}=DATA;
