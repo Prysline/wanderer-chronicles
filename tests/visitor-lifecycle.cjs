@@ -54,6 +54,7 @@ rc.spawnVisitor();
 const returned=rw.npcs.find(n=>n.id===fid);
 assert(returned);assert.equal(returned.loc,other);assert.equal(returned.visitorUntil,rw.day+3);assert.equal(rw.nextCharacterId,nextBefore);assert.equal(rc.retainedCount(),1);
 for(const k of ['id','name','role','bold','gold','cargo','wins','food','followed'])assert.deepEqual(copy(returned[k]),copy(frozen[k]));
+assert.deepEqual(copy(returned.ability??null),copy(frozen.ability??null));
 assert.equal((rw.dormantVisitors||[]).length,0);assert(rc.valid(rw));
 rc.toggleFollow(fid);assert.equal(rc.retainedCount(),0);assert(rw.npcs.some(n=>n.id===fid));
 rw.day=returned.visitorUntil;rc.expireVisitors();assert(!rw.npcs.some(n=>n.id===fid));assert(!rw.dormantVisitors);

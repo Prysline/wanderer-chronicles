@@ -11,6 +11,7 @@ function valid(x){
   const ids=[x.player.id,...x.npcs.map(n=>n.id),...dormant.map(n=>n.id)];
   if(!ids.every(i=>integer(i,1,x.nextCharacterId-1))||new Set(ids).size!==ids.length)return false;
   const p=x.player;
+  if(![p,...x.npcs,...dormant].every(n=>validAbility(n,x))||!dormant.every(n=>!n.ability||n.ability.day<=n.visitorUntil))return false;
   if(!text(p.name)||!town(p.loc)||!integer(x.day,1)||!uint(x.seed)||!uint(x.r)||!integer(p.maxhp,1)||!integer(p.hp,0,p.maxhp)||!integer(p.level,1)||!integer(p.xp)||!Number.isSafeInteger(p.rep)||!integer(x.qid)||!['gold','food','herb'].every(k=>integer(p[k]))||typeof x.dead!=='boolean'||x.dead!==(p.hp===0))return false;
   if(!Array.isArray(x.towns)||x.towns.length!==towns.length||!x.towns.every(t=>obj(t)&&Array.isArray(t.stock)&&t.stock.length===goods.length&&t.stock.every(v=>integer(v,0,CONFIG.market.stockCap))&&integer(t.danger,0,CONFIG.world.dangerMax)&&(!Object.hasOwn(t,'workDay')||integer(t.workDay,1,x.day))))return false;
   const npc=n=>obj(n)&&text(n.name)&&roles.includes(n.role)&&town(n.loc)&&integer(n.gold)&&integer(n.bold,0,100)&&Array.isArray(n.cargo)&&n.cargo.length===goods.length&&n.cargo.every(v=>integer(v))&&integer(n.wins)&&text(n.action)&&(!Object.hasOwn(n,'followed')||n.followed===true)&&(!Object.hasOwn(n,'food')||integer(n.food));

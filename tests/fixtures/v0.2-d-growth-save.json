@@ -1,0 +1,480 @@
+{
+  "v": 2,
+  "r": 951145577,
+  "seed": 12345,
+  "day": 5,
+  "player": {
+    "hp": 31,
+    "maxhp": 35,
+    "food": 4,
+    "herb": 1,
+    "xp": 25,
+    "level": 2,
+    "rep": 0,
+    "id": 1,
+    "name": "基準旅人",
+    "loc": 0,
+    "gold": 60
+  },
+  "towns": [
+    {
+      "stock": [
+        2,
+        2
+      ],
+      "danger": 3,
+      "workDay": 5
+    },
+    {
+      "stock": [
+        6,
+        10
+      ],
+      "danger": 1,
+      "workDay": 5
+    },
+    {
+      "stock": [
+        8,
+        11
+      ],
+      "danger": 4
+    },
+    {
+      "stock": [
+        1,
+        6
+      ],
+      "danger": 2,
+      "workDay": 5
+    },
+    {
+      "stock": [
+        19,
+        2
+      ],
+      "danger": 3
+    }
+  ],
+  "npcs": [
+    {
+      "role": "商人",
+      "bold": 88,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "購買自用糧食",
+      "id": 2,
+      "name": "伊蓮",
+      "loc": 3,
+      "gold": 2,
+      "food": 2
+    },
+    {
+      "role": "獵人",
+      "bold": 90,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "購買自用糧食",
+      "id": 3,
+      "name": "羅恩",
+      "loc": 2,
+      "gold": 31,
+      "food": 2
+    },
+    {
+      "role": "傭兵",
+      "bold": 55,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 2,
+      "action": "購買自用糧食",
+      "id": 4,
+      "name": "米拉",
+      "loc": 3,
+      "gold": 6,
+      "food": 0
+    },
+    {
+      "role": "商人",
+      "bold": 67,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "購買自用糧食",
+      "id": 5,
+      "name": "格雷",
+      "loc": 3,
+      "gold": 8,
+      "food": 2
+    },
+    {
+      "role": "獵人",
+      "bold": 80,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "城鎮工作並補給",
+      "id": 6,
+      "name": "菲恩",
+      "loc": 0,
+      "gold": 6,
+      "food": 0
+    },
+    {
+      "role": "傭兵",
+      "bold": 52,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 1,
+      "action": "城鎮工作並補給",
+      "id": 7,
+      "name": "莉塔",
+      "loc": 1,
+      "gold": 7,
+      "food": 0
+    },
+    {
+      "role": "商人",
+      "bold": 88,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "購買自用糧食",
+      "id": 8,
+      "name": "賽恩",
+      "loc": 3,
+      "gold": 9,
+      "food": 1
+    },
+    {
+      "role": "獵人",
+      "bold": 41,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "購買自用糧食",
+      "id": 9,
+      "name": "諾拉",
+      "loc": 0,
+      "gold": 1,
+      "food": 1
+    },
+    {
+      "role": "傭兵",
+      "bold": 58,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 1,
+      "action": "購買自用糧食",
+      "id": 10,
+      "name": "卡洛",
+      "loc": 4,
+      "gold": 6,
+      "food": 1
+    },
+    {
+      "role": "商人",
+      "bold": 64,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "城鎮工作並補給",
+      "id": 11,
+      "name": "艾達",
+      "loc": 3,
+      "gold": 0,
+      "food": 1
+    },
+    {
+      "role": "傭兵",
+      "bold": 35,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "初抵城鎮",
+      "visitorUntil": 8,
+      "id": 13,
+      "name": "雷恩",
+      "loc": 0,
+      "gold": 31
+    }
+  ],
+  "nextCharacterId": 14,
+  "quests": [
+    {
+      "id": 1,
+      "type": "delivery",
+      "from": 0,
+      "to": 1,
+      "g": 1,
+      "qty": 2,
+      "reward": 27,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 2,
+      "type": "hunt",
+      "from": 0,
+      "to": 0,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    },
+    {
+      "id": 3,
+      "type": "delivery",
+      "from": 1,
+      "to": 4,
+      "g": 1,
+      "qty": 2,
+      "reward": 40,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 4,
+      "type": "delivery",
+      "from": 2,
+      "to": 3,
+      "g": 1,
+      "qty": 2,
+      "reward": 45,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 5,
+      "type": "hunt",
+      "from": 2,
+      "to": 2,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    },
+    {
+      "id": 6,
+      "type": "delivery",
+      "from": 3,
+      "to": 4,
+      "g": 1,
+      "qty": 2,
+      "reward": 41,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 7,
+      "type": "hunt",
+      "from": 3,
+      "to": 3,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    },
+    {
+      "id": 8,
+      "type": "delivery",
+      "from": 4,
+      "to": 1,
+      "g": 1,
+      "qty": 2,
+      "reward": 24,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 9,
+      "type": "hunt",
+      "from": 4,
+      "to": 4,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    }
+  ],
+  "qid": 9,
+  "log": [
+    {
+      "day": 5,
+      "t": "雷恩（訪客 #13）從外地抵達青石鎮。"
+    },
+    {
+      "day": 5,
+      "t": "羅恩購買並使用藥草，−5 G。"
+    },
+    {
+      "day": 5,
+      "t": "提歐（訪客 #12）的資料已保留於人物名冊。"
+    },
+    {
+      "day": 5,
+      "t": "提歐（訪客 #12）帶著 8 G、糧食 0、藥草 0、自用糧食 1 離開地區。"
+    },
+    {
+      "day": 4,
+      "t": "提歐購買並使用藥草，−14 G。"
+    },
+    {
+      "day": 4,
+      "t": "卡洛購買並使用藥草，−15 G。"
+    },
+    {
+      "day": 4,
+      "t": "諾拉購買並使用藥草，−14 G。"
+    },
+    {
+      "day": 4,
+      "t": "羅恩購買並使用藥草，−5 G。"
+    },
+    {
+      "day": 4,
+      "t": "米拉在灰岩城附近清剿匪徒。"
+    },
+    {
+      "day": 4,
+      "t": "白河港附近出現新的匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "提歐購買並使用藥草，−14 G。"
+    },
+    {
+      "day": 3,
+      "t": "卡洛購買並使用藥草，−8 G。"
+    },
+    {
+      "day": 3,
+      "t": "諾拉購買並使用藥草，−14 G。"
+    },
+    {
+      "day": 3,
+      "t": "莉塔購買並使用藥草，−7 G。"
+    },
+    {
+      "day": 3,
+      "t": "菲恩購買並使用藥草，−14 G。"
+    },
+    {
+      "day": 3,
+      "t": "米拉購買並使用藥草，−18 G。"
+    },
+    {
+      "day": 3,
+      "t": "羅恩購買並使用藥草，−5 G。"
+    },
+    {
+      "day": 3,
+      "t": "伊蓮購買並使用藥草，−18 G。"
+    },
+    {
+      "day": 3,
+      "t": "卡洛在白河港附近清剿匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "賽恩帶著藥草離開白河港。"
+    },
+    {
+      "day": 3,
+      "t": "莉塔在白河港附近清剿匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "格雷帶著藥草離開白河港。"
+    },
+    {
+      "day": 3,
+      "t": "米拉在灰岩城附近清剿匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "伊蓮帶著藥草離開赤松村。"
+    },
+    {
+      "day": 3,
+      "t": "灰岩城附近出現新的匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "赤松村附近出現新的匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "白河港附近出現新的匪徒。"
+    },
+    {
+      "day": 2,
+      "t": "提歐（訪客 #12）從外地抵達青石鎮。"
+    },
+    {
+      "day": 2,
+      "t": "艾達購買並使用藥草，−17 G。"
+    },
+    {
+      "day": 2,
+      "t": "賽恩購買並使用藥草，−6 G。"
+    },
+    {
+      "day": 2,
+      "t": "伊蓮購買並使用藥草，−5 G。"
+    },
+    {
+      "day": 1,
+      "t": "冒險等級提升至 2。"
+    },
+    {
+      "day": 1,
+      "t": "你帶著少量旅費抵達青石鎮。往後的人生由你決定。"
+    }
+  ],
+  "battle": null,
+  "dead": false,
+  "dormantVisitors": [
+    {
+      "role": "獵人",
+      "bold": 83,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "採集並販售藥草",
+      "visitorUntil": 5,
+      "id": 12,
+      "name": "提歐",
+      "loc": 0,
+      "gold": 8,
+      "followed": true,
+      "food": 1
+    }
+  ]
+}

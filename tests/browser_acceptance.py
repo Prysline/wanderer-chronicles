@@ -186,7 +186,8 @@ def offline_checks(p):
                            lambda x: x["towns"][0]["stock"].__setitem__(0, -1),
                            lambda x: x.update(npcs=[{}]),
                            lambda x: x["npcs"][0].update(id=x["player"]["id"]),
-                           lambda x: x.update(nextCharacterId=11)):
+                           lambda x: x.update(nextCharacterId=11),
+                           lambda x: x["player"].update(ability={"attrs": []})):
                 bad = copy.deepcopy(before)
                 mutate(bad)
                 upload(page, bad, dialogs, before)
@@ -244,6 +245,11 @@ def offline_checks(p):
             battle = state(page)
             assert battle["battle"], "No battle reached using fixed seeds"
             assert battle["battle"]["hunt"]
+            expect(page.locator("header button.person-name")).to_be_disabled()
+            expect(button(page, "人物能力")).to_be_disabled()
+            assert page.locator("#person-dialog").count() == 0
+            page.evaluate("openPerson(s.player.id)")
+            assert state(page) == storage(page) == battle
             popup = page.get_by_role("dialog", name="主動討伐匪徒")
             expect(page.get_by_role("dialog")).to_have_count(1)
             expect(popup).to_be_visible()
@@ -275,7 +281,9 @@ def offline_checks(p):
                     break
                 popup.get_by_role("button", name="攻擊", exact=True).click()
             assert not state(page)["dead"] and not state(page)["battle"]
-            assert state(page)["player"]["xp"] == saved_battle["player"]["xp"] + 10
+            assert state(page)["player"]["xp"] == saved_battle["player"]["xp"]
+            assert state(page)["player"]["level"] == saved_battle["player"]["level"]
+            assert state(page)["player"]["maxhp"] == saved_battle["player"]["maxhp"]
             assert state(page)["player"]["gold"] > saved_battle["player"]["gold"]
             expect(page.get_by_role("dialog")).to_have_count(0)
             passed("hunt popup, attack, herb, flee, reload/import and victory")
@@ -326,10 +334,94 @@ def offline_checks(p):
             passed("travel encounter popup, mobile bounds, reload/import, flee and victory")
             start(page, 12345)
             before_life = state(page)
+            ability_view = page.locator("#person-dialog")
+            player_name = page.locator("header h1 button.person-name")
+            player_ability = button(page, "人物能力")
+            for width in (1920, 1280, 701, 390, 320):
+                page.set_viewport_size({"width": width, "height": 720})
+                expect(player_ability).to_be_visible()
+                expect(player_ability).to_be_enabled()
+                assert player_ability.evaluate("""b => {
+                    const r=b.getBoundingClientRect(), h=b.closest('header').getBoundingClientRect();
+                    return r.width>=80 && r.left>=h.left-1 && r.right<=h.right+1 &&
+                        r.top>=h.top-1 && r.bottom<=h.bottom+1 && r.bottom<=innerHeight;
+                }"""), width
+            page.set_viewport_size({"width": 1280, "height": 720})
+            player_ability.click()
+            expect(ability_view).to_be_visible()
+            expect(ability_view.get_by_role("heading", name=before_life["player"]["name"], exact=True)).to_be_visible()
+            expect(ability_view.locator(".attribute-card")).to_have_count(6)
+            expect(ability_view.get_by_role("tab", name="基礎屬性")).to_have_attribute("aria-selected", "true")
+            ability_view.get_by_role("tab", name="專業技能").click()
+            expect(ability_view.locator(".skill-row")).to_have_count(5)
+            expect(ability_view.locator("#person-skill")).to_be_visible()
+            expect(ability_view.locator("#person-attr")).to_be_hidden()
+            assert state(page) == storage(page) == before_life
+            page.keyboard.press("Escape")
+            expect(ability_view).to_be_hidden()
+            expect(player_ability).to_be_focused()
+            player_name.click()
+            expect(ability_view).to_be_visible()
+            ability_view.get_by_role("button", name="關閉人物資訊").click()
+            expect(ability_view).to_be_hidden()
+            expect(player_name).to_be_focused()
+            assert state(page) == storage(page) == before_life
+            passed("explicit player ability button visible at five widths, same modal as name, focus and battle priority")
+            initial_profile = page.evaluate("abilitiesFor(s.player)")
             button(page, "採集糧食").click()
             food = state(page)
             assert food["day"] == before_life["day"] + 1
             assert food["player"]["food"] == before_life["player"]["food"] + 1
+            assert food["player"]["ability"]["skills"][2] > initial_profile["skills"][2]
+            assert food["player"]["ability"]["attrs"][4] > initial_profile["attrs"][4]
+            assert food["player"]["ability"]["attrs"][0] == initial_profile["attrs"][0]
+            player_name.click()
+            expect(ability_view.get_by_text("最近成長：第 1 日", exact=True)).to_be_visible()
+            expect(ability_view.locator(".attribute-card .ability-gain").first).to_be_visible()
+            # Actual layout at wide, mobile and short viewports; both tabs, visible gains,
+            # native modal isolation, and no mutations of the journey or persistent bytes.
+            raw_save = page.evaluate("localStorage.getItem('wanderer_sandbox_v2')")
+            for width, height in ((1920, 1080), (1280, 720), (701, 600), (390, 844), (320, 480)):
+                page.set_viewport_size({"width": width, "height": height})
+                for tab in ("基礎屬性", "專業技能"):
+                    ability_view.get_by_role("tab", name=tab).click()
+                    problems = ability_view.evaluate("""d => {
+                        const r=d.getBoundingClientRect(), bad=[];
+                        if(r.width>441||r.left<11||r.right>innerWidth-11||r.top<11||r.bottom>innerHeight-11||Math.abs(r.left+r.width/2-innerWidth/2)>1)bad.push('modal bounds');
+                        if(d.scrollWidth>d.clientWidth+1)bad.push('modal horizontal overflow');
+                        const g=d.querySelector('.attribute-grid');
+                        if(!g.closest('[hidden]')){
+                            if(getComputedStyle(g).gridTemplateColumns.split(' ').length!==(innerWidth<=360?2:3))bad.push('attribute columns');
+                            for(const card of g.children)if(card.scrollWidth>card.clientWidth+1)bad.push('attribute overflow');
+                        }else{
+                            const list=d.querySelector('.skill-list');
+                            if(list.scrollWidth>list.clientWidth+1||list.clientHeight>281)bad.push('skill list bounds');
+                            for(const row of list.children){
+                                const a=row.children[0].getBoundingClientRect(), b=row.children[1].getBoundingClientRect(), c=row.children[2].getBoundingClientRect();
+                                if(a.right>b.left+1||b.right>c.left+1||b.right-a.left>145||row.scrollWidth>row.clientWidth+1)bad.push('skill label/value spacing');
+                            }
+                        }
+                        return bad;
+                    }""")
+                    assert not problems, (width, height, tab, problems)
+                    assert state(page) == storage(page) == food
+                    assert page.evaluate("localStorage.getItem('wanderer_sandbox_v2')") == raw_save
+                    if width in (1920, 320):
+                        ability_view.screenshot(path=OUT / f"person-{width}-{'attrs' if tab == '基礎屬性' else 'skills'}.png")
+            ability_view.get_by_role("button", name="關閉", exact=True).click()
+            expect(ability_view).to_be_hidden()
+            page.set_viewport_size({"width": 1280, "height": 720})
+            player_name.click()
+            expect(ability_view.get_by_role("tab", name="基礎屬性")).to_have_attribute("aria-selected", "true")
+            ability_view.get_by_role("tab", name="基礎屬性").press("ArrowRight")
+            expect(ability_view.get_by_role("tab", name="專業技能")).to_have_attribute("aria-selected", "true")
+            page.mouse.click(5, 5)
+            expect(ability_view).to_be_hidden()
+            player_name.click()
+            page.reload()
+            expect(ability_view).to_be_hidden()
+            assert state(page) == storage(page) == food
+            passed("PC modal, compact attributes and scrollable skills at five viewport sizes, tab keyboard, close, reload and unchanged save")
             assert any("food" in n for n in food["npcs"])
             assert any(e["day"] == food["day"] and "購買並使用藥草" in e["t"] for e in food["log"])
             expect(page.locator(".log").get_by_text("購買並使用藥草", exact=False).first).to_be_visible()
@@ -368,6 +460,40 @@ def offline_checks(p):
             expect(page.get_by_role("heading", name="人物名冊")).to_be_visible()
             rows = page.locator(".person-row")
             expect(rows).to_have_count(10 + 1 + 3)
+            # Four entry locations: residents, local visitors, active and dormant roster.
+            world_panel = page.locator("aside .panel").first
+            roster_panel = page.locator("aside .panel").nth(1)
+            sleeping = layout_save["dormantVisitors"][0]
+            for entry, person, dormant in (
+                (world_panel.locator(f'button[onclick="openPerson({resident["id"]})"]'), resident, False),
+                (page.locator(f'section button[onclick="openPerson({visitor["id"]})"]'), visitor, False),
+                (roster_panel.locator(f'button[onclick="openPerson({resident["id"]})"]'), resident, False),
+                (roster_panel.locator(f'button[onclick="openPerson({sleeping["id"]})"]'), sleeping, True),
+            ):
+                entry.click()
+                expect(ability_view).to_be_visible()
+                expect(ability_view.get_by_role("heading", name=person["name"], exact=True)).to_be_visible()
+                expect(ability_view.locator(".person-summary")).to_contain_text(f'財產 {person["gold"]} G')
+                expect(ability_view.locator(".person-summary")).not_to_contain_text("體力")
+                expect(ability_view.locator(".person-summary")).not_to_contain_text("聲望")
+                expect(ability_view.locator(".person-modal-heading")).to_contain_text("已離開" if dormant else "活動中")
+                ability_view.get_by_role("tab", name="專業技能").click()
+                expect(ability_view.locator(".skill-row")).to_have_count(5)
+                assert state(page) == storage(page) == layout_save
+                ability_view.get_by_role("button", name="關閉人物資訊").click()
+                expect(ability_view).to_be_hidden()
+                expect(entry).to_be_focused()
+            # Same modal for long NPC names on narrow viewports.
+            world_panel.locator(f'button[onclick="openPerson({resident["id"]})"]').click()
+            page.set_viewport_size({"width": 320, "height": 480})
+            expect(ability_view).to_be_visible()
+            assert ability_view.evaluate("d=>d.scrollWidth<=d.clientWidth+1")
+            ability_view.get_by_role("tab", name="專業技能").click()
+            ability_view.screenshot(path=OUT / "npc-person-mobile.png")
+            page.keyboard.press("Escape")
+            assert state(page) == storage(page) == layout_save
+            page.set_viewport_size({"width": 1280, "height": 720})
+            passed("resident, local visitor, followed and dormant person modal entries, shared tabs and no fabricated fields")
             for width in (1280, 701, 390, 320):
                 page.set_viewport_size({"width": width, "height": 844})
                 problems = rows.evaluate_all("""rows => rows.flatMap((row, i) => {
@@ -393,7 +519,7 @@ def offline_checks(p):
             follow.click()
             assert state(page) == storage(page) == layout_save
             world_panel.screenshot(path=OUT / "npc-layout.png")
-            passed("NPC and roster layout at desktop/narrow/mobile widths, long text and follow toggles")
+            passed("NPC and roster layout at desktop/narrow/mobile widths, compact name links, long text and follow toggles")
             assert not errors, errors
             page.screenshot(path=OUT / "offline.png", full_page=True)
         finally:

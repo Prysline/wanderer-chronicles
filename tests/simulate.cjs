@@ -87,7 +87,7 @@ function run(seed,mode,days,checkpoints){
     }
     if(mode!=='quest'){
       // One adjacent herb route at a time, at most 3 units; keep 5G in reserve.
-      const options=ctx.adj(s.player.loc).map(to=>({to,margin:ctx.sellPrice(to,1)-ctx.price(s.player.loc,1),qty:Math.min(3,s.towns[s.player.loc].stock[1],c.market.stockCap-s.towns[to].stock[1],Math.max(0,Math.floor((s.player.gold-5)/ctx.price(s.player.loc,1))))})).filter(o=>o.margin>0&&o.qty>0).sort((a,b)=>b.margin-a.margin||a.to-b.to);
+      const options=ctx.adj(s.player.loc).map(to=>({to,margin:ctx.salePriceFor(s.player,to,1)-ctx.price(s.player.loc,1),qty:Math.min(3,s.towns[s.player.loc].stock[1],c.market.stockCap-s.towns[to].stock[1],Math.max(0,Math.floor((s.player.gold-5)/ctx.price(s.player.loc,1))))})).filter(o=>o.margin>0&&o.qty>0).sort((a,b)=>b.margin-a.margin||a.to-b.to);
       if(options.length){const o=options[0],before=s.player.herb;buy(1,o.qty,'trade',5);if(s.player.herb>before){cargo={to:o.to,qty:s.player.herb-before};move(o.to);return;}}
     }
     // Deterministic search for another opportunity; no random policy calls consume game RNG.
