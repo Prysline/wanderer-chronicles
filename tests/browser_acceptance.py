@@ -565,7 +565,7 @@ def offline_checks(p):
             # A repair is only useful once durability falls below the reduced cap.
             button(page, "採集糧食").click()
             market.locator("summary").click()
-            own_row = market.locator(".gear-row").filter(has_text="獵刀").filter(has=market.get_by_role("button", name="維修 10 G", exact=True))
+            own_row = market.locator(".gear-row").filter(has_text="獵刀").filter(has=page.get_by_role("button", name="維修 10 G", exact=True))
             own_row.get_by_role("button", name="維修 10 G", exact=True).click()
             repaired = state(page)
             assert next(i for i in repaired["player"]["gear"]["items"] if i["id"] == knife["id"])["maxDurability"] == 90
