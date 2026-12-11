@@ -20,10 +20,34 @@ const sword=w.player.gear.items.find(i=>i.type==='sword');
 c.startBattle(false);assert(!c.playerGearAction('unequip','weapon'));const hp=w.battle.hp;
 c.attack();assert.equal(sword.durability,96);assert(!w.battle||w.battle.hp<hp);assert(c.valid(w));
 const resumed=engine(0,copy(w));assert.deepEqual(copy(resumed.s()),copy(w));
-const old=copy(view);delete old.equipment;for(const n of [old.player,...old.npcs,...(old.dormantVisitors||[])])delete n.gear;
+// Synthetic D second-batch save produced by the actual main 69a9726 game, not a player save.
+const old=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.2-d-equipment-save.json'),'utf8'));
+assert(old.player.ability&&old.dormantVisitors.length&&old.npcs.some(c.isVisitor));assert(c.valid(old));
 const legacy=engine(0,old);assert.deepEqual(copy(legacy.s()),old);const preview=copy(legacy.c.gearWorldView());assert.deepEqual(copy(legacy.s()),old);
-assert(legacy.c.playerGearAction('buy',preview.equipment.markets[0][0].id));
+assert(legacy.c.playerGearAction('buy',preview.equipment.markets[old.player.loc][0].id));
 assert(legacy.c.valid(legacy.s()));assert.equal(legacy.s().r,old.r);assert.equal(legacy.s().day,old.day);
+for(const k of ['id','loc','hp','maxhp','food','herb','rep','level','xp'])assert.equal(legacy.s().player[k],old.player[k]);
+for(const k of ['towns','quests','nextCharacterId','seed','battle'])assert.deepEqual(copy(legacy.s()[k]),old[k]);
+for(const n of [...legacy.s().npcs,...legacy.s().dormantVisitors]){
+ const previous=[...old.npcs,...old.dormantVisitors].find(x=>x.id===n.id),projected=copy(n);delete projected.gear;assert.deepEqual(projected,previous);
+}
+const once=copy(legacy.s());const legacyReload=engine(0,once);assert.deepEqual(copy(legacyReload.s()),once);
+const combat=engine(),cw=combat.s(),cc=combat.c;
+cw.player.gold=1000;const armor=cw.equipment.markets[0].find(i=>i.type==='armor').id;
+assert(cc.playerGearAction('buy',armor)&&cc.playerGearAction('equip',armor));
+const armorItem=cw.player.gear.items.find(i=>i.id===armor);
+vm.runInContext('CONFIG.equipment.dropChance=1',cc);cc.startBattle(false);cc.attack();assert.equal(armorItem.durability,96);
+cw.player.hp=cw.player.maxhp;cw.battle.hp=1;const beforeDrop=cw.player.gear.items.length;
+cc.attack();assert(!cw.battle);assert.equal(cw.player.gear.items.length,beforeDrop+1);
+const afterDrop=copy(cw);cc.attack();assert.deepEqual(copy(cw),afterDrop);assert(cc.valid(cw));
+for(const [type,action] of [['herbKnife','herb'],['workTool','work']]){
+ const z=engine(),zw=z.s(),zc=z.c,item=zw.equipment.markets[0].find(i=>i.type===type),id=item.id;
+ assert(zc.playerGearAction('buy',id)&&zc.playerGearAction('equip',id));
+ const before=copy(zw.player),wage=zc.workWage(0);
+ if(action==='herb'){zc.gather(1);assert.equal(zw.player.herb,before.herb+2)}
+ else{zc.townWork();assert.equal(zw.player.gold,before.gold+wage)}
+ assert.equal(item.durability,92);assert(zc.valid(zw));
+}
 const life=engine(),l=life.s();life.c.advanceWorldDay();const visitor=l.npcs.find(life.c.isVisitor);life.c.toggleFollow(visitor.id);
 while(l.day<visitor.visitorUntil-1)life.c.advanceWorldDay();
 const frozen=copy(visitor.gear);life.c.advanceWorldDay();const d=l.dormantVisitors.find(n=>n.id===visitor.id);assert(d);assert.deepEqual(copy(d.gear),frozen);

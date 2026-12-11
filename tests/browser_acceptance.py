@@ -35,6 +35,19 @@ def passed(label):
 def state(page):
     return page.evaluate("JSON.parse(JSON.stringify(s))")
 
+def equipped_initial(page):
+    actual = state(page)
+    projected = copy.deepcopy(actual)
+    projected.pop("equipment")
+    for actor in [projected["player"], *projected["npcs"]]:
+        actor.pop("gear")
+    assert projected == initial
+    assert actual == storage(page)
+    assert actual["player"]["gear"]["items"][0]["type"] == "sword"
+    assert actual["player"]["gear"]["slots"]["weapon"] == actual["player"]["gear"]["items"][0]["id"]
+    assert page.evaluate("valid(s)")
+    return actual
+
 def button(page, name):
     return page.get_by_role("button", name=name, exact=True)
 
@@ -112,7 +125,7 @@ def offline_checks(p):
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v1')") == raw
             passed("v1 local save ignored without deletion")
             start(page)
-            assert state(page) == initial == storage(page)
+            initial = equipped_initial(page)
             assert [initial["player"]["id"]] + [n["id"] for n in initial["npcs"]] == list(range(1, 12))
             assert initial["nextCharacterId"] == 12
             passed("offline launch, fixed seed, unique IDs and autosave")
@@ -520,6 +533,57 @@ def offline_checks(p):
             assert state(page) == storage(page) == layout_save
             world_panel.screenshot(path=OUT / "npc-layout.png")
             passed("NPC and roster layout at desktop/narrow/mobile widths, compact name links, long text and follow toggles")
+            # Equipment lifecycle through actual user controls, at narrow and wide widths.
+            start(page, 12345)
+            equipment_start = state(page)
+            market = page.locator("#equipment-market")
+            market.locator("summary").click()
+            knife = next(i for i in equipment_start["equipment"]["markets"][0] if i["type"] == "huntingKnife")
+            market.locator(".gear-row").filter(has_text="獵刀").get_by_role("button", name="購買裝備").click()
+            bought = state(page)
+            assert bought["day"] == equipment_start["day"] and bought["r"] == equipment_start["r"]
+            assert any(i["id"] == knife["id"] for i in bought["player"]["gear"]["items"])
+            button(page, "人物能力").click()
+            ability_view.get_by_role("tab", name="物品", exact=True).click()
+            ability_view.locator(".gear-row").filter(has_text="獵刀").get_by_role("button", name="裝備", exact=True).click()
+            expect(ability_view.get_by_role("tab", name="物品", exact=True)).to_have_attribute("aria-selected", "true")
+            ability_view.get_by_role("tab", name="裝備", exact=True).click()
+            expect(ability_view.locator("#person-gear")).to_contain_text("獵刀")
+            for width in (1280, 390, 320):
+                page.set_viewport_size({"width": width, "height": 600})
+                assert ability_view.evaluate("d=>d.scrollWidth<=d.clientWidth+1")
+            page.keyboard.press("Escape")
+            page.set_viewport_size({"width": 1280, "height": 720})
+            before_food = state(page)
+            button(page, "採集糧食").click()
+            after_food = state(page)
+            assert after_food["player"]["food"] == before_food["player"]["food"] + 2
+            assert next(i for i in after_food["player"]["gear"]["items"] if i["id"] == knife["id"])["durability"] == 92
+            page.reload()
+            assert state(page) == storage(page) == after_food == download(page)
+            market.locator("summary").click()
+            # A repair is only useful once durability falls below the reduced cap.
+            button(page, "採集糧食").click()
+            market.locator("summary").click()
+            own_row = market.locator(".gear-row").filter(has_text="獵刀").filter(has=market.get_by_role("button", name="維修 10 G", exact=True))
+            own_row.get_by_role("button", name="維修 10 G", exact=True).click()
+            repaired = state(page)
+            assert next(i for i in repaired["player"]["gear"]["items"] if i["id"] == knife["id"])["maxDurability"] == 90
+            own_row.get_by_role("button", name="出售 9 G", exact=True).click()
+            sold = state(page)
+            assert sold["player"]["gear"]["slots"]["tool"] is None
+            assert any(i["id"] == knife["id"] for i in sold["equipment"]["markets"][0])
+            assert page.evaluate("valid(s)") and sold == storage(page)
+            d_save = json.loads((ROOT / "tests/fixtures/v0.2-d-equipment-save.json").read_text(encoding="utf-8"))
+            upload(page, d_save, dialogs, d_save)
+            button(page, "人物能力").click()
+            ability_view.get_by_role("tab", name="裝備", exact=True).click()
+            expect(ability_view.locator("#person-gear")).to_contain_text("短劍")
+            assert state(page) == storage(page) == d_save
+            page.keyboard.press("Escape")
+            button(page, "採集糧食").click()
+            assert page.evaluate("valid(s)") and "equipment" in state(page)
+            passed("equipment market, equip, action wear, repair, resale identity, UI layout and actual D-second-batch v2 continuation")
             assert not errors, errors
             page.screenshot(path=OUT / "offline.png", full_page=True)
         finally:
@@ -538,7 +602,7 @@ def pages_checks(p):
         assert response and response.ok
         assert response.body() == HTML.read_bytes(), "Pages response differs from checked-out candidate"
         start(page)
-        assert state(page) == initial == storage(page)
+        initial = equipped_initial(page)
         button(page, "買 1").first.click()
         button(page, "等待一天").click()
         assert any("visitorUntil" in n for n in state(page)["npcs"])
