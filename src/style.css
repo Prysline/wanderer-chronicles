@@ -21,3 +21,5 @@ button.person-name:focus-visible{outline:2px solid #9aab73;outline-offset:3px}
 .skill-list{max-height:min(280px,40vh);overflow-y:auto;overflow-x:hidden;padding:4px 8px;background:#1b211b;border-radius:4px}.skill-row{display:grid;grid-template-columns:clamp(3em,19vw,5em) 3.2em 3.2em minmax(0,1fr);gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid #3b4235;font-size:14px}.skill-row:last-child{border-bottom:0}.skill-name{min-width:0;overflow-wrap:anywhere}.skill-value{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.skill-gain{white-space:nowrap}.skill-row .bar{min-width:0}
 .person-close-bottom{width:100%}
 @media(max-width:360px){#person-dialog{padding:12px}.attribute-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.skill-row{grid-template-columns:3.5em 3em 2.7em minmax(0,1fr);gap:4px;font-size:13px}}
+
+.player-heading{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}.player-heading h1{min-width:0;overflow-wrap:anywhere}.player-ability-button{flex:none;background:#4c5940;border-color:#9aab73;color:#fff0bf;font-size:14px;font-weight:600;padding:6px 12px;white-space:nowrap}

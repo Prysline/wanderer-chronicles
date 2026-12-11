@@ -246,6 +246,7 @@ def offline_checks(p):
             assert battle["battle"], "No battle reached using fixed seeds"
             assert battle["battle"]["hunt"]
             expect(page.locator("header button.person-name")).to_be_disabled()
+            expect(button(page, "人物能力")).to_be_disabled()
             assert page.locator("#person-dialog").count() == 0
             page.evaluate("openPerson(s.player.id)")
             assert state(page) == storage(page) == battle
@@ -335,7 +336,18 @@ def offline_checks(p):
             before_life = state(page)
             ability_view = page.locator("#person-dialog")
             player_name = page.locator("header h1 button.person-name")
-            player_name.click()
+            player_ability = button(page, "人物能力")
+            for width in (1920, 1280, 701, 390, 320):
+                page.set_viewport_size({"width": width, "height": 720})
+                expect(player_ability).to_be_visible()
+                expect(player_ability).to_be_enabled()
+                assert player_ability.evaluate("""b => {
+                    const r=b.getBoundingClientRect(), h=b.closest('header').getBoundingClientRect();
+                    return r.width>=80 && r.left>=h.left-1 && r.right<=h.right+1 &&
+                        r.top>=h.top-1 && r.bottom<=h.bottom+1 && r.bottom<=innerHeight;
+                }"""), width
+            page.set_viewport_size({"width": 1280, "height": 720})
+            player_ability.click()
             expect(ability_view).to_be_visible()
             expect(ability_view.get_by_role("heading", name=before_life["player"]["name"], exact=True)).to_be_visible()
             expect(ability_view.locator(".attribute-card")).to_have_count(6)
@@ -347,7 +359,14 @@ def offline_checks(p):
             assert state(page) == storage(page) == before_life
             page.keyboard.press("Escape")
             expect(ability_view).to_be_hidden()
+            expect(player_ability).to_be_focused()
+            player_name.click()
+            expect(ability_view).to_be_visible()
+            ability_view.get_by_role("button", name="關閉人物資訊").click()
+            expect(ability_view).to_be_hidden()
             expect(player_name).to_be_focused()
+            assert state(page) == storage(page) == before_life
+            passed("explicit player ability button visible at five widths, same modal as name, focus and battle priority")
             initial_profile = page.evaluate("abilitiesFor(s.player)")
             button(page, "採集糧食").click()
             food = state(page)
