@@ -10,7 +10,7 @@ function engine(seed=12345,initial){
 }
 const first=engine(),{c,s,config}=first,a=config.ability,initial=copy(c.abilitiesFor(s.player));
 assert.equal(s.player.ability,undefined);assert.equal(initial.attrs.length,6);assert.equal(initial.skills.length,5);
-const raw=copy(s);c.render();assert.deepEqual(copy(s),raw);assert(first.app.innerHTML.includes('旅人能力')&&first.app.innerHTML.includes('查看能力'));
+const raw=copy(s);c.render();assert.deepEqual(copy(s),raw);assert(first.app.innerHTML.includes('id="person-dialog"')&&first.app.innerHTML.includes('openPerson('+s.player.id+')'));
 assert.deepEqual(copy(engine().s),raw);
 for(const [role,k] of [['商人',3],['獵人',2],['傭兵',0]]){
   const n=s.npcs.find(x=>x.role===role),v=c.abilitiesFor(n);assert(v.skills[k]>a.start);

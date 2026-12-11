@@ -5,12 +5,19 @@
 .person-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}.person-info{min-width:0;overflow-wrap:anywhere}.person-assets{display:block}.person-row>button{width:6em;padding:7px 8px;white-space:nowrap;justify-self:end}
 .bottom{font-size:12px;color:#aaa897;margin:10px 0}@media(max-width:700px){main{padding:12px}.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}header h1{font-size:24px}.row{flex-wrap:wrap}}
 
-.abilities{margin-top:6px;min-width:0}.abilities summary{cursor:pointer;color:#d8c28f}.ability-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0}.person-info .ability-columns{grid-template-columns:1fr;gap:6px;font-size:13px}.ability-line{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}.ability-gain{color:#b3c98a}
-
-/* Player abilities belong to the main content column, not a full-width statistics table.
-   Keep each numeric group compact on desktop; allow a single column at narrow widths. */
-.abilities.panel .ability-columns{max-width:24rem;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.abilities.panel .ability-columns>div{min-width:0;padding:8px 10px;border:1px solid #3b4235;border-radius:4px;background:#1b211b}
-.abilities.panel .ability-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:6px}
-.abilities.panel .ability-line>span:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-@media(max-width:360px){.abilities.panel .ability-columns{grid-template-columns:minmax(0,1fr);max-width:14rem}}
+/* Shared read-only character sheet. Compact labels and values stay together at every width. */
+button.person-name{background:none;border:0;border-radius:2px;padding:0;color:#ebd49b;font:inherit;font-weight:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+button.person-name:hover:not(:disabled){background:none;color:#fff0bf}
+button.person-name:focus-visible{outline:2px solid #9aab73;outline-offset:3px}
+#person-dialog{position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 24px));max-width:none;max-height:calc(100% - 24px);overflow:auto;padding:16px;border:1px solid #686d53;border-radius:6px;background:#222720;color:#e5ddc9;box-shadow:0 12px 48px #000b}
+#person-dialog::backdrop{background:#101410b8}
+#person-dialog[open]{display:flex;flex-direction:column;gap:12px}
+#person-dialog [hidden]{display:none!important}
+.person-modal-heading{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}.person-modal-heading>div{min-width:0;overflow-wrap:anywhere}.person-modal-heading h2{margin:0}
+.person-close{flex:none;padding:2px 10px;font-size:20px;line-height:1.4}
+.person-summary{padding:8px 10px;background:#1b211b;border-radius:4px;overflow-wrap:anywhere}.person-summary small{display:block}.person-summary-values{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
+.person-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.person-tabs button[aria-selected=true]{background:#505b43;border-color:#9aab73;color:#fff0bf}
+.attribute-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.attribute-card{min-width:0;padding:8px;border:1px solid #3b4235;border-radius:4px;background:#1b211b}.attribute-card>small{display:block}.attribute-value{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;font-variant-numeric:tabular-nums}.attribute-value strong{font-size:19px;color:#ebd49b}.ability-gain{color:#b3c98a;font-variant-numeric:tabular-nums}
+.skill-list{max-height:min(280px,40vh);overflow-y:auto;overflow-x:hidden;padding:4px 8px;background:#1b211b;border-radius:4px}.skill-row{display:grid;grid-template-columns:clamp(3em,19vw,5em) 3.2em 3.2em minmax(0,1fr);gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid #3b4235;font-size:14px}.skill-row:last-child{border-bottom:0}.skill-name{min-width:0;overflow-wrap:anywhere}.skill-value{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.skill-gain{white-space:nowrap}.skill-row .bar{min-width:0}
+.person-close-bottom{width:100%}
+@media(max-width:360px){#person-dialog{padding:12px}.attribute-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.skill-row{grid-template-columns:3.5em 3em 2.7em minmax(0,1fr);gap:4px;font-size:13px}}
