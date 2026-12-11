@@ -345,6 +345,34 @@ def offline_checks(p):
             ability_view.locator("summary").click()
             expect(ability_view.get_by_text("最近成長：第 1 日", exact=True)).to_be_visible()
             expect(ability_view.locator(".ability-gain").first).to_be_visible()
+            # Real geometry: the player card belongs to the main column, groups stay compact,
+            # values including gains never overlap labels, and narrow screens fit without overflow.
+            for width in (1920, 1280, 701, 390, 320):
+                page.set_viewport_size({"width": width, "height": 844})
+                problems = ability_view.evaluate("""panel => {
+                    const p=panel.getBoundingClientRect(), section=panel.closest('.layout > section');
+                    if(!section)return ['player ability card outside main column'];
+                    const s=section.getBoundingClientRect(), grid=panel.querySelector('.ability-columns');
+                    const g=grid.getBoundingClientRect(), groups=[...grid.children].map(x=>x.getBoundingClientRect());
+                    const bad=[];
+                    if(p.left<s.left-1||p.right>s.right+1||p.right>innerWidth+1)bad.push('card outside main column');
+                    if(g.width>385||g.right>p.right+1||groups.some(r=>r.width>225))bad.push('groups stretched');
+                    if(groups.length!==2)bad.push('missing group');
+                    else if(innerWidth<=360 ? groups[1].top<groups[0].bottom-1 : Math.abs(groups[0].top-groups[1].top)>1)bad.push('wrong responsive columns');
+                    for(const row of grid.querySelectorAll('.ability-line')){
+                        const [label,value]=row.children, a=label.getBoundingClientRect(), b=value.getBoundingClientRect(), r=row.getBoundingClientRect();
+                        if(a.right>b.left+1||b.right>r.right+1||b.left<r.left-1||row.scrollWidth>row.clientWidth+1||Math.abs(r.right-b.right)>1)bad.push('overlap or overflow: '+row.textContent);
+                    }
+                    return bad;
+                }""")
+                assert not problems, (width, problems)
+                assert state(page) == storage(page) == food
+                if width == 1920:
+                    ability_view.screenshot(path=OUT / "player-ability-wide.png")
+                elif width == 320:
+                    ability_view.screenshot(path=OUT / "player-ability-mobile.png")
+            page.set_viewport_size({"width": 1280, "height": 720})
+            passed("player ability layout compact at 1920/1280/701/390/320 px, values and gains aligned, no state change")
             assert state(page) == storage(page) == food
             assert any("food" in n for n in food["npcs"])
             assert any(e["day"] == food["day"] and "購買並使用藥草" in e["t"] for e in food["log"])
