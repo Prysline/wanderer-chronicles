@@ -186,7 +186,8 @@ def offline_checks(p):
                            lambda x: x["towns"][0]["stock"].__setitem__(0, -1),
                            lambda x: x.update(npcs=[{}]),
                            lambda x: x["npcs"][0].update(id=x["player"]["id"]),
-                           lambda x: x.update(nextCharacterId=11)):
+                           lambda x: x.update(nextCharacterId=11),
+                           lambda x: x["player"].update(ability={"attrs": []})):
                 bad = copy.deepcopy(before)
                 mutate(bad)
                 upload(page, bad, dialogs, before)
@@ -275,7 +276,9 @@ def offline_checks(p):
                     break
                 popup.get_by_role("button", name="攻擊", exact=True).click()
             assert not state(page)["dead"] and not state(page)["battle"]
-            assert state(page)["player"]["xp"] == saved_battle["player"]["xp"] + 10
+            assert state(page)["player"]["xp"] == saved_battle["player"]["xp"]
+            assert state(page)["player"]["level"] == saved_battle["player"]["level"]
+            assert state(page)["player"]["maxhp"] == saved_battle["player"]["maxhp"]
             assert state(page)["player"]["gold"] > saved_battle["player"]["gold"]
             expect(page.get_by_role("dialog")).to_have_count(0)
             passed("hunt popup, attack, herb, flee, reload/import and victory")
@@ -326,10 +329,23 @@ def offline_checks(p):
             passed("travel encounter popup, mobile bounds, reload/import, flee and victory")
             start(page, 12345)
             before_life = state(page)
+            ability_view = page.locator("details.abilities.panel")
+            ability_view.locator("summary").click()
+            expect(ability_view.get_by_text("基礎屬性", exact=True)).to_be_visible()
+            expect(ability_view.get_by_text("專業技能", exact=True)).to_be_visible()
+            assert state(page) == storage(page) == before_life
+            initial_profile = page.evaluate("abilitiesFor(s.player)")
             button(page, "採集糧食").click()
             food = state(page)
             assert food["day"] == before_life["day"] + 1
             assert food["player"]["food"] == before_life["player"]["food"] + 1
+            assert food["player"]["ability"]["skills"][2] > initial_profile["skills"][2]
+            assert food["player"]["ability"]["attrs"][4] > initial_profile["attrs"][4]
+            assert food["player"]["ability"]["attrs"][0] == initial_profile["attrs"][0]
+            ability_view.locator("summary").click()
+            expect(ability_view.get_by_text("最近成長：第 1 日", exact=True)).to_be_visible()
+            expect(ability_view.locator(".ability-gain").first).to_be_visible()
+            assert state(page) == storage(page) == food
             assert any("food" in n for n in food["npcs"])
             assert any(e["day"] == food["day"] and "購買並使用藥草" in e["t"] for e in food["log"])
             expect(page.locator(".log").get_by_text("購買並使用藥草", exact=False).first).to_be_visible()
@@ -368,6 +384,10 @@ def offline_checks(p):
             expect(page.get_by_role("heading", name="人物名冊")).to_be_visible()
             rows = page.locator(".person-row")
             expect(rows).to_have_count(10 + 1 + 3)
+            npc_ability = rows.first.locator("details.abilities")
+            npc_ability.locator("summary").click()
+            expect(npc_ability.get_by_text("專業技能", exact=True)).to_be_visible()
+            assert state(page) == storage(page) == layout_save
             for width in (1280, 701, 390, 320):
                 page.set_viewport_size({"width": width, "height": 844})
                 problems = rows.evaluate_all("""rows => rows.flatMap((row, i) => {
@@ -393,7 +413,7 @@ def offline_checks(p):
             follow.click()
             assert state(page) == storage(page) == layout_save
             world_panel.screenshot(path=OUT / "npc-layout.png")
-            passed("NPC and roster layout at desktop/narrow/mobile widths, long text and follow toggles")
+            passed("NPC and roster layout at desktop/narrow/mobile widths, expanded ability details, long text and follow toggles")
             assert not errors, errors
             page.screenshot(path=OUT / "offline.png", full_page=True)
         finally:

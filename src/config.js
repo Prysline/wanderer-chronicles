@@ -14,6 +14,12 @@ const CONFIG = {
   visitor: { maxActive: 4, stayDays: 3, maxRetained: 20, reunionDays: 2, reunionChance: .25 },
   // D prototype: abstract town consumption is separate from named characters.
   life: { enabled: true, npcReserve: 3, gatherFood: 2, gatherHerb: 1, workStockLimit: 18, workOutput: 2, workWageExtra: 3, herbCombatChance: 1, herbLaborChance: .8, herbOtherChance: .4 },
+  // D second batch: tenths of a point; reversible prototype parameters.
+  ability: { enabled:true, start:200, cap:1000, npcJitter:25, primaryBias:80, secondaryBias:50, skillBias:250,
+    dailyUses:2, skillGain:12, primaryGain:4, secondaryGain:2, weights:[5,3,2],
+    attackStep:180, attackMax:3, defenseStep:230, defenseMax:2,
+    gatherStep:150, gatherMax:1, herbBonusStep:150, herbBonusPeriod:4, tradeStep:150, tradeMax:1, wageStep:250, wageMax:2,
+    mercScale:2400, mercMin:.85, mercMax:1.25 },
   journal: { maxEntries: 70 }
 };
 // 靜態內容定義（非動態遊戲狀態）。索引順序維持 v0.1。
@@ -23,6 +29,11 @@ const DATA = {
   goods: ['糧食','藥草'],
   roles: ['商人','獵人','傭兵'],
   names: ['伊蓮','羅恩','米拉','格雷','菲恩','莉塔','賽恩','諾拉','卡洛','艾達'],
+  attributeNames:['力量','敏捷','耐力','智識','感知','魅力'],
+  skillNames:['近戰','防禦','採集','交易','勞作'],
+  // [skill, primary attribute, secondary attribute]
+  abilityActions:{attack:[0,0,1],defend:[1,2,1],food:[2,4,2],herb:[2,4,3],trade:[3,5,3],work:[4,0,2]},
+  abilityRoles:{'商人':[3,3,5],'獵人':[2,4,2],'傭兵':[0,0,2]},
   visitorNames: ['洛伊','艾琳','雷恩','露娜','莫爾','希拉','維克','萊娜','提歐','瑟拉']
 };
 const {towns,roads,goods,roles,names}=DATA;

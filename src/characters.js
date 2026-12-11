@@ -52,3 +52,69 @@ function spawnVisitor(){const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter
     return;
   }
   const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);log(n.name+'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。')}
+
+// Activity-based ability progression. Optional v:2 state; absent means a stable identity-derived initial profile.
+// Reading a profile (including old saves, arrivals and dormant records) never mutates state or world RNG.
+function abilityInitial(n){
+  const c=CONFIG.ability,attrs=DATA.attributeNames.map(()=>c.start),skills=DATA.skillNames.map(()=>c.start);
+  if(n!==s.player&&roles.includes(n.role)){
+    let h=(s.seed^Math.imul(n.id>>>0,2654435761)^Math.imul(Math.floor(n.id/4294967296),2246822519))>>>0;
+    const jitter=()=>{h=(Math.imul(h,1664525)+1013904223)>>>0;return h%(2*c.npcJitter+1)-c.npcJitter};
+    for(let i=0;i<attrs.length;i++)attrs[i]+=jitter();
+    for(let i=0;i<skills.length;i++)skills[i]+=jitter();
+    const [k,a,b]=DATA.abilityRoles[n.role];skills[k]+=c.skillBias;attrs[a]+=c.primaryBias;attrs[b]+=c.secondaryBias;
+  }
+  return {attrs:attrs.map(v=>clamp(v,0,c.cap)),skills:skills.map(v=>clamp(v,0,c.cap)),day:0,uses:skills.map(()=>0),gains:[...attrs,...skills].map(()=>0),attackBase:n===s.player?n.level:1};
+}
+function abilitiesFor(n){return n.ability??abilityInitial(n)}
+function abilityScore(n,action){
+  const c=CONFIG.ability;if(!c.enabled)return c.start;
+  const [k,a,b]=DATA.abilityActions[action],v=abilitiesFor(n),w=c.weights;
+  return Math.floor((v.skills[k]*w[0]+v.attrs[a]*w[1]+v.attrs[b]*w[2])/(w[0]+w[1]+w[2]));
+}
+function abilityBonus(n,action,step,max){
+  return CONFIG.ability.enabled?clamp(Math.floor((abilityScore(n,action)-CONFIG.ability.start)/step),0,max):0;
+}
+function abilityIncrement(v,rate){return v>=CONFIG.ability.cap?0:Math.min(CONFIG.ability.cap-v,Math.max(1,Math.ceil(rate*(CONFIG.ability.cap-v)/CONFIG.ability.cap)))}
+function trainAbility(n,action){
+  const c=CONFIG.ability;if(!c.enabled)return;
+  const [k,a,b]=DATA.abilityActions[action],v=abilitiesFor(n);
+  if(v.day!==s.day){v.day=s.day;v.uses.fill(0);v.gains.fill(0)}
+  if(v.uses[k]>=c.dailyUses)return;
+  n.ability=v;v.uses[k]++;
+  const d=abilityIncrement(v.skills[k],c.skillGain),da=abilityIncrement(v.attrs[a],c.primaryGain),db=abilityIncrement(v.attrs[b],c.secondaryGain);
+  v.skills[k]+=d;v.attrs[a]+=da;v.attrs[b]+=db;v.gains[a]+=da;v.gains[b]+=db;v.gains[DATA.attributeNames.length+k]+=d;
+}
+function attackBonus(n){
+  if(!CONFIG.ability.enabled)return n.level;
+  const c=CONFIG.ability;
+  return Math.min(Number.MAX_SAFE_INTEGER- Math.max(...CONFIG.combat.playerDamage),abilitiesFor(n).attackBase+abilityBonus(n,'attack',c.attackStep,c.attackMax));
+}
+function defenseBonus(n){const c=CONFIG.ability;return abilityBonus(n,'defend',c.defenseStep,c.defenseMax)}
+function mercChance(n){
+  const c=CONFIG.ability,base=n.bold/CONFIG.npc.mercBoldDivisor;
+  if(!c.enabled)return base;
+  const score=(abilityScore(n,'attack')+abilityScore(n,'defend'))/2;
+  return clamp(base*clamp(1+(score-c.start)/c.mercScale,c.mercMin,c.mercMax),0,1);
+}
+// Only a bounded sale premium; always retain at least one G loss for an immediate local buy/sell,
+// even at a stock-price threshold or after the purchase grants skill growth.
+function salePriceFor(n,i,g){
+  const c=CONFIG.ability,p=sellPrice(i,g);
+  if(!c.enabled)return p;
+  return Math.min(p+abilityBonus(n,'trade',c.tradeStep,c.tradeMax),Math.max(1,price(i,g,s.towns[i].stock[g]+1)-1));
+}
+function validAbility(n,world){
+  if(!Object.hasOwn(n,'ability'))return true;
+  const v=n.ability,c=CONFIG.ability,integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+  if(!v||typeof v!=='object'||Array.isArray(v)||!integer(v.day,1,world.day)||v.attackBase!==(n===world.player?n.level:1))return false;
+  const arr=(a,len,max)=>Array.isArray(a)&&a.length===len&&a.every(x=>integer(x,0,max));
+  if(!arr(v.attrs,DATA.attributeNames.length,c.cap)||!arr(v.skills,DATA.skillNames.length,c.cap)||!arr(v.uses,DATA.skillNames.length,c.dailyUses)||!arr(v.gains,DATA.attributeNames.length+DATA.skillNames.length,c.cap))return false;
+  if(!v.uses.some(Boolean))return false;
+  const maxima=DATA.attributeNames.map(()=>0);
+  for(const [k,a,b] of Object.values(DATA.abilityActions)){
+    // Shared gathering skill can use either mapping; this bounds each stat conservatively.
+    maxima[a]+=v.uses[k]*c.primaryGain;maxima[b]+=v.uses[k]*c.secondaryGain;
+  }
+  return v.attrs.every((x,i)=>v.gains[i]<=x&&v.gains[i]<=maxima[i])&&v.skills.every((x,i)=>v.gains[DATA.attributeNames.length+i]<=x&&v.gains[DATA.attributeNames.length+i]<=v.uses[i]*c.skillGain);
+}
