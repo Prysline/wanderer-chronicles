@@ -430,7 +430,7 @@ function journalText(e){
   for(const r of e.refs){
     const name=esc(e.t.slice(r.start,r.end)),n=[s.player,...s.npcs,...dormantVisitors()].find(n=>n.id===r.id);
     html+=moneyMarkup(e.t.slice(at,r.start));
-    html+=n?btn(name,'openPerson('+r.id+')',!!s.battle,'person-name'):'<span class="historical-person" title="人物已離開，無保留資料">'+name+'</span>';
+    html+=n?btn(name,'openPerson('+r.id+')',!!s.battle,'person-name'):'<span class="historical-person" title="人物已離開，無保留資料" aria-label="'+name+'（已離開，無保留資料）">'+name+'</span>';
     at=r.end;
   }
   return html+moneyMarkup(e.t.slice(at));

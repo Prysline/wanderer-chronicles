@@ -378,6 +378,100 @@ def long_delivery_checks(p):
     finally:
         browser.close()
 
+
+def polish_checks(p):
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page)
+        page.evaluate("s.player.gold=200;s.towns[0].stock[0]=15;commit()")
+        before=state(page)
+        buy=page.locator('button[onclick="trade(0,true)"]')
+        for _ in range(4):
+            buy.click()
+        after=state(page)
+        assert after["log"][0]["trade"]["qty"]==4
+        assert after["log"][0]["trade"]["total"]==before["player"]["gold"]-after["player"]["gold"]
+        expect(page.locator("#journey-journal .log").get_by_text("購入糧食 ×4",exact=False)).to_be_visible()
+        expect(page.get_by_text(f'持有 {after["player"]["food"]} · 庫存',exact=False)).to_be_visible()
+        assert page.evaluate("document.activeElement.getAttribute('onclick')")=="trade(0,true)"
+        page.evaluate("spawnVisitor();commit()")
+        visitor=next(n for n in state(page)["npcs"] if "visitorUntil" in n)
+        vid=visitor["id"]
+        button(page,"世界動態").click()
+        journal=page.locator("#journey-journal")
+        link=journal.locator(f'button[onclick="openPerson({vid})"]').first
+        expect(link).to_be_visible()
+        link.click()
+        d=page.locator("#person-dialog")
+        expect(d.locator("#person-title")).to_have_text(visitor["name"])
+        d.get_by_role("button",name="關閉人物資訊").click()
+        page.locator(f'#local-people button[onclick="toggleFollow({vid})"]').click()
+        page.evaluate("id=>{s.day=s.npcs.find(n=>n.id===id).visitorUntil;expireVisitors();commit()}",vid)
+        assert any(n["id"]==vid for n in state(page)["dormantVisitors"])
+        journal.locator(f'button[onclick="openPerson({vid})"]').first.click()
+        expect(d.get_by_text("已離開",exact=False).first).to_be_visible()
+        d.get_by_role("button",name="關閉人物資訊").click()
+        page.locator(f'button[onclick="toggleFollow({vid})"]').click()
+        expect(journal.locator(f'button[onclick="openPerson({vid})"]')).to_have_count(0)
+        expect(journal.locator(".historical-person").filter(has_text=visitor["name"]).first).to_be_visible()
+        page.evaluate("""name=>{spawnVisitor();const n=s.npcs.find(isVisitor);n.name=name;logPeople([n,'同名新訪客']);commit()}""",visitor["name"])
+        replacement=next(n for n in state(page)["npcs"] if "visitorUntil" in n)
+        assert replacement["id"]!=vid
+        expect(journal.locator(f'button[onclick="openPerson({replacement["id"]})"]')).to_have_count(2)
+        expect(journal.locator(f'button[onclick="openPerson({vid})"]')).to_have_count(0)
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert journal.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            journal.screenshot(path=OUT / f"polish-history-{width}.png")
+        button(page,"我的旅程").click()
+        expect(journal.get_by_text("購入糧食 ×4",exact=False)).to_be_visible()
+        q=next(q for q in state(page)["quests"] if q["from"]==0 and q["type"]=="delivery" and q["status"]=="open")
+        page.locator(f'button[onclick="accept({q["id"]})"]').click()
+        row=page.locator(f'[data-town-quest-id="{q["id"]}"]')
+        expect(row.locator(".action-reason")).to_contain_text("尚未抵達")
+        raw=state(page)
+        dialogs["accept"]=False
+        row.get_by_role("button",name="放棄",exact=True).click()
+        assert state(page)==storage(page)==raw
+        dialogs["accept"]=True
+        panel=page.locator("#quest-management")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert panel.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            panel.screenshot(path=OUT / f"polish-quest-{width}.png")
+        row.get_by_role("button",name="放棄",exact=True).click()
+        abandoned=state(page)
+        assert next(x for x in abandoned["quests"] if x["id"]==q["id"])["status"]=="abandoned"
+        assert abandoned["player"]["rep"]==raw["player"]["rep"]-1
+        assert abandoned["day"]==raw["day"] and abandoned["r"]==raw["r"]
+        expect(row).to_have_count(0)
+        page.evaluate("startBattle(false);commit()")
+        popup=page.locator(".encounter-popup")
+        popup.get_by_role("button",name="攻擊",exact=True).click()
+        expect(popup.locator(".battle-lines").get_by_text("你造成",exact=False)).to_be_visible()
+        combat=state(page);assert combat["battleRecord"]["outcome"]=="active"
+        assert not any("你造成 " in x["t"] for x in combat["log"])
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            popup.screenshot(path=OUT / f"polish-battle-{width}.png")
+        page.reload()
+        assert state(page)==storage(page)==combat
+        for _ in range(30):
+            if not state(page)["battle"]:
+                break
+            popup.get_by_role("button",name="逃跑",exact=True).click()
+        assert not state(page)["battle"]
+        page.locator("#recent-battle summary").click()
+        expect(page.locator("#recent-battle .battle-lines")).to_be_visible()
+        assert not errors,errors
+        passed("journal stable IDs through expiry, dormancy, removal and same-name visitor; actual trade grouping, own stock, town abandon, saved battle detail")
+    finally:
+        browser.close()
+
 def offline_checks(p):
     errors = []
     dialogs = {"accept": True, "messages": []}
@@ -754,7 +848,8 @@ def offline_checks(p):
             passed("PC modal, compact attributes and scrollable skills at five viewport sizes, tab keyboard, close, reload and unchanged save")
             assert any("food" in n for n in food["npcs"])
             assert any(e["day"] == food["day"] and "購買並使用藥草" in e["t"] for e in food["log"])
-            expect(page.locator(".log").get_by_text("購買並使用藥草", exact=False).first).to_be_visible()
+            button(page,"世界動態").click()
+            expect(page.locator("#journey-journal .log").get_by_text("購買並使用藥草", exact=False).first).to_be_visible()
             button(page, "採集藥草").click()
             herbs = state(page)
             assert herbs["day"] == food["day"] + 1
@@ -1182,6 +1277,7 @@ if __name__ == "__main__":
                 personal_trade_checks(p)
                 personal_contract_checks(p)
                 long_delivery_checks(p)
+                polish_checks(p)
                 offline_checks(p)
             else:
                 pages_checks(p)

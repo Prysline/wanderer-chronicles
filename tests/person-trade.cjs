@@ -71,7 +71,7 @@ function runTradeTests(src,fixture){
   const reports=[];
   for(const seed of [1,42,12345,20261208,4294967295]){
     const e=engine(seed),s=e.s,original=copy(s.player);let trades=0;
-    for(let day=0;day<365;day++){e.advanceWorldDay();assert(e.valid(s));trades+=s.log.filter(x=>x.day===s.day&&x.t.includes('向')&&x.t.includes('購買')).length}
+    for(let day=0;day<365;day++){e.advanceWorldDay();assert(e.valid(s));trades+=s.log.filter(x=>x.day===s.day&&x.t.includes('向')&&x.t.includes('購買')).reduce((total,x)=>total+(x.trade?.qty||1),0)}
     assert(trades>0);assert.deepEqual(copy(s.player),original);
     const again=engine(0,copy(s));for(let j=0;j<15;j++){e.advanceWorldDay();again.advanceWorldDay();assert.deepEqual(copy(e.s),copy(again.s))}
     reports.push({seed,trades});

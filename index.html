@@ -225,21 +225,20 @@ function pushJournal(entry){
 }
 function log(t,category='player'){pushJournal(journalEntry([t],category))}
 function logPeople(parts,category){pushJournal(journalEntry(parts,category))}
-function logTrade(parts,key,cost,sign=''){
+function logTrade(parts,key,cost,sign='',category='player'){
   const prev=s.log[0],old=prev?.trade;
-  if(!CONFIG.journal.categorized){logPeople([...parts,' ×1，'+sign+cost+' G。'],'player');return}
+  if(!CONFIG.journal.categorized){logPeople([...parts,' ×1，'+sign+cost+' G。'],category);return}
   let qty=1,total=cost,min=cost,max=cost;
-  if(prev?.day===s.day&&prev.category==='player'&&old?.key===key&&Number.isSafeInteger(old.qty+1)&&Number.isSafeInteger(old.total+cost)){
+  if(prev?.day===s.day&&prev.category===category&&old?.key===key&&Number.isSafeInteger(old.qty+1)&&Number.isSafeInteger(old.total+cost)){
     qty=old.qty+1;total=old.total+cost;min=Math.min(old.min,cost);max=Math.max(old.max,cost);s.log.shift();
   }
-  const e=journalEntry([...parts,' ×'+qty+'，'+sign+total+' G。'+(qty>1?'（單價 '+(min===max?min:min+'～'+max)+' G）':'')],'player');
+  const e=journalEntry([...parts,' ×'+qty+'，'+sign+total+' G。'+(qty>1?'（單價 '+(min===max?min:min+'～'+max)+' G）':'')],category);
   e.trade={key,qty,total,min,max};pushJournal(e);
 }
 function logMarketTrade(g,buy,cost){logTrade([(buy?'購入':'出售')+goods[g]],JSON.stringify(['market',s.player.loc,g,buy]),cost,buy?'−':'+')}
 function logPersonalGoods(seller,buyer,g,source,purpose,cost){
   const parts=[buyer,'向',seller,'購買'+(purpose==='herb'?'並使用':'')+goods[g]];
-  if(seller===s.player||buyer===s.player)logTrade(parts,JSON.stringify(['person',seller.loc,seller.id,buyer.id,g,source,purpose]),cost);
-  else logPeople([...parts,' ×1，'+cost+' G。']);
+  logTrade(parts,JSON.stringify(['person',seller.loc,seller.id,buyer.id,g,source,purpose]),cost,'',seller===s.player||buyer===s.player?'player':'world');
 }
 function beginBattleRecord(hunt){
   if(CONFIG.journal.categorized)s.battleRecord={day:s.day,loc:s.player.loc,hunt,outcome:'active',lines:[]};
@@ -258,8 +257,9 @@ function endBattleRecord(outcome,t){
 }
 function validJournal(w){
   const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
+  const counts={player:0,world:0};
   for(const e of w.log){
-    if(Object.hasOwn(e,'category')&&!['player','world'].includes(e.category))return false;
+    if(Object.hasOwn(e,'category')&&(!['player','world'].includes(e.category)||++counts[e.category]>CONFIG.journal.maxEntries))return false;
     if(Object.hasOwn(e,'refs')){
       if(!e.category||!Array.isArray(e.refs))return false;
       let end=0;
@@ -270,7 +270,7 @@ function validJournal(w){
     }
     if(Object.hasOwn(e,'trade')){
       const t=e.trade;
-      if(!t||e.category!=='player'||typeof t.key!=='string'||!int(t.qty,1,Number.MAX_SAFE_INTEGER)||!int(t.total,1,Number.MAX_SAFE_INTEGER)||!int(t.min,1,t.total)||!int(t.max,t.min,t.total)||t.total/t.qty<t.min||t.total/t.qty>t.max)return false;
+      if(!t||!e.category||typeof t.key!=='string'||!int(t.qty,1,Number.MAX_SAFE_INTEGER)||!int(t.total,1,Number.MAX_SAFE_INTEGER)||!int(t.min,1,t.total)||!int(t.max,t.min,t.total)||t.total/t.qty<t.min||t.total/t.qty>t.max)return false;
     }
   }
   if(Object.hasOwn(w,'battleRecord')){
@@ -1665,7 +1665,7 @@ function journalText(e){
   for(const r of e.refs){
     const name=esc(e.t.slice(r.start,r.end)),n=[s.player,...s.npcs,...dormantVisitors()].find(n=>n.id===r.id);
     html+=moneyMarkup(e.t.slice(at,r.start));
-    html+=n?btn(name,'openPerson('+r.id+')',!!s.battle,'person-name'):'<span class="historical-person" title="人物已離開，無保留資料">'+name+'</span>';
+    html+=n?btn(name,'openPerson('+r.id+')',!!s.battle,'person-name'):'<span class="historical-person" title="人物已離開，無保留資料" aria-label="'+name+'（已離開，無保留資料）">'+name+'</span>';
     at=r.end;
   }
   return html+moneyMarkup(e.t.slice(at));
