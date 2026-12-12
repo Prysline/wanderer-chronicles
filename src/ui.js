@@ -1,5 +1,133 @@
 function btn(text,action,disabled=false,cls=''){return `<button class="${cls}" onclick="${action}" ${disabled?'disabled':''}>${text}</button>`}function stat(n,v,sub=''){return `<div class="stat"><small>${n}</small><strong>${v}</strong>${sub}</div>`}function quest(q){let active=q.status==='active',ready=active&&q.to===s.player.loc&&(q.type==='hunt'?q.done:s.player[inventory(q.g)]>=q.qty);return `<div class="quest"><strong>${questName(q)}</strong><div class="muted">${q.type==='delivery'?goods[q.g]+' ×'+q.qty+'（自備） · ':''}${q.reward} G · 第 ${q.until} 日截止 · <span class="${q.until-s.day<=1?'alert':''}">${q.until>s.day?'剩餘 '+(q.until-s.day)+' 天':q.until===s.day?'今日截止':'已逾期'}</span> ${q.done?'· 已討伐':''}</div><div class="actions">${active?btn('交付委託',`complete(${q.id})`,!ready||blocked()):btn('接受',`accept(${q.id})`,blocked()||s.quests.filter(q=>q.status==='active').length>=CONFIG.quest.activeMax)}</div></div>`}
 function map(){return `<svg viewBox="0 0 560 220" aria-label="城鎮地圖">${roads.map(([a,b])=>`<line class="road" x1="${towns[a].x}" y1="${towns[a].y}" x2="${towns[b].x}" y2="${towns[b].y}"/>`).join('')}${towns.map((t,i)=>`<circle class="node ${i===s.player.loc?'here':adj(s.player.loc).includes(i)&&!blocked()?'reachable':''}" cx="${t.x}" cy="${t.y}" r="10" onclick="travel(${i})"/><text x="${t.x}" y="${t.y+27}" text-anchor="middle">${t.n}</text>`).join('')}</svg>`}
+
+
+const gearSlotNames={weapon:'武器',armor:'防具',tool:'工具'};
+function gearEffect(i){
+  const t=Equipment.types[i.type];
+  return ({attack:'傷害 +',defend:'減傷 ',food:'採糧 +',herb:'採藥 +',work:'報酬 +'}[t.action])+t.bonus+(t.action==='work'?' G':'');
+}
+function goodEffect(g){return g===0?'每日口糧 '+CONFIG.survival.dailyFood:'恢復 '+CONFIG.survival.herbRecovery+' 體力'}
+function detailLink(name,kind,id,owner,context){
+  return btn(esc(name),"openItemDetail('"+kind+"',"+id+","+owner+",'"+context+"')",!!s.battle,'item-name');
+}
+function gearItemText(i,owner,context,status='',prefix=''){
+  const t=Equipment.types[i.type];
+  return '<div class="gear-line"><span class="gear-name">'+(prefix?'<small>'+prefix+' </small>':'')+detailLink(t.name,'gear',i.id,owner,context)+(status?'<small class="gear-status"> '+status+'</small>':'')+'</span><span class="gear-effect">'+gearEffect(i)+(i.durability===0?'（失效）':'')+'</span><span class="gear-value">'+i.durability+'/'+i.maxDurability+'</span></div>';
+}
+function itemGroup(label,rows,category){
+  return rows.length?'<section class="item-group" data-category="'+category+'"><div class="item-group-label">'+label+'</div>'+rows.join('')+'</section>':'';
+}
+function gearGroups(items,renderRow){
+  return Object.keys(gearSlotNames).map(slot=>itemGroup('裝備・'+gearSlotNames[slot],items.filter(i=>Equipment.types[i.type].slot===slot).map(renderRow),'gear')).join('');
+}
+
+function inventoryRow(name,effect,value,action,slot=''){
+  return '<div class="gear-row inventory-row'+(slot?' equip-row':'')+'">'+(slot?'<span class="equip-slot">'+slot+'</span>':'')+'<span class="inventory-name">'+name+'</span><span class="inventory-effect">'+effect+'</span><span class="inventory-value">'+value+'</span><span class="inventory-action">'+action+'</span></div>';
+}
+function inventoryHeading(equip=false){
+  return '<div class="inventory-head '+(equip?'equip-row':'')+'">'+(equip?'<span class="equip-slot">部位</span>':'')+'<span class="inventory-name">'+(equip?'<span class="wide-name">名稱</span><span class="narrow-name">部位／名稱</span>':'名稱')+'</span><span class="inventory-effect">效果</span><span class="inventory-value">'+(equip?'耐久':'耐久／量')+'</span><span class="inventory-action">操作</span></div>';
+}
+function inventorySub(label,rows){return rows.length?'<div class="inventory-sub">'+label+'</div>'+rows.join(''):''}
+function inventoryCategory(label,contents,category){return contents?'<section class="inventory-category" data-category="'+category+'"><div class="inventory-main">'+label+'</div>'+contents+'</section>':''}
+function personGearRow(i,n,action,slot=''){
+  const t=Equipment.types[i.type];
+  return inventoryRow(detailLink(t.name,'gear',i.id,n.id,'person'),gearEffect(i).replace(' G','G')+(i.durability===0?'（失效）':''),i.durability+'/'+i.maxDurability,action,slot);
+}
+function stackRow(g,qty,n,context,pc){
+  const purpose=pc?'':'<small class="inventory-purpose">'+(context==='cargo'?'商貨':'自用口糧')+'</small>';
+  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,g===0?'口糧 '+CONFIG.survival.dailyFood+'/日':'體力 +'+CONFIG.survival.herbRecovery,'×'+qty,'—');
+}
+function filterItems(value){
+  const panel=document.getElementById('person-items');if(!panel)return;
+  const groups=[...panel.querySelectorAll('[data-category]')];let count=0;
+  for(const g of groups){g.hidden=value!=='all'&&g.dataset.category!==value;if(!g.hidden)count++}
+  panel.querySelector('.item-empty').hidden=count>0;
+}
+function gearPanels(n){
+  const v=gearActorView(n),g=v.gear,pc=n===s.player,disabled=s.dead;
+  if(!g)return '';
+  const slots=Object.keys(gearSlotNames),dash='—';
+  const equipRows=slots.map(slot=>{
+    const i=g.items.find(i=>i.id===g.slots[slot]);
+    return i?personGearRow(i,n,pc?btn('卸下',"playerGearAction('unequip','"+slot+"',2)",disabled,'alt'):dash,gearSlotNames[slot]):inventoryRow('未裝備',dash,dash,dash,gearSlotNames[slot]);
+  }).join('');
+  const equipment=slots.map(slot=>inventorySub(gearSlotNames[slot],g.items.filter(i=>Equipment.types[i.type].slot===slot).map(i=>{
+    const equipped=Object.values(g.slots).includes(i.id);
+    const action=equipped?'<span class="gear-status">已裝備</span>':pc?btn('裝備',"playerGearAction('equip',"+i.id+",3)",disabled||!i.durability,'alt'):dash;
+    return personGearRow(i,n,action);
+  }))).join('');
+  const food=[stackRow(0,pc?n.food:personalFood(n),n,'personal',pc)];
+  const herb=pc?[stackRow(1,n.herb,n,'personal',true)]:[];
+  if(!pc){food.push(stackRow(0,n.cargo[0],n,'cargo',false));herb.push(stackRow(1,n.cargo[1],n,'cargo',false))}
+  const goodsRows=inventorySub(DATA.consumableInfo[0].sub,food)+inventorySub(DATA.consumableInfo[1].sub,herb);
+  return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden><div class="inventory-list equip-list">'+inventoryHeading(true)+equipRows+'</div></div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden><div class="item-filter"><label>分類 <select aria-label="物品分類" onchange="filterItems(this.value)"><option value="all">全部</option><option value="gear">裝備</option><option value="good">消耗品</option></select></label></div><div class="gear-list inventory-list">'+inventoryHeading()+inventoryCategory('裝備',equipment,'gear')+inventoryCategory('消耗品',goodsRows,'good')+'<small class="item-empty" hidden>此分類沒有物品。</small></div></div>';
+}
+function equipmentMarket(){
+  if(!CONFIG.equipment.enabled)return '';
+  const w=gearWorldView(),market=w.equipment?.markets[w.player.loc]||[],p=w.player,g=p.gear;
+  if(!g)return '';
+  const rows=gearGroups(market,i=>'<div class="gear-row">'+gearItemText(i,p.id,'stock')+'<small class="gear-price">'+Equipment.buyPrice(i)+' G</small>'+btn('購買裝備',"playerGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+'</div>');
+  const own=gearGroups(g.items,i=>{
+    const cost=Equipment.repairPrice(i),value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType;
+    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+'<div class="actions">'+btn('維修 '+cost+' G',"playerGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"playerGearAction('sell',"+i.id+")",blocked()||!value||full,'alt')+'</div></div>';
+  });
+  return '<details id="equipment-market"><summary>裝備市集與維修</summary><small>有限個體庫存。維修降低最大耐久；買賣與維修不推進時間。</small><div class="gear-list">'+(rows||'<small>目前沒有裝備商品。</small>')+'</div><h3>我的裝備物品</h3><div class="gear-list">'+(own||'<small>沒有可管理的裝備。</small>')+'</div></details>';
+}
+function itemDetailMarkup(kind,id,owner,context){
+  const n=[s.player,...s.npcs,...dormantVisitors()].find(n=>n.id===owner);
+  if(!n)return '';
+  if(['stock','own','goodsMarket'].includes(context)&&n!==s.player)return '';
+  const fields=[];
+  const field=(key,value)=>fields.push('<dt>'+esc(key)+'</dt><dd>'+esc(value)+'</dd>');
+  let name,category,description;
+  if(kind==='gear'){
+    const v=gearActorView(n),i=(context==='stock'?gearWorldView().equipment?.markets[n.loc]:v.gear?.items)?.find(i=>i.id===id);
+    if(!i)return '';
+    const t=Equipment.types[i.type];
+    name=t.name;category='裝備／'+gearSlotNames[t.slot];description=t.description;
+    field('效果',gearEffect(i)+(i.durability===0?'（失效）':''));
+    field('物品 ID','#'+i.id);field('耐久',i.durability+'/'+i.maxDurability);field('原始最大耐久',CONFIG.equipment.maxDurability);field('每次使用損耗',t.wear);
+    if(context!=='stock')field('狀態',Object.values(v.gear.slots).includes(i.id)?'已裝備':'未裝備');
+    if(context==='stock')field('買價',Equipment.buyPrice(i)+' G');
+    if(context==='own'){field('售價',Equipment.sellPrice(i)+' G');field('維修費',Equipment.repairPrice(i)+' G')}else if(context==='person'&&n===s.player)field('維修費',Equipment.repairPrice(i)+' G');
+    field('維修','最大耐久 −'+CONFIG.equipment.repairLoss+'；修復至降低後上限（須能增加當前耐久）');
+    if(n!==s.player&&n.role==='傭兵'&&['attack','defend'].includes(t.action))field('NPC 清剿','使用簡化成功判定');
+  }else if(kind==='good'&&(id===0||id===1)){
+    if(context==='personal'&&n!==s.player&&id===1)return '';
+    if(context==='cargo'&&n===s.player)return '';
+    name=goods[id];category='消耗品／'+DATA.consumableInfo[id].sub;description=DATA.consumableInfo[id].description;
+    field('效果',goodEffect(id));
+    if(context==='goodsMarket'){field('庫存',s.towns[n.loc].stock[id]);field('買價',price(n.loc,id)+' G');field('售價',salePriceFor(n,n.loc,id)+' G')}
+    else{field('數量',context==='cargo'?n.cargo[id]:n===s.player?n[inventory(id)]:personalFood(n));field('用途',context==='cargo'?'商貨':'自用')}
+    if(id===1)field('使用消耗',CONFIG.survival.herbCost+' 份');
+  }else return '';
+  return '<div class="person-modal-heading"><div><h2 id="item-title">'+esc(name)+'</h2><small>'+esc(category)+'</small></div><button type="button" class="alt item-back" onclick="backItemDetail()">返回</button></div><dl class="item-detail-fields">'+fields.join('')+'</dl><p class="item-description">'+esc(description)+'</p>';
+}
+function openItemDetail(kind,id,owner,context){
+  if(!s||s.battle||!CONFIG.equipment.enabled)return;
+  const d=document.getElementById('person-dialog'),html=itemDetailMarkup(kind,id,owner,context);
+  if(!d||!html||d.querySelector('.item-detail-view'))return;
+  const nested=d.open,focus=document.activeElement,scroll=d.scrollTop,list=d.querySelector('#person-items .gear-list'),listScroll=list?.scrollTop??0;
+  if(!nested)d.innerHTML='';
+  const previous=[...d.children].map(el=>[el,el.hidden]);
+  previous.forEach(([el])=>el.hidden=true);
+  const panel=document.createElement('div');panel.className='item-detail-view';panel.innerHTML=html;
+  d.append(panel);d._itemReturn={nested,previous,focus,scroll,list,listScroll};
+  d.setAttribute('aria-labelledby','item-title');if(!nested)d.showModal();d.scrollTop=0;panel.querySelector('button').focus();
+}
+function backItemDetail(){
+  const d=document.getElementById('person-dialog'),r=d?._itemReturn;
+  if(!r)return;
+  d.querySelector('.item-detail-view')?.remove();delete d._itemReturn;
+  r.previous.forEach(([el,hidden])=>el.hidden=hidden);
+  d.setAttribute('aria-labelledby','person-title');
+  if(!r.nested)d.close();
+  if(r.focus?.isConnected)r.focus.focus({preventScroll:true});
+  if(r.nested){d.scrollTop=r.scroll;if(r.list?.isConnected)r.list.scrollTop=r.listScroll}
+}
+function personCancel(e){if(e.currentTarget._itemReturn){e.preventDefault();backItemDetail()}}
+
 // Presentation only: native modal and selected tab live in DOM, never in the journey.
 function personName(n){return CONFIG.ability.enabled?btn(esc(n.name),'openPerson('+n.id+')',!!s.battle,'person-name'):esc(n.name)}
 function personInfoMarkup(n){
@@ -8,24 +136,26 @@ function personInfoMarkup(n){
   const gain=i=>v.gains[i]?'<small class="ability-gain">+'+(v.gains[i]/10).toFixed(1)+'</small>':'';
   const attrs=a.map((name,i)=>'<div class="attribute-card"><small>'+esc(name)+'</small><div class="attribute-value"><strong>'+(v.attrs[i]/10).toFixed(1)+'</strong>'+gain(i)+'</div></div>').join('');
   const skills=k.map((name,i)=>'<div class="skill-row"><span class="skill-name">'+esc(name)+'</span><span class="skill-value">'+(v.skills[i]/10).toFixed(1)+'</span><span class="skill-gain">'+gain(a.length+i)+'</span><span class="bar" aria-hidden="true"><i style="width:'+clamp(v.skills[i]/CONFIG.ability.cap*100,0,100)+'%"></i></span></div>').join('');
+  const gearTabs=CONFIG.equipment.enabled?'<button id="person-gear-tab" role="tab" aria-selected="false" aria-controls="person-gear" tabindex="-1" onclick="personTab(2)">裝備</button><button id="person-items-tab" role="tab" aria-selected="false" aria-controls="person-items" tabindex="-1" onclick="personTab(3)">物品</button>':'';
   const sub=pc?'玩家角色 · '+towns[n.loc].n:esc(n.role)+' · '+(sleeping?'已離開 · 最後已知：':'活動中 · ')+towns[n.loc].n;
   const summary=pc?'<div class="person-summary-values"><span>體力 '+n.hp+'/'+n.maxhp+'</span><span>財產 '+n.gold+' G</span><span>聲望 '+n.rep+'</span><span>糧食 '+n.food+'</span><span>藥草 '+n.herb+'</span></div>':'<div class="person-summary-values"><span>財產 '+n.gold+' G</span><span>自用糧食 '+personalFood(n)+'</span></div><small>'+(sleeping?'離開時活動：':'目前活動：')+esc(n.action)+'</small>'+(isVisitor(n)?'<small>第 '+n.visitorUntil+' 日'+(sleeping?'離開':'離開地區')+'</small>':'');
-  return '<div class="person-modal-heading"><div><h2 id="person-title">'+esc(n.name)+'</h2><small>'+sub+'</small></div><button type="button" class="alt person-close" aria-label="關閉人物資訊" onclick="closePerson()">×</button></div><div class="person-summary">'+summary+'</div><div class="person-tabs" role="tablist" aria-label="能力資訊" onkeydown="personTabKey(event)"><button id="person-attr-tab" role="tab" aria-selected="true" aria-controls="person-attr" tabindex="0" onclick="personTab(0)">基礎屬性</button><button id="person-skill-tab" role="tab" aria-selected="false" aria-controls="person-skill" tabindex="-1" onclick="personTab(1)">專業技能</button></div><div id="person-attr" role="tabpanel" aria-labelledby="person-attr-tab"><div class="attribute-grid">'+attrs+'</div></div><div id="person-skill" role="tabpanel" aria-labelledby="person-skill-tab" hidden><div class="skill-list" tabindex="0" aria-label="技能清單">'+skills+'</div><small>共 '+k.length+' 項技能</small></div><small class="person-growth">'+(v.day?(v.gains.some(Boolean)?'最近成長：第 ':'最近有效活動：第 ')+v.day+' 日':'初始能力 · 尚未成長')+'</small><button class="alt person-close-bottom" onclick="closePerson()">關閉</button>';
+  return '<div class="person-modal-heading"><div><h2 id="person-title">'+esc(n.name)+'</h2><small>'+sub+'</small></div><button type="button" class="alt person-close" aria-label="關閉人物資訊" onclick="closePerson()">×</button></div><div class="person-summary">'+summary+'</div><div class="person-tabs '+(CONFIG.equipment.enabled?'gear-tabs':'')+'" role="tablist" aria-label="人物資訊" onkeydown="personTabKey(event)"><button id="person-attr-tab" role="tab" aria-selected="true" aria-controls="person-attr" tabindex="0" onclick="personTab(0)">基礎屬性</button><button id="person-skill-tab" role="tab" aria-selected="false" aria-controls="person-skill" tabindex="-1" onclick="personTab(1)">專業技能</button>'+gearTabs+'</div><div id="person-attr" role="tabpanel" aria-labelledby="person-attr-tab"><div class="attribute-grid">'+attrs+'</div></div><div id="person-skill" role="tabpanel" aria-labelledby="person-skill-tab" hidden><div class="skill-list" tabindex="0" aria-label="技能清單">'+skills+'</div><small>共 '+k.length+' 項技能</small></div>'+(CONFIG.equipment.enabled?gearPanels(n):'')+'<small class="person-growth">'+(v.day?(v.gains.some(Boolean)?'最近成長：第 ':'最近有效活動：第 ')+v.day+' 日':'初始能力 · 尚未成長')+'</small>';
 }
 function openPerson(id){
   if(!s||s.battle||!CONFIG.ability.enabled)return;
   const n=[s.player,...s.npcs,...dormantVisitors()].find(n=>n.id===id),d=document.getElementById('person-dialog');
   if(!n||!d||d.open)return;
-  d.innerHTML=personInfoMarkup(n);d.showModal();
+  delete d._itemReturn;d.setAttribute('aria-labelledby','person-title');d.innerHTML=personInfoMarkup(n);d.showModal();
 }
-function closePerson(){const d=document.getElementById('person-dialog');if(d?.open)d.close()}
+function closePerson(){const d=document.getElementById('person-dialog');if(d?.open){if(d._itemReturn)backItemDetail();else d.close()}}
 function personBackdrop(e){if(e.target!==e.currentTarget)return;const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePerson()}
 function personTab(i){
-  const d=document.getElementById('person-dialog');if(!d?.open||!(i===0||i===1))return;
+  const d=document.getElementById('person-dialog');if(!d?.open)return;
   const tabs=d.querySelectorAll('[role=tab]'),panels=d.querySelectorAll('[role=tabpanel]');
-  tabs.forEach((t,j)=>{t.setAttribute('aria-selected',String(j===i));t.tabIndex=j===i?0:-1;panels[j].hidden=j!==i});tabs[i].focus();
+  if(!Number.isInteger(i)||i<0||i>=tabs.length)return;
+  tabs.forEach((t,j)=>{t.setAttribute('aria-selected',String(j===i));t.tabIndex=j===i?0:-1;panels[j].hidden=j!==i});d.querySelector('.person-summary').hidden=i!==0;d.querySelector('.person-growth').hidden=i>1;tabs[i].focus();
 }
-function personTabKey(e){if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();personTab(e.key==='Home'?0:e.key==='End'?1:e.target.id==='person-attr-tab'?1:0)}
+function personTabKey(e){if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const tabs=[...e.currentTarget.querySelectorAll('[role=tab]')],i=tabs.indexOf(e.target);if(i<0)return;e.preventDefault();personTab(e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length)}
 function followButton(n){return btn(n.followed===true?'解除關注':'關注','toggleFollow('+n.id+')',s.dead,'alt')}
 function roster(){
   const active=s.npcs.filter(n=>n.followed===true);
@@ -34,4 +164,4 @@ function roster(){
   return '<div class="panel"><h2>人物名冊</h2><small>保留訪客 '+retainedCount()+'/'+CONFIG.visitor.maxRetained+' 名（常駐人物不占名額）</small><p class="muted">關注不影響人物行程。重逢並非必然。'+(retainedCount()>=CONFIG.visitor.maxRetained?' 名額已滿，請解除不再保留的訪客關注。':'')+'</p>'+(rows.join('')||'<small>尚未關注人物。</small>')+'</div>';
 }
 function npcRow(n){return `<div class="row person-row"><div class="person-info"><strong>${personName(n)}</strong> <span class="tag">${n.role}${isVisitor(n)?' · 訪客 #'+n.id:''}</span><div class="muted">${towns[n.loc].n} · ${esc(n.action)}${isVisitor(n)?' · 第 '+n.visitorUntil+' 日離開地區':''}</div><small class="person-assets">${n.gold} G · 自用糧食 ${personalFood(n)}</small></div>${followButton(n)}</div>`}
-function render(){if(!s){app.innerHTML=`<div class="intro panel"><div class="tag">離線沙盒 RPG · 0.2-D</div><h1>旅人紀事</h1><p>沒有預言，沒有指定的英雄。你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label><label>世界種子（留空則隨機）<input id="seed" type="number" placeholder="例如 12345"></label><div class="actions">${btn('踏上旅途',"newGame(document.getElementById('name').value,document.getElementById('seed').value)")}${btn('匯入存檔','importSave()')}</div><small>每次移動、休息、等待、採集、城鎮工作或主動討伐推進一天。世界會同步演變。</small><p class="muted">本版可直接讀取 A／B／C／D 首批的 v:2 存檔；v:1 不相容。D 存檔不支援降版續玩，請勿在舊版開啟 D 的存檔。</p></div>`;return}let t=s.towns[s.player.loc],b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'),active=s.quests.filter(q=>q.status==='active');app.innerHTML=`<header><div><div class="tag">旅人紀事 · 沙盒原型</div><div class="player-heading"><h1>${personName(s.player)}的旅程</h1>${CONFIG.ability.enabled?btn('人物能力','openPerson('+s.player.id+')',!!b,'player-ability-button'): ''} </div><small>第 ${s.day} 日 · ${towns[s.player.loc].n} · 世界種子 ${s.seed}</small></div><div class="actions">${btn('匯出存檔','exportSave()')}${btn('匯入','importSave()')}${btn('新旅程','resetGame()',false,'alt')}</div></header>${s.dead?'<div class="panel alert">旅程已結束。你可以匯出紀錄或建立新旅程。</div>':''}${storageError?'<div class="panel alert">瀏覽器無法自動儲存，請使用匯出存檔。</div>':''}<div class="stats">${stat('體力',s.player.hp+'/'+s.player.maxhp,`<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div>`)}${stat('財產',s.player.gold+' G')}${stat('糧食 / 藥草',s.player.food+' / '+s.player.herb)}${CONFIG.ability.enabled?stat('聲望',s.player.rep):stat('等級 / 聲望',s.player.level+' / '+s.player.rep,`<small>經驗 ${s.player.xp}/${s.player.level*CONFIG.growth.xpPerLevel}</small>`)}</div><div class="layout"><section>${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人體力 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的體力 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div><div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。</small></div>`:''}<div class="panel"><h2>世界地圖</h2>${map()}<div class="actions">${adj(s.player.loc).map(i=>btn('前往'+towns[i].n,`travel(${i})`,blocked())).join('')}</div><small>移動消耗 1 日與 ${CONFIG.survival.dailyFood} 糧食。危險地區可能遇襲。</small></div><div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><div class="actions">${btn('旅館休息 · '+CONFIG.survival.innCost+' G','rest()',blocked()||s.player.gold<CONFIG.survival.innCost)}${btn('等待一天','waitDay()',blocked())}${btn('討伐匪徒','hunt()',blocked()||t.danger===0)}${btn('使用藥草','heal()',blocked()||!s.player.herb||s.player.hp===s.player.maxhp)}</div><h3>生活行動</h3><div class="actions">${btn('採集糧食','gather(0)',blocked())}${btn('採集藥草','gather(1)',blocked())}${btn('城鎮工作','townWork()',blocked()||!workAvailable(s.player.loc))}</div><small>各耗 1 日。採集糧食 ×${gatherYield(0)}（先取得再消耗當日口糧）、藥草 ×${gatherYield(1)}；${workAvailable(s.player.loc)?'目前工作報酬 '+workWage(s.player.loc)+' G，增加市集糧食 '+CONFIG.life.workOutput+'。':'目前無工作機會（糧食供應充足或今日名額已用）。'}</small><h3>市集</h3>${goods.map((g,i)=>`<div class="row"><div><strong>${g}</strong> <small>庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${salePriceFor(s.player,s.player.loc,i)} G</small></div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=CONFIG.market.stockCap)}</div></div>`).join('')}<h3>城鎮臨時訪客</h3><small>訪客自行行動，可能前往其他城鎮，期限到達便離開地區。</small>${s.npcs.filter(n=>isVisitor(n)&&n.loc===s.player.loc).map(npcRow).join('')||'<div class="muted">目前未遇見訪客。</div>'}<h3>當地委託</h3>${open.map(quest).join('')||'<small>暫無新委託。</small>'}<h3>進行中的委託 (${active.length}/${CONFIG.quest.activeMax})</h3>${active.map(quest).join('')||'<small>尚未接受委託。</small>'}</div></section><aside><div class="panel"><h2>世界中的人物</h2><small>常駐 NPC 每日消耗糧食，依活動需要使用藥草，視補給情況自行交易、採集、工作、巡邏或移動。</small>${s.npcs.filter(n=>!isVisitor(n)).map(npcRow).join('')}</div>${roster()}<div class="panel"><h2>旅程紀錄</h2><div class="log">${s.log.map(e=>`<div class="entry"><span class="tag">第 ${e.day} 日</span> ${esc(e.t)}</div>`).join('')}</div></div></aside></div><div class="bottom">本機自動存檔 · 無 API、無伺服器 · 數值與內容均為原型測試用<br>不支援降版續玩；使用舊版前請先匯出 D 存檔備份。</div>${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)"></dialog>':''}`}
+function render(){if(!s){app.innerHTML=`<div class="intro panel"><div class="tag">離線沙盒 RPG · 0.2-D</div><h1>旅人紀事</h1><p>沒有預言，沒有指定的英雄。你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label><label>世界種子（留空則隨機）<input id="seed" type="number" placeholder="例如 12345"></label><div class="actions">${btn('踏上旅途',"newGame(document.getElementById('name').value,document.getElementById('seed').value)")}${btn('匯入存檔','importSave()')}</div><small>每次移動、休息、等待、採集、城鎮工作或主動討伐推進一天。世界會同步演變。</small><p class="muted">本版可直接讀取 A／B／C／D 前兩批的 v:2 存檔；v:1 不相容。D 存檔不支援降版續玩，請勿在舊版開啟 D 的存檔。</p></div>`;return}let t=s.towns[s.player.loc],b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'),active=s.quests.filter(q=>q.status==='active');app.innerHTML=`<header><div><div class="tag">旅人紀事 · 沙盒原型</div><div class="player-heading"><h1>${personName(s.player)}的旅程</h1>${CONFIG.ability.enabled?btn('人物能力','openPerson('+s.player.id+')',!!b,'player-ability-button'): ''} </div><small>第 ${s.day} 日 · ${towns[s.player.loc].n} · 世界種子 ${s.seed}</small></div><div class="actions">${btn('匯出存檔','exportSave()')}${btn('匯入','importSave()')}${btn('新旅程','resetGame()',false,'alt')}</div></header>${s.dead?'<div class="panel alert">旅程已結束。你可以匯出紀錄或建立新旅程。</div>':''}${storageError?'<div class="panel alert">瀏覽器無法自動儲存，請使用匯出存檔。</div>':''}<div class="stats">${stat('體力',s.player.hp+'/'+s.player.maxhp,`<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div>`)}${stat('財產',s.player.gold+' G')}${stat('糧食 / 藥草',s.player.food+' / '+s.player.herb)}${CONFIG.ability.enabled?stat('聲望',s.player.rep):stat('等級 / 聲望',s.player.level+' / '+s.player.rep,`<small>經驗 ${s.player.xp}/${s.player.level*CONFIG.growth.xpPerLevel}</small>`)}</div><div class="layout"><section>${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人體力 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的體力 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div><div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。</small></div>`:''}<div class="panel"><h2>世界地圖</h2>${map()}<div class="actions">${adj(s.player.loc).map(i=>btn('前往'+towns[i].n,`travel(${i})`,blocked())).join('')}</div><small>移動消耗 1 日與 ${CONFIG.survival.dailyFood} 糧食。危險地區可能遇襲。</small></div><div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><div class="actions">${btn('旅館休息 · '+CONFIG.survival.innCost+' G','rest()',blocked()||s.player.gold<CONFIG.survival.innCost)}${btn('等待一天','waitDay()',blocked())}${btn('討伐匪徒','hunt()',blocked()||t.danger===0)}${btn('使用藥草','heal()',blocked()||!s.player.herb||s.player.hp===s.player.maxhp)}</div><h3>生活行動</h3><div class="actions">${btn('採集糧食','gather(0)',blocked())}${btn('採集藥草','gather(1)',blocked())}${btn('城鎮工作','townWork()',blocked()||!workAvailable(s.player.loc))}</div><small>各耗 1 日。採集糧食 ×${gatherYield(0)}（先取得再消耗當日口糧）、藥草 ×${gatherYield(1)}；${workAvailable(s.player.loc)?'目前工作報酬 '+workWage(s.player.loc)+' G，增加市集糧食 '+CONFIG.life.workOutput+'。':'目前無工作機會（糧食供應充足或今日名額已用）。'}</small><h3>市集</h3>${goods.map((g,i)=>`<div class="row"><div>${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'} <small>庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${salePriceFor(s.player,s.player.loc,i)} G</small></div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=CONFIG.market.stockCap)}</div></div>`).join('')}${equipmentMarket()}<h3>城鎮臨時訪客</h3><small>訪客自行行動，可能前往其他城鎮，期限到達便離開地區。</small>${s.npcs.filter(n=>isVisitor(n)&&n.loc===s.player.loc).map(npcRow).join('')||'<div class="muted">目前未遇見訪客。</div>'}<h3>當地委託</h3>${open.map(quest).join('')||'<small>暫無新委託。</small>'}<h3>進行中的委託 (${active.length}/${CONFIG.quest.activeMax})</h3>${active.map(quest).join('')||'<small>尚未接受委託。</small>'}</div></section><aside><div class="panel"><h2>世界中的人物</h2><small>常駐 NPC 每日消耗糧食，依活動需要使用藥草，視補給情況自行交易、採集、工作、巡邏或移動。</small>${s.npcs.filter(n=>!isVisitor(n)).map(npcRow).join('')}</div>${roster()}<div class="panel"><h2>旅程紀錄</h2><div class="log">${s.log.map(e=>`<div class="entry"><span class="tag">第 ${e.day} 日</span> ${esc(e.t)}</div>`).join('')}</div></div></aside></div><div class="bottom">本機自動存檔 · 無 API、無伺服器 · 數值與內容均為原型測試用<br>不支援降版續玩；使用舊版前請先匯出 D 存檔備份。</div>${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}`}

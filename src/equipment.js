@@ -1,0 +1,248 @@
+// D third batch equipment core. Type definitions and prototype parameters live in CONFIG / DATA.
+const Equipment = (function equipmentCore(){
+  // Reversible prototype defaults, not final balance. No game RNG is consumed here.
+  const types=DATA.equipmentTypes,config=CONFIG.equipment;
+  const slots=['weapon','armor','tool'];
+  const keys=Object.keys(types);
+  const own=(o,k)=>Object.hasOwn(o,k);
+  const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+  const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+  const people=w=>[w.player,...w.npcs,...(w.dormantVisitors||[])];
+  const active=(w,n)=>!w.dead&&(n===w.player||w.npcs.includes(n));
+  const manage=(w,n)=>active(w,n)&&!(n===w.player&&w.battle);
+  const empty=()=>({items:[],slots:{weapon:null,armor:null,tool:null}});
+  function allocate(e,type){
+    if(!own(types,type)||!int(e.nextId,1,Number.MAX_SAFE_INTEGER-1))return null;
+    return {id:e.nextId++,type,durability:config.maxDurability,maxDurability:config.maxDurability};
+  }
+  function initialType(w,n){
+    return n===w.player||n.role==='傭兵'?'sword':n.role==='獵人'?'herbKnife':null;
+  }
+  function seedActor(w,e,n){
+    const gear=empty(),type=initialType(w,n);
+    if(type){
+      const item=allocate(e,type);
+      if(item){gear.items.push(item);gear.slots[types[type].slot]=item.id;}
+    }
+    return gear;
+  }
+  // Old v:2 worlds have no equipment fields. Only one initialization is permitted.
+  // Prepare the entire state before assignment; ordering by character identity is deterministic.
+  function initialize(w){
+    if(own(w,'equipment'))return valid(w);
+    const all=people(w).slice().sort((a,b)=>a.id-b.id);
+    if(all.some(n=>own(n,'gear')))return false;
+    const e={nextId:1,markets:w.towns.map(()=>[]),restockDay:w.day};
+    const gears=all.map(n=>seedActor(w,e,n));
+    if(gears.some(g=>!g))return false;
+    for(const market of e.markets)for(const type of keys){
+      const item=allocate(e,type);if(!item)return false;market.push(item);
+    }
+    w.equipment=e;
+    all.forEach((n,i)=>{n.gear=gears[i]});
+    return true;
+  }
+  // Call only for a newly allocated active visitor, never for a returning visitor.
+  function initializeActor(w,n){
+    if(!w.equipment||!active(w,n))return false;
+    if(own(n,'gear'))return false;
+    const gear=seedActor(w,w.equipment,n);
+    if(!gear)return false;
+    n.gear=gear;return true;
+  }
+  const find=(n,id)=>n.gear?.items.find(i=>i.id===id);
+  function equip(w,n,id){
+    if(!manage(w,n))return false;
+    const item=find(n,id);if(!item||item.durability<=0)return false;
+    const slot=types[item.type].slot;
+    if(n.gear.slots[slot]===id)return false;
+    n.gear.slots[slot]=id;return true;
+  }
+  function unequip(w,n,slot){
+    if(!manage(w,n)||!slots.includes(slot)||!n.gear||n.gear.slots[slot]===null)return false;
+    n.gear.slots[slot]=null;return true;
+  }
+  function applicable(n,action){
+    if(!n.gear)return null;
+    for(const slot of slots){
+      const item=find(n,n.gear.slots[slot]);
+      if(item&&item.durability>0&&types[item.type].action===action)return item;
+    }
+    return null;
+  }
+  function bonus(n,action){const item=applicable(n,action);return item?types[item.type].bonus:0}
+  function detach(n,item){
+    const slot=types[item.type].slot;
+    if(n.gear.slots[slot]===item.id)n.gear.slots[slot]=null;
+    n.gear.items.splice(n.gear.items.indexOf(item),1);
+  }
+  // Invoke once for an actually settled activity, never from a UI preview.
+  function wear(w,n,action){
+    if(!active(w,n))return null;
+    const item=applicable(n,action);if(!item)return null;
+    item.durability=Math.max(0,item.durability-types[item.type].wear);
+    const retired=item.durability===0&&item.maxDurability<=config.repairLoss;
+    if(retired)detach(n,item);
+    return {id:item.id,durability:item.durability,retired};
+  }
+  function buyPrice(item){return Math.max(1,Math.ceil(types[item.type].price*(config.maxDurability+item.durability)/(2*config.maxDurability)))}
+  function sellPrice(item){return Math.floor(types[item.type].price*item.durability/(2*config.maxDurability))}
+  function repairPrice(item){return Math.ceil(types[item.type].price/2)}
+  const marketFor=(w,n)=>w.equipment?.markets[n.loc];
+  function buy(w,n,id,reserve=0){
+    if(!manage(w,n)||!n.gear||!int(reserve))return false;
+    const market=marketFor(w,n),item=market?.find(i=>i.id===id);
+    if(!item)return false;
+    const cost=buyPrice(item);
+    if(n.gold<cost||n.gold-cost<reserve)return false;
+    n.gold-=cost;market.splice(market.indexOf(item),1);n.gear.items.push(item);return true;
+  }
+  function sell(w,n,id){
+    if(!manage(w,n))return false;
+    const item=find(n,id),market=marketFor(w,n);
+    if(!item||!market||market.filter(i=>i.type===item.type).length>=config.stockPerType)return false;
+    const amount=sellPrice(item);
+    if(!amount||!int(n.gold+amount))return false;
+    detach(n,item);market.push(item);n.gold+=amount;return true;
+  }
+  function repair(w,n,id,reserve=0){
+    if(!manage(w,n)||!int(reserve))return false;
+    const item=find(n,id);if(!item)return false;
+    const cap=item.maxDurability-config.repairLoss,cost=repairPrice(item);
+    // A repair must restore useful durability; it cannot improve resale without cost.
+    if(cap<=item.durability||n.gold<cost||n.gold-cost<reserve)return false;
+    n.gold-=cost;item.maxDurability=cap;item.durability=cap;return true;
+  }
+  // Call after a completed victory only. The battle settlement is responsible for
+  // awarding at most once. No automatic equip or extra world RNG.
+  function grant(w,n,type){
+    if(!w.equipment||!active(w,n)||!n.gear)return null;
+    const item=allocate(w.equipment,type);if(!item)return null;
+    n.gear.items.push(item);return item;
+  }
+  function restock(w){
+    const e=w.equipment;
+    if(!e||w.dead||w.day-e.restockDay<config.restockDays)return 0;
+    let count=0;
+    for(const market of e.markets)for(const type of keys){
+      if(market.some(i=>i.type===type))continue;
+      const item=allocate(e,type);if(item){market.push(item);count++}
+    }
+    e.restockDay=w.day;return count;
+  }
+  // Optional additive v:2 state. Reject partial schemas and duplicate identities
+  // across the player, active/dormant NPCs and every town.
+  function valid(w){
+    const all=people(w);
+    if(!own(w,'equipment'))return all.every(n=>!own(n,'gear'));
+    const e=w.equipment;
+    if(!object(e)||!int(e.nextId,1)||!int(e.restockDay,1,w.day)||!Array.isArray(e.markets)||e.markets.length!==w.towns.length)return false;
+    const ids=new Set();
+    function itemOK(i){
+      if(!object(i)||!int(i.id,1,e.nextId-1)||ids.has(i.id)||typeof i.type!=='string'||!own(types,i.type)||
+        !int(i.maxDurability,config.repairLoss,config.maxDurability)||i.maxDurability%config.repairLoss!==0||
+        !int(i.durability,0,i.maxDurability)||(i.durability===0&&i.maxDurability<=config.repairLoss))return false;
+      ids.add(i.id);return true;
+    }
+    for(const n of all){
+      const g=n.gear;
+      if(!object(g)||!Array.isArray(g.items)||!object(g.slots)||Object.keys(g.slots).length!==slots.length||!g.items.every(itemOK))return false;
+      for(const slot of slots){
+        if(!own(g.slots,slot))return false;
+        const id=g.slots[slot];
+        if(id!==null&&!g.items.some(i=>i.id===id&&types[i.type].slot===slot))return false;
+      }
+    }
+    return e.markets.every(m=>Array.isArray(m)&&m.every(itemOK)&&keys.every(k=>m.filter(i=>i.type===k).length<=config.stockPerType));
+  }
+  return Object.freeze({types,config,initialize,initializeActor,equip,unequip,bonus,wear,buyPrice,sellPrice,repairPrice,buy,sell,repair,grant,restock,valid});
+})();
+
+/* Game integration: read-only previews do not materialize an old save.
+   A successful equipment action or actual world/activity settlement does so once. */
+function ensureEquipment(){return CONFIG.equipment.enabled&&Equipment.initialize(s)}
+function gearBonus(n,action){return CONFIG.equipment.enabled?Equipment.bonus(n,action):0}
+function gearWear(n,action){
+  if(!CONFIG.equipment.enabled)return;
+  const worn=Equipment.wear(s,n,action);
+  if(worn?.retired)log(n.name+'的裝備 #'+worn.id+' 已永久損毀。');
+  else if(worn?.durability===0)log(n.name+'的裝備 #'+worn.id+' 已失效，需要維修。');
+}
+function gearWorldView(){
+  if(s.equipment)return s;
+  const preview=JSON.parse(JSON.stringify(s));
+  return Equipment.initialize(preview)?preview:s;
+}
+function gearActorView(n){
+  if(n.gear)return n;
+  const w=gearWorldView();
+  return [w.player,...w.npcs,...(w.dormantVisitors||[])].find(p=>p.id===n.id)||n;
+}
+function bestOwned(n,type){
+  return n.gear?.items.filter(i=>i.type===type).sort((a,b)=>b.durability-a.durability||b.maxDurability-a.maxDurability||a.id-b.id)||[];
+}
+function prepareNpcGear(n,action){
+  if(!CONFIG.equipment.enabled||n===s.player||!n.gear)return;
+  const type=Object.keys(Equipment.types).find(k=>Equipment.types[k].action===action);
+  const item=bestOwned(n,type)[0];
+  if(item?.durability>0)Equipment.equip(s,n,item.id);
+}
+function npcEquipmentDecision(n){
+  if(!CONFIG.equipment.enabled||!n.gear)return;
+  const c=CONFIG.equipment,market=s.equipment.markets[n.loc];
+  const wanted=n.action==='採集自用糧食'?['huntingKnife']:
+    n.action==='城鎮工作並補給'?['workTool']:
+    n.role==='傭兵'?['sword','armor']:n.role==='獵人'?['herbKnife']:[];
+  // After food and herbs: keep at least the cost of the next two rations not held.
+  const reserve=Math.max(0,c.npcReserveFood-personalFood(n))*price(n.loc,0);
+  for(const type of wanted){
+    const owned=bestOwned(n,type),item=owned[0];
+    if(item){
+      if(item.durability<=c.npcRepairAt&&Equipment.repair(s,n,item.id,reserve)){
+        Equipment.equip(s,n,item.id);log(n.name+'維修'+Equipment.types[type].name+' #'+item.id+'。');return;
+      }
+      if(item.durability>0&&Equipment.equip(s,n,item.id))return;
+      continue;
+    }
+    const offer=market.filter(i=>i.type===type&&i.durability>0)
+      .sort((a,b)=>b.durability-a.durability||Equipment.buyPrice(a)-Equipment.buyPrice(b)||a.id-b.id)[0];
+    if(offer&&Equipment.buy(s,n,offer.id,reserve)){
+      Equipment.equip(s,n,offer.id);trainAbility(n,'trade');
+      log(n.name+'購買'+Equipment.types[type].name+' #'+offer.id+'。');return;
+    }
+  }
+  // Sell only duplicate spare gear (never a currently equipped item).
+  for(const item of n.gear.items.slice()){
+    if(Object.values(n.gear.slots).includes(item.id)||bestOwned(n,item.type).length<2)continue;
+    if(Equipment.sell(s,n,item.id)){
+      trainAbility(n,'trade');log(n.name+'出售備用'+Equipment.types[item.type].name+' #'+item.id+'。');return;
+    }
+  }
+}
+function equipmentDrop(n){
+  if(!CONFIG.equipment.enabled||!n.gear)return;
+  // The existing completed encounter supplies a deterministic roll; no free refresh.
+  const hash=(s.r^Math.imul(s.day>>>0,2654435761)^Math.imul(n.id>>>0,2246822519))>>>0;
+  if(hash/4294967296>=CONFIG.equipment.dropChance)return;
+  const type=(hash&1)?'armor':'sword',item=Equipment.grant(s,n,type);
+  if(item)log(n.name+'在戰鬥中取得'+Equipment.types[type].name+' #'+item.id+'。');
+}
+function playerGearAction(action,id,tab){
+  if(!s||blocked()||!CONFIG.equipment.enabled)return false;
+  const w=s.equipment?s:gearWorldView(),p=w.player;
+  let ok=false;
+  if(action==='equip')ok=Equipment.equip(w,p,id);
+  else if(action==='unequip')ok=Equipment.unequip(w,p,id);
+  else if(action==='buy')ok=Equipment.buy(w,p,id);
+  else if(action==='sell')ok=Equipment.sell(w,p,id);
+  else if(action==='repair')ok=Equipment.repair(w,p,id);
+  if(!ok)return false;
+  s=w;
+  if(action==='buy'||action==='sell')trainAbility(s.player,'trade');
+  const message={equip:'裝備',unequip:'卸下',buy:'購買',sell:'出售',repair:'維修'}[action];
+  log('你'+message+(typeof id==='number'?'物品 #'+id:'裝備欄位')+'。');
+  commit();
+  if(tab===2||tab===3){openPerson(s.player.id);personTab(tab)}
+  else if(['buy','sell','repair'].includes(action))document.getElementById('equipment-market')?.setAttribute?.('open','');
+  return true;
+}

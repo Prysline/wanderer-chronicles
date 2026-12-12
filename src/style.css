@@ -23,3 +23,65 @@ button.person-name:focus-visible{outline:2px solid #9aab73;outline-offset:3px}
 @media(max-width:360px){#person-dialog{padding:12px}.attribute-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.skill-row{grid-template-columns:3.5em 3em 2.7em minmax(0,1fr);gap:4px;font-size:13px}}
 
 .player-heading{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}.player-heading h1{min-width:0;overflow-wrap:anywhere}.player-ability-button{flex:none;background:#4c5940;border-color:#9aab73;color:#fff0bf;font-size:14px;font-weight:600;padding:6px 12px;white-space:nowrap}
+
+.person-tabs.gear-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.gear-tabs button{min-width:0;padding:6px 3px}.gear-list{max-height:280px;overflow:auto}.gear-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #3b4235;min-width:0}.gear-row>div{min-width:0;overflow-wrap:anywhere}.gear-row>button,.gear-row>.actions{flex-shrink:0}.gear-row>.actions{flex-wrap:wrap;max-width:55%}#equipment-market{margin:12px 0;padding:8px;border:1px solid #3b4235;border-radius:4px}#equipment-market summary{cursor:pointer;color:#e5ddc9}#equipment-market .gear-list{margin:6px 0}@media(max-width:420px){.person-tabs.gear-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Compact text inventory: no image cards, no horizontal scrolling. */
+.gear-list{max-height:min(280px,45vh);overflow-y:auto;overflow-x:hidden}
+.item-group{margin:0}.item-group-label{font-size:12px;color:#cfb47c;padding:5px 0 2px}
+.gear-row{display:flex;align-items:center;gap:5px;padding:3px 0;flex-wrap:wrap}
+.gear-row>.gear-line{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) auto;gap:5px;align-items:baseline;flex:1 1 185px;font-size:14px;min-width:0}
+.gear-name,.gear-effect{min-width:0;overflow-wrap:anywhere}.gear-name small{font-size:11px}.gear-status{color:#b3c98a}.gear-value{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;overflow-wrap:normal}
+button.item-name{border:0;background:none;padding:0;color:#ebd49b;font:inherit;text-decoration:underline;text-underline-offset:2px;text-align:left;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+button.item-name:hover:not(:disabled){background:none;color:#fff0bf}
+.gear-row>button,.gear-row>.actions>button{font-size:12px;padding:4px 6px;white-space:nowrap}
+.gear-row>.actions{margin:0;gap:4px;max-width:100%}.gear-price{white-space:nowrap}
+.item-filter{display:flex;justify-content:flex-end;margin-bottom:3px;font-size:13px}
+.item-filter select{background:#222820;color:#eee4cb;border:1px solid #686d53;padding:3px 5px;border-radius:3px;font:inherit}
+.item-detail-view{min-width:0}.item-detail-fields{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:4px 12px;margin:10px 0;font-size:14px}.item-detail-fields dt{color:#aaa897}.item-detail-fields dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.item-description{font-size:14px;color:#c6c4b5;margin:8px 0 0;line-height:1.5}
+@media(max-width:360px){.gear-row>.gear-line{flex-basis:100%}.gear-value{white-space:normal;overflow-wrap:anywhere}.gear-row>.actions{margin-left:auto}}
+
+/* Person inventory: one shared column geometry; hierarchy only in name column. */
+#person-dialog[open]{gap:8px}
+#person-dialog>.person-modal-heading,#person-dialog>.person-tabs,#person-dialog>.person-summary,#person-dialog>.person-growth{flex-shrink:0}
+#person-items,#person-gear{min-height:0;display:flex;flex-direction:column;gap:2px}
+#person-items .item-filter{flex:none;margin:0}
+#person-dialog .inventory-list{--inventory-cols:minmax(0,1.25fr) minmax(0,1fr) minmax(0,5.1em) 4em;--inventory-gap:6px;font-size:14px;line-height:1.4;min-width:0;max-height:none;min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:5px;scrollbar-gutter:stable}
+#person-dialog .inventory-head,#person-dialog .inventory-row{display:grid;grid-template-columns:var(--inventory-cols);column-gap:var(--inventory-gap);align-items:center;min-width:0;padding:4px 0;margin:0}
+#person-dialog .inventory-head{position:sticky;top:0;z-index:1;background:#222720;color:#aaa897;font-size:14px;border-bottom:1px solid #686d53}
+#person-dialog .inventory-head>span{font-size:12px}
+#person-dialog .inventory-row{min-height:30px;border-bottom:1px solid #3b4235}
+#person-dialog .inventory-name,#person-dialog .inventory-effect,#person-dialog .inventory-value,#person-dialog .inventory-action{min-width:0;overflow-wrap:anywhere}
+#person-dialog .inventory-value{text-align:right;font-variant-numeric:tabular-nums}
+#person-dialog .inventory-action{text-align:center;font-size:12px}
+#person-dialog .inventory-action button{padding:3px 5px;font-size:12px;white-space:nowrap}
+#person-items .inventory-row .inventory-name{padding-left:20px}
+.inventory-main{font-weight:600;color:#ebd49b;padding:5px 0 1px;font-size:14px}
+.inventory-sub{padding:3px 0 1px 10px;color:#b9b7a6;font-size:12px}
+.inventory-purpose{display:block;font-size:11px;line-height:1.25}
+#person-dialog .equip-list{--inventory-cols:3em minmax(0,1.3fr) minmax(0,1fr) minmax(0,5.1em) 3.4em}
+.equip-slot{color:#aaa897;font-size:12px}
+.narrow-name{display:none}
+#person-dialog .item-detail-fields{grid-template-columns:minmax(0,7.8em) minmax(0,1fr);gap:4px 10px}
+#person-dialog .item-detail-view .item-detail-fields dd{min-width:0}
+@media(max-width:420px){
+  #person-dialog .inventory-list{--inventory-cols:minmax(0,1.25fr) minmax(0,1fr) 4.3em 3.6em;--inventory-gap:4px;padding-right:4px}
+  #person-dialog .equip-list{--inventory-cols:minmax(0,1.25fr) minmax(0,1fr) 4.3em 3.6em}
+  #person-dialog .equip-row{grid-template-areas:"slot effect value action" "name effect value action";row-gap:0}
+  #person-dialog .equip-row .equip-slot{grid-area:slot}
+  #person-dialog .equip-row .inventory-name{grid-area:name}
+  #person-dialog .equip-row .inventory-effect{grid-area:effect}
+  #person-dialog .equip-row .inventory-value{grid-area:value}
+  #person-dialog .equip-row .inventory-action{grid-area:action}
+  #person-dialog .equip-row.inventory-head{grid-template-areas:"name effect value action"}
+  #person-dialog .equip-row.inventory-head .equip-slot,.wide-name{display:none}
+  .narrow-name{display:inline}
+}
+
+/* Keep the four tabs in one compact row and reserve readable name/effect space on phones. */
+@media(max-width:420px){
+  #person-dialog .person-tabs.gear-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  #person-dialog .gear-tabs button{font-size:14px;line-height:1.4;padding:6px 2px;white-space:nowrap}
+  #person-dialog .inventory-list{--inventory-cols:minmax(80px,1.25fr) minmax(0,1fr) 4em 3.1em;--inventory-gap:4px;scrollbar-width:thin;padding-right:4px}
+  #person-dialog .inventory-row .inventory-value{white-space:nowrap;overflow-wrap:normal}
+}

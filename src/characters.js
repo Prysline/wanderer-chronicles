@@ -51,7 +51,7 @@ function spawnVisitor(){const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter
     log(n.name+'（訪客 #'+n.id+'）再次抵達'+towns[loc].n+'。');
     return;
   }
-  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);log(n.name+'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。')}
+  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);log(n.name+'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。')}
 
 // Activity-based ability progression. Optional v:2 state; absent means a stable identity-derived initial profile.
 // Reading a profile (including old saves, arrivals and dormant records) never mutates state or world RNG.
@@ -95,7 +95,7 @@ function mercChance(n){
   const c=CONFIG.ability,base=n.bold/CONFIG.npc.mercBoldDivisor;
   if(!c.enabled)return base;
   const score=(abilityScore(n,'attack')+abilityScore(n,'defend'))/2;
-  return clamp(base*clamp(1+(score-c.start)/c.mercScale,c.mercMin,c.mercMax),0,1);
+  return clamp(base*clamp(1+(score-c.start)/c.mercScale,c.mercMin,c.mercMax)+(gearBonus(n,'attack')+gearBonus(n,'defend'))*CONFIG.equipment.mercChancePerPoint,0,1);
 }
 // Only a bounded sale premium; always retain at least one G loss for an immediate local buy/sell,
 // even at a stock-price threshold or after the purchase grants skill growth.
