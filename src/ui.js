@@ -32,11 +32,11 @@ function inventorySub(label,rows){return rows.length?'<div class="inventory-sub"
 function inventoryCategory(label,contents,category){return contents?'<section class="inventory-category" data-category="'+category+'"><div class="inventory-main">'+label+'</div>'+contents+'</section>':''}
 function personGearRow(i,n,action,slot=''){
   const t=Equipment.types[i.type];
-  return inventoryRow(detailLink(t.name,'gear',i.id,n.id,'person'),gearEffect(i)+(i.durability===0?'（失效）':''),i.durability+'/'+i.maxDurability,action,slot);
+  return inventoryRow(detailLink(t.name,'gear',i.id,n.id,'person'),gearEffect(i).replace(' G','G')+(i.durability===0?'（失效）':''),i.durability+'/'+i.maxDurability,action,slot);
 }
 function stackRow(g,qty,n,context,pc){
   const purpose=pc?'':'<small class="inventory-purpose">'+(context==='cargo'?'商貨':'自用口糧')+'</small>';
-  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,goodEffect(g),'×'+qty,'—');
+  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,g===0?'口糧 '+CONFIG.survival.dailyFood+'/日':'體力 +'+CONFIG.survival.herbRecovery,'×'+qty,'—');
 }
 function filterItems(value){
   const panel=document.getElementById('person-items');if(!panel)return;

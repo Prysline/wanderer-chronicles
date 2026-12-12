@@ -77,6 +77,14 @@ button.item-name:hover:not(:disabled){background:none;color:#fff0bf}
   #person-dialog .equip-row.inventory-head .equip-slot,.wide-name{display:none}
   .narrow-name{display:inline}
 }
+
+/* Keep the four tabs in one compact row and reserve readable name/effect space on phones. */
+@media(max-width:420px){
+  #person-dialog .person-tabs.gear-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  #person-dialog .gear-tabs button{font-size:14px;line-height:1.4;padding:6px 2px;white-space:nowrap}
+  #person-dialog .inventory-list{--inventory-cols:minmax(80px,1.25fr) minmax(0,1fr) 4em 3.1em;--inventory-gap:4px;scrollbar-width:thin;padding-right:4px}
+  #person-dialog .inventory-row .inventory-value{white-space:nowrap;overflow-wrap:normal}
+}
 </style></head><body><main id="app"></main><script>
 'use strict';
 const KEY='wanderer_sandbox_v2';
@@ -596,11 +604,11 @@ function inventorySub(label,rows){return rows.length?'<div class="inventory-sub"
 function inventoryCategory(label,contents,category){return contents?'<section class="inventory-category" data-category="'+category+'"><div class="inventory-main">'+label+'</div>'+contents+'</section>':''}
 function personGearRow(i,n,action,slot=''){
   const t=Equipment.types[i.type];
-  return inventoryRow(detailLink(t.name,'gear',i.id,n.id,'person'),gearEffect(i)+(i.durability===0?'（失效）':''),i.durability+'/'+i.maxDurability,action,slot);
+  return inventoryRow(detailLink(t.name,'gear',i.id,n.id,'person'),gearEffect(i).replace(' G','G')+(i.durability===0?'（失效）':''),i.durability+'/'+i.maxDurability,action,slot);
 }
 function stackRow(g,qty,n,context,pc){
   const purpose=pc?'':'<small class="inventory-purpose">'+(context==='cargo'?'商貨':'自用口糧')+'</small>';
-  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,goodEffect(g),'×'+qty,'—');
+  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,g===0?'口糧 '+CONFIG.survival.dailyFood+'/日':'體力 +'+CONFIG.survival.herbRecovery,'×'+qty,'—');
 }
 function filterItems(value){
   const panel=document.getElementById('person-items');if(!panel)return;

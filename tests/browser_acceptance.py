@@ -632,6 +632,7 @@ def offline_checks(p):
                     if(type==='armor'||type==='workTool')Equipment.equip(s,p,i.id);
                 }
                 p.food=19;p.herb=22;
+                const npc=s.npcs[0];npc.food=3;npc.cargo=[2,1];Equipment.grant(s,npc,'sword');
                 p.gear.items[0].durability=92;
                 p.gear.items.find(i=>i.type==='armor').durability=96;
                 p.gear.items.find(i=>i.type==='workTool').durability=84;
@@ -660,6 +661,12 @@ def offline_checks(p):
                     const list=p.querySelector('.inventory-list'),m=p.querySelector('.inventory-main'),sub=p.querySelector('.inventory-sub'),name=p.querySelector('.inventory-row .inventory-name');
                     if(getComputedStyle(m).paddingLeft!=='0px'||getComputedStyle(sub).paddingLeft!=='10px'||getComputedStyle(name).paddingLeft!=='20px')bad.push('indent');
                     if(list.scrollWidth>list.clientWidth+1)bad.push('list overflow');
+                    for(const r of rows){
+                        const name=r.querySelector('.item-name'),effect=r.querySelector('.inventory-effect');
+                        for(const e of [name,effect])if(e.getBoundingClientRect().height>parseFloat(getComputedStyle(e).lineHeight)+1)bad.push('fixture name/effect wraps: '+e.textContent);
+                    }
+                    const tabs=[...p.closest('dialog').querySelectorAll('[role=tab]')];
+                    if(tabs.some(t=>Math.abs(t.getBoundingClientRect().top-tabs[0].getBoundingClientRect().top)>1))bad.push('tabs wrap');
                     return bad;
                 }""")
                 assert not problems,(width,problems)
@@ -677,6 +684,11 @@ def offline_checks(p):
                 expect(ability_view.locator(".person-growth")).to_be_hidden()
                 assert ability_view.evaluate("d=>d.scrollWidth<=d.clientWidth+1")
                 ability_view.screenshot(path=OUT / f"equipment-{width}.png")
+                if width==320:
+                    ability_view.locator("#person-gear").get_by_role("button",name="短劍",exact=True).click()
+                    expect(ability_view.locator(".item-detail-fields")).to_contain_text("16 G")
+                    ability_view.screenshot(path=OUT / "gear-detail-320.png")
+                    ability_view.get_by_role("button",name="返回",exact=True).click()
                 ability_view.get_by_role("tab",name="物品",exact=True).click()
                 item_panel.locator(".inventory-list").evaluate("e=>e.scrollTop=0")
             page.keyboard.press("Escape")

@@ -77,3 +77,11 @@ button.item-name:hover:not(:disabled){background:none;color:#fff0bf}
   #person-dialog .equip-row.inventory-head .equip-slot,.wide-name{display:none}
   .narrow-name{display:inline}
 }
+
+/* Keep the four tabs in one compact row and reserve readable name/effect space on phones. */
+@media(max-width:420px){
+  #person-dialog .person-tabs.gear-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  #person-dialog .gear-tabs button{font-size:14px;line-height:1.4;padding:6px 2px;white-space:nowrap}
+  #person-dialog .inventory-list{--inventory-cols:minmax(80px,1.25fr) minmax(0,1fr) 4em 3.1em;--inventory-gap:4px;scrollbar-width:thin;padding-right:4px}
+  #person-dialog .inventory-row .inventory-value{white-space:nowrap;overflow-wrap:normal}
+}
