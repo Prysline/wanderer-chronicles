@@ -112,3 +112,19 @@ button.date-hint-trigger:focus-visible{outline:2px solid #9aab73;outline-offset:
 .trade-action button{padding:3px 5px;font-size:12px;white-space:nowrap}
 .trade-empty,.trade-potential{display:block;margin:3px 0;font-size:12px}
 @media(max-width:420px){.person-trade-row{grid-template-columns:minmax(0,1fr) 58px 45px 42px;gap:3px}.trade-action button{padding:3px 4px}.person-trade-summary{gap:3px 5px;padding:5px}.person-heading-actions{gap:3px}}
+
+/* Personal contract rows reuse the town quest management location. */
+#quest-management [hidden]{display:none!important}
+.quest-switch{gap:5px;display:flex}
+.personal-contract{border-top:1px solid #424b3c;padding:7px 0;min-width:0;font-size:13px}
+.contract-line{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.contract-line>span:first-child,.contract-line>strong:first-child{min-width:0;overflow-wrap:anywhere}
+.contract-line>span:last-child,.contract-pay{flex:none;white-space:nowrap;text-align:right}
+.contract-pay{color:#e7d6a1}
+.personal-contract>small,.personal-contract details small{display:block;overflow-wrap:anywhere}
+.personal-contract details{margin:3px 0;color:#b0b09b}
+.personal-contract details summary{cursor:pointer;font-size:12px}
+.personal-contract .actions{margin-top:4px}
+.personal-contract .actions button{padding:4px 8px;font-size:12px}
+.person-contracts{margin-top:7px;min-width:0}
+.person-contracts h3{font-size:14px;margin:4px 0}
