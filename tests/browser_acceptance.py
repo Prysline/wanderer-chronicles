@@ -41,6 +41,21 @@ def equipped_initial(page):
     projected.pop("equipment")
     for actor in [projected["player"], *projected["npcs"]]:
         actor.pop("gear")
+    # New deliveries deliberately change destination, commodity, reward and deadline.
+    # Keep the original initial-state comparison for all other fields and verify
+    # the new delivery values against the immutable initial market and road graph.
+    assert len(projected['quests']) == len(initial['quests'])
+    for q, old in zip(projected['quests'], initial['quests']):
+        if q['type'] == 'delivery':
+            dist = page.evaluate('q=>roadDistance(q.from,q.to)', q)
+            assert dist in (1,2)
+            assert q['until'] == projected['day']+7+dist-1
+            stock = projected['towns'][q['to']]['stock']
+            assert q['g'] == (0 if stock[0]<stock[1] else 1)
+            market = page.evaluate('q=>price(q.to,q.g)',q)
+            assert 9 <= q['reward']-market*q['qty']-5*(dist-1) <= 15
+            for key in ('to','g','reward','until'):
+                q[key]=old[key]
     assert projected == initial
     assert actual == storage(page)
     assert actual["player"]["gear"]["items"][0]["type"] == "sword"
@@ -237,10 +252,18 @@ def personal_contract_checks(p):
         issuer=raw["npcs"][0]
         q=next(q for q in raw["personalQuests"] if q["issuer"]==issuer["id"])
         nid,qid=issuer["id"],q["id"]
-        button(page,"個人委託").click()
+        page.locator("button[onclick=\"setQuestView('personal')\"]").click()
         panel=page.locator("#quest-management")
         board=page.locator("#personal-quests")
         row=board.locator(f'[data-contract-id="{qid}"]')
+        def counts():
+            w=state(page)
+            town=sum(q['from']==w['player']['loc'] and q['status']=='open' and q['until']>=w['day'] for q in w['quests'])
+            local={n['id'] for n in w['npcs'] if n['loc']==w['player']['loc']}
+            personal=sum(q['carrier'] is None and q['issuer'] in local and q['until']>=w['day'] for q in w.get('personalQuests',[]))
+            expect(page.locator('.quest-switch button').nth(0)).to_have_text(f'城鎮委託 ({town})')
+            expect(page.locator('.quest-switch button').nth(1)).to_have_text(f'個人委託 ({personal})')
+        counts()
         expect(row.get_by_role("button",name="承接")).to_be_enabled()
         assert state(page)==storage(page)==raw
         page.locator(f'#local-people button[onclick="openPerson({nid})"]').click()
@@ -259,6 +282,7 @@ def personal_contract_checks(p):
         assert after["npcs"][0]["gold"]==issuer["gold"]-q["reward"]
         assert after["day"]==raw["day"] and after["r"]==raw["r"] and after==storage(page)
         d.get_by_role("button",name="關閉人物資訊").click()
+        counts()
         expect(row.get_by_text("進行中 · 報酬已預留",exact=False)).to_be_visible()
         row.locator("summary").click()
         for width in (1280,390,320):
@@ -267,7 +291,7 @@ def personal_contract_checks(p):
             panel.screenshot(path=OUT / f"personal-contract-board-{width}.png")
         page.reload()
         assert state(page)==storage(page)==after
-        button(page,"個人委託").click()
+        page.locator("button[onclick=\"setQuestView('personal')\"]").click()
         row.get_by_role("button",name="交付").click()
         done=state(page)
         assert done["player"]["food"]==raw["player"]["food"]-1
@@ -276,16 +300,82 @@ def personal_contract_checks(p):
         assert not any(x["id"]==qid for x in done["personalQuests"])
         assert done["day"]==raw["day"] and done["r"]==raw["r"] and done==storage(page)
         expect(row).to_have_count(0)
-        button(page,"城鎮委託").click()
+        counts()
+        page.locator("button[onclick=\"setQuestView('town')\"]").click()
         expect(page.get_by_role("heading",name="當地委託",exact=True)).to_be_visible()
         assert state(page)==storage(page)==done
         page.evaluate("for(const n of s.npcs)n.food=3;refreshPersonContracts();commit()")
-        button(page,"個人委託").click()
+        page.locator("button[onclick=\"setQuestView('personal')\"]").click()
         expect(board.get_by_text("尚未承接個人委託。",exact=True)).to_be_visible()
+        counts()
+        expect(page.locator('.quest-switch button').nth(1)).to_have_text('個人委託 (0)')
         page.set_viewport_size({"width":320,"height":760})
         panel.screenshot(path=OUT / "personal-contract-empty-320.png")
         assert not errors,errors
         passed("personal contracts: actual publication, shared person/board record, escrow, same-day delivery, reload and compact desktop/narrow screens")
+    finally:
+        browser.close()
+
+
+def long_delivery_checks(p):
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        # Find a genuinely generated two-road delivery from the start town.
+        for seed in range(1,51):
+            start(page,seed)
+            w=state(page)
+            q=next(q for q in w["quests"] if q["from"]==0 and q["type"]=="delivery")
+            if page.evaluate("q=>roadDistance(q.from,q.to)",q)==2:
+                break
+        else:
+            raise AssertionError("no generated long delivery")
+        assert q["until"]==w["day"]+8
+        assert page.evaluate("q=>q.reward-price(q.to,q.g)*q.qty",q) in range(14,21)
+        before=state(page)
+        expect(page.locator('.quest-switch button').nth(0)).to_have_text(f'城鎮委託 ({sum(x["from"]==0 and x["status"]=="open" for x in w["quests"])})')
+        expect(page.locator('.quest-switch button').nth(1)).to_have_text('個人委託 (0)')
+        row=page.locator(f'button[onclick="accept({q["id"]})"]').locator("xpath=ancestor::div[@class='quest']")
+        expect(row).to_contain_text("最短移動 2 日")
+        panel=page.locator("#quest-management")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert panel.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            panel.screenshot(path=OUT / f"long-delivery-{width}.png")
+        assert before==state(page)==storage(page)
+        row.get_by_role("button",name="接受",exact=True).click()
+        active=state(page)
+        expect(page.locator('.quest-switch button').nth(0)).to_have_text(f'城鎮委託 ({sum(x["from"]==0 and x["status"]=="open" for x in active["quests"])})')
+        prepared=copy.deepcopy(active)
+        prepared["player"]["food"]=10
+        prepared["player"]["herb"]=5
+        for t in prepared["towns"]:
+            t["danger"]=0
+        upload(page,prepared,dialogs,prepared)
+        page.reload()
+        assert state(page)==storage(page)==prepared
+        for _ in range(2):
+            nxt=page.evaluate("to=>adj(s.player.loc).find(n=>roadDistance(n,to)<roadDistance(s.player.loc,to))",q["to"])
+            page.locator(f'button[onclick="travel({nxt})"]').click()
+            for _ in range(10):
+                if not state(page)["battle"]:
+                    break
+                button(page,"逃跑").click()
+            assert not state(page)["dead"] and not state(page)["battle"]
+        prior=state(page)
+        assert prior["player"]["loc"]==q["to"]
+        assert prior["day"]==prepared["day"]+2
+        page.locator(f'button[onclick="complete({q["id"]})"]').click()
+        done=state(page)
+        assert done["player"]["gold"]==prior["player"]["gold"]+q["reward"]
+        assert done["player"]["food" if q["g"]==0 else "herb"]==prior["player"]["food" if q["g"]==0 else "herb"]-q["qty"]
+        assert next(x for x in done["quests"] if x["id"]==q["id"])["status"]=="done"
+        assert done==storage(page)
+        assert not errors,errors
+        passed("count tabs, generated two-road delivery, distance reward and deadline, two-day route, save reload and exact settlement")
     finally:
         browser.close()
 
@@ -397,8 +487,9 @@ def offline_checks(p):
                 page.reload()
                 assert state(page) == storage(page) == before
             passed("D rejections and invalid identity preserve state and persistent save")
-            upload(page, initial, dialogs, initial)
-            q = next(q for q in initial["quests"] if q["from"] == 0 and q["type"] == "delivery")
+            legacy = expected_v2(legacy_initial)
+            upload(page, legacy, dialogs, legacy)
+            q = next(q for q in legacy["quests"] if q["from"] == 0 and q["type"] == "delivery")
             page.locator(f'button[onclick="accept({q["id"]})"]').click()
             while state(page)["player"]["herb" if q["g"] else "food"] < q["qty"] + (q["g"] == 0):
                 button(page, "買 1").nth(q["g"]).click()
@@ -417,7 +508,7 @@ def offline_checks(p):
             assert delivery.count() == 0
             passed("accept, travel, deliver and remove completed quest UI")
             # A deadline is inclusive: the last day is still available.
-            countdown_save = copy.deepcopy(initial)
+            countdown_save = copy.deepcopy(legacy)
             countdown = next(q for q in countdown_save["quests"] if q["from"] == 0 and q["type"] == "delivery")
             countdown["until"] = countdown_save["day"] + 2
             upload(page, countdown_save, dialogs, countdown_save)
@@ -1091,6 +1182,7 @@ if __name__ == "__main__":
             if mode == "offline":
                 personal_trade_checks(p)
                 personal_contract_checks(p)
+                long_delivery_checks(p)
                 offline_checks(p)
             else:
                 pages_checks(p)

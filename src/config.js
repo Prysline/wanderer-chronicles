@@ -7,7 +7,7 @@ const CONFIG = {
   market: { foodStock: [8,20], herbStock: [5,15], stockTarget: 12, priceStockStep: 3, buyMin: 2, buyMax: 25, sellMin: 1, spread: 2, stockCap: 30, cheapBaseMax: 7, cheapProduction: 2, normalProduction: 1, consumption: [0,2] },
   world: { initialDanger: [1,4], dangerMax: 5, dangerRiseChance: .14, dangerRise: 1, travelEncounterPerDanger: .08 },
   survival: { dailyFood: 1, hungerDamage: 4, innCost: 5, herbCost: 1, herbRecovery: 12 },
-  quest: { activeMax: 3, deliveryQty: 2, deliveryBonus: [9,15], deliveryDays: 7, huntMinDanger: 2, huntBaseReward: 15, huntRewardPerDanger: 5, huntDays: 6, completeRep: 2, completeXp: 8, expiryRepLoss: 1, historyDays: 8 },
+  quest: { activeMax: 3, deliveryQty: 2, deliveryBonus: [9,15], deliveryDays: 7, longDistance: true, extraRoadReward: 5, extraRoadDays: 1, huntMinDanger: 2, huntBaseReward: 15, huntRewardPerDanger: 5, huntDays: 6, completeRep: 2, completeXp: 8, expiryRepLoss: 1, historyDays: 8 },
   combat: { enemyBaseHp: 12, enemyHpPerDanger: 3, enemyBaseAtk: 2, enemyDamageMin: 1, playerDamage: [3,6], loot: [6,14], victoryXp: 10, dangerReduction: 1, fleeChance: .65 },
   growth: { xpPerLevel: 20, hpPerLevel: 5 },
   npc: { initialGold: [25,70], initialBold: [20,90], tradeQty: 2, sellStockBelow: 26, seekChance: .4, hunterIncome: 2, mercBoldDivisor: 140, mercIncome: 8, patrolMoveChance: .5 },
