@@ -117,7 +117,10 @@ def personal_trade_checks(p):
         start(page)
         page.evaluate("""() => {
             const n=s.npcs[0]; n.loc=s.player.loc; n.food=0; n.gold=120;
-            n.cargo=[0,2]; s.player.gold=120; s.player.food=6; commit();
+            n.cargo=[0,2]; n.name='伊蓮・長途商旅'; s.player.gold=120; s.player.food=6;
+            const first=Equipment.grant(s,n,'sword'), spare=Equipment.grant(s,n,'sword');
+            Equipment.equip(s,n,first.id);
+            commit();
         }""")
         raw=state(page)
         nid=raw["npcs"][0]["id"]
@@ -131,6 +134,14 @@ def personal_trade_checks(p):
             page.set_viewport_size({"width":width,"height":760})
             assert d.evaluate("(el)=>el.scrollWidth<=el.clientWidth+1")
             assert d.locator(".person-trade-list").evaluate("(el)=>el.scrollWidth<=el.clientWidth+1")
+            assert d.locator(".person-trade-group").evaluate_all("""groups=>groups.every(g=>{
+                const rows=[...g.querySelectorAll('.person-trade-row')]; if(rows.length<2)return true;
+                const rect=el=>[...el.children].map(c=>[c.getBoundingClientRect().left,c.getBoundingClientRect().width]);
+                const h=rect(rows[0]);return rows.slice(1).every(r=>rect(r).every((v,i)=>Math.abs(v[0]-h[i][0])<1&&Math.abs(v[1]-h[i][1])<1));
+            })""")
+            gear_amount=d.locator('[data-trade-kind="gear"] .trade-amount').first
+            expect(gear_amount).to_have_text("100/100")
+            assert gear_amount.evaluate("(el)=>el.getBoundingClientRect().height < 1.6*parseFloat(getComputedStyle(el).lineHeight || getComputedStyle(el).fontSize) || el.getBoundingClientRect().height <= 22")
             d.screenshot(path=OUT / f"person-trade-{width}.png")
         sell=d.locator('[data-trade-side="sell"][data-trade-id="0"][data-trade-purpose="food"] button')
         expect(sell).to_be_enabled()
@@ -146,6 +157,13 @@ def personal_trade_checks(p):
         assert bought["player"]["herb"]==after["player"]["herb"]+1
         assert bought["npcs"][0]["cargo"][1]==1
         assert bought["day"]==raw["day"] and bought["r"]==raw["r"]
+        gear_row=d.locator('[data-trade-side="buy"][data-trade-kind="gear"]').first
+        gear_id=int(gear_row.get_attribute("data-trade-id"))
+        gear_row.get_by_role("button",name="購買").click()
+        geared=state(page)
+        assert any(i["id"]==gear_id and i["durability"]==100 for i in geared["player"]["gear"]["items"])
+        assert not any(i["id"]==gear_id for i in geared["npcs"][0]["gear"]["items"])
+        assert geared["day"]==raw["day"] and geared["r"]==raw["r"]
         d.get_by_role("button",name="返回",exact=True).click()
         expect(d.get_by_role("tab",name="基礎屬性")).to_have_attribute("aria-selected","true")
         d.get_by_role("tab",name="物品").click()
@@ -163,6 +181,15 @@ def personal_trade_checks(p):
         d.get_by_role("button",name="交易",exact=True).click()
         expect(d.get_by_text("目前沒有可出售物品。",exact=True)).to_be_visible()
         d.screenshot(path=OUT / "person-trade-empty-320.png")
+        d.get_by_role("button",name="返回",exact=True).click()
+        d.get_by_role("button",name="關閉人物資訊").click()
+        page.evaluate("""() => {
+            const n=s.npcs[0]; n.cargo=[0,1]; s.player.gold=0; commit();
+        }""")
+        page.locator(f'button[onclick="openPerson({nid})"]').first.click()
+        d.get_by_role("button",name="交易",exact=True).click()
+        expect(d.locator('[data-trade-side="buy"][data-trade-id="1"] button')).to_be_disabled()
+        d.screenshot(path=OUT / "person-trade-disabled-320.png")
         d.get_by_role("button",name="返回",exact=True).click()
         d.get_by_role("button",name="關閉人物資訊").click()
         page.evaluate("s.npcs[0].loc=1;commit()")

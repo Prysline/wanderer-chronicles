@@ -231,6 +231,7 @@ function npcPersonalMerchant(n){
 function npcPersonalHunter(n){
   const i=n.loc,t=s.towns[i],cap=CONFIG.market.stockCap;
   // Existing cargo is a real stock, not an extra source of generated herbs.
+  let gathered=false;
   if(!n.cargo[1]){
     const buyer=personPartners(n).some(p=>personGoodPurposes(p,1).some(purpose=>{
       const cost=personGoodBid(p,1,purpose),need=personGoodNeed(p,1,purpose,cost);
@@ -239,7 +240,7 @@ function npcPersonalHunter(n){
     if(t.stock[1]>=cap&&!buyer){n.action='轉往其他地區';n.loc=adj(i)[rand(0,adj(i).length-1)];return}
     prepareNpcGear(n,'herb');
     const qty=Math.min(cap-t.stock[1]+(buyer?gatherYield(1,n):0),CONFIG.ability.enabled?gatherYield(1,n):1);
-    if(qty>0){n.cargo[1]=qty;trainAbility(n,'herb');gearWear(n,'herb')}
+    if(qty>0){n.cargo[1]=qty;gathered=true;trainAbility(n,'herb');gearWear(n,'herb')}
   }
   let sold=0;
   for(let k=0;k<CONFIG.npc.tradeQty+1&&n.cargo[1]>0;k++){
@@ -247,6 +248,6 @@ function npcPersonalHunter(n){
     if(t.stock[1]>=cap||!Number.isSafeInteger(n.gold+CONFIG.npc.hunterIncome))break;
     t.stock[1]++;n.cargo[1]--;n.gold+=CONFIG.npc.hunterIncome;sold++;
   }
-  n.action=sold?'採集並販售藥草':'採集藥草';
+  n.action=sold?(gathered?'採集並販售藥草':'出售藥草'):'採集藥草';
   if(!sold&&n.cargo[1]){n.action='轉往其他地區';n.loc=adj(i)[rand(0,adj(i).length-1)]}
 }

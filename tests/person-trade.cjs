@@ -54,9 +54,17 @@ function runTradeTests(src,fixture){
     assert(band.lower>=maxSale);assert(band.lower<band.upper);assert(band.upper<=k.price(loc,g));
     if(stock>0){const marketBuy=k.price(loc,g);kw.towns[loc].stock[g]--;assert(k.personGoodBand(loc,g).lower<marketBuy)}
   }
+  assert(fixture.equipment&&fixture.dormantVisitors.length&&fixture.npcs.some(n=>n.visitorUntil));
   const old=engine(0,fixture);assert.deepEqual(copy(old.s),fixture);assert(old.valid(old.s));
   const local=old.s.npcs.find(x=>x.loc===old.s.player.loc);
   if(local){const raw=copy(old.s);old.personTradeMarkup(local);assert.deepEqual(copy(old.s),raw)}
+  const v=engine(),vw=v.s;v.spawnVisitor();const guest=vw.npcs.find(v.isVisitor);
+  guest.food=0;guest.gold=100;vw.player.food=6;guest.loc=vw.player.loc;
+  assert(v.personTradeAction(guest.id,'sell','good',0,'personal','food'));
+  assert.equal(guest.food,1);
+  guest.followed=true;vw.day=guest.visitorUntil;v.expireVisitors();assert(vw.dormantVisitors.some(n=>n.id===guest.id));
+  const asleep=copy(vw);assert(!v.personTradeAction(guest.id,'sell','good',0,'personal','food'));assert.deepEqual(copy(vw),asleep);
+  assert(v.valid(vw));
   for(const mutate of [x=>x.npcs[0].herbNeedDay=x.day+1,x=>x.npcs[0].herbNeedDay=null,x=>x.player.herbNeedDay=1,x=>x.npcs[0].personTradeRoute={g:0,to:x.npcs[0].loc}]){
     const bad=copy(mw);mutate(bad);assert(!m.valid(bad));
   }
@@ -72,7 +80,7 @@ function runTradeTests(src,fixture){
 }
 if(require.main===module){
   const root=path.join(__dirname,'..'),src=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-  const old=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.2-d-equipment-save.json'),'utf8'));
+  const old=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.2-d-person-trade-save.json'),'utf8'));
   const reports=runTradeTests(src,old);fs.mkdirSync(path.join(root,'acceptance-results'),{recursive:true});
   fs.writeFileSync(path.join(root,'acceptance-results/person-trade.json'),JSON.stringify(reports,null,2)+'\n');
   console.log(JSON.stringify(reports));console.log('PASS: direct trade conservation, eligibility, real demand, gear identity, price envelope, legacy save, five autonomous worlds and deterministic resume');

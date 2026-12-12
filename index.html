@@ -103,15 +103,15 @@ button.date-hint-trigger:focus-visible{outline:2px solid #9aab73;outline-offset:
 .person-trade-list{min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:4px;scrollbar-gutter:stable}
 .person-trade-group{margin:0 0 7px}
 .person-trade-group h3{font-size:14px;margin:4px 0;color:#ebd49b}
-.person-trade-row{display:grid;grid-template-columns:minmax(0,1fr) 4.5em 3.9em 3.5em;gap:5px;align-items:center;font-size:13px;padding:4px 0;border-bottom:1px solid #3b4235;min-width:0}
+.person-trade-row{display:grid;grid-template-columns:minmax(0,1fr) 64px 52px 46px;gap:5px;align-items:center;font-size:13px;padding:4px 0;border-bottom:1px solid #3b4235;min-width:0}
 .person-trade-head{color:#aaa897;font-size:12px;border-bottom-color:#686d53}
 .trade-name{min-width:0;overflow-wrap:anywhere}
 .trade-name small{display:block;font-size:11px;line-height:1.2}
-.trade-amount,.trade-price{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.trade-amount,.trade-price{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.trade-amount{font-size:12px}
 .trade-action{text-align:center}
 .trade-action button{padding:3px 5px;font-size:12px;white-space:nowrap}
 .trade-empty,.trade-potential{display:block;margin:3px 0;font-size:12px}
-@media(max-width:420px){.person-trade-row{grid-template-columns:minmax(0,1fr) 4.1em 3.3em 3.25em;gap:3px}.trade-action button{padding:3px 4px}.person-trade-summary{gap:3px 5px;padding:5px}.person-heading-actions{gap:3px}}
+@media(max-width:420px){.person-trade-row{grid-template-columns:minmax(0,1fr) 58px 45px 42px;gap:3px}.trade-action button{padding:3px 4px}.person-trade-summary{gap:3px 5px;padding:5px}.person-heading-actions{gap:3px}}
 </style></head><body><main id="app"></main><script>
 'use strict';
 const KEY='wanderer_sandbox_v2';
@@ -793,6 +793,7 @@ function npcPersonalMerchant(n){
 function npcPersonalHunter(n){
   const i=n.loc,t=s.towns[i],cap=CONFIG.market.stockCap;
   // Existing cargo is a real stock, not an extra source of generated herbs.
+  let gathered=false;
   if(!n.cargo[1]){
     const buyer=personPartners(n).some(p=>personGoodPurposes(p,1).some(purpose=>{
       const cost=personGoodBid(p,1,purpose),need=personGoodNeed(p,1,purpose,cost);
@@ -801,7 +802,7 @@ function npcPersonalHunter(n){
     if(t.stock[1]>=cap&&!buyer){n.action='轉往其他地區';n.loc=adj(i)[rand(0,adj(i).length-1)];return}
     prepareNpcGear(n,'herb');
     const qty=Math.min(cap-t.stock[1]+(buyer?gatherYield(1,n):0),CONFIG.ability.enabled?gatherYield(1,n):1);
-    if(qty>0){n.cargo[1]=qty;trainAbility(n,'herb');gearWear(n,'herb')}
+    if(qty>0){n.cargo[1]=qty;gathered=true;trainAbility(n,'herb');gearWear(n,'herb')}
   }
   let sold=0;
   for(let k=0;k<CONFIG.npc.tradeQty+1&&n.cargo[1]>0;k++){
@@ -809,7 +810,7 @@ function npcPersonalHunter(n){
     if(t.stock[1]>=cap||!Number.isSafeInteger(n.gold+CONFIG.npc.hunterIncome))break;
     t.stock[1]++;n.cargo[1]--;n.gold+=CONFIG.npc.hunterIncome;sold++;
   }
-  n.action=sold?'採集並販售藥草':'採集藥草';
+  n.action=sold?(gathered?'採集並販售藥草':'出售藥草'):'採集藥草';
   if(!sold&&n.cargo[1]){n.action='轉往其他地區';n.loc=adj(i)[rand(0,adj(i).length-1)]}
 }
 // D: daily rations, gathering and limited productive town work.
