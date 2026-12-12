@@ -23,6 +23,8 @@ const CONFIG = {
   // D third batch: reversible equipment prototype values; no final balance claim.
   equipment: { enabled:true, maxDurability:100, repairLoss:10, stockPerType:2, restockDays:4,
     dropChance:.20, mercChancePerPoint:.03, npcRepairAt:25, npcReserveFood:2 },
+  // v0.3-A: direct trade only; prototype demand duration, quantities and price adjustments.
+  personTrade: { enabled:true, herbNeedDays:1, surplusFood:1, reserveFood:2 },
   journal: { maxEntries: 70 }
 };
 // 靜態內容定義（非動態遊戲狀態）。索引順序維持 v0.1。
