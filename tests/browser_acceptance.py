@@ -104,6 +104,75 @@ def attach(page, errors, dialogs):
             dialog.accept()
     page.on("dialog", handle)
 
+
+def personal_trade_checks(p):
+    """Actual local UI actions and rendered trade screens before legacy date checks."""
+    browser = p.chromium.launch()
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    errors = []
+    dialogs = {"accept": True, "messages": []}
+    attach(page, errors, dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page)
+        page.evaluate("""() => {
+            const n=s.npcs[0]; n.loc=s.player.loc; n.food=0; n.gold=120;
+            n.cargo=[0,2]; s.player.gold=120; s.player.food=6; commit();
+        }""")
+        raw=state(page)
+        nid=raw["npcs"][0]["id"]
+        page.locator(f'button[onclick="openPerson({nid})"]').first.click()
+        d=page.locator("#person-dialog")
+        d.get_by_role("button",name="交易",exact=True).click()
+        expect(d.get_by_role("heading",name="對方願意出售")).to_be_visible()
+        expect(d.get_by_role("heading",name="對方願意購買")).to_be_visible()
+        assert state(page)==storage(page)==raw
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert d.evaluate("(el)=>el.scrollWidth<=el.clientWidth+1")
+            assert d.locator(".person-trade-list").evaluate("(el)=>el.scrollWidth<=el.clientWidth+1")
+            d.screenshot(path=OUT / f"person-trade-{width}.png")
+        sell=d.locator('[data-trade-side="sell"][data-trade-id="0"][data-trade-purpose="food"] button')
+        expect(sell).to_be_enabled()
+        sell.click()
+        after=state(page)
+        assert after["day"]==raw["day"] and after["r"]==raw["r"]
+        assert after["player"]["food"]==raw["player"]["food"]-1
+        assert after["npcs"][0]["food"]==1
+        assert after["player"]["gold"]+after["npcs"][0]["gold"]==240
+        assert after==storage(page)
+        d.locator('[data-trade-side="buy"][data-trade-id="1"][data-trade-source="cargo"] button').click()
+        bought=state(page)
+        assert bought["player"]["herb"]==after["player"]["herb"]+1
+        assert bought["npcs"][0]["cargo"][1]==1
+        assert bought["day"]==raw["day"] and bought["r"]==raw["r"]
+        d.get_by_role("button",name="返回",exact=True).click()
+        expect(d.get_by_role("tab",name="基礎屬性")).to_have_attribute("aria-selected","true")
+        d.get_by_role("tab",name="物品").click()
+        d.locator("#person-items select").select_option("good")
+        d.get_by_role("button",name="交易",exact=True).click()
+        page.keyboard.press("Escape")
+        expect(d.get_by_role("tab",name="物品")).to_have_attribute("aria-selected","true")
+        expect(d.locator("#person-items select")).to_have_value("good")
+        d.get_by_role("button",name="關閉人物資訊").click()
+        page.evaluate("""() => {
+            const n=s.npcs[0]; n.loc=s.player.loc; n.cargo=[0,0]; n.food=3;
+            n.role='傭兵'; delete n.herbNeedDay; commit();
+        }""")
+        page.locator(f'button[onclick="openPerson({nid})"]').first.click()
+        d.get_by_role("button",name="交易",exact=True).click()
+        expect(d.get_by_text("目前沒有可出售物品。",exact=True)).to_be_visible()
+        d.screenshot(path=OUT / "person-trade-empty-320.png")
+        d.get_by_role("button",name="返回",exact=True).click()
+        d.get_by_role("button",name="關閉人物資訊").click()
+        page.evaluate("s.npcs[0].loc=1;commit()")
+        page.locator(f'button[onclick="openPerson({nid})"]').first.click()
+        expect(d.get_by_role("button",name="交易",exact=True)).to_have_count(0)
+        assert not errors, errors
+        passed("personal trade: consent, buy/sell transfer, no time/RNG changes, return/filter, read-only remote, desktop and narrow rendered rows")
+    finally:
+        browser.close()
+
 def offline_checks(p):
     errors = []
     dialogs = {"accept": True, "messages": []}
@@ -856,6 +925,10 @@ if __name__ == "__main__":
     assert mode in ("offline", "pages")
     try:
         with sync_playwright() as p:
-            (offline_checks if mode == "offline" else pages_checks)(p)
+            if mode == "offline":
+                personal_trade_checks(p)
+                offline_checks(p)
+            else:
+                pages_checks(p)
     finally:
         (OUT / (mode + "-results.json")).write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")

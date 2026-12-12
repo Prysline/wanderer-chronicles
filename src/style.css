@@ -94,3 +94,21 @@ button.date-hint-trigger:hover:not(:disabled){background:none;text-decoration-st
 button.date-hint-trigger:focus-visible{outline:2px solid #9aab73;outline-offset:2px}
 .date-hint-popup{position:fixed;inset:auto;margin:0;width:max-content;max-width:calc(100vw - 8px);z-index:30;padding:5px 8px;border:1px solid #686d53;border-radius:4px;background:#181b19;color:#eee4cb;font:inherit;font-size:13px;line-height:1.45;white-space:normal;overflow-wrap:anywhere;box-shadow:0 3px 10px #0008}
 .date-hint-popup[hidden]{display:none!important}
+
+/* Personal trade: compact, aligned rows inside the existing person dialog. */
+.person-heading-actions{display:flex;flex:none;gap:5px;align-items:center}
+.person-heading-actions .person-trade-entry,.trade-back{font-size:13px;padding:5px 8px;white-space:nowrap}
+.person-trade-view{display:flex;flex-direction:column;gap:8px;min-height:0}
+.person-trade-summary{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;font-size:12px;background:#1b211b;padding:6px 8px;border-radius:4px;overflow-wrap:anywhere}
+.person-trade-list{min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:4px;scrollbar-gutter:stable}
+.person-trade-group{margin:0 0 7px}
+.person-trade-group h3{font-size:14px;margin:4px 0;color:#ebd49b}
+.person-trade-row{display:grid;grid-template-columns:minmax(0,1fr) 4.5em 3.9em 3.5em;gap:5px;align-items:center;font-size:13px;padding:4px 0;border-bottom:1px solid #3b4235;min-width:0}
+.person-trade-head{color:#aaa897;font-size:12px;border-bottom-color:#686d53}
+.trade-name{min-width:0;overflow-wrap:anywhere}
+.trade-name small{display:block;font-size:11px;line-height:1.2}
+.trade-amount,.trade-price{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.trade-action{text-align:center}
+.trade-action button{padding:3px 5px;font-size:12px;white-space:nowrap}
+.trade-empty,.trade-potential{display:block;margin:3px 0;font-size:12px}
+@media(max-width:420px){.person-trade-row{grid-template-columns:minmax(0,1fr) 4.1em 3.3em 3.25em;gap:3px}.trade-action button{padding:3px 4px}.person-trade-summary{gap:3px 5px;padding:5px}.person-heading-actions{gap:3px}}
