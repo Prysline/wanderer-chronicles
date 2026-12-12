@@ -25,6 +25,8 @@ const CONFIG = {
     dropChance:.20, mercChancePerPoint:.03, npcRepairAt:25, npcReserveFood:2 },
   // v0.3-A: direct trade only; prototype demand duration, quantities and price adjustments.
   personTrade: { enabled:true, herbNeedDays:1, surplusFood:1, reserveFood:2 },
+  // Personal procurement contracts: reversible first prototype, one unit or gear item.
+  personQuest: { enabled:true, days:4, laborBonus:1, playerMax:3 },
   journal: { maxEntries: 70 }
 };
 // 靜態內容定義（非動態遊戲狀態）。索引順序維持 v0.1。

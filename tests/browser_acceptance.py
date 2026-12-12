@@ -216,6 +216,79 @@ def personal_trade_checks(p):
     finally:
         browser.close()
 
+
+def personal_contract_checks(p):
+    browser = p.chromium.launch()
+    page = browser.new_page(viewport={"width":1280,"height":800})
+    errors, dialogs = [], {"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page)
+        page.evaluate("""() => {
+            const p=s.player; p.food=6;
+            const n=s.npcs[0],m=s.npcs[1];
+            for(const a of s.npcs){a.cargo=[0,0];a.food=0;delete a.personTradeRoute}
+            for(const a of [n,m]){a.loc=p.loc;a.role='傭兵';a.action='巡邏';a.food=1;a.gold=120}
+            n.name='伊蓮・遠方長途旅人';s.towns[p.loc].stock[0]=0;
+            publishPersonContracts();commit();
+        }""")
+        raw=state(page)
+        issuer=raw["npcs"][0]
+        q=next(q for q in raw["personalQuests"] if q["issuer"]==issuer["id"])
+        nid,qid=issuer["id"],q["id"]
+        button(page,"個人委託").click()
+        panel=page.locator("#quest-management")
+        board=page.locator("#personal-quests")
+        row=board.locator(f'[data-contract-id="{qid}"]')
+        expect(row.get_by_role("button",name="承接")).to_be_enabled()
+        assert state(page)==storage(page)==raw
+        page.locator(f'#local-people button[onclick="openPerson({nid})"]').click()
+        d=page.locator("#person-dialog")
+        expect(d.get_by_role("heading",name="發布的個人委託")).to_be_visible()
+        drow=d.locator(f'[data-contract-id="{qid}"]')
+        expect(drow.get_by_text("採購糧食 ×1",exact=True)).to_be_visible()
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert d.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            d.screenshot(path=OUT / f"personal-contract-person-{width}.png")
+        drow.get_by_role("button",name="承接").click()
+        after=state(page)
+        accepted=next(x for x in after["personalQuests"] if x["id"]==qid)
+        assert accepted["carrier"]==raw["player"]["id"] and accepted["escrow"]==q["reward"]
+        assert after["npcs"][0]["gold"]==issuer["gold"]-q["reward"]
+        assert after["day"]==raw["day"] and after["r"]==raw["r"] and after==storage(page)
+        d.get_by_role("button",name="關閉人物資訊").click()
+        expect(row.get_by_text("進行中 · 報酬已預留",exact=False)).to_be_visible()
+        row.locator("summary").click()
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert panel.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            panel.screenshot(path=OUT / f"personal-contract-board-{width}.png")
+        page.reload()
+        assert state(page)==storage(page)==after
+        button(page,"個人委託").click()
+        row.get_by_role("button",name="交付").click()
+        done=state(page)
+        assert done["player"]["food"]==raw["player"]["food"]-1
+        assert done["player"]["gold"]==raw["player"]["gold"]+q["reward"]
+        assert done["npcs"][0]["food"]==2
+        assert not any(x["id"]==qid for x in done["personalQuests"])
+        assert done["day"]==raw["day"] and done["r"]==raw["r"] and done==storage(page)
+        expect(row).to_have_count(0)
+        button(page,"城鎮委託").click()
+        expect(page.get_by_role("heading",name="當地委託",exact=True)).to_be_visible()
+        assert state(page)==storage(page)==done
+        page.evaluate("for(const n of s.npcs)n.food=3;refreshPersonContracts();commit()")
+        button(page,"個人委託").click()
+        expect(board.get_by_text("尚未承接個人委託。",exact=True)).to_be_visible()
+        page.set_viewport_size({"width":320,"height":760})
+        panel.screenshot(path=OUT / "personal-contract-empty-320.png")
+        assert not errors,errors
+        passed("personal contracts: actual publication, shared person/board record, escrow, same-day delivery, reload and compact desktop/narrow screens")
+    finally:
+        browser.close()
+
 def offline_checks(p):
     errors = []
     dialogs = {"accept": True, "messages": []}
@@ -1017,6 +1090,7 @@ if __name__ == "__main__":
         with sync_playwright() as p:
             if mode == "offline":
                 personal_trade_checks(p)
+                personal_contract_checks(p)
                 offline_checks(p)
             else:
                 pages_checks(p)

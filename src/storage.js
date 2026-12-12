@@ -15,13 +15,13 @@ function valid(x){
   if(!text(p.name)||!town(p.loc)||!integer(x.day,1)||!uint(x.seed)||!uint(x.r)||!integer(p.maxhp,1)||!integer(p.hp,0,p.maxhp)||!integer(p.level,1)||!integer(p.xp)||!Number.isSafeInteger(p.rep)||!integer(x.qid)||!['gold','food','herb'].every(k=>integer(p[k]))||typeof x.dead!=='boolean'||x.dead!==(p.hp===0))return false;
   if(!Array.isArray(x.towns)||x.towns.length!==towns.length||!x.towns.every(t=>obj(t)&&Array.isArray(t.stock)&&t.stock.length===goods.length&&t.stock.every(v=>integer(v,0,CONFIG.market.stockCap))&&integer(t.danger,0,CONFIG.world.dangerMax)&&(!Object.hasOwn(t,'workDay')||integer(t.workDay,1,x.day))))return false;
   const npc=n=>obj(n)&&text(n.name)&&roles.includes(n.role)&&town(n.loc)&&integer(n.gold)&&integer(n.bold,0,100)&&Array.isArray(n.cargo)&&n.cargo.length===goods.length&&n.cargo.every(v=>integer(v))&&integer(n.wins)&&text(n.action)&&(!Object.hasOwn(n,'followed')||n.followed===true)&&(!Object.hasOwn(n,'food')||integer(n.food));
-  if(x.npcs.filter(n=>!isVisitor(n)).length!==names.length||x.npcs.filter(isVisitor).length>CONFIG.visitor.maxActive||!x.npcs.every(n=>npc(n)&&(!isVisitor(n)||integer(n.visitorUntil,x.day+(x.dead?0:1),x.day+CONFIG.visitor.stayDays))))return false;
+  if(x.npcs.filter(n=>!isVisitor(n)).length!==names.length||x.npcs.filter(isVisitor).length>CONFIG.visitor.maxActive||!x.npcs.every(n=>npc(n)&&(!isVisitor(n)||integer(n.visitorUntil,contractHeldIn(x,n.id)?1:x.day+(x.dead?0:1),x.day+CONFIG.visitor.stayDays))))return false;
   if(!dormant.every(n=>npc(n)&&n.followed===true&&isVisitor(n)&&integer(n.visitorUntil,1,x.day))||retainedCount(x)>CONFIG.visitor.maxRetained)return false;
   if(!Array.isArray(x.quests)||!x.quests.every(q=>obj(q)&&integer(q.id,1,x.qid)&&town(q.from)&&town(q.to)&&integer(q.reward)&&integer(q.until,1)&&['open','active','done','expired'].includes(q.status)&&(q.type==='delivery'?good(q.g)&&integer(q.qty,1)&&adj(q.from).includes(q.to):q.type==='hunt'&&q.from===q.to&&typeof q.done==='boolean')))return false;
   if(new Set(x.quests.map(q=>q.id)).size!==x.quests.length||x.quests.filter(q=>q.status==='active').length>CONFIG.quest.activeMax)return false;
   if(!Array.isArray(x.log)||!x.log.every(e=>obj(e)&&integer(e.day,1,x.day)&&text(e.t)))return false;
   if(x.battle!==null&&(!obj(x.battle)||x.dead||!integer(x.battle.max,1)||!integer(x.battle.hp,1,x.battle.max)||!integer(x.battle.atk,1)||typeof x.battle.hunt!=='boolean'))return false;
-  return validPersonTrade(x)&&Equipment.valid(x);
+  return validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x);
 }
 
 function installJourney(x){let previous=s;s=x;try{render()}catch(e){s=previous;render();throw e}save();render()}
