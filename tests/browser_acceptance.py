@@ -39,6 +39,9 @@ def equipped_initial(page):
     actual = state(page)
     projected = copy.deepcopy(actual)
     projected.pop("equipment")
+    assert all(e.get('category')=='player' for e in projected['log'])
+    for e in projected['log']:
+        e.pop('category')
     for actor in [projected["player"], *projected["npcs"]]:
         actor.pop("gear")
     # New deliveries deliberately change destination, commodity, reward and deadline.

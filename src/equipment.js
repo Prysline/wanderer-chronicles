@@ -174,8 +174,8 @@ function gearBonus(n,action){return CONFIG.equipment.enabled?Equipment.bonus(n,a
 function gearWear(n,action){
   if(!CONFIG.equipment.enabled)return;
   const worn=Equipment.wear(s,n,action);
-  if(worn?.retired)log(n.name+'的裝備 #'+worn.id+' 已永久損毀。');
-  else if(worn?.durability===0)log(n.name+'的裝備 #'+worn.id+' 已失效，需要維修。');
+  if(worn?.retired)logPeople([n,'的裝備 #'+worn.id+' 已永久損毀。']);
+  else if(worn?.durability===0)logPeople([n,'的裝備 #'+worn.id+' 已失效，需要維修。']);
 }
 function gearWorldView(){
   if(s.equipment)return s;
@@ -206,7 +206,7 @@ function npcEquipmentDecision(n){
     const owned=bestOwned(n,type),item=owned[0];
     if(item){
       if(item.durability<=c.npcRepairAt&&Equipment.repair(s,n,item.id,reserve)){
-        Equipment.equip(s,n,item.id);log(n.name+'維修'+Equipment.types[type].name+' #'+item.id+'。');return;
+        Equipment.equip(s,n,item.id);logPeople([n,'維修'+Equipment.types[type].name+' #'+item.id+'。']);return;
       }
       if(item.durability>0&&Equipment.equip(s,n,item.id))return;
       if(!CONFIG.personTrade.enabled||item.durability>0)continue;
@@ -216,7 +216,7 @@ function npcEquipmentDecision(n){
     if(CONFIG.personTrade.enabled&&npcBuyPersonalGear(n,type,offer,reserve))return;
     if(offer&&Equipment.buy(s,n,offer.id,reserve)){
       Equipment.equip(s,n,offer.id);trainAbility(n,'trade');
-      log(n.name+'購買'+Equipment.types[type].name+' #'+offer.id+'。');return;
+      logPeople([n,'購買'+Equipment.types[type].name+' #'+offer.id+'。']);return;
     }
   }
   // Sell only duplicate spare gear (never a currently equipped item).
@@ -224,7 +224,7 @@ function npcEquipmentDecision(n){
     if(Object.values(n.gear.slots).includes(item.id)||bestOwned(n,item.type).length<2)continue;
     if(CONFIG.personTrade.enabled&&npcSellPersonalGear(n,item))return;
     if(Equipment.sell(s,n,item.id)){
-      trainAbility(n,'trade');log(n.name+'出售備用'+Equipment.types[item.type].name+' #'+item.id+'。');return;
+      trainAbility(n,'trade');logPeople([n,'出售備用'+Equipment.types[item.type].name+' #'+item.id+'。']);return;
     }
   }
 }
@@ -234,7 +234,7 @@ function equipmentDrop(n){
   const hash=(s.r^Math.imul(s.day>>>0,2654435761)^Math.imul(n.id>>>0,2246822519))>>>0;
   if(hash/4294967296>=CONFIG.equipment.dropChance)return;
   const type=(hash&1)?'armor':'sword',item=Equipment.grant(s,n,type);
-  if(item)log(n.name+'在戰鬥中取得'+Equipment.types[type].name+' #'+item.id+'。');
+  if(item)logPeople([n,'在戰鬥中取得'+Equipment.types[type].name+' #'+item.id+'。']);
 }
 function playerGearAction(action,id,tab){
   if(!s||blocked()||!CONFIG.equipment.enabled)return false;

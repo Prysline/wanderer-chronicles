@@ -94,7 +94,7 @@ function settlePersonGood(seller,buyer,g,source,purpose,side){
   if(!movePersonGood(seller,buyer,g,source,purpose,q.need.route))return false;
   seller.gold+=q.cost;buyer.gold-=q.cost;
   trainAbility(seller,'trade');trainAbility(buyer,'trade');
-  log(buyer.name+'向'+seller.name+'購買'+(purpose==='herb'?'並使用':'')+goods[g]+' ×1，'+q.cost+' G。');
+  logPersonalGoods(seller,buyer,g,source,purpose,q.cost);
   return true;
 }
 // Autonomous routines never include the PC as a counterparty. They select finite
@@ -148,7 +148,7 @@ function settlePersonGear(seller,buyer,id,side){
   if(!ensureEquipment()||!Equipment.transfer(s,seller,buyer,id,q.cost,buyer===s.player?0:personReserve(buyer)))return false;
   if(buyer!==s.player)Equipment.equip(s,buyer,id);
   trainAbility(seller,'trade');trainAbility(buyer,'trade');
-  log(buyer.name+'向'+seller.name+'購買'+Equipment.types[q.item.type].name+' #'+id+'，'+q.cost+' G。');
+  logPeople([buyer,'向',seller,'購買'+Equipment.types[q.item.type].name+' #'+id+'，'+q.cost+' G。']);
   return true;
 }
 function npcBuyPersonalGear(n,type,marketOffer,reserve){
@@ -195,7 +195,7 @@ function npcPersonalMerchant(n){
   if(n.personTradeRoute){
     const route=n.personTradeRoute;delete n.personTradeRoute;
     n.loc=route.to;n.action='運送'+goods[route.g]+'前往'+towns[route.to].n;
-    log(n.name+'帶著'+goods[route.g]+'離開'+towns[i].n+'。');return;
+    logPeople([n,'帶著'+goods[route.g]+'離開'+towns[i].n+'。']);return;
   }
   if(g>=0){
     let sold=0;
@@ -232,7 +232,7 @@ function npcPersonalMerchant(n){
         delete n.personTradeRoute;
       }
       n.loc=o.to;n.action='運送'+goods[o.g]+'前往'+towns[o.to].n;
-      log(n.name+'帶著'+goods[o.g]+'離開'+towns[i].n+'。');return;
+      logPeople([n,'帶著'+goods[o.g]+'離開'+towns[i].n+'。']);return;
     }
   }
   n.action='尋找商機';if(rng()<CONFIG.npc.seekChance)n.loc=adj(i)[rand(0,adj(i).length-1)];

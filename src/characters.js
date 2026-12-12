@@ -37,9 +37,9 @@ function expireVisitors(){
   s.npcs=s.npcs.filter(n=>{
     if(!isVisitor(n)||s.day<n.visitorUntil||contractActorHeld(n.id))return true;
     withdrawIssuerContracts(n);
-    log(n.name+'（訪客 #'+n.id+'）帶著 '+n.gold+' G、糧食 '+n.cargo[0]+'、藥草 '+n.cargo[1]+(CONFIG.life.enabled?'、自用糧食 '+personalFood(n):'')+' 離開地區。');
+    logPeople([n,'（訪客 #'+n.id+'）帶著 '+n.gold+' G、糧食 '+n.cargo[0]+'、藥草 '+n.cargo[1]+(CONFIG.life.enabled?'、自用糧食 '+personalFood(n):'')+' 離開地區。']);
     // 在休眠池中，visitorUntil 記錄原活動結束日（即離開日）。
-    if(n.followed===true){(s.dormantVisitors??=[]).push({...n,visitorUntil:s.day});log(n.name+'（訪客 #'+n.id+'）的資料已保留於人物名冊。')}
+    if(n.followed===true){(s.dormantVisitors??=[]).push({...n,visitorUntil:s.day});logPeople([n,'（訪客 #'+n.id+'）的資料已保留於人物名冊。'])}
     return false;
   });
 }
@@ -52,10 +52,10 @@ function spawnVisitor(){const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter
     // A past local commercial plan is not a binding obligation; re-evaluate after reunion.
     delete returning.personTradeRoute;
     s.npcs.push(returning);
-    log(n.name+'（訪客 #'+n.id+'）再次抵達'+towns[loc].n+'。');
+    logPeople([n,'（訪客 #'+n.id+'）再次抵達'+towns[loc].n+'。']);
     return;
   }
-  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);log(n.name+'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。')}
+  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);logPeople([n,'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。'])}
 
 // Activity-based ability progression. Optional v:2 state; absent means a stable identity-derived initial profile.
 // Reading a profile (including old saves, arrivals and dormant records) never mutates state or world RNG.
