@@ -19,9 +19,10 @@ function contractNeed(q,n){
 }
 function contractGearItem(q,n,need){
   if(!need)return null;
-  return (gearActorView(n).gear?.items||[]).filter(i=>i.type===q.type&&i.durability>need.min&&
-    Equipment.sellPrice(i)>0&&(n===s.player||!Object.values(n.gear?.slots||{}).includes(i.id)))
-    .sort((a,b)=>a.durability-b.durability||a.id-b.id)[0]||null;
+  const gear=gearActorView(n).gear,equipped=new Set(Object.values(gear?.slots||{}));
+  return (gear?.items||[]).filter(i=>i.type===q.type&&i.durability>need.min&&
+    Equipment.sellPrice(i)>0&&(n===s.player||!equipped.has(i.id)))
+    .sort((a,b)=>Number(equipped.has(a.id))-Number(equipped.has(b.id))||a.durability-b.durability||a.id-b.id)[0]||null;
 }
 function contractSource(q,n){return personGoodSources(n,q.g).find(source=>personGoodCount(n,q.g,source)>0)}
 function contractLocalSupply(q,n,need){
@@ -134,6 +135,7 @@ function contractIssuerMoved(n,from){
 function playerContractAction(id,action){
   if(!s||blocked())return false;
   const q=contractById(id),p=s.player;if(!q)return false;
+  if(action==='finish'){const ready=contractReady(q,p);if(ready?.item&&!confirmEquippedTransfer(p,ready.item.id,'交付'))return false}
   const ok=action==='accept'?acceptContract(q,p):action==='finish'?finishContract(q,p):
     action==='abandon'&&q.carrier===p.id?closeContract(q,'承接人放棄',true):false;
   if(ok){refreshPersonContracts();expireVisitors();commit()}return !!ok;

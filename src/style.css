@@ -131,3 +131,6 @@ button.date-hint-trigger:focus-visible{outline:2px solid #9aab73;outline-offset:
 
 /* Compact history and combat detail; historical names never act as links. */
 .journal-switch{gap:4px;margin:4px 0 6px}.journal-switch button{font-size:12px;padding:3px 6px;white-space:nowrap}.historical-person{color:#aaa897}.battle-lines{max-height:112px;overflow:auto;font-size:13px;margin:6px 0}.battle-lines>div{padding:2px 0}#recent-battle{margin-top:6px;font-size:13px}#recent-battle summary{cursor:pointer}
+
+/* Keep reasons on a single additional line in the existing compact rows. */
+.money{white-space:nowrap}.action-reason{color:#efad91;font-size:12px;line-height:1.4;margin:2px 0}.gear-row:has(>.action-reason){flex-wrap:wrap}.gear-row>.action-reason{flex-basis:100%}.contract-line .person-name{display:inline}

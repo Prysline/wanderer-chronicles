@@ -236,6 +236,12 @@ function equipmentDrop(n){
   const type=(hash&1)?'armor':'sword',item=Equipment.grant(s,n,type);
   if(item)logPeople([n,'在戰鬥中取得'+Equipment.types[type].name+' #'+item.id+'。']);
 }
+function confirmEquippedTransfer(n,id,verb){
+  const g=gearActorView(n).gear;
+  if(!g||!Object.values(g.slots).includes(id))return true;
+  const item=g.items.find(i=>i.id===id);
+  return !!item&&confirm('即將'+verb+'已裝備的'+Equipment.types[item.type].name+' #'+id+'（'+item.durability+'/'+item.maxDurability+'），並卸下裝備。確定？');
+}
 function playerGearAction(action,id,tab){
   if(!s||blocked()||!CONFIG.equipment.enabled)return false;
   const w=s.equipment?s:gearWorldView(),p=w.player;
@@ -243,7 +249,7 @@ function playerGearAction(action,id,tab){
   if(action==='equip')ok=Equipment.equip(w,p,id);
   else if(action==='unequip')ok=Equipment.unequip(w,p,id);
   else if(action==='buy')ok=Equipment.buy(w,p,id);
-  else if(action==='sell')ok=Equipment.sell(w,p,id);
+  else if(action==='sell'){if(!confirmEquippedTransfer(p,id,'出售'))return false;ok=Equipment.sell(w,p,id)}
   else if(action==='repair')ok=Equipment.repair(w,p,id);
   if(!ok)return false;
   s=w;

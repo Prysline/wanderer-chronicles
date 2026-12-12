@@ -172,6 +172,7 @@ function personTradeAction(id,side,kind,item,source,purpose){
   const n=s.npcs.find(n=>n.id===id),p=s.player;
   if(!personPair(n,p))return false;
   const seller=side==='buy'?n:p,buyer=side==='buy'?p:n,quoteSide=side==='buy'?'ask':'bid';
+  if(side==='sell'&&kind==='gear'&&personGearQuote(seller,buyer,item,quoteSide)&&!confirmEquippedTransfer(p,item,'出售'))return false;
   const ok=kind==='good'?settlePersonGood(seller,buyer,item,source,purpose,quoteSide):
     kind==='gear'?settlePersonGear(seller,buyer,item,quoteSide):false;
   if(ok){refreshPersonContracts();expireVisitors();commit()}return ok;
