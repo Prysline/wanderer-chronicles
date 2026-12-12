@@ -92,7 +92,7 @@ button.date-hint-trigger{display:inline-block;max-width:100%;padding:0;border:0;
 button.date-hint-trigger.alert{color:#efad91}
 button.date-hint-trigger:hover:not(:disabled){background:none;text-decoration-style:solid}
 button.date-hint-trigger:focus-visible{outline:2px solid #9aab73;outline-offset:2px}
-.date-hint-popup{position:fixed;inset:auto;margin:0;width:max-content;max-width:calc(100vw - 8px);z-index:30;padding:5px 8px;border:1px solid #686d53;border-radius:4px;background:#181b19;color:#eee4cb;font:inherit;font-size:13px;line-height:1.45;white-space:normal;overflow-wrap:anywhere;box-shadow:0 3px 10px #0008}
+.date-hint-popup{position:fixed;pointer-events:none;inset:auto;margin:0;width:max-content;max-width:calc(100vw - 8px);z-index:30;padding:5px 8px;border:1px solid #686d53;border-radius:4px;background:#181b19;color:#eee4cb;font:inherit;font-size:13px;line-height:1.45;white-space:normal;overflow-wrap:anywhere;box-shadow:0 3px 10px #0008}
 .date-hint-popup[hidden]{display:none!important}
 
 /* Personal trade: compact, aligned rows inside the existing person dialog. */

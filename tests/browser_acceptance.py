@@ -335,13 +335,28 @@ def offline_checks(p):
             expect(countdown_tip).to_be_visible()
             expect(exact_date).to_be_hidden()
             expect(countdown_tip).to_have_attribute("aria-expanded", "false")
+            # Start with the quest below the viewport: hover must survive the
+            # browser's auto-scroll and any deferred scroll event.
+            page.evaluate("window.scrollTo(0, 0)")
+            page.mouse.move(0, 0)
             countdown_tip.hover()
             expect(exact_date).to_be_visible()
             expect(exact_date).to_have_text(f'第 {countdown["until"]} 日截止')
+            expect(countdown_tip).to_have_attribute("aria-expanded", "true")
+            # A scroll notification while the anchor is still visible must
+            # reposition, not dismiss the open tooltip.
+            page.evaluate("document.dispatchEvent(new Event('scroll'))")
+            expect(exact_date).to_be_visible()
+            assert exact_date.evaluate("e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight}")
             assert state(page) == storage(page) == countdown_save
             page.screenshot(path=OUT / "date-quest-desktop.png")
             page.mouse.move(0, 0)
             expect(exact_date).to_be_hidden()
+            countdown_tip.focus()
+            expect(exact_date).to_be_visible()
+            page.evaluate("window.scrollTo(0,0)")
+            expect(exact_date).to_be_hidden()
+            countdown_tip.blur()
             countdown_tip.focus()
             expect(exact_date).to_be_visible()
             page.keyboard.press("Escape")

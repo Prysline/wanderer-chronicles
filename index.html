@@ -92,7 +92,7 @@ button.date-hint-trigger{display:inline-block;max-width:100%;padding:0;border:0;
 button.date-hint-trigger.alert{color:#efad91}
 button.date-hint-trigger:hover:not(:disabled){background:none;text-decoration-style:solid}
 button.date-hint-trigger:focus-visible{outline:2px solid #9aab73;outline-offset:2px}
-.date-hint-popup{position:fixed;inset:auto;margin:0;width:max-content;max-width:calc(100vw - 8px);z-index:30;padding:5px 8px;border:1px solid #686d53;border-radius:4px;background:#181b19;color:#eee4cb;font:inherit;font-size:13px;line-height:1.45;white-space:normal;overflow-wrap:anywhere;box-shadow:0 3px 10px #0008}
+.date-hint-popup{position:fixed;pointer-events:none;inset:auto;margin:0;width:max-content;max-width:calc(100vw - 8px);z-index:30;padding:5px 8px;border:1px solid #686d53;border-radius:4px;background:#181b19;color:#eee4cb;font:inherit;font-size:13px;line-height:1.45;white-space:normal;overflow-wrap:anywhere;box-shadow:0 3px 10px #0008}
 .date-hint-popup[hidden]{display:none!important}
 
 /* Personal trade: compact, aligned rows inside the existing person dialog. */
@@ -913,10 +913,22 @@ function showDateHint(trigger){
   // fallback also supports older browsers without the Popover API.
   if(typeof tip.showPopover==='function'&&!tip.matches(':popover-open'))tip.showPopover();
   trigger.setAttribute('aria-expanded','true');
+  positionDateHint(trigger);
+}
+function positionDateHint(trigger){
+  const tip=trigger.nextElementSibling;
+  if(!tip||tip.hidden)return;
   const r=trigger.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+  // Scroll events can arrive after pointerenter (including browser auto-scroll
+  // before a hover). Keep an in-view anchor open and reposition the top layer.
+  if(!trigger.getClientRects().length||r.bottom<=0||r.top>=window.innerHeight||
+    r.right<=0||r.left>=window.innerWidth){hideDateHint(trigger);return}
   const left=Math.max(4,Math.min(r.left,window.innerWidth-w-4));
   const top=Math.max(4,Math.min(r.bottom+h<=window.innerHeight-4?r.bottom:r.top-h,window.innerHeight-h-4));
   tip.style.left=left+'px';tip.style.top=top+'px';
+}
+function repositionDateHints(){
+  document.querySelectorAll('.date-hint-trigger[aria-expanded="true"]').forEach(positionDateHint);
 }
 function dateHintEnter(e){if(e.pointerType==='mouse')showDateHint(e.currentTarget.firstElementChild)}
 function dateHintLeave(e){const t=e.currentTarget.firstElementChild;if(e.pointerType==='mouse'&&document.activeElement!==t)hideDateHint(t)}
@@ -929,8 +941,8 @@ if(typeof document.addEventListener==='function'){
       closeDateHints();e.preventDefault();e.stopPropagation();
     }
   },true);
-  document.addEventListener('scroll',()=>closeDateHints(),true);
-  window.addEventListener('resize',()=>closeDateHints());
+  document.addEventListener('scroll',repositionDateHints,true);
+  window.addEventListener('resize',repositionDateHints);
 }
 
 function map(){return `<svg viewBox="0 0 560 220" aria-label="城鎮地圖">${roads.map(([a,b])=>`<line class="road" x1="${towns[a].x}" y1="${towns[a].y}" x2="${towns[b].x}" y2="${towns[b].y}"/>`).join('')}${towns.map((t,i)=>`<circle class="node ${i===s.player.loc?'here':adj(s.player.loc).includes(i)&&!blocked()?'reachable':''}" cx="${t.x}" cy="${t.y}" r="10" onclick="travel(${i})"/><text x="${t.x}" y="${t.y+27}" text-anchor="middle">${t.n}</text>`).join('')}</svg>`}
