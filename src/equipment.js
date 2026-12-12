@@ -244,6 +244,7 @@ function confirmEquippedTransfer(n,id,verb){
 }
 function playerGearAction(action,id,tab){
   if(!s||blocked()||!CONFIG.equipment.enabled)return false;
+  const view=tab===2||tab===3?capturePersonUI():null;
   const w=s.equipment?s:gearWorldView(),p=w.player;
   let ok=false;
   if(action==='equip')ok=Equipment.equip(w,p,id);
@@ -257,7 +258,7 @@ function playerGearAction(action,id,tab){
   const message={equip:'裝備',unequip:'卸下',buy:'購買',sell:'出售',repair:'維修'}[action];
   log('你'+message+(typeof id==='number'?'物品 #'+id:'裝備欄位')+'。');
   commit();
-  if(tab===2||tab===3){openPerson(s.player.id);personTab(tab)}
+  if(tab===2||tab===3){openPerson(s.player.id);personTab(tab);restorePersonUI(view)}
   else if(['buy','sell','repair'].includes(action))document.getElementById('equipment-market')?.setAttribute?.('open','');
   return true;
 }
