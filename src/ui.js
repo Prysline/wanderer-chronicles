@@ -21,8 +21,22 @@ function itemGroup(label,rows,category){
 function gearGroups(items,renderRow){
   return Object.keys(gearSlotNames).map(slot=>itemGroup('裝備・'+gearSlotNames[slot],items.filter(i=>Equipment.types[i.type].slot===slot).map(renderRow),'gear')).join('');
 }
-function stackRow(g,qty,n,context){
-  return '<div class="gear-row"><div class="gear-line"><span class="gear-name">'+detailLink(goods[g],'good',g,n.id,context)+' <small>'+DATA.consumableInfo[g].sub+'</small></span><span class="gear-effect">'+goodEffect(g)+'</span><span class="gear-value">×'+qty+'</span></div></div>';
+
+function inventoryRow(name,effect,value,action,slot=''){
+  return '<div class="gear-row inventory-row'+(slot?' equip-row':'')+'">'+(slot?'<span class="equip-slot">'+slot+'</span>':'')+'<span class="inventory-name">'+name+'</span><span class="inventory-effect">'+effect+'</span><span class="inventory-value">'+value+'</span><span class="inventory-action">'+action+'</span></div>';
+}
+function inventoryHeading(equip=false){
+  return '<div class="inventory-head '+(equip?'equip-row':'')+'">'+(equip?'<span class="equip-slot">部位</span>':'')+'<span class="inventory-name">'+(equip?'<span class="wide-name">名稱</span><span class="narrow-name">部位／名稱</span>':'名稱')+'</span><span class="inventory-effect">效果</span><span class="inventory-value">'+(equip?'耐久':'耐久／量')+'</span><span class="inventory-action">操作</span></div>';
+}
+function inventorySub(label,rows){return rows.length?'<div class="inventory-sub">'+label+'</div>'+rows.join(''):''}
+function inventoryCategory(label,contents,category){return contents?'<section class="inventory-category" data-category="'+category+'"><div class="inventory-main">'+label+'</div>'+contents+'</section>':''}
+function personGearRow(i,n,action,slot=''){
+  const t=Equipment.types[i.type];
+  return inventoryRow(detailLink(t.name,'gear',i.id,n.id,'person'),gearEffect(i)+(i.durability===0?'（失效）':''),i.durability+'/'+i.maxDurability,action,slot);
+}
+function stackRow(g,qty,n,context,pc){
+  const purpose=pc?'':'<small class="inventory-purpose">'+(context==='cargo'?'商貨':'自用口糧')+'</small>';
+  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,goodEffect(g),'×'+qty,'—');
 }
 function filterItems(value){
   const panel=document.getElementById('person-items');if(!panel)return;
@@ -33,17 +47,21 @@ function filterItems(value){
 function gearPanels(n){
   const v=gearActorView(n),g=v.gear,pc=n===s.player,disabled=s.dead;
   if(!g)return '';
-  const equipRows=Object.keys(gearSlotNames).map(slot=>{
+  const slots=Object.keys(gearSlotNames),dash='—';
+  const equipRows=slots.map(slot=>{
     const i=g.items.find(i=>i.id===g.slots[slot]);
-    return '<div class="gear-row">'+(i?gearItemText(i,n.id,'person','',gearSlotNames[slot]):'<div class="gear-line"><span class="gear-name"><small>'+gearSlotNames[slot]+'</small> 未裝備</span><span></span><span></span></div>')+(pc&&i?btn('卸下',"playerGearAction('unequip','"+slot+"',2)",disabled,'alt'):'')+'</div>';
+    return i?personGearRow(i,n,pc?btn('卸下',"playerGearAction('unequip','"+slot+"',2)",disabled,'alt'):dash,gearSlotNames[slot]):inventoryRow('未裝備',dash,dash,dash,gearSlotNames[slot]);
   }).join('');
-  const itemRows=gearGroups(g.items,i=>{
+  const equipment=slots.map(slot=>inventorySub(gearSlotNames[slot],g.items.filter(i=>Equipment.types[i.type].slot===slot).map(i=>{
     const equipped=Object.values(g.slots).includes(i.id);
-    return '<div class="gear-row">'+gearItemText(i,n.id,'person',equipped?'已裝備':'')+(pc&&!equipped?btn('裝備',"playerGearAction('equip',"+i.id+",3)",disabled||!i.durability,'alt'):'')+'</div>';
-  });
-  const own=pc?[stackRow(0,n.food,n,'personal'),stackRow(1,n.herb,n,'personal')]:[stackRow(0,personalFood(n),n,'personal')];
-  const cargo=pc?'':itemGroup('消耗品・商貨',[stackRow(0,n.cargo[0],n,'cargo'),stackRow(1,n.cargo[1],n,'cargo')],'good');
-  return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden>'+equipRows+'</div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden><div class="item-filter"><label>分類 <select aria-label="物品分類" onchange="filterItems(this.value)"><option value="all">全部</option><option value="gear">裝備</option><option value="good">消耗品</option></select></label></div><div class="gear-list">'+itemRows+itemGroup('消耗品・'+(pc?'自用':'自用口糧'),own,'good')+cargo+'<small class="item-empty" hidden>此分類沒有物品。</small></div></div>';
+    const action=equipped?'<span class="gear-status">已裝備</span>':pc?btn('裝備',"playerGearAction('equip',"+i.id+",3)",disabled||!i.durability,'alt'):dash;
+    return personGearRow(i,n,action);
+  }))).join('');
+  const food=[stackRow(0,pc?n.food:personalFood(n),n,'personal',pc)];
+  const herb=pc?[stackRow(1,n.herb,n,'personal',true)]:[];
+  if(!pc){food.push(stackRow(0,n.cargo[0],n,'cargo',false));herb.push(stackRow(1,n.cargo[1],n,'cargo',false))}
+  const goodsRows=inventorySub(DATA.consumableInfo[0].sub,food)+inventorySub(DATA.consumableInfo[1].sub,herb);
+  return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden><div class="inventory-list equip-list">'+inventoryHeading(true)+equipRows+'</div></div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden><div class="item-filter"><label>分類 <select aria-label="物品分類" onchange="filterItems(this.value)"><option value="all">全部</option><option value="gear">裝備</option><option value="good">消耗品</option></select></label></div><div class="gear-list inventory-list">'+inventoryHeading()+inventoryCategory('裝備',equipment,'gear')+inventoryCategory('消耗品',goodsRows,'good')+'<small class="item-empty" hidden>此分類沒有物品。</small></div></div>';
 }
 function equipmentMarket(){
   if(!CONFIG.equipment.enabled)return '';
@@ -72,7 +90,7 @@ function itemDetailMarkup(kind,id,owner,context){
     field('物品 ID','#'+i.id);field('耐久',i.durability+'/'+i.maxDurability);field('原始最大耐久',CONFIG.equipment.maxDurability);field('每次使用損耗',t.wear);
     if(context!=='stock')field('狀態',Object.values(v.gear.slots).includes(i.id)?'已裝備':'未裝備');
     if(context==='stock')field('買價',Equipment.buyPrice(i)+' G');
-    if(context==='own'){field('售價',Equipment.sellPrice(i)+' G');field('維修費',Equipment.repairPrice(i)+' G')}
+    if(context==='own'){field('售價',Equipment.sellPrice(i)+' G');field('維修費',Equipment.repairPrice(i)+' G')}else if(context==='person'&&n===s.player)field('維修費',Equipment.repairPrice(i)+' G');
     field('維修','最大耐久 −'+CONFIG.equipment.repairLoss+'；修復至降低後上限（須能增加當前耐久）');
     if(n!==s.player&&n.role==='傭兵'&&['attack','defend'].includes(t.action))field('NPC 清剿','使用簡化成功判定');
   }else if(kind==='good'&&(id===0||id===1)){
@@ -90,12 +108,12 @@ function openItemDetail(kind,id,owner,context){
   if(!s||s.battle||!CONFIG.equipment.enabled)return;
   const d=document.getElementById('person-dialog'),html=itemDetailMarkup(kind,id,owner,context);
   if(!d||!html||d.querySelector('.item-detail-view'))return;
-  const nested=d.open,focus=document.activeElement,scroll=d.scrollTop;
+  const nested=d.open,focus=document.activeElement,scroll=d.scrollTop,list=d.querySelector('#person-items .gear-list'),listScroll=list?.scrollTop??0;
   if(!nested)d.innerHTML='';
   const previous=[...d.children].map(el=>[el,el.hidden]);
   previous.forEach(([el])=>el.hidden=true);
   const panel=document.createElement('div');panel.className='item-detail-view';panel.innerHTML=html;
-  d.append(panel);d._itemReturn={nested,previous,focus,scroll};
+  d.append(panel);d._itemReturn={nested,previous,focus,scroll,list,listScroll};
   d.setAttribute('aria-labelledby','item-title');if(!nested)d.showModal();d.scrollTop=0;panel.querySelector('button').focus();
 }
 function backItemDetail(){
@@ -106,7 +124,7 @@ function backItemDetail(){
   d.setAttribute('aria-labelledby','person-title');
   if(!r.nested)d.close();
   if(r.focus?.isConnected)r.focus.focus({preventScroll:true});
-  if(r.nested)d.scrollTop=r.scroll;
+  if(r.nested){d.scrollTop=r.scroll;if(r.list?.isConnected)r.list.scrollTop=r.listScroll}
 }
 function personCancel(e){if(e.currentTarget._itemReturn){e.preventDefault();backItemDetail()}}
 
@@ -121,7 +139,7 @@ function personInfoMarkup(n){
   const gearTabs=CONFIG.equipment.enabled?'<button id="person-gear-tab" role="tab" aria-selected="false" aria-controls="person-gear" tabindex="-1" onclick="personTab(2)">裝備</button><button id="person-items-tab" role="tab" aria-selected="false" aria-controls="person-items" tabindex="-1" onclick="personTab(3)">物品</button>':'';
   const sub=pc?'玩家角色 · '+towns[n.loc].n:esc(n.role)+' · '+(sleeping?'已離開 · 最後已知：':'活動中 · ')+towns[n.loc].n;
   const summary=pc?'<div class="person-summary-values"><span>體力 '+n.hp+'/'+n.maxhp+'</span><span>財產 '+n.gold+' G</span><span>聲望 '+n.rep+'</span><span>糧食 '+n.food+'</span><span>藥草 '+n.herb+'</span></div>':'<div class="person-summary-values"><span>財產 '+n.gold+' G</span><span>自用糧食 '+personalFood(n)+'</span></div><small>'+(sleeping?'離開時活動：':'目前活動：')+esc(n.action)+'</small>'+(isVisitor(n)?'<small>第 '+n.visitorUntil+' 日'+(sleeping?'離開':'離開地區')+'</small>':'');
-  return '<div class="person-modal-heading"><div><h2 id="person-title">'+esc(n.name)+'</h2><small>'+sub+'</small></div><button type="button" class="alt person-close" aria-label="關閉人物資訊" onclick="closePerson()">×</button></div><div class="person-summary">'+summary+'</div><div class="person-tabs '+(CONFIG.equipment.enabled?'gear-tabs':'')+'" role="tablist" aria-label="人物資訊" onkeydown="personTabKey(event)"><button id="person-attr-tab" role="tab" aria-selected="true" aria-controls="person-attr" tabindex="0" onclick="personTab(0)">基礎屬性</button><button id="person-skill-tab" role="tab" aria-selected="false" aria-controls="person-skill" tabindex="-1" onclick="personTab(1)">專業技能</button>'+gearTabs+'</div><div id="person-attr" role="tabpanel" aria-labelledby="person-attr-tab"><div class="attribute-grid">'+attrs+'</div></div><div id="person-skill" role="tabpanel" aria-labelledby="person-skill-tab" hidden><div class="skill-list" tabindex="0" aria-label="技能清單">'+skills+'</div><small>共 '+k.length+' 項技能</small></div>'+(CONFIG.equipment.enabled?gearPanels(n):'')+'<small class="person-growth">'+(v.day?(v.gains.some(Boolean)?'最近成長：第 ':'最近有效活動：第 ')+v.day+' 日':'初始能力 · 尚未成長')+'</small><button class="alt person-close-bottom" onclick="closePerson()">關閉</button>';
+  return '<div class="person-modal-heading"><div><h2 id="person-title">'+esc(n.name)+'</h2><small>'+sub+'</small></div><button type="button" class="alt person-close" aria-label="關閉人物資訊" onclick="closePerson()">×</button></div><div class="person-summary">'+summary+'</div><div class="person-tabs '+(CONFIG.equipment.enabled?'gear-tabs':'')+'" role="tablist" aria-label="人物資訊" onkeydown="personTabKey(event)"><button id="person-attr-tab" role="tab" aria-selected="true" aria-controls="person-attr" tabindex="0" onclick="personTab(0)">基礎屬性</button><button id="person-skill-tab" role="tab" aria-selected="false" aria-controls="person-skill" tabindex="-1" onclick="personTab(1)">專業技能</button>'+gearTabs+'</div><div id="person-attr" role="tabpanel" aria-labelledby="person-attr-tab"><div class="attribute-grid">'+attrs+'</div></div><div id="person-skill" role="tabpanel" aria-labelledby="person-skill-tab" hidden><div class="skill-list" tabindex="0" aria-label="技能清單">'+skills+'</div><small>共 '+k.length+' 項技能</small></div>'+(CONFIG.equipment.enabled?gearPanels(n):'')+'<small class="person-growth">'+(v.day?(v.gains.some(Boolean)?'最近成長：第 ':'最近有效活動：第 ')+v.day+' 日':'初始能力 · 尚未成長')+'</small>';
 }
 function openPerson(id){
   if(!s||s.battle||!CONFIG.ability.enabled)return;
@@ -135,7 +153,7 @@ function personTab(i){
   const d=document.getElementById('person-dialog');if(!d?.open)return;
   const tabs=d.querySelectorAll('[role=tab]'),panels=d.querySelectorAll('[role=tabpanel]');
   if(!Number.isInteger(i)||i<0||i>=tabs.length)return;
-  tabs.forEach((t,j)=>{t.setAttribute('aria-selected',String(j===i));t.tabIndex=j===i?0:-1;panels[j].hidden=j!==i});tabs[i].focus();
+  tabs.forEach((t,j)=>{t.setAttribute('aria-selected',String(j===i));t.tabIndex=j===i?0:-1;panels[j].hidden=j!==i});d.querySelector('.person-summary').hidden=i!==0;d.querySelector('.person-growth').hidden=i>1;tabs[i].focus();
 }
 function personTabKey(e){if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const tabs=[...e.currentTarget.querySelectorAll('[role=tab]')],i=tabs.indexOf(e.target);if(i<0)return;e.preventDefault();personTab(e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length)}
 function followButton(n){return btn(n.followed===true?'解除關注':'關注','toggleFollow('+n.id+')',s.dead,'alt')}

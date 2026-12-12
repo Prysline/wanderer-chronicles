@@ -421,7 +421,7 @@ def offline_checks(p):
                     assert page.evaluate("localStorage.getItem('wanderer_sandbox_v2')") == raw_save
                     if width in (1920, 320):
                         ability_view.screenshot(path=OUT / f"person-{width}-{'attrs' if tab == '基礎屬性' else 'skills'}.png")
-            ability_view.get_by_role("button", name="關閉", exact=True).click()
+            ability_view.get_by_role("button", name="關閉人物資訊", exact=True).click()
             expect(ability_view).to_be_hidden()
             page.set_viewport_size({"width": 1280, "height": 720})
             player_name.click()
@@ -623,6 +623,70 @@ def offline_checks(p):
             expect(npc_items.get_by_role("button", name="藥草", exact=True)).to_have_count(1)
             page.keyboard.press("Escape")
             passed("equipment market, equip, action wear, repair, resale identity, compact category filters and read-only shared item details, NPC cargo and actual D-second-batch v2 continuation")
+            # Actual rendered screenshots using synthetic, valid journey data, not a player's save.
+            start(page, 12345)
+            page.evaluate("""() => {
+                const p=s.player;
+                for (const type of ['sword','armor','huntingKnife','herbKnife','workTool']){
+                    const i=Equipment.grant(s,p,type);
+                    if(type==='armor'||type==='workTool')Equipment.equip(s,p,i.id);
+                }
+                p.food=19;p.herb=22;
+                p.gear.items[0].durability=92;
+                p.gear.items.find(i=>i.type==='armor').durability=96;
+                p.gear.items.find(i=>i.type==='workTool').durability=84;
+                if(!valid(s))throw Error('invalid visual fixture');
+                commit();
+            }""")
+            visual_save=state(page)
+            button(page, "人物能力").click()
+            ability_view.get_by_role("tab", name="物品", exact=True).click()
+            item_panel=ability_view.locator("#person-items")
+            expect(item_panel.locator(".inventory-main")).to_have_text(["裝備","消耗品"])
+            expect(item_panel.locator(".inventory-sub")).to_have_text(["武器","防具","工具","食物","藥品"])
+            expect(ability_view.locator(".person-summary")).to_be_hidden()
+            expect(ability_view.locator(".person-growth")).to_be_hidden()
+            expect(ability_view.locator(".person-close-bottom")).to_have_count(0)
+            for width,height in ((1280,720),(390,600),(320,480)):
+                page.set_viewport_size({"width":width,"height":height})
+                problems=item_panel.evaluate("""p=>{
+                    const rows=[...p.querySelectorAll('.inventory-row')],h=p.querySelector('.inventory-head');
+                    const cols=['.inventory-name','.inventory-effect','.inventory-value','.inventory-action'];
+                    const bad=[];
+                    for(const r of rows)for(const c of cols){
+                        const a=r.querySelector(c).getBoundingClientRect(),b=h.querySelector(c).getBoundingClientRect();
+                        if(Math.abs(a.left-b.left)>1||Math.abs(a.right-b.right)>1)bad.push(c);
+                    }
+                    const list=p.querySelector('.inventory-list'),m=p.querySelector('.inventory-main'),sub=p.querySelector('.inventory-sub'),name=p.querySelector('.inventory-row .inventory-name');
+                    if(getComputedStyle(m).paddingLeft!=='0px'||getComputedStyle(sub).paddingLeft!=='10px'||getComputedStyle(name).paddingLeft!=='20px')bad.push('indent');
+                    if(list.scrollWidth>list.clientWidth+1)bad.push('list overflow');
+                    return bad;
+                }""")
+                assert not problems,(width,problems)
+                assert ability_view.evaluate("d=>d.scrollWidth<=d.clientWidth+1")
+                ability_view.screenshot(path=OUT / f"inventory-{width}.png")
+                if width==320:
+                    item_panel.locator(".inventory-list").evaluate("e=>e.scrollTop=e.scrollHeight")
+                    ability_view.screenshot(path=OUT / "inventory-320-scroll.png")
+                    scroll=item_panel.locator(".inventory-list").evaluate("e=>e.scrollTop")
+                    item_panel.get_by_role("button",name="藥草",exact=True).click()
+                    ability_view.screenshot(path=OUT / "item-detail-320.png")
+                    ability_view.get_by_role("button",name="返回",exact=True).click()
+                    assert abs(item_panel.locator(".inventory-list").evaluate("e=>e.scrollTop")-scroll)<=1
+                ability_view.get_by_role("tab",name="裝備",exact=True).click()
+                expect(ability_view.locator(".person-growth")).to_be_hidden()
+                assert ability_view.evaluate("d=>d.scrollWidth<=d.clientWidth+1")
+                ability_view.screenshot(path=OUT / f"equipment-{width}.png")
+                ability_view.get_by_role("tab",name="物品",exact=True).click()
+                item_panel.locator(".inventory-list").evaluate("e=>e.scrollTop=0")
+            page.keyboard.press("Escape")
+            assert state(page)==storage(page)==visual_save
+            page.locator(f'aside button[onclick="openPerson({visual_save["npcs"][0]["id"]})"]').first.click()
+            ability_view.get_by_role("tab",name="物品",exact=True).click()
+            ability_view.screenshot(path=OUT / "npc-inventory-320.png")
+            page.keyboard.press("Escape")
+            page.set_viewport_size({"width":1280,"height":720})
+            passed("fixed inventory column geometry, three-level indentation, compact tabs and scroll return; representative screenshots generated")
             assert not errors, errors
             page.screenshot(path=OUT / "offline.png", full_page=True)
         finally:
