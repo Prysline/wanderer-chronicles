@@ -47,7 +47,10 @@ function spawnVisitor(){const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter
   if(eligible.length&&rng()<c.reunionChance){
     const n=eligible[rand(0,eligible.length-1)];
     removeDormant(n.id);
-    s.npcs.push({...n,loc,visitorUntil:s.day+c.stayDays,action:'再次抵達城鎮'});
+    const returning={...n,loc,visitorUntil:s.day+c.stayDays,action:'再次抵達城鎮'};
+    // A past local commercial plan is not a binding obligation; re-evaluate after reunion.
+    delete returning.personTradeRoute;
+    s.npcs.push(returning);
     log(n.name+'（訪客 #'+n.id+'）再次抵達'+towns[loc].n+'。');
     return;
   }

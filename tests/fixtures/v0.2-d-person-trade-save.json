@@ -1,0 +1,1252 @@
+{
+  "v": 2,
+  "r": 3308264626,
+  "seed": 12345,
+  "day": 5,
+  "player": {
+    "hp": 30,
+    "maxhp": 30,
+    "food": 4,
+    "herb": 1,
+    "xp": 0,
+    "level": 1,
+    "rep": 0,
+    "id": 1,
+    "name": "交易舊檔合成旅人",
+    "loc": 0,
+    "gold": 60,
+    "gear": {
+      "items": [
+        {
+          "id": 1,
+          "type": "sword",
+          "durability": 100,
+          "maxDurability": 100
+        }
+      ],
+      "slots": {
+        "weapon": 1,
+        "armor": null,
+        "tool": null
+      }
+    }
+  },
+  "towns": [
+    {
+      "stock": [
+        0,
+        8
+      ],
+      "danger": 3,
+      "workDay": 5
+    },
+    {
+      "stock": [
+        3,
+        9
+      ],
+      "danger": 0,
+      "workDay": 5
+    },
+    {
+      "stock": [
+        8,
+        14
+      ],
+      "danger": 4
+    },
+    {
+      "stock": [
+        2,
+        5
+      ],
+      "danger": 2
+    },
+    {
+      "stock": [
+        19,
+        3
+      ],
+      "danger": 3
+    }
+  ],
+  "npcs": [
+    {
+      "role": "商人",
+      "bold": 88,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "購買自用糧食",
+      "id": 2,
+      "name": "伊蓮",
+      "loc": 3,
+      "gold": 2,
+      "gear": {
+        "items": [],
+        "slots": {
+          "weapon": null,
+          "armor": null,
+          "tool": null
+        }
+      },
+      "food": 2,
+      "ability": {
+        "attrs": [
+          180,
+          210,
+          221,
+          267,
+          188,
+          266
+        ],
+        "skills": [
+          196,
+          207,
+          190,
+          486,
+          202
+        ],
+        "day": 5,
+        "uses": [
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "gains": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          3,
+          0,
+          0,
+          0,
+          7,
+          0
+        ],
+        "attackBase": 1
+      }
+    },
+    {
+      "role": "獵人",
+      "bold": 90,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "購買自用糧食",
+      "id": 3,
+      "name": "羅恩",
+      "loc": 2,
+      "gold": 41,
+      "gear": {
+        "items": [
+          {
+            "id": 2,
+            "type": "herbKnife",
+            "durability": 84,
+            "maxDurability": 100
+          }
+        ],
+        "slots": {
+          "weapon": null,
+          "armor": null,
+          "tool": 2
+        }
+      },
+      "food": 2,
+      "ability": {
+        "attrs": [
+          213,
+          188,
+          248,
+          195,
+          301,
+          196
+        ],
+        "skills": [
+          218,
+          200,
+          462,
+          227,
+          203
+        ],
+        "day": 5,
+        "uses": [
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "gains": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          4,
+          0,
+          0,
+          0,
+          10,
+          0
+        ],
+        "attackBase": 1
+      }
+    },
+    {
+      "role": "傭兵",
+      "bold": 55,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 2,
+      "action": "購買自用糧食",
+      "id": 4,
+      "name": "米拉",
+      "loc": 3,
+      "gold": 6,
+      "gear": {
+        "items": [
+          {
+            "id": 3,
+            "type": "sword",
+            "durability": 92,
+            "maxDurability": 100
+          }
+        ],
+        "slots": {
+          "weapon": 3,
+          "armor": null,
+          "tool": null
+        }
+      },
+      "food": 0,
+      "ability": {
+        "attrs": [
+          291,
+          220,
+          255,
+          207,
+          178,
+          216
+        ],
+        "skills": [
+          454,
+          228,
+          181,
+          228,
+          183
+        ],
+        "day": 5,
+        "uses": [
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "gains": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          4,
+          0,
+          0,
+          0,
+          10,
+          0
+        ],
+        "attackBase": 1
+      }
+    },
+    {
+      "role": "商人",
+      "bold": 67,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "購買自用糧食",
+      "id": 5,
+      "name": "格雷",
+      "loc": 3,
+      "gold": 10,
+      "gear": {
+        "items": [],
+        "slots": {
+          "weapon": null,
+          "armor": null,
+          "tool": null
+        }
+      },
+      "food": 2,
+      "ability": {
+        "attrs": [
+          179,
+          197,
+          218,
+          278,
+          176,
+          287
+        ],
+        "skills": [
+          200,
+          201,
+          187,
+          489,
+          220
+        ],
+        "day": 5,
+        "uses": [
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "gains": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          3,
+          0,
+          0,
+          0,
+          7,
+          0
+        ],
+        "attackBase": 1
+      }
+    },
+    {
+      "role": "獵人",
+      "bold": 80,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "城鎮工作並補給",
+      "id": 6,
+      "name": "菲恩",
+      "loc": 0,
+      "gold": 3,
+      "gear": {
+        "items": [
+          {
+            "id": 4,
+            "type": "herbKnife",
+            "durability": 84,
+            "maxDurability": 100
+          }
+        ],
+        "slots": {
+          "weapon": null,
+          "armor": null,
+          "tool": 4
+        }
+      },
+      "food": 1,
+      "ability": {
+        "attrs": [
+          215,
+          209,
+          239,
+          190,
+          266,
+          231
+        ],
+        "skills": [
+          186,
+          175,
+          480,
+          224,
+          209
+        ],
+        "day": 5,
+        "uses": [
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "gains": [
+          4,
+          0,
+          2,
+          2,
+          0,
+          4,
+          0,
+          0,
+          0,
+          10,
+          10
+        ],
+        "attackBase": 1
+      }
+    },
+    {
+      "role": "傭兵",
+      "bold": 52,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 1,
+      "action": "城鎮工作並補給",
+      "id": 7,
+      "name": "莉塔",
+      "loc": 1,
+      "gold": 7,
+      "gear": {
+        "items": [
+          {
+            "id": 5,
+            "type": "sword",
+            "durability": 96,
+            "maxDurability": 100
+          }
+        ],
+        "slots": {
+          "weapon": 5,
+          "armor": null,
+          "tool": null
+        }
+      },
+      "food": 0,
+      "ability": {
+        "attrs": [
+          290,
+          203,
+          251,
+          217,
+          217,
+          186
+        ],
+        "skills": [
+          451,
+          212,
+          178,
+          231,
+          210
+        ],
+        "day": 5,
+        "uses": [
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "gains": [
+          3,
+          0,
+          2,
+          2,
+          0,
+          4,
+          0,
+          0,
+          0,
+          10,
+          10
+        ],
+        "attackBase": 1
+      }
+    },
+    {
+      "role": "商人",
+      "bold": 88,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "購買自用糧食",
+      "id": 8,
+      "name": "賽恩",
+      "loc": 3,
+      "gold": 7,
+      "gear": {
+        "items": [],
+        "slots": {
+          "weapon": null,
+          "armor": null,
+          "tool": null
+        }
+      },
+      "food": 0,
+      "ability": {
+        "attrs": [
+          188,
+          179,
+          191,
+          307,
+          210,
+          283
+        ],
+        "skills": [
+          225,
+          203,
+          175,
+          456,
+          216
+        ],
+        "day": 5,
+        "uses": [
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "gains": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          3,
+          0,
+          0,
+          0,
+          7,
+          0
+        ],
+        "attackBase": 1
+      }
+    },
+    {
+      "role": "獵人",
+      "bold": 41,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "購買自用糧食",
+      "id": 9,
+      "name": "諾拉",
+      "loc": 0,
+      "gold": 6,
+      "gear": {
+        "items": [
+          {
+            "id": 6,
+            "type": "herbKnife",
+            "durability": 84,
+            "maxDurability": 100
+          }
+        ],
+        "slots": {
+          "weapon": null,
+          "armor": null,
+          "tool": 6
+        }
+      },
+      "food": 1,
+      "ability": {
+        "attrs": [
+          213,
+          215,
+          260,
+          214,
+          294,
+          195
+        ],
+        "skills": [
+          184,
+          197,
+          444,
+          201,
+          201
+        ],
+        "day": 5,
+        "uses": [
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "gains": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          4,
+          0,
+          0,
+          0,
+          10,
+          0
+        ],
+        "attackBase": 1
+      }
+    },
+    {
+      "role": "傭兵",
+      "bold": 58,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 2,
+      "action": "購買自用糧食",
+      "id": 10,
+      "name": "卡洛",
+      "loc": 1,
+      "gold": 16,
+      "gear": {
+        "items": [
+          {
+            "id": 34,
+            "type": "sword",
+            "durability": 100,
+            "maxDurability": 100
+          }
+        ],
+        "slots": {
+          "weapon": 34,
+          "armor": null,
+          "tool": null
+        }
+      },
+      "food": 2,
+      "ability": {
+        "attrs": [
+          291,
+          196,
+          267,
+          228,
+          222,
+          219
+        ],
+        "skills": [
+          471,
+          224,
+          215,
+          212,
+          181
+        ],
+        "day": 5,
+        "uses": [
+          0,
+          0,
+          0,
+          2,
+          0
+        ],
+        "gains": [
+          0,
+          0,
+          0,
+          4,
+          0,
+          8,
+          0,
+          0,
+          0,
+          20,
+          0
+        ],
+        "attackBase": 1
+      }
+    },
+    {
+      "role": "商人",
+      "bold": 64,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "購買自用糧食",
+      "id": 11,
+      "name": "艾達",
+      "loc": 4,
+      "gold": 1,
+      "gear": {
+        "items": [],
+        "slots": {
+          "weapon": null,
+          "armor": null,
+          "tool": null
+        }
+      },
+      "food": 0,
+      "ability": {
+        "attrs": [
+          181,
+          214,
+          210,
+          305,
+          186,
+          236
+        ],
+        "skills": [
+          224,
+          181,
+          193,
+          480,
+          186
+        ],
+        "day": 5,
+        "uses": [
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "gains": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          4,
+          0,
+          0,
+          0,
+          7,
+          0
+        ],
+        "attackBase": 1
+      }
+    },
+    {
+      "role": "商人",
+      "bold": 74,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "初抵城鎮",
+      "visitorUntil": 8,
+      "id": 13,
+      "name": "洛伊",
+      "loc": 0,
+      "gold": 34,
+      "gear": {
+        "items": [],
+        "slots": {
+          "weapon": null,
+          "armor": null,
+          "tool": null
+        }
+      }
+    }
+  ],
+  "nextCharacterId": 14,
+  "quests": [
+    {
+      "id": 1,
+      "type": "delivery",
+      "from": 0,
+      "to": 1,
+      "g": 1,
+      "qty": 2,
+      "reward": 27,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 2,
+      "type": "hunt",
+      "from": 0,
+      "to": 0,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    },
+    {
+      "id": 3,
+      "type": "delivery",
+      "from": 1,
+      "to": 4,
+      "g": 1,
+      "qty": 2,
+      "reward": 40,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 4,
+      "type": "delivery",
+      "from": 2,
+      "to": 3,
+      "g": 1,
+      "qty": 2,
+      "reward": 45,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 5,
+      "type": "hunt",
+      "from": 2,
+      "to": 2,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    },
+    {
+      "id": 6,
+      "type": "delivery",
+      "from": 3,
+      "to": 4,
+      "g": 1,
+      "qty": 2,
+      "reward": 41,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 7,
+      "type": "hunt",
+      "from": 3,
+      "to": 3,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    },
+    {
+      "id": 8,
+      "type": "delivery",
+      "from": 4,
+      "to": 1,
+      "g": 1,
+      "qty": 2,
+      "reward": 24,
+      "until": 8,
+      "status": "open"
+    },
+    {
+      "id": 9,
+      "type": "hunt",
+      "from": 4,
+      "to": 4,
+      "reward": 30,
+      "until": 7,
+      "status": "open",
+      "done": false
+    }
+  ],
+  "qid": 9,
+  "log": [
+    {
+      "day": 5,
+      "t": "洛伊（訪客 #13）從外地抵達青石鎮。"
+    },
+    {
+      "day": 5,
+      "t": "卡洛出售備用短劍 #7。"
+    },
+    {
+      "day": 5,
+      "t": "卡洛購買並使用藥草，−7 G。"
+    },
+    {
+      "day": 5,
+      "t": "諾拉購買並使用藥草，−13 G。"
+    },
+    {
+      "day": 5,
+      "t": "提歐（訪客 #12）的資料已保留於人物名冊。"
+    },
+    {
+      "day": 5,
+      "t": "提歐（訪客 #12）帶著 12 G、糧食 0、藥草 0、自用糧食 1 離開地區。"
+    },
+    {
+      "day": 4,
+      "t": "提歐購買並使用藥草，−12 G。"
+    },
+    {
+      "day": 4,
+      "t": "卡洛購買並使用藥草，−8 G。"
+    },
+    {
+      "day": 4,
+      "t": "賽恩購買並使用藥草，−17 G。"
+    },
+    {
+      "day": 4,
+      "t": "羅恩購買並使用藥草，−4 G。"
+    },
+    {
+      "day": 4,
+      "t": "卡洛在白河港附近清剿匪徒。"
+    },
+    {
+      "day": 4,
+      "t": "卡洛在戰鬥中取得短劍 #34。"
+    },
+    {
+      "day": 4,
+      "t": "米拉在灰岩城附近清剿匪徒。"
+    },
+    {
+      "day": 4,
+      "t": "白河港附近出現新的匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "提歐購買並使用藥草，−14 G。"
+    },
+    {
+      "day": 3,
+      "t": "卡洛購買並使用藥草，−8 G。"
+    },
+    {
+      "day": 3,
+      "t": "諾拉購買並使用藥草，−13 G。"
+    },
+    {
+      "day": 3,
+      "t": "莉塔購買並使用藥草，−7 G。"
+    },
+    {
+      "day": 3,
+      "t": "菲恩購買並使用藥草，−13 G。"
+    },
+    {
+      "day": 3,
+      "t": "米拉購買並使用藥草，−18 G。"
+    },
+    {
+      "day": 3,
+      "t": "羅恩購買並使用藥草，−5 G。"
+    },
+    {
+      "day": 3,
+      "t": "伊蓮購買並使用藥草，−18 G。"
+    },
+    {
+      "day": 3,
+      "t": "卡洛在白河港附近清剿匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "賽恩帶著藥草離開白河港。"
+    },
+    {
+      "day": 3,
+      "t": "莉塔在白河港附近清剿匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "格雷帶著藥草離開白河港。"
+    },
+    {
+      "day": 3,
+      "t": "米拉在灰岩城附近清剿匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "伊蓮帶著藥草離開赤松村。"
+    },
+    {
+      "day": 3,
+      "t": "灰岩城附近出現新的匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "赤松村附近出現新的匪徒。"
+    },
+    {
+      "day": 3,
+      "t": "白河港附近出現新的匪徒。"
+    },
+    {
+      "day": 2,
+      "t": "提歐（訪客 #12）從外地抵達青石鎮。"
+    },
+    {
+      "day": 2,
+      "t": "艾達購買並使用藥草，−17 G。"
+    },
+    {
+      "day": 2,
+      "t": "賽恩購買並使用藥草，−6 G。"
+    },
+    {
+      "day": 2,
+      "t": "伊蓮購買並使用藥草，−5 G。"
+    },
+    {
+      "day": 1,
+      "t": "你帶著少量旅費抵達青石鎮。往後的人生由你決定。"
+    }
+  ],
+  "battle": null,
+  "dead": false,
+  "equipment": {
+    "nextId": 35,
+    "markets": [
+      [
+        {
+          "id": 8,
+          "type": "sword",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 9,
+          "type": "armor",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 10,
+          "type": "huntingKnife",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 11,
+          "type": "herbKnife",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 12,
+          "type": "workTool",
+          "durability": 100,
+          "maxDurability": 100
+        }
+      ],
+      [
+        {
+          "id": 13,
+          "type": "sword",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 14,
+          "type": "armor",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 15,
+          "type": "huntingKnife",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 16,
+          "type": "herbKnife",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 17,
+          "type": "workTool",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 7,
+          "type": "sword",
+          "durability": 92,
+          "maxDurability": 100
+        }
+      ],
+      [
+        {
+          "id": 18,
+          "type": "sword",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 19,
+          "type": "armor",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 20,
+          "type": "huntingKnife",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 21,
+          "type": "herbKnife",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 22,
+          "type": "workTool",
+          "durability": 100,
+          "maxDurability": 100
+        }
+      ],
+      [
+        {
+          "id": 23,
+          "type": "sword",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 24,
+          "type": "armor",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 25,
+          "type": "huntingKnife",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 26,
+          "type": "herbKnife",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 27,
+          "type": "workTool",
+          "durability": 100,
+          "maxDurability": 100
+        }
+      ],
+      [
+        {
+          "id": 28,
+          "type": "sword",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 29,
+          "type": "armor",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 30,
+          "type": "huntingKnife",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 31,
+          "type": "herbKnife",
+          "durability": 100,
+          "maxDurability": 100
+        },
+        {
+          "id": 32,
+          "type": "workTool",
+          "durability": 100,
+          "maxDurability": 100
+        }
+      ]
+    ],
+    "restockDay": 5
+  },
+  "dormantVisitors": [
+    {
+      "role": "獵人",
+      "bold": 83,
+      "cargo": [
+        0,
+        0
+      ],
+      "wins": 0,
+      "action": "採集並販售藥草",
+      "visitorUntil": 5,
+      "id": 12,
+      "name": "提歐",
+      "loc": 0,
+      "gold": 12,
+      "gear": {
+        "items": [
+          {
+            "id": 33,
+            "type": "herbKnife",
+            "durability": 92,
+            "maxDurability": 100
+          }
+        ],
+        "slots": {
+          "weapon": null,
+          "armor": null,
+          "tool": 33
+        }
+      },
+      "followed": true,
+      "food": 1,
+      "ability": {
+        "attrs": [
+          224,
+          187,
+          261,
+          189,
+          283,
+          202
+        ],
+        "skills": [
+          196,
+          188,
+          434,
+          227,
+          217
+        ],
+        "day": 4,
+        "uses": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "gains": [
+          0,
+          0,
+          0,
+          2,
+          3,
+          0,
+          0,
+          0,
+          7,
+          0,
+          0
+        ],
+        "attackBase": 1
+      }
+    }
+  ]
+}

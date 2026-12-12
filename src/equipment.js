@@ -105,6 +105,15 @@ const Equipment = (function equipmentCore(){
     if(!amount||!int(n.gold+amount))return false;
     detach(n,item);market.push(item);n.gold+=amount;return true;
   }
+  // Direct ownership transfer; validate all conditions before touching either actor.
+  function transfer(w,seller,buyer,id,cost,reserve=0){
+    if(seller===buyer||!manage(w,seller)||!manage(w,buyer)||seller.loc!==buyer.loc||!seller.gear||!buyer.gear||
+       !int(cost,1)||!int(reserve)||buyer.gold-cost<reserve||!int(seller.gold+cost))return false;
+    const item=find(seller,id);
+    if(!item||!sellPrice(item)||find(buyer,id))return false;
+    detach(seller,item);buyer.gear.items.push(item);
+    seller.gold+=cost;buyer.gold-=cost;return true;
+  }
   function repair(w,n,id,reserve=0){
     if(!manage(w,n)||!int(reserve))return false;
     const item=find(n,id);if(!item)return false;
@@ -155,7 +164,7 @@ const Equipment = (function equipmentCore(){
     }
     return e.markets.every(m=>Array.isArray(m)&&m.every(itemOK)&&keys.every(k=>m.filter(i=>i.type===k).length<=config.stockPerType));
   }
-  return Object.freeze({types,config,initialize,initializeActor,equip,unequip,bonus,wear,buyPrice,sellPrice,repairPrice,buy,sell,repair,grant,restock,valid});
+  return Object.freeze({types,config,initialize,initializeActor,equip,unequip,bonus,wear,buyPrice,sellPrice,repairPrice,buy,sell,transfer,repair,grant,restock,valid});
 })();
 
 /* Game integration: read-only previews do not materialize an old save.
@@ -190,9 +199,7 @@ function prepareNpcGear(n,action){
 function npcEquipmentDecision(n){
   if(!CONFIG.equipment.enabled||!n.gear)return;
   const c=CONFIG.equipment,market=s.equipment.markets[n.loc];
-  const wanted=n.action==='採集自用糧食'?['huntingKnife']:
-    n.action==='城鎮工作並補給'?['workTool']:
-    n.role==='傭兵'?['sword','armor']:n.role==='獵人'?['herbKnife']:[];
+  const wanted=personWantedGear(n);
   // After food and herbs: keep at least the cost of the next two rations not held.
   const reserve=Math.max(0,c.npcReserveFood-personalFood(n))*price(n.loc,0);
   for(const type of wanted){
@@ -202,10 +209,11 @@ function npcEquipmentDecision(n){
         Equipment.equip(s,n,item.id);log(n.name+'維修'+Equipment.types[type].name+' #'+item.id+'。');return;
       }
       if(item.durability>0&&Equipment.equip(s,n,item.id))return;
-      continue;
+      if(!CONFIG.personTrade.enabled||item.durability>0)continue;
     }
     const offer=market.filter(i=>i.type===type&&i.durability>0)
       .sort((a,b)=>b.durability-a.durability||Equipment.buyPrice(a)-Equipment.buyPrice(b)||a.id-b.id)[0];
+    if(CONFIG.personTrade.enabled&&npcBuyPersonalGear(n,type,offer,reserve))return;
     if(offer&&Equipment.buy(s,n,offer.id,reserve)){
       Equipment.equip(s,n,offer.id);trainAbility(n,'trade');
       log(n.name+'購買'+Equipment.types[type].name+' #'+offer.id+'。');return;
@@ -214,6 +222,7 @@ function npcEquipmentDecision(n){
   // Sell only duplicate spare gear (never a currently equipped item).
   for(const item of n.gear.items.slice()){
     if(Object.values(n.gear.slots).includes(item.id)||bestOwned(n,item.type).length<2)continue;
+    if(CONFIG.personTrade.enabled&&npcSellPersonalGear(n,item))return;
     if(Equipment.sell(s,n,item.id)){
       trainAbility(n,'trade');log(n.name+'出售備用'+Equipment.types[item.type].name+' #'+item.id+'。');return;
     }

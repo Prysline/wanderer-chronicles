@@ -1,0 +1,253 @@
+// v0.3-A first delivery. Demand and quotes are read-only until a successful settlement.
+function personPair(a,b){
+  return !!(CONFIG.personTrade.enabled&&s&&!s.dead&&a&&b&&a!==b&&a.loc===b.loc&&
+    (a===s.player||s.npcs.includes(a))&&(b===s.player||s.npcs.includes(b))&&
+    (!(a===s.player||b===s.player)||!s.battle));
+}
+function personNpcCanAct(n){
+  return s.npcs.includes(n)&&(!isVisitor(n)||s.day>n.visitorUntil-CONFIG.visitor.stayDays);
+}
+function personPartners(n){
+  return s.npcs.filter(p=>personPair(n,p)&&personNpcCanAct(p)).sort((a,b)=>a.id-b.id);
+}
+function personReserve(n,food=CONFIG.personTrade.reserveFood){
+  return Math.max(0,food-personalFood(n))*price(n.loc,0);
+}
+function personHerbNeed(n){
+  return Number.isSafeInteger(n.herbNeedDay)&&n.herbNeedDay<=s.day&&s.day-n.herbNeedDay<=CONFIG.personTrade.herbNeedDays;
+}
+function personWantedGear(n){
+  return n.action==='採集自用糧食'?['huntingKnife']:
+    n.action==='城鎮工作並補給'?['workTool']:
+    n.role==='傭兵'?['sword','armor']:n.role==='獵人'?['herbKnife']:[];
+}
+// The local quote envelope is tied to market stock, not RNG. After a market purchase,
+// the cap uses the price before that unit was removed. No personal bid exceeds it;
+// no personal ask is below the maximum immediate market resale or another personal bid.
+function personGoodBand(loc,g){
+  const upper=price(loc,g,s.towns[loc].stock[g]+1);
+  return {upper,lower:Math.max(1,upper-1)};
+}
+function personGoodCount(n,g,source){
+  if(n===s.player)return source==='personal'?n[inventory(g)]:0;
+  if(source==='cargo')return n.personTradeRoute?0:n.cargo[g];
+  if(source==='food'&&g===0)return Math.max(0,personalFood(n)-CONFIG.life.npcReserve);
+  return 0;
+}
+function personGoodSources(n,g){
+  return (n===s.player?['personal']:g===0?['food','cargo']:['cargo']).filter(k=>personGoodCount(n,g,k)>0);
+}
+function personGoodAsk(n,g,source){
+  const b=personGoodBand(n.loc,g);
+  return personGoodCount(n,g,source)>CONFIG.personTrade.surplusFood?b.lower:b.upper;
+}
+function personGoodBid(n,g,purpose){
+  const b=personGoodBand(n.loc,g);
+  return (purpose==='food'&&personalFood(n)<CONFIG.survival.dailyFood||purpose==='herb')?b.lower:Math.max(1,b.lower-1);
+}
+function personMerchantPlan(n,g,cost){
+  if(n.role!=='商人'||n.cargo[1-g]||n.cargo[g]>=CONFIG.npc.tradeQty||
+    (n.personTradeRoute&&n.personTradeRoute.g!==g)||(!n.personTradeRoute&&n.cargo[g]))return null;
+  const destinations=n.personTradeRoute?[n.personTradeRoute.to]:adj(n.loc);
+  const to=destinations.filter(j=>adj(n.loc).includes(j)).map(j=>({to:j,profit:salePriceFor(n,j,g)-cost}))
+    .filter(x=>x.profit>0).sort((a,b)=>b.profit-a.profit||a.to-b.to)[0];
+  return to?{g,to:to.to}:null;
+}
+function personGoodNeed(n,g,purpose,cost){
+  if(n===s.player)return purpose==='personal'&&Number.isSafeInteger(n[inventory(g)]+1)?{qty:1,reserve:0}:null;
+  if(purpose==='food'&&g===0&&CONFIG.life.enabled&&personalFood(n)<CONFIG.life.npcReserve)
+    return {qty:CONFIG.life.npcReserve-personalFood(n),reserve:0};
+  if(purpose==='herb'&&g===1&&CONFIG.life.enabled&&personHerbNeed(n))
+    return {qty:1,reserve:personReserve(n,CONFIG.survival.dailyFood)};
+  if(purpose==='cargo'){
+    const route=personMerchantPlan(n,g,cost);
+    if(route)return {qty:CONFIG.npc.tradeQty-n.cargo[g],reserve:CONFIG.life.enabled?personReserve(n):0,route};
+  }
+  return null;
+}
+function personGoodPurposes(n,g){
+  return n===s.player?['personal']:g===0?['food','cargo']:['herb','cargo'];
+}
+function personGoodQuote(seller,buyer,g,source,purpose,side){
+  if(!personPair(seller,buyer)||![0,1].includes(g)||!personGoodCount(seller,g,source))return null;
+  const cost=side==='bid'?personGoodBid(buyer,g,purpose):personGoodAsk(seller,g,source);
+  const need=personGoodNeed(buyer,g,purpose,cost);
+  if(!need||buyer.gold-cost<need.reserve||!Number.isSafeInteger(seller.gold+cost))return null;
+  return {cost,need};
+}
+function settlePersonGood(seller,buyer,g,source,purpose,side){
+  const q=personGoodQuote(seller,buyer,g,source,purpose,side);if(!q)return false;
+  if(seller===s.player)seller[inventory(g)]--;
+  else if(source==='food')seller.food--;else seller.cargo[g]--;
+  if(buyer===s.player)buyer[inventory(g)]++;
+  else if(purpose==='food')buyer.food=personalFood(buyer)+1;
+  else if(purpose==='herb')delete buyer.herbNeedDay;
+  else{buyer.cargo[g]++;buyer.personTradeRoute=q.need.route;}
+  seller.gold+=q.cost;buyer.gold-=q.cost;
+  trainAbility(seller,'trade');trainAbility(buyer,'trade');
+  log(buyer.name+'向'+seller.name+'購買'+(purpose==='herb'?'並使用':'')+goods[g]+' ×1，'+q.cost+' G。');
+  return true;
+}
+// Autonomous routines never include the PC as a counterparty. They select finite
+// offers at existing provisioning, occupation and equipment decision opportunities.
+function npcBuyPersonalGood(n,g,purpose,maxPrice){
+  if(!CONFIG.personTrade.enabled||!personNpcCanAct(n))return false;
+  const offers=[];
+  for(const p of personPartners(n))for(const source of personGoodSources(p,g)){
+    const q=personGoodQuote(p,n,g,source,purpose,'ask');
+    if(q&&q.cost<=maxPrice)offers.push({p,source,cost:q.cost});
+  }
+  offers.sort((a,b)=>a.cost-b.cost||a.p.id-b.p.id||a.source.localeCompare(b.source));
+  const o=offers[0];return !!o&&settlePersonGood(o.p,n,g,o.source,purpose,'ask');
+}
+function npcSellPersonalGood(n,g,source,minPrice){
+  if(!CONFIG.personTrade.enabled||!personNpcCanAct(n))return false;
+  const offers=[];
+  for(const p of personPartners(n))for(const purpose of personGoodPurposes(p,g)){
+    const q=personGoodQuote(n,p,g,source,purpose,'bid');
+    if(q&&q.cost>=minPrice)offers.push({p,purpose,cost:q.cost});
+  }
+  offers.sort((a,b)=>b.cost-a.cost||a.p.id-b.p.id);
+  const o=offers[0];return !!o&&settlePersonGood(n,o.p,g,source,o.purpose,'bid');
+}
+function personGearSale(n,item){
+  if(!item||!Equipment.sellPrice(item))return false;
+  if(n===s.player)return true;
+  const v=gearActorView(n);
+  return !Object.values(v.gear?.slots||{}).includes(item.id)&&bestOwned(v,item.type).some(i=>i.id!==item.id&&i.durability>=item.durability);
+}
+function personGearNeed(n,item,cost){
+  if(n===s.player)return n.gold>=cost;
+  if(!personWantedGear(n).includes(item.type)||n.gold-cost<personReserve(n))return false;
+  const best=bestOwned(gearActorView(n),item.type)[0];
+  return !best||best.durability<=CONFIG.equipment.npcRepairAt&&item.durability>best.durability+CONFIG.equipment.repairLoss;
+}
+function personGearPrice(item,side){
+  const bid=Math.floor((Equipment.buyPrice(item)+Equipment.sellPrice(item))/2);
+  return side==='bid'?bid:Math.min(Equipment.buyPrice(item),bid+1);
+}
+function personGearQuote(seller,buyer,id,side){
+  if(!CONFIG.equipment.enabled||!personPair(seller,buyer))return null;
+  const item=gearActorView(seller).gear?.items.find(i=>i.id===id);
+  if(!personGearSale(seller,item))return null;
+  const cost=personGearPrice(item,side);
+  if(!personGearNeed(buyer,item,cost)||!Number.isSafeInteger(seller.gold+cost))return null;
+  return {item,cost};
+}
+function settlePersonGear(seller,buyer,id,side){
+  const q=personGearQuote(seller,buyer,id,side);if(!q)return false;
+  if(!ensureEquipment()||!Equipment.transfer(s,seller,buyer,id,q.cost,buyer===s.player?0:personReserve(buyer)))return false;
+  if(buyer!==s.player)Equipment.equip(s,buyer,id);
+  trainAbility(seller,'trade');trainAbility(buyer,'trade');
+  log(buyer.name+'向'+seller.name+'購買'+Equipment.types[q.item.type].name+' #'+id+'，'+q.cost+' G。');
+  return true;
+}
+function npcBuyPersonalGear(n,type,marketOffer,reserve){
+  if(!personNpcCanAct(n))return false;
+  const offers=[];
+  const marketUsable=marketOffer&&n.gold-Equipment.buyPrice(marketOffer)>=reserve;
+  for(const p of personPartners(n))for(const i of p.gear?.items||[]){
+    if(i.type!==type)continue;const q=personGearQuote(p,n,i.id,'ask');
+    if(q&&(!marketUsable||i.durability>=marketOffer.durability&&q.cost<=Equipment.buyPrice(marketOffer)))offers.push({p,i,cost:q.cost});
+  }
+  offers.sort((a,b)=>b.i.durability-a.i.durability||a.cost-b.cost||a.i.id-b.i.id);
+  const o=offers[0];return !!o&&settlePersonGear(o.p,n,o.i.id,'ask');
+}
+function npcSellPersonalGear(n,item){
+  if(!personNpcCanAct(n))return false;
+  const p=personPartners(n).find(p=>personGearQuote(n,p,item.id,'bid'));
+  return !!p&&settlePersonGear(n,p,item.id,'bid');
+}
+function personTradeAction(id,side,kind,item,source,purpose){
+  if(!s||blocked()||!['buy','sell'].includes(side))return false;
+  const n=s.npcs.find(n=>n.id===id),p=s.player;
+  if(!personPair(n,p))return false;
+  const seller=side==='buy'?n:p,buyer=side==='buy'?p:n,quoteSide=side==='buy'?'ask':'bid';
+  const ok=kind==='good'?settlePersonGood(seller,buyer,item,source,purpose,quoteSide):
+    kind==='gear'?settlePersonGear(seller,buyer,item,quoteSide):false;
+  if(ok)commit();return ok;
+}
+// Minimal persisted state. A pending herb use is not an inventory item; a commercial
+// purchase carries its existing cargo to the adjacent intended market on a later action.
+function validPersonTrade(w){
+  const dormant=w.dormantVisitors||[];
+  if(Object.hasOwn(w.player,'herbNeedDay')||Object.hasOwn(w.player,'personTradeRoute'))return false;
+  for(const n of [...w.npcs,...dormant]){
+    if(Object.hasOwn(n,'herbNeedDay')&&(!Number.isSafeInteger(n.herbNeedDay)||n.herbNeedDay<1||n.herbNeedDay>(dormant.includes(n)?n.visitorUntil:w.day)))return false;
+    if(Object.hasOwn(n,'personTradeRoute')){
+      const r=n.personTradeRoute;
+      if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).length!==2||n.role!=='商人'||![0,1].includes(r.g)||!adj(n.loc).includes(r.to)||!n.cargo[r.g]||n.cargo[r.g]>CONFIG.npc.tradeQty||n.cargo[1-r.g])return false;
+    }
+  }
+  return true;
+}
+function npcPersonalMerchant(n){
+  const i=n.loc,t=s.towns[i],g=n.cargo[0]>0?0:n.cargo[1]>0?1:-1;
+  if(n.personTradeRoute){
+    const route=n.personTradeRoute;delete n.personTradeRoute;
+    n.loc=route.to;n.action='運送'+goods[route.g]+'前往'+towns[route.to].n;
+    log(n.name+'帶著'+goods[route.g]+'離開'+towns[i].n+'。');return;
+  }
+  if(g>=0){
+    let sold=0;
+    for(let k=0;k<CONFIG.npc.tradeQty&&n.cargo[g]>0;k++){
+      const marketOpen=t.stock[g]<CONFIG.npc.sellStockBelow&&t.stock[g]<CONFIG.market.stockCap;
+      const value=salePriceFor(n,i,g);
+      if(npcSellPersonalGood(n,g,'cargo',marketOpen?value:0)){sold++;continue}
+      if(!marketOpen||!Number.isSafeInteger(n.gold+value))break;
+      n.gold+=value;t.stock[g]++;n.cargo[g]--;sold++;trainAbility(n,'trade');
+    }
+    if(sold){n.action='出售'+goods[g];return}
+  }else{
+    // The same profitable adjacent-market test governs commercial requests and purchases.
+    const options=[];
+    for(let k=0;k<goods.length;k++){
+      const marketCost=price(i,k),mp=personMerchantPlan(n,k,marketCost);
+      if(mp&&t.stock[k]>=CONFIG.npc.tradeQty&&n.gold>=marketCost*CONFIG.npc.tradeQty+personReserve(n))
+        options.push({g:k,to:mp.to,profit:salePriceFor(n,mp.to,k)-marketCost,market:true});
+      for(const p of personPartners(n))for(const source of personGoodSources(p,k)){
+        const q=personGoodQuote(p,n,k,source,'cargo','ask');
+        if(q)options.push({g:k,to:q.need.route.to,profit:salePriceFor(n,q.need.route.to,k)-q.cost,p,source});
+      }
+    }
+    options.sort((a,b)=>b.profit-a.profit||a.g-b.g||a.to-b.to||Number(!!a.market)-Number(!!b.market)||(a.p?.id||0)-(b.p?.id||0));
+    const o=options[0];
+    if(o){
+      if(o.market){
+        const cost=price(i,o.g)*CONFIG.npc.tradeQty;
+        n.gold-=cost;t.stock[o.g]-=CONFIG.npc.tradeQty;n.cargo[o.g]=CONFIG.npc.tradeQty;trainAbility(n,'trade');
+      }else{
+        if(!settlePersonGood(o.p,n,o.g,o.source,'cargo','ask'))return;
+        // Additional units are optional; never exceed the same commercial capacity.
+        for(let k=1;k<CONFIG.npc.tradeQty;k++)if(!npcBuyPersonalGood(n,o.g,'cargo',price(i,o.g)))break;
+        delete n.personTradeRoute;
+      }
+      n.loc=o.to;n.action='運送'+goods[o.g]+'前往'+towns[o.to].n;
+      log(n.name+'帶著'+goods[o.g]+'離開'+towns[i].n+'。');return;
+    }
+  }
+  n.action='尋找商機';if(rng()<CONFIG.npc.seekChance)n.loc=adj(i)[rand(0,adj(i).length-1)];
+}
+function npcPersonalHunter(n){
+  const i=n.loc,t=s.towns[i],cap=CONFIG.market.stockCap;
+  // Existing cargo is a real stock, not an extra source of generated herbs.
+  let gathered=false;
+  if(!n.cargo[1]){
+    const buyer=personPartners(n).some(p=>personGoodPurposes(p,1).some(purpose=>{
+      const cost=personGoodBid(p,1,purpose),need=personGoodNeed(p,1,purpose,cost);
+      return need&&p.gold-cost>=need.reserve;
+    }));
+    if(t.stock[1]>=cap&&!buyer){n.action='轉往其他地區';n.loc=adj(i)[rand(0,adj(i).length-1)];return}
+    prepareNpcGear(n,'herb');
+    const qty=Math.min(cap-t.stock[1]+(buyer?gatherYield(1,n):0),CONFIG.ability.enabled?gatherYield(1,n):1);
+    if(qty>0){n.cargo[1]=qty;gathered=true;trainAbility(n,'herb');gearWear(n,'herb')}
+  }
+  let sold=0;
+  for(let k=0;k<CONFIG.npc.tradeQty+1&&n.cargo[1]>0;k++){
+    if(npcSellPersonalGood(n,1,'cargo',t.stock[1]<cap?CONFIG.npc.hunterIncome:0)){sold++;continue}
+    if(t.stock[1]>=cap||!Number.isSafeInteger(n.gold+CONFIG.npc.hunterIncome))break;
+    t.stock[1]++;n.cargo[1]--;n.gold+=CONFIG.npc.hunterIncome;sold++;
+  }
+  n.action=sold?(gathered?'採集並販售藥草':'出售藥草'):'採集藥草';
+  if(!sold&&n.cargo[1]){n.action='轉往其他地區';n.loc=adj(i)[rand(0,adj(i).length-1)]}
+}
