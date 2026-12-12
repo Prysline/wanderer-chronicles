@@ -85,3 +85,12 @@ button.item-name:hover:not(:disabled){background:none;color:#fff0bf}
   #person-dialog .inventory-list{--inventory-cols:minmax(80px,1.25fr) minmax(0,1fr) 4em 3.1em;--inventory-gap:4px;scrollbar-width:thin;padding-right:4px}
   #person-dialog .inventory-row .inventory-value{white-space:nowrap;overflow-wrap:normal}
 }
+
+/* Relative event text stays inline; the exact date is shown only on demand. */
+.date-hint{display:inline-block;max-width:100%;vertical-align:baseline}
+button.date-hint-trigger{display:inline-block;max-width:100%;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;line-height:inherit;text-align:left;white-space:normal;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+button.date-hint-trigger.alert{color:#efad91}
+button.date-hint-trigger:hover:not(:disabled){background:none;text-decoration-style:solid}
+button.date-hint-trigger:focus-visible{outline:2px solid #9aab73;outline-offset:2px}
+.date-hint-popup{position:fixed;inset:auto;margin:0;width:max-content;max-width:calc(100vw - 8px);z-index:30;padding:5px 8px;border:1px solid #686d53;border-radius:4px;background:#181b19;color:#eee4cb;font:inherit;font-size:13px;line-height:1.45;white-space:normal;overflow-wrap:anywhere;box-shadow:0 3px 10px #0008}
+.date-hint-popup[hidden]{display:none!important}
