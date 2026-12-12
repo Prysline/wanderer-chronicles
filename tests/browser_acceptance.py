@@ -233,12 +233,35 @@ def offline_checks(p):
             countdown["until"] = countdown_save["day"] + 2
             upload(page, countdown_save, dialogs, countdown_save)
             accept_countdown = page.locator(f'button[onclick="accept({countdown["id"]})"]')
-            expect(accept_countdown.locator("xpath=ancestor::div[@class='quest']")).to_contain_text("剩餘 2 天")
+            open_entry = accept_countdown.locator("xpath=ancestor::div[@class='quest']")
+            countdown_tip = open_entry.get_by_role("button", name="剩餘 2 天", exact=True)
+            exact_date = open_entry.locator(".date-hint-popup")
+            expect(countdown_tip).to_be_visible()
+            expect(exact_date).to_be_hidden()
+            expect(countdown_tip).to_have_attribute("aria-expanded", "false")
+            countdown_tip.hover()
+            expect(exact_date).to_be_visible()
+            expect(exact_date).to_have_text(f'第 {countdown["until"]} 日截止')
+            assert state(page) == storage(page) == countdown_save
+            page.screenshot(path=OUT / "date-quest-desktop.png")
+            page.mouse.move(0, 0)
+            expect(exact_date).to_be_hidden()
+            countdown_tip.focus()
+            expect(exact_date).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(exact_date).to_be_hidden()
+            expect(countdown_tip).to_be_focused()
+            assert state(page) == storage(page) == countdown_save
             accept_countdown.click()
             entry = page.locator(f'button[onclick="complete({countdown["id"]})"]').locator("xpath=ancestor::div[@class='quest']")
             expect(entry).to_contain_text("剩餘 2 天")
             button(page, "等待一天").click()
             expect(entry.locator(".alert")).to_have_text("剩餘 1 天")
+            expect(entry.locator(".date-hint-popup")).to_be_hidden()
+            entry.get_by_role("button", name="剩餘 1 天", exact=True).focus()
+            expect(entry.locator(".date-hint-popup")).to_have_text(f'第 {countdown["until"]} 日截止')
+            expect(entry.locator(".date-hint-popup")).to_be_visible()
+            page.keyboard.press("Escape")
             button(page, "等待一天").click()
             expect(entry.locator(".alert")).to_have_text("今日截止")
             assert next(q for q in state(page)["quests"] if q["id"] == countdown["id"])["status"] == "active"
@@ -699,6 +722,98 @@ def offline_checks(p):
             page.keyboard.press("Escape")
             page.set_viewport_size({"width":1280,"height":720})
             passed("fixed inventory column geometry, three-level indentation, compact tabs and scroll return; representative screenshots generated")
+            # Actual valid synthetic saves: active visitor countdown, roster and modal,
+            # history unchanged, touch and viewport-safe exact-date hints.
+            date_save = copy.deepcopy(layout_save)
+            date_visitor = next(n for n in date_save["npcs"] if "visitorUntil" in n)
+            date_visitor["visitorUntil"] = date_save["day"] + 3
+            vid = date_visitor["id"]
+            exact = f'第 {date_visitor["visitorUntil"]} 日離開地區'
+            upload(page, date_save, dialogs, date_save)
+            local_hint = page.locator(f'#date-tip-visitor-local-{vid}').locator("xpath=preceding-sibling::button")
+            roster_hint = page.locator(f'#date-tip-visitor-roster-{vid}').locator("xpath=preceding-sibling::button")
+            for hint in (local_hint, roster_hint):
+                expect(hint).to_have_text("3 天後離開")
+                tip = hint.locator("xpath=following-sibling::span")
+                expect(tip).to_be_hidden()
+                hint.hover()
+                expect(tip).to_be_visible()
+                expect(tip).to_have_text(exact)
+                page.mouse.move(0, 0)
+                expect(tip).to_be_hidden()
+            sleep_id = date_save["dormantVisitors"][0]["id"]
+            sleeping_row = page.locator(f'aside button[onclick="openPerson({sleep_id})"]').locator("xpath=ancestor::div[contains(@class,'person-row')]")
+            expect(sleeping_row).to_contain_text(f'已離開 · 第 {date_save["dormantVisitors"][0]["visitorUntil"]} 日')
+            expect(sleeping_row.locator(".date-hint")).to_have_count(0)
+            date_visitor["visitorUntil"] = date_save["day"] + 1
+            upload(page, date_save, dialogs, date_save)
+            expect(local_hint).to_have_text("明日離開")
+            expect(local_hint).to_have_class("date-hint-trigger alert")
+            expect(roster_hint).to_have_text("明日離開")
+            for width in (1280, 390, 320):
+                page.set_viewport_size({"width": width, "height": 600})
+                local_hint.hover()
+                local_tip = local_hint.locator("xpath=following-sibling::span")
+                expect(local_tip).to_be_visible()
+                assert local_tip.evaluate("e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight}")
+                page.screenshot(path=OUT / f"date-visitor-{width}.png")
+                page.mouse.move(0, 0)
+                page.locator(f'section button[onclick="openPerson({vid})"]').click()
+                modal_hint = ability_view.get_by_role("button", name="明日離開", exact=True)
+                modal_hint.focus()
+                modal_tip = ability_view.locator(".date-hint-popup")
+                expect(modal_tip).to_have_text(f'第 {date_visitor["visitorUntil"]} 日離開地區')
+                expect(modal_tip).to_be_visible()
+                assert modal_tip.evaluate("e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight}")
+                page.screenshot(path=OUT / f"date-person-{width}.png")
+                page.keyboard.press("Escape")
+                expect(modal_tip).to_be_hidden()
+                expect(ability_view).to_be_visible()
+                page.keyboard.press("Escape")
+                expect(ability_view).to_be_hidden()
+                assert state(page)==storage(page)==date_save
+            page.set_viewport_size({"width":1280,"height":720})
+            today = copy.deepcopy(date_save)
+            today["dead"] = True
+            today["player"]["hp"] = 0
+            next(n for n in today["npcs"] if n["id"]==vid)["visitorUntil"] = today["day"]
+            upload(page, today, dialogs, today)
+            expect(local_hint).to_have_text("今日離開")
+            expect(local_hint).to_have_class("date-hint-trigger alert")
+            expect(roster_hint).to_have_text("今日離開")
+            local_hint.focus()
+            expect(local_hint.locator("xpath=following-sibling::span")).to_be_visible()
+            page.screenshot(path=OUT / "date-visitor-today.png")
+            page.keyboard.press("Escape")
+            assert state(page)==storage(page)==today
+            # Real touch events in a separate mobile Chromium context.
+            touch_browser = p.chromium.launch()
+            touch_context = touch_browser.new_context(has_touch=True, is_mobile=True, viewport={"width":320,"height":600})
+            touch_context.set_offline(True)
+            touch_page = touch_context.new_page()
+            attach(touch_page, errors, dialogs)
+            try:
+                touch_page.goto(HTML.as_uri())
+                touch_page.evaluate("(obj)=>localStorage.setItem('wanderer_sandbox_v2',JSON.stringify(obj))", date_save)
+                touch_page.reload()
+                touch_hint = touch_page.locator(f'#date-tip-visitor-local-{vid}').locator("xpath=preceding-sibling::button")
+                touch_tip = touch_page.locator(f'#date-tip-visitor-local-{vid}')
+                expect(touch_tip).to_be_hidden()
+                touch_hint.tap()
+                expect(touch_tip).to_be_visible()
+                expect(touch_tip).to_have_text(f'第 {date_visitor["visitorUntil"]} 日離開地區')
+                touch_page.screenshot(path=OUT / "date-touch-320.png")
+                touch_page.locator("h3",has_text="城鎮臨時訪客").tap()
+                expect(touch_tip).to_be_hidden()
+                touch_quest = touch_page.locator(".quest .date-hint-trigger").first
+                touch_quest.tap()
+                expect(touch_quest.locator("xpath=following-sibling::span")).to_be_visible()
+                touch_page.screenshot(path=OUT / "date-quest-touch-320.png")
+                assert state(touch_page)==storage(touch_page)==date_save
+            finally:
+                touch_context.close()
+                touch_browser.close()
+            passed("shared exact date hints: quest and visitor wording, active roster and person modal, historical dates, hover, keyboard Escape, touch, viewport bounds, save unchanged")
             assert not errors, errors
             page.screenshot(path=OUT / "offline.png", full_page=True)
         finally:
