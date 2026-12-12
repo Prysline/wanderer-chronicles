@@ -105,6 +105,19 @@ def attach(page, errors, dialogs):
     page.on("dialog", handle)
 
 
+def assert_local_people(page, journey):
+    panel = page.locator("#local-people")
+    expected = [n["id"] for n in journey["npcs"] if n["loc"] == journey["player"]["loc"]]
+    actual = panel.locator(".person-row .person-name").evaluate_all(
+        "buttons=>buttons.map(b=>Number(b.getAttribute('onclick').match(/openPerson\\((\\d+)\\)/)[1]))")
+    assert actual == expected, (actual, expected)
+    expect(panel.get_by_role("heading", name=f"當地人物（{len(expected)}）", exact=True)).to_be_visible()
+    assert panel.evaluate("el=>el.previousElementSibling.querySelector('h2').textContent==='世界地圖'")
+    assert panel.locator(".person-row").count() == len(expected)
+    assert state(page) == storage(page) == journey
+    return panel
+
+
 def personal_trade_checks(p):
     """Actual local UI actions and rendered trade screens before legacy date checks."""
     browser = p.chromium.launch()
@@ -124,7 +137,8 @@ def personal_trade_checks(p):
         }""")
         raw=state(page)
         nid=raw["npcs"][0]["id"]
-        page.locator(f'button[onclick="openPerson({nid})"]').first.click()
+        local_panel=assert_local_people(page,raw)
+        local_panel.locator(f'button[onclick="openPerson({nid})"]').click()
         d=page.locator("#person-dialog")
         d.get_by_role("button",name="交易",exact=True).click()
         expect(d.get_by_role("heading",name="對方願意出售")).to_be_visible()
@@ -193,7 +207,9 @@ def personal_trade_checks(p):
         d.get_by_role("button",name="返回",exact=True).click()
         d.get_by_role("button",name="關閉人物資訊").click()
         page.evaluate("s.npcs[0].loc=1;commit()")
-        page.locator(f'button[onclick="openPerson({nid})"]').first.click()
+        assert_local_people(page,state(page))
+        expect(local_panel.locator(f'button[onclick="openPerson({nid})"]')).to_have_count(0)
+        page.locator(f'aside button[onclick="openPerson({nid})"]').first.click()
         expect(d.get_by_role("button",name="交易",exact=True)).to_have_count(0)
         assert not errors, errors
         passed("personal trade: consent, buy/sell transfer, no time/RNG changes, return/filter, read-only remote, desktop and narrow rendered rows")
@@ -222,6 +238,7 @@ def offline_checks(p):
             passed("v1 local save ignored without deletion")
             start(page)
             initial = equipped_initial(page)
+            assert_local_people(page,initial)
             assert [initial["player"]["id"]] + [n["id"] for n in initial["npcs"]] == list(range(1, 12))
             assert initial["nextCharacterId"] == 12
             passed("offline launch, fixed seed, unique IDs and autosave")
@@ -232,6 +249,7 @@ def offline_checks(p):
             button(page, "旅館休息 · 5 G").click()
             visitors = [n for n in state(page)["npcs"] if "visitorUntil" in n]
             assert len(visitors) == 1 and visitors[0]["loc"] == 0
+            assert_local_people(page,state(page))
             expect(page.get_by_text(f'訪客 #{visitors[0]["id"]}', exact=False).first).to_be_visible()
             local = state(page)
             page.reload()
@@ -250,6 +268,7 @@ def offline_checks(p):
             dormant = state(page)
             assert any(n["id"] == fid for n in dormant["dormantVisitors"])
             assert not any(n["id"] == fid for n in dormant["npcs"])
+            assert_local_people(page,dormant)
             expect(page.get_by_text("最後已知：", exact=False)).to_be_visible()
             page.reload()
             assert state(page) == storage(page) == dormant == download(page)
@@ -265,6 +284,7 @@ def offline_checks(p):
             passed("follow roster, dormancy, export/reload/import, cancel/remove and A/B-format continuation")
             button(page, "前往白河港").click()
             assert (state(page)["player"]["loc"], state(page)["day"], state(page)["player"]["food"]) == (1, 3, 2)
+            assert_local_people(page,state(page))
             assert state(page)["npcs"] != initial["npcs"]
             assert [n["id"] for n in state(page)["npcs"] if "visitorUntil" not in n] == [n["id"] for n in initial["npcs"]]
             assert any("visitorUntil" in n for n in state(page)["npcs"])
@@ -603,17 +623,21 @@ def offline_checks(p):
             resident.update(name="長姓名的旅人測試" * 3, gold=123456789, food=123456, followed=True)
             visitor["followed"] = True
             layout_save["player"]["loc"] = visitor["loc"]
+            resident["loc"] = visitor["loc"]
             upload(page, layout_save, dialogs, layout_save)
             expect(page.get_by_role("heading", name="人物名冊")).to_be_visible()
             rows = page.locator(".person-row")
-            expect(rows).to_have_count(10 + 1 + 3)
-            # Four entry locations: residents, local visitors, active and dormant roster.
+            local_panel = assert_local_people(page,layout_save)
+            local_count = sum(n["loc"] == layout_save["player"]["loc"] for n in layout_save["npcs"])
+            expect(rows).to_have_count(10 + local_count + 3)
+            # Five entry locations: world, local resident/visitor, active and dormant roster.
             world_panel = page.locator("aside .panel").first
             roster_panel = page.locator("aside .panel").nth(1)
             sleeping = layout_save["dormantVisitors"][0]
             for entry, person, dormant in (
                 (world_panel.locator(f'button[onclick="openPerson({resident["id"]})"]'), resident, False),
-                (page.locator(f'section button[onclick="openPerson({visitor["id"]})"]'), visitor, False),
+                (local_panel.locator(f'button[onclick="openPerson({resident["id"]})"]'), resident, False),
+                (local_panel.locator(f'button[onclick="openPerson({visitor["id"]})"]'), visitor, False),
                 (roster_panel.locator(f'button[onclick="openPerson({resident["id"]})"]'), resident, False),
                 (roster_panel.locator(f'button[onclick="openPerson({sleeping["id"]})"]'), sleeping, True),
             ):
@@ -653,7 +677,9 @@ def offline_checks(p):
                         Math.abs(b.right-r.right)>1 ? [{i, r:r.toJSON(), a:a.toJSON(), b:b.toJSON()}] : [];
                 })""")
                 assert not problems, (width, problems)
-                assert state(page) == storage(page) == layout_save
+                assert_local_people(page,layout_save)
+                if width in (1280,390,320):
+                    local_panel.screenshot(path=OUT / f"local-people-{width}.png")
             page.set_viewport_size({"width": 1280, "height": 720})
             world_panel = page.locator("aside .panel").first
             follow = world_panel.locator(f'button[onclick="toggleFollow({resident["id"]})"]')
@@ -666,6 +692,28 @@ def offline_checks(p):
             follow.click()
             assert state(page) == storage(page) == layout_save
             world_panel.screenshot(path=OUT / "npc-layout.png")
+            expect(local_panel.locator(f'button[onclick="toggleFollow({resident["id"]})"]')).to_have_text("解除關注")
+            local_panel.locator(f'button[onclick="toggleFollow({resident["id"]})"]').click()
+            expect(follow).to_have_text("關注")
+            assert_local_people(page,unfollowed)
+            local_panel.locator(f'button[onclick="toggleFollow({resident["id"]})"]').click()
+            expect(follow).to_have_text("解除關注")
+            assert_local_people(page,layout_save)
+            # Empty local panel must not hide the world or the tracked people.
+            empty = copy.deepcopy(layout_save)
+            other = (empty["player"]["loc"] + 1) % len(empty["towns"])
+            for n in empty["npcs"]:
+                n["loc"] = other
+            upload(page,empty,dialogs,empty)
+            page.set_viewport_size({"width":320,"height":844})
+            assert_local_people(page,empty)
+            expect(local_panel.get_by_text("目前沒有其他人物在此地。",exact=True)).to_be_visible()
+            expect(world_panel.locator(".person-row")).to_have_count(10)
+            expect(roster_panel.locator(".person-row")).to_have_count(3)
+            local_panel.screenshot(path=OUT / "local-people-empty-320.png")
+            upload(page,layout_save,dialogs,layout_save)
+            page.set_viewport_size({"width":1280,"height":720})
+            passed("local people exact same-town membership, resident and visitor entry, travel/expiry, synchronized follow, empty state and desktop/narrow layout")
             passed("NPC and roster layout at desktop/narrow/mobile widths, compact name links, long text and follow toggles")
             # Equipment lifecycle through actual user controls, at narrow and wide widths.
             start(page, 12345)
@@ -914,7 +962,7 @@ def offline_checks(p):
                 expect(touch_tip).to_be_visible()
                 expect(touch_tip).to_have_text(f'第 {date_visitor["visitorUntil"]} 日離開地區')
                 touch_page.screenshot(path=OUT / "date-touch-320.png")
-                touch_page.locator("h3",has_text="城鎮臨時訪客").tap()
+                touch_page.locator("#local-people-title").tap()
                 expect(touch_tip).to_be_hidden()
                 touch_quest = touch_page.locator(".quest .date-hint-trigger").first
                 touch_quest.tap()
@@ -947,7 +995,7 @@ def pages_checks(p):
         button(page, "買 1").first.click()
         button(page, "等待一天").click()
         assert any("visitorUntil" in n for n in state(page)["npcs"])
-        expect(page.get_by_role("heading", name="城鎮臨時訪客")).to_be_visible()
+        assert_local_people(page,state(page))
         before = state(page)
         page.reload()
         assert state(page) == before == download(page)
