@@ -324,15 +324,11 @@ def long_delivery_checks(p):
     attach(page,errors,dialogs)
     try:
         page.goto(HTML.as_uri())
-        # Find a genuinely generated two-road delivery from the start town.
-        for seed in range(1,51):
-            start(page,seed)
-            w=state(page)
-            q=next(q for q in w["quests"] if q["from"]==0 and q["type"]=="delivery")
-            if page.evaluate("q=>roadDistance(q.from,q.to)",q)==2:
-                break
-        else:
-            raise AssertionError("no generated long delivery")
+        # Fixed seed 77777 genuinely generates a two-road delivery from town 0.
+        start(page,77777)
+        w=state(page)
+        q=next(q for q in w["quests"] if q["from"]==0 and q["type"]=="delivery")
+        assert page.evaluate("q=>roadDistance(q.from,q.to)",q)==2
         assert q["until"]==w["day"]+8
         assert page.evaluate("q=>q.reward-price(q.to,q.g)*q.qty",q) in range(14,21)
         before=state(page)
