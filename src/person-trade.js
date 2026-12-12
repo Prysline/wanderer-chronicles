@@ -75,14 +75,23 @@ function personGoodQuote(seller,buyer,g,source,purpose,side){
   if(!need||buyer.gold-cost<need.reserve||!Number.isSafeInteger(seller.gold+cost))return null;
   return {cost,need};
 }
-function settlePersonGood(seller,buyer,g,source,purpose,side){
-  const q=personGoodQuote(seller,buyer,g,source,purpose,side);if(!q)return false;
+// Shared physical movement for trade and funded procurement; callers validate price/need.
+function movePersonGood(seller,buyer,g,source,purpose,route){
+  if(!personPair(seller,buyer)||!personGoodCount(seller,g,source))return false;
+  if(buyer===s.player&&!Number.isSafeInteger(buyer[inventory(g)]+1))return false;
+  if(buyer!==s.player&&purpose==='food'&&!Number.isSafeInteger(personalFood(buyer)+1))return false;
+  if(buyer!==s.player&&purpose==='cargo'&&(!Number.isSafeInteger(buyer.cargo[g]+1)||buyer.personTradeRoute&&(!route||buyer.personTradeRoute.g!==route.g)))return false;
   if(seller===s.player)seller[inventory(g)]--;
   else if(source==='food')seller.food--;else seller.cargo[g]--;
   if(buyer===s.player)buyer[inventory(g)]++;
   else if(purpose==='food')buyer.food=personalFood(buyer)+1;
   else if(purpose==='herb')delete buyer.herbNeedDay;
-  else{buyer.cargo[g]++;buyer.personTradeRoute=q.need.route;}
+  else{buyer.cargo[g]++;if(route)buyer.personTradeRoute=route;}
+  return true;
+}
+function settlePersonGood(seller,buyer,g,source,purpose,side){
+  const q=personGoodQuote(seller,buyer,g,source,purpose,side);if(!q)return false;
+  if(!movePersonGood(seller,buyer,g,source,purpose,q.need.route))return false;
   seller.gold+=q.cost;buyer.gold-=q.cost;
   trainAbility(seller,'trade');trainAbility(buyer,'trade');
   log(buyer.name+'向'+seller.name+'購買'+(purpose==='herb'?'並使用':'')+goods[g]+' ×1，'+q.cost+' G。');

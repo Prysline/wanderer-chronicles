@@ -106,13 +106,13 @@ const Equipment = (function equipmentCore(){
     detach(n,item);market.push(item);n.gold+=amount;return true;
   }
   // Direct ownership transfer; validate all conditions before touching either actor.
-  function transfer(w,seller,buyer,id,cost,reserve=0){
+  function transfer(w,seller,buyer,id,cost,reserve=0,escrow=false){
     if(seller===buyer||!manage(w,seller)||!manage(w,buyer)||seller.loc!==buyer.loc||!seller.gear||!buyer.gear||
-       !int(cost,1)||!int(reserve)||buyer.gold-cost<reserve||!int(seller.gold+cost))return false;
+       !int(cost,1)||!int(reserve)||(!escrow&&buyer.gold-cost<reserve)||!int(seller.gold+cost))return false;
     const item=find(seller,id);
     if(!item||!sellPrice(item)||find(buyer,id))return false;
     detach(seller,item);buyer.gear.items.push(item);
-    seller.gold+=cost;buyer.gold-=cost;return true;
+    seller.gold+=cost;if(!escrow)buyer.gold-=cost;return true;
   }
   function repair(w,n,id,reserve=0){
     if(!manage(w,n)||!int(reserve))return false;
