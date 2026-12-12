@@ -64,7 +64,7 @@ function publishPersonContracts(){
   }
 }
 function canAcceptContract(q,n){
-  if(!CONFIG.personQuest.enabled||!q||q.carrier!==null||!n||!contractOpenActor(n)||s.day>q.until)return false;
+  if(!CONFIG.personQuest.enabled||!q||!personalQuests().includes(q)||q.carrier!==null||!n||!contractOpenActor(n)||s.day>q.until)return false;
   const issuer=contractActor(q.issuer);
   if(!contractOpenActor(issuer)||!personPair(n,issuer)||!contractNeed(q,issuer)||issuer.gold-q.reward<personReserve(issuer))return false;
   const count=personalQuests().filter(x=>x.carrier===n.id).length;
@@ -126,7 +126,7 @@ function contractIssuerMoved(n,from){
   if(!CONFIG.personQuest.enabled||from===n.loc)return;
   for(const q of personalQuests().slice()){
     if(q.issuer!==n.id||q.carrier===null)continue;
-    const carrier=contractActor(q.carrier),remaining=q.until-s.day;
+    const carrier=contractActor(q.carrier),remaining=q.until-s.day+Number(carrier!==s.player&&s.npcs.indexOf(carrier)>s.npcs.indexOf(n));
     if(carrier&&roadDistance(carrier.loc,from)<=remaining&&roadDistance(carrier.loc,n.loc)>remaining)
       closeContract(q,'委託人移動造成無法按期交付，無責取消');
   }
@@ -145,11 +145,11 @@ function contractNpcCanTry(q,n){
   if(contractGearItem(q,n,need))return true;
   return (s.equipment?.markets||[]).some((m,i)=>roadDistance(n.loc,i)+roadDistance(i,issuer.loc)<=q.until-s.day&&m.some(item=>item.type===q.type&&item.durability>need.min&&Equipment.buyPrice(item)<q.reward&&n.gold-Equipment.buyPrice(item)>=personReserve(n)));
 }
-function contractMove(n,to){
+function contractMove(n,to,q){
   if(n.loc===to)return false;
   const next=adj(n.loc).slice().sort((a,b)=>roadDistance(a,to)-roadDistance(b,to)||a-b)[0];
   if(next===undefined||roadDistance(next,to)>=roadDistance(n.loc,to))return false;
-  delete n.personTradeRoute;n.loc=next;n.action='前往'+towns[next].n+'履行個人委託';return true;
+  delete n.personTradeRoute;n.loc=next;n.action='前往'+towns[next].n+'履行個人委託';if(q)finishContract(q,n);return true;
 }
 function contractBuyGear(q,n,need){
   const market=s.equipment.markets[n.loc],options=[];
@@ -184,15 +184,15 @@ function npcContractStep(n){
   if(q.kind==='gear'){
     if(!contractGearItem(q,n,need))contractBuyGear(q,n,need);
     if(finishContract(q,n)){n.action='完成個人委託';return false}
-    if(contractGearItem(q,n,need))return contractMove(n,issuer.loc);
+    if(contractGearItem(q,n,need))return contractMove(n,issuer.loc,q);
     const market=(s.equipment?.markets||[]).map((m,i)=>({i,m})).filter(o=>o.i!==n.loc&&roadDistance(n.loc,o.i)+roadDistance(o.i,issuer.loc)<=q.until-s.day&&o.m.some(i=>i.type===q.type&&i.durability>need.min&&Equipment.buyPrice(i)<q.reward&&n.gold-Equipment.buyPrice(i)>=personReserve(n))).sort((a,b)=>roadDistance(n.loc,a.i)-roadDistance(n.loc,b.i)||a.i-b.i)[0];
     return !!market&&contractMove(n,market.i);
   }
-  if(contractSource(q,n))return contractMove(n,issuer.loc);
+  if(contractSource(q,n))return contractMove(n,issuer.loc,q);
   const g=q.g;
   if(contractBuyGood(q,n)){
     if(finishContract(q,n)){n.action='完成個人委託';return false}
-    return contractMove(n,issuer.loc);
+    return contractMove(n,issuer.loc,q);
   }
   // Gathering consumes the one existing major action, and uses normal yield/wear.
   if(n.personTradeRoute)return false;

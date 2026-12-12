@@ -174,7 +174,7 @@ function personTradeAction(id,side,kind,item,source,purpose){
   const seller=side==='buy'?n:p,buyer=side==='buy'?p:n,quoteSide=side==='buy'?'ask':'bid';
   const ok=kind==='good'?settlePersonGood(seller,buyer,item,source,purpose,quoteSide):
     kind==='gear'?settlePersonGear(seller,buyer,item,quoteSide):false;
-  if(ok)commit();return ok;
+  if(ok){refreshPersonContracts();expireVisitors();commit()}return ok;
 }
 // Minimal persisted state. A pending herb use is not an inventory item; a commercial
 // purchase carries its existing cargo to the adjacent intended market on a later action.
