@@ -134,3 +134,27 @@ button.date-hint-trigger:focus-visible{outline:2px solid #9aab73;outline-offset:
 
 /* Keep reasons on a single additional line in the existing compact rows. */
 .money{white-space:nowrap}.action-reason{color:#efad91;font-size:12px;line-height:1.4;margin:2px 0}.gear-row:has(>.action-reason){flex-wrap:wrap}.gear-row>.action-reason{flex-basis:100%}.contract-line .person-name{display:inline}
+
+/* Keep the existing market reason line; alignment only, no relocation. */
+.goods-market-row .action-reason{text-align:right}
+.player-hud{position:sticky;top:0;z-index:5;grid-template-columns:auto repeat(4,minmax(0,1fr));align-items:stretch;gap:5px;padding:4px 0;background:#181b19}
+.player-hud .stat{padding:4px 8px;min-width:0;line-height:1.35}
+.player-hud .stat strong{font-size:18px;overflow-wrap:anywhere}
+.player-hud .stat small{font-size:12px}
+.player-hud .player-ability-button{align-self:stretch}
+html{scroll-padding-top:80px}
+@media(max-width:700px){
+  .player-hud{grid-template-columns:auto repeat(2,minmax(0,1fr));gap:3px}
+  .player-hud .player-ability-button{grid-row:span 2;padding:4px 7px;font-size:13px}
+  .player-hud .stat{padding:3px 6px;line-height:1.25}
+  .player-hud .stat strong{font-size:15px}
+  .player-hud .stat small{font-size:11px}
+  html{scroll-padding-top:98px}
+}
+#person-gear .inventory-action button+button{margin-top:2px}
+#gear-picker{margin-top:5px;min-width:0}
+.gear-picker-heading{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:13px}
+.gear-picker-heading button{padding:3px 6px;font-size:12px}
+.encounter-popup .battle-lines{line-height:20px;max-height:60px;overflow-y:auto}
+.encounter-popup .battle-lines>div{padding:0}
+.journal-warning{color:#efad91}

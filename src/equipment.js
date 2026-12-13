@@ -83,7 +83,7 @@ const Equipment = (function equipmentCore(){
     item.durability=Math.max(0,item.durability-types[item.type].wear);
     const retired=item.durability===0&&item.maxDurability<=config.repairLoss;
     if(retired)detach(n,item);
-    return {id:item.id,durability:item.durability,retired};
+    return {id:item.id,type:item.type,durability:item.durability,retired};
   }
   function buyPrice(item){return Math.max(1,Math.ceil(types[item.type].price*(config.maxDurability+item.durability)/(2*config.maxDurability)))}
   function sellPrice(item){return Math.floor(types[item.type].price*item.durability/(2*config.maxDurability))}
@@ -174,8 +174,11 @@ function gearBonus(n,action){return CONFIG.equipment.enabled?Equipment.bonus(n,a
 function gearWear(n,action){
   if(!CONFIG.equipment.enabled)return;
   const worn=Equipment.wear(s,n,action);
-  if(worn?.retired)logPeople([n,'的裝備 #'+worn.id+' 已永久損毀。']);
-  else if(worn?.durability===0)logPeople([n,'的裝備 #'+worn.id+' 已失效，需要維修。']);
+  if(worn&&(worn.retired||worn.durability===0)){
+    const suffix='的'+Equipment.types[worn.type].name+' #'+worn.id+(worn.retired?' 已永久損毀。':' 已失效，需要維修。');
+    logPeople([n,suffix],undefined,true);
+    if(n===s.player&&s.battle&&CONFIG.journal.categorized)battleMessage('你'+suffix,true);
+  }
 }
 function gearWorldView(){
   if(s.equipment)return s;
@@ -246,6 +249,7 @@ function playerGearAction(action,id,tab){
   if(!s||blocked()||!CONFIG.equipment.enabled)return false;
   const view=tab===2||tab===3?capturePersonUI():null;
   const w=s.equipment?s:gearWorldView(),p=w.player;
+  const item=action==='buy'?w.equipment?.markets[p.loc]?.find(i=>i.id===id):p.gear?.items.find(i=>i.id===(action==='unequip'?p.gear.slots[id]:id));
   let ok=false;
   if(action==='equip')ok=Equipment.equip(w,p,id);
   else if(action==='unequip')ok=Equipment.unequip(w,p,id);
@@ -256,7 +260,7 @@ function playerGearAction(action,id,tab){
   s=w;
   if(action==='buy'||action==='sell')trainAbility(s.player,'trade');
   const message={equip:'裝備',unequip:'卸下',buy:'購買',sell:'出售',repair:'維修'}[action];
-  log('你'+message+(typeof id==='number'?'物品 #'+id:'裝備欄位')+'。');
+  log('你'+message+(item?Equipment.types[item.type].name+' #'+item.id:'裝備欄位')+'。');
   commit();
   if(tab===2||tab===3){openPerson(s.player.id);personTab(tab);restorePersonUI(view)}
   else if(['buy','sell','repair'].includes(action))document.getElementById('equipment-market')?.setAttribute?.('open','');

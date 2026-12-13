@@ -85,7 +85,7 @@ function closeContract(q,reason,penalty=false){
     issuer.gold+=q.escrow;q.escrow=0;
   }
   if(penalty&&carrier===s.player)s.player.rep-=CONFIG.quest.expiryRepLoss;
-  logPeople([issuer||'委託人','的個人委託「'+contractLabel(q)+'」'+reason+(penalty&&carrier===s.player?'，聲望 −'+CONFIG.quest.expiryRepLoss:'')+'。'],carrier===s.player?'player':'world');
+  logPeople([issuer||'委託人','的個人委託「'+contractLabel(q)+'」'+reason+(penalty&&carrier===s.player?'，聲望 −'+CONFIG.quest.expiryRepLoss:'')+'。'],carrier===s.player?'player':'world',penalty);
   removeContract(q);return true;
 }
 function contractReady(q,n){
