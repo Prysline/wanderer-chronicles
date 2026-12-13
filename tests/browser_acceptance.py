@@ -1033,12 +1033,19 @@ def offline_checks(p):
             assert state(page) == storage(page) == after_food == download(page)
             market.locator("summary").click()
             # A repair is only useful once durability falls below the reduced cap.
+            # The new UI must keep the market open across actions.
             button(page, "採集糧食").click()
-            market.locator("summary").click()
+            assert market.evaluate("el=>el.open"), "Market collapsed after gathering"
             own_row = market.locator(".gear-row").filter(has_text="獵刀").filter(has=page.get_by_role("button", name="維修 10 G", exact=True))
             own_row.get_by_role("button", name="維修 10 G", exact=True).click()
             repaired = state(page)
             assert next(i for i in repaired["player"]["gear"]["items"] if i["id"] == knife["id"])["maxDurability"] == 90
+            assert market.evaluate("el=>el.open"), "Market collapsed after repair"
+            dialogs["accept"] = False
+            own_row.get_by_role("button", name="出售 9 G", exact=True).click()
+            assert state(page) == storage(page) == repaired
+            assert dialogs["messages"][-1][0] == "confirm" and "已裝備" in dialogs["messages"][-1][1]
+            dialogs["accept"] = True
             own_row.get_by_role("button", name="出售 9 G", exact=True).click()
             sold = state(page)
             assert sold["player"]["gear"]["slots"]["tool"] is None
@@ -1159,7 +1166,7 @@ def offline_checks(p):
                 page.mouse.move(0, 0)
                 expect(tip).to_be_hidden()
             sleep_id = date_save["dormantVisitors"][0]["id"]
-            sleeping_row = page.locator(f'aside button[onclick="openPerson({sleep_id})"]').locator("xpath=ancestor::div[contains(@class,'person-row')]")
+            sleeping_row = page.locator(f'aside .person-row button[onclick="openPerson({sleep_id})"]').locator("xpath=ancestor::div[contains(@class,'person-row')]")
             expect(sleeping_row).to_contain_text(f'已離開 · 第 {date_save["dormantVisitors"][0]["visitorUntil"]} 日')
             expect(sleeping_row.locator(".date-hint")).to_have_count(0)
             date_visitor["visitorUntil"] = date_save["day"] + 1
