@@ -39,6 +39,9 @@ def equipped_initial(page):
     actual = state(page)
     projected = copy.deepcopy(actual)
     projected.pop("equipment")
+    assert all(e.get('category')=='player' for e in projected['log'])
+    for e in projected['log']:
+        e.pop('category')
     for actor in [projected["player"], *projected["npcs"]]:
         actor.pop("gear")
     # New deliveries deliberately change destination, commodity, reward and deadline.
@@ -344,6 +347,7 @@ def long_delivery_checks(p):
         assert before==state(page)==storage(page)
         row.get_by_role("button",name="接受",exact=True).click()
         active=state(page)
+        expect(page.locator(f'[data-town-quest-id="{q["id"]}"]')).to_contain_text("距交付地 2 日")
         expect(page.locator('.quest-switch button').nth(0)).to_have_text(f'城鎮委託 ({sum(x["from"]==0 and x["status"]=="open" for x in active["quests"])})')
         prepared=copy.deepcopy(active)
         prepared["player"]["food"]=10
@@ -353,7 +357,7 @@ def long_delivery_checks(p):
         upload(page,prepared,dialogs,prepared)
         page.reload()
         assert state(page)==storage(page)==prepared
-        for _ in range(2):
+        for step in range(2):
             nxt=page.evaluate("to=>adj(s.player.loc).find(n=>roadDistance(n,to)<roadDistance(s.player.loc,to))",q["to"])
             page.locator(f'button[onclick="travel({nxt})"]').click()
             for _ in range(10):
@@ -361,6 +365,7 @@ def long_delivery_checks(p):
                     break
                 button(page,"逃跑").click()
             assert not state(page)["dead"] and not state(page)["battle"]
+            expect(page.locator(f'[data-town-quest-id="{q["id"]}"]')).to_contain_text("距交付地 1 日" if step==0 else "已抵達交付地")
         prior=state(page)
         assert prior["player"]["loc"]==q["to"]
         assert prior["day"]==prepared["day"]+2
@@ -372,6 +377,279 @@ def long_delivery_checks(p):
         assert done==storage(page)
         assert not errors,errors
         passed("count tabs, generated two-road delivery, distance reward and deadline, two-day route, save reload and exact settlement")
+    finally:
+        browser.close()
+
+
+def polish_checks(p):
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page)
+        page.evaluate("s.player.gold=200;s.towns[0].stock[0]=15;commit()")
+        before=state(page)
+        buy=page.locator('button[onclick="trade(0,true)"]')
+        for _ in range(4):
+            buy.click()
+        after=state(page)
+        assert after["log"][0]["trade"]["qty"]==4
+        assert after["log"][0]["trade"]["total"]==before["player"]["gold"]-after["player"]["gold"]
+        expect(page.locator("#journey-journal .log").get_by_text("購入糧食 ×4",exact=False)).to_be_visible()
+        expect(page.get_by_text(f'持有 {after["player"]["food"]} · 庫存',exact=False)).to_be_visible()
+        assert page.evaluate("document.activeElement.getAttribute('onclick')")=="trade(0,true)"
+        heading=page.locator("h3").filter(has_text="市集 · 財產")
+        market_row=buy.locator("xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' row ')]")
+        herb_row=page.locator('button[onclick="trade(1,true)"]').locator("xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' row ')]")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            heading.evaluate("el=>el.scrollIntoView({block:'start'})")
+            h=heading.bounding_box()
+            a=market_row.bounding_box()
+            b=herb_row.bounding_box()
+            assert h and a and b
+            assert a["width"]<=width and b["width"]<=width
+            x=min(h["x"],a["x"],b["x"])
+            y=h["y"]
+            right=max(h["x"]+h["width"],a["x"]+a["width"],b["x"]+b["width"])
+            page.screenshot(path=OUT / f"polish-market-{width}.png",clip={"x":x,"y":y,"width":right-x,"height":b["y"]+b["height"]-y})
+            page.locator("#journey-journal").screenshot(path=OUT / f"polish-player-history-{width}.png")
+        assert state(page)==storage(page)==after
+        page.evaluate("spawnVisitor();commit()")
+        visitor=next(n for n in state(page)["npcs"] if "visitorUntil" in n)
+        vid=visitor["id"]
+        button(page,"世界動態").click()
+        journal=page.locator("#journey-journal")
+        link=journal.locator(f'button[onclick="openPerson({vid})"]').first
+        expect(link).to_be_visible()
+        link.click()
+        d=page.locator("#person-dialog")
+        expect(d.locator("#person-title")).to_have_text(visitor["name"])
+        d.get_by_role("button",name="關閉人物資訊").click()
+        page.locator(f'#local-people button[onclick="toggleFollow({vid})"]').click()
+        page.evaluate("id=>{s.day=s.npcs.find(n=>n.id===id).visitorUntil;expireVisitors();commit()}",vid)
+        assert any(n["id"]==vid for n in state(page)["dormantVisitors"])
+        journal.locator(f'button[onclick="openPerson({vid})"]').first.click()
+        expect(d.get_by_text("已離開",exact=False).first).to_be_visible()
+        d.get_by_role("button",name="關閉人物資訊").click()
+        page.locator(f'button[onclick="toggleFollow({vid})"]').click()
+        expect(journal.locator(f'button[onclick="openPerson({vid})"]')).to_have_count(0)
+        expect(journal.locator(".historical-person").filter(has_text=visitor["name"]).first).to_be_visible()
+        # Force only the fixture's generated name pool, then restore it. The recorded
+        # arrival itself must contain the identical name without changing an actor later.
+        page.evaluate("""name=>{const names=DATA.visitorNames;try{DATA.visitorNames=names.map(()=>name);spawnVisitor()}finally{DATA.visitorNames=names}commit()}""",visitor["name"])
+        replacement=next(n for n in state(page)["npcs"] if "visitorUntil" in n)
+        assert replacement["id"]!=vid
+        expect(journal.locator(f'button[onclick="openPerson({replacement["id"]})"]')).to_have_count(1)
+        expect(journal.locator(f'button[onclick="openPerson({vid})"]')).to_have_count(0)
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert journal.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            journal.screenshot(path=OUT / f"polish-history-{width}.png")
+        button(page,"我的旅程").click()
+        expect(journal.get_by_text("購入糧食 ×4",exact=False)).to_be_visible()
+        q=next(q for q in state(page)["quests"] if q["from"]==0 and q["type"]=="delivery" and q["status"]=="open")
+        page.locator(f'button[onclick="accept({q["id"]})"]').click()
+        row=page.locator(f'[data-town-quest-id="{q["id"]}"]')
+        expect(row.locator(".action-reason")).to_contain_text("尚未抵達")
+        raw=state(page)
+        dialogs["accept"]=False
+        row.get_by_role("button",name="放棄",exact=True).click()
+        assert state(page)==storage(page)==raw
+        dialogs["accept"]=True
+        panel=page.locator("#quest-management")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert panel.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            panel.screenshot(path=OUT / f"polish-quest-{width}.png")
+        row.get_by_role("button",name="放棄",exact=True).click()
+        abandoned=state(page)
+        assert next(x for x in abandoned["quests"] if x["id"]==q["id"])["status"]=="abandoned"
+        assert abandoned["player"]["rep"]==raw["player"]["rep"]-1
+        assert abandoned["day"]==raw["day"] and abandoned["r"]==raw["r"]
+        expect(row).to_have_count(0)
+        page.evaluate("startBattle(false);commit()")
+        popup=page.locator(".encounter-popup")
+        popup.get_by_role("button",name="攻擊",exact=True).click()
+        expect(popup.locator(".battle-lines").get_by_text("你造成",exact=False)).to_be_visible()
+        combat=state(page);assert combat["battleRecord"]["outcome"]=="active"
+        assert not any("你造成 " in x["t"] for x in combat["log"])
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            popup.screenshot(path=OUT / f"polish-battle-{width}.png")
+        page.reload()
+        assert state(page)==storage(page)==combat
+        for _ in range(30):
+            if not state(page)["battle"]:
+                break
+            popup.get_by_role("button",name="逃跑",exact=True).click()
+        assert not state(page)["battle"]
+        page.locator("#recent-battle summary").click()
+        expect(page.locator("#recent-battle .battle-lines")).to_be_visible()
+        assert not errors,errors
+        passed("journal stable IDs through expiry, dormancy, removal and same-name visitor; actual trade grouping, own stock, town abandon, saved battle detail")
+        # Exercise actual personal gear delivery via the board, with and without a spare.
+        for spare in (True,False):
+            start(page)
+            ids=page.evaluate("""spare=>{
+                const p=s.player,n=s.npcs.find(n=>n.role==='傭兵');
+                n.loc=p.loc;n.food=3;n.gold=200;n.action='巡邏';
+                s.equipment.markets[n.loc]=s.equipment.markets[n.loc].filter(i=>i.type!=='armor');
+                publishPersonContracts();
+                const q=personalQuests().find(q=>q.issuer===n.id&&q.type==='armor');
+                if(!q)throw Error('fixture has no gear contract');
+                const worn=Equipment.grant(s,p,'armor');worn.durability=80;Equipment.equip(s,p,worn.id);
+                const other=spare?Equipment.grant(s,p,'armor'):null;
+                if(other)other.durability=100;
+                commit();return {qid:q.id,nid:n.id,worn:worn.id,chosen:other?.id||worn.id}
+            }""",spare)
+            page.locator("button[onclick=\"setQuestView('personal')\"]").click()
+            row=page.locator(f'#personal-quests [data-contract-id="{ids["qid"]}"]')
+            row.get_by_role("button",name="承接",exact=True).click()
+            expect(row).to_contain_text(f'預計交付 #{ids["chosen"]}')
+            expect(row).to_contain_text("耐久 ≥")
+            accepted=state(page)
+            for width in (1280,390,320):
+                page.set_viewport_size({"width":width,"height":760})
+                assert row.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+                row.screenshot(path=OUT / f"polish-gear-{'spare' if spare else 'equipped'}-{width}.png")
+            if not spare:
+                expect(row).to_contain_text("已裝備")
+                dialogs["accept"]=False
+                row.get_by_role("button",name="交付",exact=True).click()
+                assert state(page)==storage(page)==accepted
+                assert dialogs["messages"][-1][0]=="confirm" and "已裝備" in dialogs["messages"][-1][1]
+                dialogs["accept"]=True
+            row.get_by_role("button",name="交付",exact=True).click()
+            done=state(page)
+            assert done["player"]["gear"]["slots"]["armor"]==(ids["worn"] if spare else None)
+            assert any(i["id"]==ids["chosen"] for n in done["npcs"] if n["id"]==ids["nid"] for i in n["gear"]["items"])
+            assert done==storage(page) and page.evaluate("valid(s)")
+        assert not errors,errors
+        passed("actual gear-contract board: spare first, explicit equipped-transfer confirmation, declined action unchanged")
+    finally:
+        browser.close()
+
+
+def interaction_refinement_checks(p):
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page)
+        ids=page.evaluate("""()=>{
+            const p=s.player; p.gold=0;p.herb=0;
+            const knife=Equipment.grant(s,p,'huntingKnife'),herb=Equipment.grant(s,p,'herbKnife'),broken=Equipment.grant(s,p,'workTool'),armor=Equipment.grant(s,p,'armor');
+            broken.durability=0;commit();
+            return {knife:knife.id,herb:herb.id,broken:broken.id,armor:armor.id}
+        }""")
+        before=state(page)
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.evaluate("window.scrollTo(0,Math.min(500,document.documentElement.scrollHeight-innerHeight))")
+            hud=page.locator("#player-hud")
+            assert hud.evaluate("el=>{const r=el.getBoundingClientRect();return Math.abs(r.top)<=1&&r.height<110&&r.right<=innerWidth&&r.left>=0}")
+            assert page.locator("header").evaluate("el=>el.getBoundingClientRect().bottom<=0")
+            assert hud.locator(".stat>small").all_text_contents()==["體力","財產","糧食","藥草","聲望"]
+            assert hud.evaluate("""el=>{
+                const center=r=>(r.top+r.bottom)/2;
+                return [...el.querySelectorAll('.stat')].every(s=>{
+                    const r=s.getBoundingClientRect();
+                    return getComputedStyle(s).backgroundColor==='rgba(0, 0, 0, 0)' &&
+                        [...s.children].every(c=>Math.abs(center(c.getBoundingClientRect())-center(r))<=1)
+                }) && [...el.querySelectorAll('.hud-primary,.hud-secondary')].every(g=>{
+                    const children=[...g.children].map(c=>c.getBoundingClientRect());
+                    return children.every((r,i)=>children.slice(i+1).every(b=>r.right<=b.left+1||b.right<=r.left+1||r.bottom<=b.top+1||b.bottom<=r.top+1))
+                });
+            }""")
+            assert page.locator(".goods-market-row").evaluate_all("""rows=>rows.every(row=>{
+                const info=row.querySelector('.goods-market-info'),actions=row.querySelector('.actions');
+                const a=info.getBoundingClientRect(),b=actions.getBoundingClientRect(),r=row.getBoundingClientRect();
+                const reason=info.querySelector('.action-reason'),c=reason.getBoundingClientRect();
+                const range=document.createRange();range.selectNodeContents(reason);
+                const lines=[...range.getClientRects()];
+                return Math.abs(a.left-r.left)<=1&&Math.abs(b.right-r.right)<=1&&
+                    a.right<=b.left&&b.left-a.right<=10.5&&
+                    Math.abs((a.top+a.bottom-b.top-b.bottom)/2)<=1&&
+                    Math.abs(c.right-a.right)<=1&&Math.abs(c.width-a.width)<=1&&
+                    Math.abs(lines.at(-1).right-c.right)<=1.5&&
+                    getComputedStyle(row).flexWrap==='nowrap'&&
+                    getComputedStyle(reason).textAlign==='right'&&row.scrollWidth<=row.clientWidth+1;
+            })""")
+            page.screenshot(path=OUT / f"refinement-hud-{width}.png")
+            hud.screenshot(path=OUT / f"compact-hud-{width}.png")
+            for i,row in enumerate(page.locator(".goods-market-row").all()):
+                row.screenshot(path=OUT / f"compact-market-{i}-{width}.png")
+        assert state(page)==storage(page)==before
+        button(page,"人物能力").click()
+        d=page.locator("#person-dialog")
+        d.get_by_role("tab",name="裝備",exact=True).click()
+        tool=d.locator('button[onclick="openGearPicker(\'tool\')"]')
+        tool.click()
+        picker=d.locator("#gear-picker")
+        expect(picker).to_be_visible()
+        expect(picker.get_by_role("button",name="裝備",exact=True)).to_have_count(2)
+        expect(picker).to_contain_text("獵刀")
+        expect(picker).to_contain_text("採藥刀")
+        expect(picker).not_to_contain_text("勞作工具")
+        expect(picker).not_to_contain_text("皮甲")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert d.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            d.screenshot(path=OUT / f"refinement-picker-{width}.png")
+        page.keyboard.press("Escape")
+        expect(picker).to_be_hidden()
+        assert state(page)==storage(page)==before
+        tool.click()
+        picker.locator(f'button[onclick="chooseGear(\'tool\',{ids["knife"]})"]').click()
+        assert state(page)["player"]["gear"]["slots"]["tool"]==ids["knife"]
+        expect(d.get_by_role("tab",name="裝備",exact=True)).to_have_attribute("aria-selected","true")
+        expect(tool).to_have_text("更換")
+        tool.click()
+        picker.locator(f'button[onclick="chooseGear(\'tool\',{ids["herb"]})"]').click()
+        assert state(page)["player"]["gear"]["slots"]["tool"]==ids["herb"]
+        d.get_by_role("tab",name="物品",exact=True).click()
+        items=d.locator("#person-items")
+        items.locator("select").select_option("gear")
+        items.locator('button[onclick="playerGearAction(\'unequip\',\'tool\',3)"]').click()
+        assert state(page)["player"]["gear"]["slots"]["tool"] is None
+        expect(items.locator("select")).to_have_value("gear")
+        expect(d.get_by_role("tab",name="物品",exact=True)).to_have_attribute("aria-selected","true")
+        assert "卸下採藥刀" in state(page)["log"][0]["t"]
+        assert state(page)["day"]==before["day"] and state(page)["r"]==before["r"]
+        assert state(page)["player"]["gold"]==before["player"]["gold"]
+        d.screenshot(path=OUT / "refinement-items-320.png")
+        page.keyboard.press("Escape")
+        # Real battle action, not fabricated journal messages: wear out the equipped sword.
+        page.evaluate("s.player.gear.items.find(i=>i.type==='sword').durability=1;startBattle(false);commit()")
+        popup=page.locator(".encounter-popup")
+        popup.get_by_role("button",name="攻擊",exact=True).click()
+        expect(popup.locator(".battle-lines .journal-warning").filter(has_text="短劍")).to_be_visible()
+        for _ in range(2):
+            if not state(page)["battle"]: break
+            popup.get_by_role("button",name="攻擊",exact=True).click()
+        combat=state(page)
+        assert combat["battle"] and len(combat["battleRecord"]["lines"])>3
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            lines=popup.locator(".battle-lines")
+            assert lines.evaluate("el=>el.clientHeight<=60&&el.scrollHeight>el.clientHeight&&Math.abs(el.scrollTop+el.clientHeight-el.scrollHeight)<=1")
+            popup.screenshot(path=OUT / f"refinement-battle-{width}.png")
+        page.reload()
+        assert state(page)==storage(page)==combat
+        assert page.evaluate("valid(s)")
+        for _ in range(30):
+            if not state(page)["battle"]: break
+            popup.get_by_role("button",name="逃跑",exact=True).click()
+        assert not state(page)["battle"]
+        button(page,"我的旅程").click()
+        expect(page.locator("#journey-journal .journal-warning").filter(has_text="短劍").first).to_be_visible()
+        assert not errors,errors
+        passed("sticky compact HUD, market alignment, slot picker/filter/replacement and inventory unequip, named warnings and three visible battle lines")
     finally:
         browser.close()
 
@@ -669,7 +947,7 @@ def offline_checks(p):
                 expect(player_ability).to_be_visible()
                 expect(player_ability).to_be_enabled()
                 assert player_ability.evaluate("""b => {
-                    const r=b.getBoundingClientRect(), h=b.closest('header').getBoundingClientRect();
+                    const r=b.getBoundingClientRect(), h=b.closest('#player-hud').getBoundingClientRect();
                     return r.width>=80 && r.left>=h.left-1 && r.right<=h.right+1 &&
                         r.top>=h.top-1 && r.bottom<=h.bottom+1 && r.bottom<=innerHeight;
                 }"""), width
@@ -751,7 +1029,8 @@ def offline_checks(p):
             passed("PC modal, compact attributes and scrollable skills at five viewport sizes, tab keyboard, close, reload and unchanged save")
             assert any("food" in n for n in food["npcs"])
             assert any(e["day"] == food["day"] and "購買並使用藥草" in e["t"] for e in food["log"])
-            expect(page.locator(".log").get_by_text("購買並使用藥草", exact=False).first).to_be_visible()
+            button(page,"世界動態").click()
+            expect(page.locator("#journey-journal .log").get_by_text("購買並使用藥草", exact=False).first).to_be_visible()
             button(page, "採集藥草").click()
             herbs = state(page)
             assert herbs["day"] == food["day"] + 1
@@ -935,12 +1214,19 @@ def offline_checks(p):
             assert state(page) == storage(page) == after_food == download(page)
             market.locator("summary").click()
             # A repair is only useful once durability falls below the reduced cap.
+            # The new UI must keep the market open across actions.
             button(page, "採集糧食").click()
-            market.locator("summary").click()
+            assert market.evaluate("el=>el.open"), "Market collapsed after gathering"
             own_row = market.locator(".gear-row").filter(has_text="獵刀").filter(has=page.get_by_role("button", name="維修 10 G", exact=True))
             own_row.get_by_role("button", name="維修 10 G", exact=True).click()
             repaired = state(page)
             assert next(i for i in repaired["player"]["gear"]["items"] if i["id"] == knife["id"])["maxDurability"] == 90
+            assert market.evaluate("el=>el.open"), "Market collapsed after repair"
+            dialogs["accept"] = False
+            own_row.get_by_role("button", name="出售 9 G", exact=True).click()
+            assert state(page) == storage(page) == repaired
+            assert dialogs["messages"][-1][0] == "confirm" and "已裝備" in dialogs["messages"][-1][1]
+            dialogs["accept"] = True
             own_row.get_by_role("button", name="出售 9 G", exact=True).click()
             sold = state(page)
             assert sold["player"]["gear"]["slots"]["tool"] is None
@@ -1061,7 +1347,7 @@ def offline_checks(p):
                 page.mouse.move(0, 0)
                 expect(tip).to_be_hidden()
             sleep_id = date_save["dormantVisitors"][0]["id"]
-            sleeping_row = page.locator(f'aside button[onclick="openPerson({sleep_id})"]').locator("xpath=ancestor::div[contains(@class,'person-row')]")
+            sleeping_row = page.locator(f'aside .person-row button[onclick="openPerson({sleep_id})"]').locator("xpath=ancestor::div[contains(@class,'person-row')]")
             expect(sleeping_row).to_contain_text(f'已離開 · 第 {date_save["dormantVisitors"][0]["visitorUntil"]} 日')
             expect(sleeping_row.locator(".date-hint")).to_have_count(0)
             date_visitor["visitorUntil"] = date_save["day"] + 1
@@ -1179,6 +1465,8 @@ if __name__ == "__main__":
                 personal_trade_checks(p)
                 personal_contract_checks(p)
                 long_delivery_checks(p)
+                polish_checks(p)
+                interaction_refinement_checks(p)
                 offline_checks(p)
             else:
                 pages_checks(p)

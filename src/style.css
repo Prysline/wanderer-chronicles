@@ -128,3 +128,49 @@ button.date-hint-trigger:focus-visible{outline:2px solid #9aab73;outline-offset:
 .personal-contract .actions button{padding:4px 8px;font-size:12px}
 .person-contracts{margin-top:7px;min-width:0}
 .person-contracts h3{font-size:14px;margin:4px 0}
+
+/* Compact history and combat detail; historical names never act as links. */
+.journal-switch{gap:4px;margin:4px 0 6px}.journal-switch button{font-size:12px;padding:3px 6px;white-space:nowrap}.historical-person{color:#aaa897}.battle-lines{max-height:112px;overflow:auto;font-size:13px;margin:6px 0}.battle-lines>div{padding:2px 0}#recent-battle{margin-top:6px;font-size:13px}#recent-battle summary{cursor:pointer}
+
+/* Keep reasons on a single additional line in the existing compact rows. */
+.money{white-space:nowrap}.action-reason{color:#efad91;font-size:12px;line-height:1.4;margin:2px 0}.gear-row:has(>.action-reason){flex-wrap:wrap}.gear-row>.action-reason{flex-basis:100%}.contract-line .person-name{display:inline}
+
+/* The information column consumes the remaining width. Keep the reasons in
+   that column and keep the actions beside it at every viewport width. */
+.goods-market-row{flex-wrap:nowrap;align-items:center}
+.goods-market-info{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.goods-market-info .action-reason{width:100%;text-align:right}
+.goods-market-row>.actions{flex:0 0 auto;flex-wrap:nowrap;align-self:center}
+.goods-market-row>.actions button{white-space:nowrap}
+/* Content-sized, centered sticky toolbar, not an equal-width card grid. */
+.player-hud{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:4px 0;background:#181b19;border-bottom:1px solid #4c503f}
+.hud-primary,.hud-secondary{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;min-width:0;max-width:100%}
+.player-hud .stat{display:flex;align-items:center;gap:5px;padding:0;border:0;background:none;min-width:0;max-width:100%;line-height:1.4}
+.player-hud .stat strong{display:inline;font-size:14px;overflow-wrap:anywhere;min-width:0;font-variant-numeric:tabular-nums}
+.player-hud .stat small{font-size:12px;flex:none}
+.player-hud .bar{flex:0 0 54px;width:54px;height:6px}
+.player-hud .player-ability-button{align-self:center;min-width:80px;padding:4px 8px}
+html{scroll-padding-top:80px}
+@media(max-width:700px){
+  .player-hud{gap:3px 12px}
+  .hud-primary,.hud-secondary{gap:4px 10px}
+  .player-hud .player-ability-button{padding:4px 5px;font-size:13px}
+  .player-hud .stat{gap:4px}
+  .player-hud .stat strong{font-size:13px}
+  .player-hud .stat small{font-size:11px}
+  .player-hud .bar{flex-basis:29px;width:29px}
+  html{scroll-padding-top:98px}
+}
+@media(max-width:420px){
+  .hud-secondary{flex-basis:100%}
+  .goods-market-row{gap:6px}
+  .goods-market-row>.actions{gap:5px}
+  .goods-market-row>.actions button{padding:6px 8px}
+}
+#person-gear .inventory-action button+button{margin-top:2px}
+#gear-picker{margin-top:5px;min-width:0}
+.gear-picker-heading{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:13px}
+.gear-picker-heading button{padding:3px 6px;font-size:12px}
+.encounter-popup .battle-lines{line-height:20px;max-height:60px;overflow-y:auto}
+.encounter-popup .battle-lines>div{padding:0}
+.journal-warning{color:#efad91}
