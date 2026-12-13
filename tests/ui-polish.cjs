@@ -4,7 +4,7 @@ function runPolish(src,fixture){
   const copy=x=>JSON.parse(JSON.stringify(x));
   function engine(seed=12345,initial){
     let yes=true;const app={innerHTML:''},mem=new Map(initial?[['wanderer_sandbox_v2',JSON.stringify(initial)]]:[]);
-    const load=new Function('document','localStorage','confirm','alert',src+'\nreturn {newGame,valid,render,trade,log,logPeople,journalText,journalMarkup,logPersonalGoods,startBattle,attack,flee,heal,advanceWorldDay,spawnVisitor,expireVisitors,isVisitor,toggleFollow,accept,complete,abandonTown,quest,contractRow,contractReady,publishPersonContracts,personalQuests,playerContractAction,personTradeAction,playerGearAction,Equipment,CONFIG,get s(){return s},get html(){return app.innerHTML}};');
+    const load=new Function('document','localStorage','confirm','alert',src+'\nreturn {newGame,valid,render,trade,log,logPeople,journalText,journalMarkup,logPersonalGoods,startBattle,attack,flee,heal,advanceWorldDay,spawnVisitor,expireVisitors,isVisitor,toggleFollow,accept,complete,abandonTown,quest,contractRow,contractReady,publishPersonContracts,personalQuests,playerContractAction,personTradeAction,playerGearAction,gearChoices,gearWear,battleMessage,roadDistance,Equipment,CONFIG,get s(){return s},get html(){return app.innerHTML}};');
     const e=load({getElementById:()=>app},{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},()=>yes,()=>{});
     if(!initial)e.newGame('紀錄測試',String(seed));e.answer=v=>yes=v;return e;
   }
@@ -50,6 +50,26 @@ function runPolish(src,fixture){
   kw.equipment.markets[kp.loc]=kw.equipment.markets[kp.loc].filter(i=>i.type!=='armor');
   const sale=copy(kw);k.answer(false);assert(!k.playerGearAction('sell',equipped.id));assert.deepEqual(copy(kw),sale);
   k.answer(true);assert(k.playerGearAction('sell',equipped.id));assert.equal(kp.gear.slots.armor,null);assert(k.valid(kw));assert(k.html.includes('持有 '+kp.food+' · 庫存'));
+  // Dynamic route display is read-only, and open offers retain their original route.
+  const route=engine(77777),rw=route.s,rp=rw.player,rq=rw.quests.find(q=>q.from===0&&q.type==='delivery');
+  assert(route.quest(rq).includes('最短移動 2 日'));
+  route.accept(rq.id);const reward=rq.reward,until=rq.until;assert(route.quest(rq).includes('距交付地 2 日'));
+  rp.loc=rq.to;assert(route.quest(rq).includes('已抵達交付地'));assert.equal(rq.reward,reward);assert.equal(rq.until,until);
+  const tool=route.Equipment.grant(rw,rp,'huntingKnife'),otherTool=route.Equipment.grant(rw,rp,'herbKnife');
+  const broken=route.Equipment.grant(rw,rp,'workTool');broken.durability=0;
+  assert.deepEqual(route.gearChoices(rp,'tool').map(i=>i.id),[tool.id,otherTool.id]);
+  assert(route.playerGearAction('equip',tool.id));assert(rw.log[0].t.includes('裝備獵刀 #'+tool.id));assert(!rw.log[0].warning);
+  assert(route.playerGearAction('equip',otherTool.id));assert.equal(rp.gear.slots.tool,otherTool.id);
+  assert(route.playerGearAction('unequip','tool'));assert(rw.log[0].t.includes('卸下採藥刀 #'+otherTool.id));
+  const sword=rp.gear.items.find(i=>i.type==='sword');sword.durability=1;
+  route.startBattle(false);route.attack();
+  const warning=rw.log.find(e=>e.warning&&e.t.includes('短劍 #'+sword.id));assert(warning);
+  assert(rw.battleRecord.warningLines.some(Boolean));assert(route.valid(rw));
+  const malformed=copy(rw);malformed.battleRecord.warningLines=[];assert(!route.valid(malformed));
+  const malformedLog=copy(rw);malformedLog.log.find(e=>e.warning).warning='red';assert(!route.valid(malformedLog));
+  // Keep bounded warning flags in sync with the existing string history.
+  for(let i=0;i<80;i++)route.battleMessage('detail '+i,i%2===0);
+  assert.equal(rw.battleRecord.lines.length,70);assert.equal(rw.battleRecord.warningLines.length,70);assert(route.valid(rw));
   const old=engine(0,fixture);assert(old.valid(old.s));assert.deepEqual(copy(old.s),fixture);old.render();assert.deepEqual(copy(old.s),fixture);
   old.attack();assert(old.s.battleRecord.lines.some(t=>t.includes('舊存檔')));assert(old.valid(old.s));
   for(const seed of [1,42,12345,20261208,4294967295]){

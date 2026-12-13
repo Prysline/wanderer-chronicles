@@ -347,6 +347,7 @@ def long_delivery_checks(p):
         assert before==state(page)==storage(page)
         row.get_by_role("button",name="接受",exact=True).click()
         active=state(page)
+        expect(page.locator(f'[data-town-quest-id="{q["id"]}"]')).to_contain_text("距交付地 2 日")
         expect(page.locator('.quest-switch button').nth(0)).to_have_text(f'城鎮委託 ({sum(x["from"]==0 and x["status"]=="open" for x in active["quests"])})')
         prepared=copy.deepcopy(active)
         prepared["player"]["food"]=10
@@ -356,7 +357,7 @@ def long_delivery_checks(p):
         upload(page,prepared,dialogs,prepared)
         page.reload()
         assert state(page)==storage(page)==prepared
-        for _ in range(2):
+        for step in range(2):
             nxt=page.evaluate("to=>adj(s.player.loc).find(n=>roadDistance(n,to)<roadDistance(s.player.loc,to))",q["to"])
             page.locator(f'button[onclick="travel({nxt})"]').click()
             for _ in range(10):
@@ -364,6 +365,7 @@ def long_delivery_checks(p):
                     break
                 button(page,"逃跑").click()
             assert not state(page)["dead"] and not state(page)["battle"]
+            expect(page.locator(f'[data-town-quest-id="{q["id"]}"]')).to_contain_text("距交付地 1 日" if step==0 else "已抵達交付地")
         prior=state(page)
         assert prior["player"]["loc"]==q["to"]
         assert prior["day"]==prepared["day"]+2
@@ -527,6 +529,99 @@ def polish_checks(p):
             assert done==storage(page) and page.evaluate("valid(s)")
         assert not errors,errors
         passed("actual gear-contract board: spare first, explicit equipped-transfer confirmation, declined action unchanged")
+    finally:
+        browser.close()
+
+
+def interaction_refinement_checks(p):
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page)
+        ids=page.evaluate("""()=>{
+            const p=s.player; p.gold=200;p.herb=0;
+            const knife=Equipment.grant(s,p,'huntingKnife'),herb=Equipment.grant(s,p,'herbKnife'),broken=Equipment.grant(s,p,'workTool'),armor=Equipment.grant(s,p,'armor');
+            broken.durability=0;commit();
+            return {knife:knife.id,herb:herb.id,broken:broken.id,armor:armor.id}
+        }""")
+        before=state(page)
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.evaluate("window.scrollTo(0,Math.min(500,document.documentElement.scrollHeight-innerHeight))")
+            hud=page.locator("#player-hud")
+            assert hud.evaluate("el=>{const r=el.getBoundingClientRect();return Math.abs(r.top)<=1&&r.height<110&&r.right<=innerWidth&&r.left>=0}")
+            assert page.locator("header").evaluate("el=>el.getBoundingClientRect().bottom<=0")
+            assert page.locator(".goods-market-row .action-reason").first.evaluate("el=>getComputedStyle(el).textAlign==='right'&&el.parentElement.parentElement.classList.contains('goods-market-row')")
+            page.screenshot(path=OUT / f"refinement-hud-{width}.png")
+        assert state(page)==storage(page)==before
+        button(page,"人物能力").click()
+        d=page.locator("#person-dialog")
+        d.get_by_role("tab",name="裝備",exact=True).click()
+        tool=d.locator('button[onclick="openGearPicker(\'tool\')"]')
+        tool.click()
+        picker=d.locator("#gear-picker")
+        expect(picker).to_be_visible()
+        expect(picker.get_by_role("button",name="裝備",exact=True)).to_have_count(2)
+        expect(picker).to_contain_text("獵刀")
+        expect(picker).to_contain_text("採藥刀")
+        expect(picker).not_to_contain_text("勞作工具")
+        expect(picker).not_to_contain_text("皮甲")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert d.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            d.screenshot(path=OUT / f"refinement-picker-{width}.png")
+        page.keyboard.press("Escape")
+        expect(picker).to_be_hidden()
+        assert state(page)==storage(page)==before
+        tool.click()
+        picker.locator(f'button[onclick="chooseGear(\'tool\',{ids["knife"]})"]').click()
+        assert state(page)["player"]["gear"]["slots"]["tool"]==ids["knife"]
+        expect(d.get_by_role("tab",name="裝備",exact=True)).to_have_attribute("aria-selected","true")
+        expect(tool).to_have_text("更換")
+        tool.click()
+        picker.locator(f'button[onclick="chooseGear(\'tool\',{ids["herb"]})"]').click()
+        assert state(page)["player"]["gear"]["slots"]["tool"]==ids["herb"]
+        d.get_by_role("tab",name="物品",exact=True).click()
+        items=d.locator("#person-items")
+        items.locator("select").select_option("gear")
+        items.locator('button[onclick="playerGearAction(\'unequip\',\'tool\',3)"]').click()
+        assert state(page)["player"]["gear"]["slots"]["tool"] is None
+        expect(items.locator("select")).to_have_value("gear")
+        expect(d.get_by_role("tab",name="物品",exact=True)).to_have_attribute("aria-selected","true")
+        assert "卸下採藥刀" in state(page)["log"][0]["t"]
+        assert state(page)["day"]==before["day"] and state(page)["r"]==before["r"]
+        assert state(page)["player"]["gold"]==before["player"]["gold"]
+        d.screenshot(path=OUT / "refinement-items-320.png")
+        page.keyboard.press("Escape")
+        # Real battle action, not fabricated journal messages: wear out the equipped sword.
+        page.evaluate("s.player.gear.items.find(i=>i.type==='sword').durability=1;startBattle(false);commit()")
+        popup=page.locator(".encounter-popup")
+        popup.get_by_role("button",name="攻擊",exact=True).click()
+        expect(popup.locator(".battle-lines .journal-warning").filter(has_text="短劍")).to_be_visible()
+        for _ in range(2):
+            if not state(page)["battle"]: break
+            popup.get_by_role("button",name="攻擊",exact=True).click()
+        combat=state(page)
+        assert combat["battle"] and len(combat["battleRecord"]["lines"])>3
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            lines=popup.locator(".battle-lines")
+            assert lines.evaluate("el=>el.clientHeight<=60&&el.scrollHeight>el.clientHeight&&Math.abs(el.scrollTop+el.clientHeight-el.scrollHeight)<=1")
+            popup.screenshot(path=OUT / f"refinement-battle-{width}.png")
+        page.reload()
+        assert state(page)==storage(page)==combat
+        assert page.evaluate("valid(s)")
+        for _ in range(30):
+            if not state(page)["battle"]: break
+            popup.get_by_role("button",name="逃跑",exact=True).click()
+        assert not state(page)["battle"]
+        button(page,"我的旅程").click()
+        expect(page.locator("#journey-journal .journal-warning").filter(has_text="短劍").first).to_be_visible()
+        assert not errors,errors
+        passed("sticky compact HUD, market alignment, slot picker/filter/replacement and inventory unequip, named warnings and three visible battle lines")
     finally:
         browser.close()
 
@@ -824,7 +919,7 @@ def offline_checks(p):
                 expect(player_ability).to_be_visible()
                 expect(player_ability).to_be_enabled()
                 assert player_ability.evaluate("""b => {
-                    const r=b.getBoundingClientRect(), h=b.closest('header').getBoundingClientRect();
+                    const r=b.getBoundingClientRect(), h=b.closest('#player-hud').getBoundingClientRect();
                     return r.width>=80 && r.left>=h.left-1 && r.right<=h.right+1 &&
                         r.top>=h.top-1 && r.bottom<=h.bottom+1 && r.bottom<=innerHeight;
                 }"""), width
@@ -1343,6 +1438,7 @@ if __name__ == "__main__":
                 personal_contract_checks(p)
                 long_delivery_checks(p)
                 polish_checks(p)
+                interaction_refinement_checks(p)
                 offline_checks(p)
             else:
                 pages_checks(p)
