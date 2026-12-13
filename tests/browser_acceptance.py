@@ -398,6 +398,23 @@ def polish_checks(p):
         expect(page.locator("#journey-journal .log").get_by_text("購入糧食 ×4",exact=False)).to_be_visible()
         expect(page.get_by_text(f'持有 {after["player"]["food"]} · 庫存',exact=False)).to_be_visible()
         assert page.evaluate("document.activeElement.getAttribute('onclick')")=="trade(0,true)"
+        heading=page.locator("h3").filter(has_text="市集 · 財產")
+        market_row=buy.locator("xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' row ')]")
+        herb_row=page.locator('button[onclick="trade(1,true)"]').locator("xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' row ')]")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            heading.evaluate("el=>el.scrollIntoView({block:'start'})")
+            h=heading.bounding_box()
+            a=market_row.bounding_box()
+            b=herb_row.bounding_box()
+            assert h and a and b
+            assert a["width"]<=width and b["width"]<=width
+            x=min(h["x"],a["x"],b["x"])
+            y=h["y"]
+            right=max(h["x"]+h["width"],a["x"]+a["width"],b["x"]+b["width"])
+            page.screenshot(path=OUT / f"polish-market-{width}.png",clip={"x":x,"y":y,"width":right-x,"height":b["y"]+b["height"]-y})
+            page.locator("#journey-journal").screenshot(path=OUT / f"polish-player-history-{width}.png")
+        assert state(page)==storage(page)==after
         page.evaluate("spawnVisitor();commit()")
         visitor=next(n for n in state(page)["npcs"] if "visitorUntil" in n)
         vid=visitor["id"]
@@ -418,10 +435,12 @@ def polish_checks(p):
         page.locator(f'button[onclick="toggleFollow({vid})"]').click()
         expect(journal.locator(f'button[onclick="openPerson({vid})"]')).to_have_count(0)
         expect(journal.locator(".historical-person").filter(has_text=visitor["name"]).first).to_be_visible()
-        page.evaluate("""name=>{spawnVisitor();const n=s.npcs.find(isVisitor);n.name=name;logPeople([n,'同名新訪客']);commit()}""",visitor["name"])
+        # Force only the fixture's generated name pool, then restore it. The recorded
+        # arrival itself must contain the identical name without changing an actor later.
+        page.evaluate("""name=>{const names=DATA.visitorNames;try{DATA.visitorNames=names.map(()=>name);spawnVisitor()}finally{DATA.visitorNames=names}commit()}""",visitor["name"])
         replacement=next(n for n in state(page)["npcs"] if "visitorUntil" in n)
         assert replacement["id"]!=vid
-        expect(journal.locator(f'button[onclick="openPerson({replacement["id"]})"]')).to_have_count(2)
+        expect(journal.locator(f'button[onclick="openPerson({replacement["id"]})"]')).to_have_count(1)
         expect(journal.locator(f'button[onclick="openPerson({vid})"]')).to_have_count(0)
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
@@ -469,6 +488,45 @@ def polish_checks(p):
         expect(page.locator("#recent-battle .battle-lines")).to_be_visible()
         assert not errors,errors
         passed("journal stable IDs through expiry, dormancy, removal and same-name visitor; actual trade grouping, own stock, town abandon, saved battle detail")
+        # Exercise actual personal gear delivery via the board, with and without a spare.
+        for spare in (True,False):
+            start(page)
+            ids=page.evaluate("""spare=>{
+                const p=s.player,n=s.npcs.find(n=>n.role==='傭兵');
+                n.loc=p.loc;n.food=3;n.gold=200;n.action='巡邏';
+                s.equipment.markets[n.loc]=s.equipment.markets[n.loc].filter(i=>i.type!=='armor');
+                publishPersonContracts();
+                const q=personalQuests().find(q=>q.issuer===n.id&&q.type==='armor');
+                if(!q)throw Error('fixture has no gear contract');
+                const worn=Equipment.grant(s,p,'armor');worn.durability=80;Equipment.equip(s,p,worn.id);
+                const other=spare?Equipment.grant(s,p,'armor'):null;
+                if(other)other.durability=100;
+                commit();return {qid:q.id,nid:n.id,worn:worn.id,chosen:other?.id||worn.id}
+            }""",spare)
+            page.locator("button[onclick=\"setQuestView('personal')\"]").click()
+            row=page.locator(f'#personal-quests [data-contract-id="{ids["qid"]}"]')
+            row.get_by_role("button",name="承接",exact=True).click()
+            expect(row).to_contain_text(f'預計交付 #{ids["chosen"]}')
+            expect(row).to_contain_text("耐久 ≥")
+            accepted=state(page)
+            for width in (1280,390,320):
+                page.set_viewport_size({"width":width,"height":760})
+                assert row.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+                row.screenshot(path=OUT / f"polish-gear-{'spare' if spare else 'equipped'}-{width}.png")
+            if not spare:
+                expect(row).to_contain_text("已裝備")
+                dialogs["accept"]=False
+                row.get_by_role("button",name="交付",exact=True).click()
+                assert state(page)==storage(page)==accepted
+                assert dialogs["messages"][-1][0]=="confirm" and "已裝備" in dialogs["messages"][-1][1]
+                dialogs["accept"]=True
+            row.get_by_role("button",name="交付",exact=True).click()
+            done=state(page)
+            assert done["player"]["gear"]["slots"]["armor"]==(ids["worn"] if spare else None)
+            assert any(i["id"]==ids["chosen"] for n in done["npcs"] if n["id"]==ids["nid"] for i in n["gear"]["items"])
+            assert done==storage(page) and page.evaluate("valid(s)")
+        assert not errors,errors
+        passed("actual gear-contract board: spare first, explicit equipped-transfer confirmation, declined action unchanged")
     finally:
         browser.close()
 
