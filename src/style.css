@@ -135,21 +135,37 @@ button.date-hint-trigger:focus-visible{outline:2px solid #9aab73;outline-offset:
 /* Keep reasons on a single additional line in the existing compact rows. */
 .money{white-space:nowrap}.action-reason{color:#efad91;font-size:12px;line-height:1.4;margin:2px 0}.gear-row:has(>.action-reason){flex-wrap:wrap}.gear-row>.action-reason{flex-basis:100%}.contract-line .person-name{display:inline}
 
-/* Keep the existing market reason line; alignment only, no relocation. */
-.goods-market-row .action-reason{text-align:right}
-.player-hud{position:sticky;top:0;z-index:5;grid-template-columns:auto repeat(4,minmax(0,1fr));align-items:stretch;gap:5px;padding:4px 0;background:#181b19}
-.player-hud .stat{padding:4px 8px;min-width:0;line-height:1.35}
-.player-hud .stat strong{font-size:18px;overflow-wrap:anywhere}
-.player-hud .stat small{font-size:12px}
-.player-hud .player-ability-button{align-self:stretch;min-width:80px}
+/* The information column consumes the remaining width. Keep the reasons in
+   that column and keep the actions beside it at every viewport width. */
+.goods-market-row{flex-wrap:nowrap;align-items:center}
+.goods-market-info{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.goods-market-info .action-reason{width:100%;text-align:right}
+.goods-market-row>.actions{flex:0 0 auto;flex-wrap:nowrap;align-self:center}
+.goods-market-row>.actions button{white-space:nowrap}
+/* Content-sized, centered sticky toolbar, not an equal-width card grid. */
+.player-hud{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:4px 0;background:#181b19;border-bottom:1px solid #4c503f}
+.hud-primary,.hud-secondary{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;min-width:0;max-width:100%}
+.player-hud .stat{display:flex;align-items:center;gap:5px;padding:0;border:0;background:none;min-width:0;max-width:100%;line-height:1.4}
+.player-hud .stat strong{display:inline;font-size:14px;overflow-wrap:anywhere;min-width:0;font-variant-numeric:tabular-nums}
+.player-hud .stat small{font-size:12px;flex:none}
+.player-hud .bar{flex:0 0 54px;width:54px;height:6px}
+.player-hud .player-ability-button{align-self:center;min-width:80px;padding:4px 8px}
 html{scroll-padding-top:80px}
 @media(max-width:700px){
-  .player-hud{grid-template-columns:auto repeat(2,minmax(0,1fr));gap:3px}
-  .player-hud .player-ability-button{grid-row:span 2;padding:4px 7px;font-size:13px}
-  .player-hud .stat{padding:3px 6px;line-height:1.25}
-  .player-hud .stat strong{font-size:15px}
+  .player-hud{gap:3px 12px}
+  .hud-primary,.hud-secondary{gap:4px 10px}
+  .player-hud .player-ability-button{padding:4px 5px;font-size:13px}
+  .player-hud .stat{gap:4px}
+  .player-hud .stat strong{font-size:13px}
   .player-hud .stat small{font-size:11px}
+  .player-hud .bar{flex-basis:29px;width:29px}
   html{scroll-padding-top:98px}
+}
+@media(max-width:420px){
+  .hud-secondary{flex-basis:100%}
+  .goods-market-row{gap:6px}
+  .goods-market-row>.actions{gap:5px}
+  .goods-market-row>.actions button{padding:6px 8px}
 }
 #person-gear .inventory-action button+button{margin-top:2px}
 #gear-picker{margin-top:5px;min-width:0}

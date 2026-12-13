@@ -542,7 +542,7 @@ def interaction_refinement_checks(p):
         page.goto(HTML.as_uri())
         start(page)
         ids=page.evaluate("""()=>{
-            const p=s.player; p.gold=200;p.herb=0;
+            const p=s.player; p.gold=0;p.herb=0;
             const knife=Equipment.grant(s,p,'huntingKnife'),herb=Equipment.grant(s,p,'herbKnife'),broken=Equipment.grant(s,p,'workTool'),armor=Equipment.grant(s,p,'armor');
             broken.durability=0;commit();
             return {knife:knife.id,herb:herb.id,broken:broken.id,armor:armor.id}
@@ -554,8 +554,36 @@ def interaction_refinement_checks(p):
             hud=page.locator("#player-hud")
             assert hud.evaluate("el=>{const r=el.getBoundingClientRect();return Math.abs(r.top)<=1&&r.height<110&&r.right<=innerWidth&&r.left>=0}")
             assert page.locator("header").evaluate("el=>el.getBoundingClientRect().bottom<=0")
-            assert page.locator(".goods-market-row .action-reason").first.evaluate("el=>getComputedStyle(el).textAlign==='right'&&el.parentElement.parentElement.classList.contains('goods-market-row')")
+            assert hud.locator(".stat>small").all_text_contents()==["體力","財產","糧食","藥草","聲望"]
+            assert hud.evaluate("""el=>{
+                const center=r=>(r.top+r.bottom)/2;
+                return [...el.querySelectorAll('.stat')].every(s=>{
+                    const r=s.getBoundingClientRect();
+                    return getComputedStyle(s).backgroundColor==='rgba(0, 0, 0, 0)' &&
+                        [...s.children].every(c=>Math.abs(center(c.getBoundingClientRect())-center(r))<=1)
+                }) && [...el.querySelectorAll('.hud-primary,.hud-secondary')].every(g=>{
+                    const children=[...g.children].map(c=>c.getBoundingClientRect());
+                    return children.every((r,i)=>children.slice(i+1).every(b=>r.right<=b.left+1||b.right<=r.left+1||r.bottom<=b.top+1||b.bottom<=r.top+1))
+                });
+            }""")
+            assert page.locator(".goods-market-row").evaluate_all("""rows=>rows.every(row=>{
+                const info=row.querySelector('.goods-market-info'),actions=row.querySelector('.actions');
+                const a=info.getBoundingClientRect(),b=actions.getBoundingClientRect(),r=row.getBoundingClientRect();
+                const reason=info.querySelector('.action-reason'),c=reason.getBoundingClientRect();
+                const range=document.createRange();range.selectNodeContents(reason);
+                const lines=[...range.getClientRects()];
+                return Math.abs(a.left-r.left)<=1&&Math.abs(b.right-r.right)<=1&&
+                    a.right<=b.left&&b.left-a.right<=10.5&&
+                    Math.abs((a.top+a.bottom-b.top-b.bottom)/2)<=1&&
+                    Math.abs(c.right-a.right)<=1&&Math.abs(c.width-a.width)<=1&&
+                    Math.abs(lines.at(-1).right-c.right)<=1.5&&
+                    getComputedStyle(row).flexWrap==='nowrap'&&
+                    getComputedStyle(reason).textAlign==='right'&&row.scrollWidth<=row.clientWidth+1;
+            })""")
             page.screenshot(path=OUT / f"refinement-hud-{width}.png")
+            hud.screenshot(path=OUT / f"compact-hud-{width}.png")
+            for i,row in enumerate(page.locator(".goods-market-row").all()):
+                row.screenshot(path=OUT / f"compact-market-{i}-{width}.png")
         assert state(page)==storage(page)==before
         button(page,"人物能力").click()
         d=page.locator("#person-dialog")
