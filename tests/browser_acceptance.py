@@ -152,7 +152,7 @@ def assert_local_people(page, journey):
         "buttons=>buttons.map(b=>Number(b.getAttribute('onclick').match(/openPerson\\((\\d+)\\)/)[1]))")
     assert actual == expected, (actual, expected)
     expect(panel.get_by_role("heading", name=f"當地人物（{len(expected)}）", exact=True)).to_be_visible()
-    assert panel.evaluate("el=>el.previousElementSibling.querySelector('h2').textContent==='世界地圖'")
+    assert panel.evaluate("el=>el.previousElementSibling.id==='life-actions' && el.previousElementSibling.previousElementSibling.querySelector('h2').textContent==='世界地圖'")
     assert panel.locator(".person-row").count() == len(expected)
     assert state(page) == storage(page) == journey
     return panel
