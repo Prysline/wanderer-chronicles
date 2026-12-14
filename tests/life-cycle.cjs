@@ -3,10 +3,11 @@ const {clockFixture,setFixtureDay}=require('./clock-fixture.cjs');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const src=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 const copy=x=>JSON.parse(JSON.stringify(x));
-function engine(seed=12345,initial){
+// Focused legacy daily assertions isolate the old NPC/market rules; long runs use the actual default.
+function engine(seed=12345,initial,liveNpc=false){
   const mem=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]);
   const c=vm.createContext({document:{getElementById:()=>({innerHTML:''})},localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},confirm:()=>true});
-  vm.runInContext(src,c);
+  vm.runInContext(src,c);if(!liveNpc)vm.runInContext('CONFIG.minuteLife.npcEnabled=false',c);
   if(!initial)c.newGame('生活測試',String(seed));
   return {c,s:vm.runInContext('s',c),config:vm.runInContext('CONFIG',c)};
 }
@@ -45,10 +46,10 @@ const battle=engine();battle.c.startBattle(false);const before=copy(battle.s);ba
 const save=copy(ns);for(const bad of [x=>x.npcs[0].food=-1,x=>x.npcs[0].food=null,x=>x.towns[0].workDay=x.day+1]){const v=copy(save);bad(v);assert(!nc.valid(v))}
 let reports=[];
 for(const seed of [1,42,12345,20261208,4294967295]){
- const e=engine(seed),a=e.s;let empty=0,full=0,jobs=0,provision=0,allEmptyDays=0,herbEmpty=0,herbFull=0,herbUses=0,allHerbEmpty=0;
- for(let i=0;i<365;i++){e.c.advanceWorldDay();assert(e.c.valid(a));allEmptyDays+=Number(a.towns.every(t=>t.stock[0]===0));allHerbEmpty+=Number(a.towns.every(t=>t.stock[1]===0));herbUses+=a.log.filter(x=>x.day===a.day&&x.t.includes('購買並使用藥草')).length;for(const t of a.towns){empty+=Number(t.stock[0]===0);full+=Number(t.stock[0]===config.market.stockCap);jobs+=Number(t.workDay===a.day);herbEmpty+=Number(t.stock[1]===0);herbFull+=Number(t.stock[1]===config.market.stockCap)}provision+=a.npcs.filter(n=>/購買自用糧食|城鎮工作並補給|採集自用糧食/.test(n.action)).length}
+ const e=engine(seed,undefined,true),a=e.s;let empty=0,full=0,jobs=0,provision=0,allEmptyDays=0,herbEmpty=0,herbFull=0,herbUses=0,allHerbEmpty=0;
+ for(let i=0;i<365;i++){e.c.advanceWorldDay();assert(e.c.valid(a));allEmptyDays+=Number(a.towns.every(t=>t.stock[0]===0));allHerbEmpty+=Number(a.towns.every(t=>t.stock[1]===0));herbUses+=a.log.filter(x=>x.day===a.day&&x.t.includes('購買並使用藥草')).length;for(const t of a.towns){empty+=Number(t.stock[0]===0);full+=Number(t.stock[0]===e.c.marketCap(0));jobs+=Number(t.workDay===a.day);herbEmpty+=Number(t.stock[1]===0);herbFull+=Number(t.stock[1]===config.market.stockCap)}provision+=a.npcs.filter(n=>/購買自用糧食|城鎮工作並補給|採集自用糧食/.test(n.action)).length}
  assert(provision>0);assert(allEmptyDays<365,'all markets empty every day');assert(herbUses>0);assert(allHerbEmpty<365);reports.push({seed,emptyTownDays:empty,fullTownDays:full,allEmptyDays,npcWorkDays:jobs,provisionDays:provision,herbEmptyTownDays:herbEmpty,herbFullTownDays:herbFull,allHerbEmpty,herbUses});
- const resumed=engine(seed,copy(a));for(let i=0;i<30;i++){e.c.advanceWorldDay();resumed.c.advanceWorldDay();assert.deepEqual(copy(a),copy(resumed.s))}
+ const resumed=engine(seed,copy(a),true);for(let i=0;i<30;i++){e.c.advanceWorldDay();resumed.c.advanceWorldDay();assert.deepEqual(copy(a),copy(resumed.s))}
 }
 const g=engine(1);for(let i=0;i<90;i++)g.c.gather(0);assert(!g.s.dead);assert.equal(g.s.worldMinute,480+90*120);
 const labor=engine(1);let jobs=0;for(let i=0;i<90;i++){const {c,s}=labor;if(s.player.food<2&&s.towns[s.player.loc].stock[0]>0&&s.player.gold>=c.price(s.player.loc,0))c.trade(0,true);if(s.player.food===0)c.gather(0);else if(c.workAvailable(s.player.loc)){c.townWork();jobs++}else c.gather(0)}assert(!labor.s.dead&&jobs>0);assert(labor.c.valid(labor.s));

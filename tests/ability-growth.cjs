@@ -3,10 +3,11 @@ const {clockFixture,setFixtureDay}=require('./clock-fixture.cjs');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),source=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 const copy=x=>JSON.parse(JSON.stringify(x));
-function engine(seed=12345,initial){
+// Focused legacy daily assertions isolate the old NPC/market rules; long runs use the actual default.
+function engine(seed=12345,initial,liveNpc=false){
   const mem=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]),app={innerHTML:''};
   const c=vm.createContext({document:{getElementById:()=>app},localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},confirm:()=>true});
-  vm.runInContext(source,c);if(!initial)c.newGame('能力測試',String(seed));
+  vm.runInContext(source,c);if(!liveNpc)vm.runInContext('CONFIG.minuteLife.npcEnabled=false',c);if(!initial)c.newGame('能力測試',String(seed));
   return {c,s:vm.runInContext('s',c),config:vm.runInContext('CONFIG',c),app};
 }
 const first=engine(),{c,s,config}=first,a=config.ability,initial=copy(c.abilitiesFor(s.player));
@@ -86,19 +87,19 @@ for(let i=0;i<5;i++){visitor.c.advanceWorldDay();assert.deepEqual(copy(visitor.s
 // The existing lifecycle test checks a real reappearance and preservation of the optional ability data.
 const world=[];
 for(const seed of [1,42,12345,20261208,4294967295]){
- const e=engine(seed),w=e.s,start=w.npcs.map(n=>copy(e.c.abilitiesFor(n)));
+ const e=engine(seed,undefined,true),w=e.s,start=w.npcs.map(n=>copy(e.c.abilitiesFor(n)));
  const tally={foodFull:0,foodEmpty:0,herbFull:0,herbEmpty:0,allFoodEmpty:0,allHerbEmpty:0,herbUses:0};
  for(let i=0;i<365;i++){
    e.c.advanceWorldDay();assert(e.c.valid(w),'invalid world '+seed+'/'+w.day);
    tally.allFoodEmpty+=Number(w.towns.every(t=>t.stock[0]===0));tally.allHerbEmpty+=Number(w.towns.every(t=>t.stock[1]===0));
    tally.herbUses+=w.log.filter(x=>x.day===w.day&&x.t.includes('購買並使用藥草')).length;
-   for(const t of w.towns){tally.foodFull+=Number(t.stock[0]===30);tally.foodEmpty+=Number(t.stock[0]===0);tally.herbFull+=Number(t.stock[1]===30);tally.herbEmpty+=Number(t.stock[1]===0)}
+   for(const t of w.towns){tally.foodFull+=Number(t.stock[0]===e.c.marketCap(0));tally.foodEmpty+=Number(t.stock[0]===0);tally.herbFull+=Number(t.stock[1]===30);tally.herbEmpty+=Number(t.stock[1]===0)}
  }
  const residents=w.npcs.filter(n=>!e.c.isVisitor(n));
  for(const [role,k] of [['商人',3],['獵人',2],['傭兵',0]])assert(residents.some((n,i)=>n.role===role&&e.c.abilitiesFor(n).skills[k]>start[i].skills[k]),role+' no growth');
  assert(tally.allFoodEmpty<365&&tally.allHerbEmpty<365);
  world.push({seed,...tally,residents:residents.map(n=>({id:n.id,role:n.role,gold:n.gold,attrs:e.c.abilitiesFor(n).attrs,skills:e.c.abilitiesFor(n).skills,wins:n.wins}))});
- const r=engine(0,copy(w));for(let i=0;i<30;i++){e.c.advanceWorldDay();r.c.advanceWorldDay();assert.deepEqual(copy(w),copy(r.s))}
+ const r=engine(0,copy(w),true);for(let i=0;i<30;i++){e.c.advanceWorldDay();r.c.advanceWorldDay();assert.deepEqual(copy(w),copy(r.s))}
 }
 const gather=engine(1);
 for(let i=0;i<90;i++){gather.c.gather(0);assert(gather.c.valid(gather.s))}

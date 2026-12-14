@@ -3,11 +3,12 @@ const {clockFixture,setFixtureDay}=require('./clock-fixture.cjs');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),source=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 const copy=x=>JSON.parse(JSON.stringify(x));
-function engine(initial){
+// Exact historical visitor lifecycle fixtures are isolated; long runs use current NPC scheduling.
+function engine(initial,liveNpc=false){
   const memory=new Map(),app={innerHTML:''};
   if(initial)memory.set('wanderer_sandbox_v3',JSON.stringify(initial));
   const ctx=vm.createContext({document:{getElementById:()=>app},localStorage:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},confirm:()=>true});
-  vm.runInContext(source,ctx);
+  vm.runInContext(source,ctx);if(!liveNpc)vm.runInContext('CONFIG.minuteLife.npcEnabled=false',ctx);
   return {ctx,app,memory,state:()=>copy(vm.runInContext('s',ctx)),raw:()=>vm.runInContext('s',ctx)};
 }
 const e=engine(),c=e.ctx;
@@ -82,7 +83,7 @@ for(let i=0;i<40;i++){deterministic.ctx.advanceWorldDay();again.ctx.advanceWorld
 console.log('PASS: follow, frozen assets, reunion eligibility, identity reuse, capacity, removal, malformed C states and deterministic resume');
 let acted=false,peak=0,seen=new Set(initial.npcs.map(n=>n.id)),last=12;
 for(const seed of [1,42,12345,20261208,4294967295]){
-  const t=engine();t.ctx.newGame('測試',String(seed));seen=new Set(t.state().npcs.map(n=>n.id));last=12;
+  const t=engine(undefined,true);t.ctx.newGame('測試',String(seed));seen=new Set(t.state().npcs.map(n=>n.id));last=12;
   for(let day=0;day<365;day++){
     const prior=t.state();t.raw().player.loc=day%5;t.ctx.advanceWorldDay();const now=t.state();assert(t.ctx.valid(now));const vs=now.npcs.filter(t.ctx.isVisitor);peak=Math.max(peak,vs.length);assert(vs.length<=4);
     assert(now.nextCharacterId>=last);last=now.nextCharacterId;

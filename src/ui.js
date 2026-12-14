@@ -445,12 +445,13 @@ function roster(){
   const rows=active.map(n=>'<div class="row person-row"><div class="person-info"><strong>'+personName(n)+'</strong> <span class="tag">#'+n.id+' · '+n.role+'</span><div class="muted">活動中 · '+towns[n.loc].n+' · 自用糧食 '+personalFood(n)+' · ' +esc(n.action)+(isVisitor(n)?' · '+visitorDateHint(n,'roster'):'')+'</div></div>'+followButton(n)+'</div>').concat(sleeping.map(n=>'<div class="row person-row"><div class="person-info"><strong>'+personName(n)+'</strong> <span class="tag">訪客 #'+n.id+' · '+n.role+'</span><div class="muted">已離開 · 第 '+n.visitorUntil+' 日 · 最後已知：'+towns[n.loc].n+' · 自用糧食 '+personalFood(n)+' · ' +esc(n.action)+'</div></div>'+followButton(n)+'</div>'));
   return '<div class="panel"><h2>人物名冊</h2><small>保留訪客 '+retainedCount()+'/'+CONFIG.visitor.maxRetained+' 名（常駐人物不占名額）</small><p class="muted">關注不影響人物行程。重逢並非必然。'+(retainedCount()>=CONFIG.visitor.maxRetained?' 名額已滿，請解除不再保留的訪客關注。':'')+'</p>'+(rows.join('')||'<small>尚未關注人物。</small>')+'</div>';
 }
-function npcRow(n){return `<div class="row person-row"><div class="person-info"><strong>${personName(n)}</strong> <span class="tag">${n.role}${isVisitor(n)?' · 訪客 #'+n.id:''}</span><div class="muted">${towns[n.loc].n} · ${esc(n.action)}${isVisitor(n)?' · '+visitorDateHint(n,'local'):''}</div><small class="person-assets">${n.gold} G · 自用糧食 ${personalFood(n)}</small></div>${followButton(n)}</div>`}
+function openLocalTrade(id){if(blocked())return;openPerson(id);openPersonTrade(id);}
+function npcRow(n,local=false){return `<div class="row person-row"><div class="person-info"><strong>${personName(n)}</strong> <span class="tag">${n.role}${isVisitor(n)?' · 訪客 #'+n.id:''}</span><div class="muted">${towns[n.loc].n} · ${esc(n.action)}${isVisitor(n)?' · '+visitorDateHint(n,'local'):''}</div><small class="person-assets">${n.gold} G · 自用糧食 ${personalFood(n)}</small></div>${local?'<div class="local-person-actions">'+btn('交易','openLocalTrade('+n.id+')',blocked()||!personPair(n,s.player),'alt')+btn('交談','',true,'alt')+'<small title="簡易傳聞尚未提供">交談尚未開放</small>'+followButton(n)+'</div>':followButton(n)}</div>`}
 let localPeopleExpanded=true;
 function toggleLocalPeople(){localPeopleExpanded=!localPeopleExpanded;render();}
 function localPeople(){
   const people=s.npcs.filter(n=>n.loc===s.player.loc&&!npcInTransit(n));
-  return `<section class="panel" id="local-people" aria-labelledby="local-people-title"><h2 id="local-people-title"><button type="button" class="local-people-toggle" aria-expanded="${localPeopleExpanded}" aria-controls="local-people-body" onclick="toggleLocalPeople()">當地人物（${people.length}）<span aria-hidden="true">${localPeopleExpanded?'收合':'展開'}</span></button></h2><div id="local-people-body" ${localPeopleExpanded?'':'hidden'}><small>${towns[s.player.loc].n} · 點擊姓名查看人物資訊。臨時訪客可能移動，期限到達便離開地區。</small>${people.map(npcRow).join('')||'<div class="muted">目前沒有其他人物在此地。</div>'}</div></section>`;
+  return `<section class="panel" id="local-people" aria-labelledby="local-people-title"><h2 id="local-people-title"><button type="button" class="local-people-toggle" aria-expanded="${localPeopleExpanded}" aria-controls="local-people-body" onclick="toggleLocalPeople()">當地人物（${people.length}）<span aria-hidden="true">${localPeopleExpanded?'收合':'展開'}</span></button></h2><div id="local-people-body" ${localPeopleExpanded?'':'hidden'}><small>${towns[s.player.loc].n} · 點擊姓名查看人物資訊。臨時訪客可能移動，期限到達便離開地區。</small>${people.map(n=>npcRow(n,true)).join('')||'<div class="muted">目前沒有其他人物在此地。</div>'}</div></section>`;
 }
 let journalView='player';
 function setJournalView(view){if(['player','world','all'].includes(view)){const log=document.querySelector?.('#journey-journal .log');if(log)log.scrollTop=0;journalView=view;render()}}
@@ -526,7 +527,7 @@ function activityPanel(){
   const a=s.playerActivity,r=s.activityResult;
   if(a){
     const elapsed=s.worldMinute-a.startMinute,goal=activityGoal(a);
-    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+lifeNames[a.kind]+'</strong><small>'+elapsed+' / '+a.duration+' 分鐘'+(goal?' · '+goal:'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+elapsed/a.duration*100+'%"></i></div><small>'+activitySummary(a)+'</small></div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):'')+(a.kind==='travel'?'<small>途中不可自由結束</small>':btn('結束活動','endWaitActivity()',false,'alt'))+'</div></div>';
+    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+lifeNames[a.kind]+'</strong><small>'+elapsed+' / '+a.duration+' 分鐘'+(goal?' · '+goal:'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+elapsed/a.duration*100+'%"></i></div><small>'+activitySummary(a)+'</small></div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):btn('略過進度','skipLifePlayback()',false,'alt'))+(a.kind==='travel'?'<small>途中不可自由結束</small>':btn('結束活動','endWaitActivity()',false,'alt'))+'</div></div>';
   }
   if(r)return '<div class="activity-panel" aria-label="活動結果"><div class="activity-main"><strong>'+lifeNames[r.kind]+({completed:'完成',interrupted:'中斷',failed:'失敗',stopped:'停止'}[r.outcome])+'</strong><small>經過 '+(r.endMinute-r.startMinute)+' 分鐘 · '+activitySummary(r)+'</small>'+(r.reason?'<small class="alert">'+esc(r.reason)+'</small>':'')+'</div><div class="activity-controls">'+btn('收起結果','dismissActivityResult()',false,'alt')+'</div></div>';
   return '';
@@ -554,7 +555,7 @@ function submitLifeAdjust(event){
   const a=lifeAdjust;if(!a)return false;
   const stop=a.mode==='amount'?{mode:'amount',target:Number(a.target)}:a.mode==='condition'?{mode:'condition',condition:a.condition}:{mode:'time'};
   const duration=a.mode==='time'?Number(a.minutes):a.limit===''?null:Number(a.limit);
-  if(startLifeActivity(a.kind,duration,stop)){lifeAdjust=null;advanceLifeActivity(s.playerActivity.duration);}
+  if(startLifeActivity(a.kind,duration,stop)){lifeAdjust=null;playLifeActivity();}
   else{a.error='目前無法開始：請確認正整數時長、成果目標及角色狀態。';render();}
   return false;
 }

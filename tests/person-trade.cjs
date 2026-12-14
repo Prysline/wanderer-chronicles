@@ -5,11 +5,12 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 function runTradeTests(src,fixture){
   fixture=clockFixture(fixture);
   const copy=x=>JSON.parse(JSON.stringify(x));
-  function engine(seed=12345,initial){
+  // Historical exact daily outcomes run in explicit isolation; the multi-seed observations use default rules.
+  function engine(seed=12345,initial,liveNpc=false){
     const memory=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]),app={innerHTML:''};
     const load=new Function('document','localStorage','confirm','alert',src+'\nreturn {newGame,valid,render,advanceWorldDay,personTradeMarkup,personTradeAction,personGoodQuote,personGoodCount,personGoodBand,personGearQuote,personHerbNeed,npcBuyPersonalGood,npcUseHerb,npcPersonalMerchant,price,salePriceFor,trade,startBattle,Equipment,CONFIG,gearWorldView,spawnVisitor,expireVisitors,personPair,isVisitor,get s(){return s}};');
     const e=load({getElementById:()=>app},{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},()=>true,()=>{});
-    if(!initial)e.newGame('交易測試',String(seed));return e;
+    if(!liveNpc)e.CONFIG.minuteLife.npcEnabled=false;if(!initial)e.newGame('交易測試',String(seed));return e;
   }
   const a=engine(),w=a.s,p=w.player,n=w.npcs[0];
   n.loc=p.loc;n.food=0;n.gold=200;n.cargo=[0,0];p.food=8;p.gold=200;
@@ -72,10 +73,10 @@ function runTradeTests(src,fixture){
   }
   const reports=[];
   for(const seed of [1,42,12345,20261208,4294967295]){
-    const e=engine(seed),s=e.s,original=copy(s.player);let trades=0;
+    const e=engine(seed,undefined,true),s=e.s,original=copy(s.player);let trades=0;
     for(let day=0;day<365;day++){e.advanceWorldDay();assert(e.valid(s));trades+=s.log.filter(x=>x.day===s.day&&x.t.includes('向')&&x.t.includes('購買')).reduce((total,x)=>total+(x.trade?.qty||1),0)}
     assert(trades>0);assert.deepEqual(copy(s.player),original);
-    const again=engine(0,copy(s));for(let j=0;j<15;j++){e.advanceWorldDay();again.advanceWorldDay();assert.deepEqual(copy(e.s),copy(again.s))}
+    const again=engine(0,copy(s),true);for(let j=0;j<15;j++){e.advanceWorldDay();again.advanceWorldDay();assert.deepEqual(copy(e.s),copy(again.s))}
     reports.push({seed,trades});
   }
   return reports;

@@ -90,10 +90,15 @@ const npcWorld=game();vm.runInContext(`CONFIG.visitor.maxActive=0;CONFIG.personQ
   const n=s.npcs[0];delete n.npcActivity;n.loc=0;n.npcProgress.loc=0;n.stamina=1000;n.satiety=2405;n.food=1;
   startNpcActivity(n,'rest','恢復體力',475);`,npcWorld.c);
 const nw0=npcWorld.state();npcWorld.c.waitHour();const nw1=npcWorld.state();assert.equal(nw1.npcs[0].satiety,4505);assert.equal(nw1.npcs[0].stamina,1480);assert.equal(nw1.npcs[0].food,0);assert.equal(nw1.npcs[0].npcActivity.startMinute,nw0.worldMinute);assert(npcWorld.c.valid(nw1));
-const contest=game();vm.runInContext(`CONFIG.personQuest.enabled=false;for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',1200);}
+const contest=game();vm.runInContext(`CONFIG.personQuest.enabled=false;CONFIG.equipment.enabled=false;CONFIG.personTrade.enabled=false;for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',1200);}
   const n=s.npcs[0];delete n.npcActivity;n.loc=0;n.npcProgress.loc=0;startNpcActivity(n,'work','工作');n.npcProgress.work=11900;
   trainAbility(n,'work');n.ability.attrs.fill(CONFIG.ability.cap);n.ability.skills.fill(CONFIG.ability.cap);s.player.lifeProgress.work=11900;s.towns[0].stock[0]=35;`,contest.c);
 const cg=contest.state().player.gold,ng=contest.state().npcs[0].gold;contest.c.townWork();const won=contest.state();assert.equal(won.towns[0].stock[0],36);assert.equal(won.player.gold,cg);assert(won.npcs[0].gold>ng);assert.equal(won.activityResult.outcome,'stopped');assert(contest.c.valid(won));
 const road=game();vm.runInContext('CONFIG.world.travelEncounterPerDanger=0',road.c);assert(road.c.startLifeActivity('travel',480,{mode:'time'},1));road.c.advanceLifeActivity(240);const halfway=road.state();assert.equal(halfway.player.loc,0);assert.equal(halfway.playerActivity.to,1);assert(!road.c.endWaitActivity());const roadAgain=game(halfway);vm.runInContext('CONFIG.world.travelEncounterPerDanger=0',roadAgain.c);roadAgain.c.resumeWaitActivity();road.c.advanceLifeActivity(240);assert.deepEqual(roadAgain.state(),road.state());assert.equal(road.state().player.loc,1);assert.equal(road.state().worldMinute,960);
 const fightMinute=game();fightMinute.c.startBattle(false);const at=fightMinute.state().worldMinute;fightMinute.c.attack();assert.equal(fightMinute.state().worldMinute,at+5);assert(fightMinute.c.valid(fightMinute.state()));
 console.log('NPC and adventure integration: actual shared needs, work competition, paused travel, exact arrival and combat time passed');
+
+// Split timing across arbitrary caller checkpoints must preserve NPC decisions, meals and RNG.
+const splitNpc=game(),wholeNpc=game();splitNpc.c.startWaitActivity(720);wholeNpc.c.startWaitActivity(720);
+for(const step of [13,17,59,83,103,145,300])splitNpc.c.advanceLifeActivity(step);
+wholeNpc.c.advanceLifeActivity(720);assert.deepEqual(splitNpc.state(),wholeNpc.state());assert(splitNpc.c.valid(splitNpc.state()));

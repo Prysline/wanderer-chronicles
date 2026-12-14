@@ -17,6 +17,9 @@ def player_life_fixture(loc):
     return dict(satiety=6000, stamina=6000, starvationMinutes=0, recoveryRemainder=0, foodShortage=False,
                 lifeProgress=dict(loc=loc, food=0, herb=0, work=0, gatherPractice=0, workPractice=0))
 
+def npc_life_fixture(n):
+    return dict(n, satiety=6000, stamina=6000, npcGoal='補給', npcProgress=dict(loc=n['loc'], food=0, herb=0, work=0, gatherPractice=0, workPractice=0))
+
 def expected_v3(old):
     x = copy.deepcopy(old)
     p = {k: x.pop(k) for k in ("name", "loc", "gold", "hp", "maxhp", "food", "herb", "xp", "level", "rep")}
@@ -27,6 +30,7 @@ def expected_v3(old):
     for i, n in enumerate(x["npcs"], 2):
         n["name"] = n.pop("n")
         n["id"] = i
+        n.update(npc_life_fixture(n))
     x["v"] = 3
     x["worldMinute"] = (x["day"] - 1) * 1440 + 480
     x["nextCharacterId"] = len(x["npcs"]) + 2
@@ -36,7 +40,9 @@ def clock_fixture(x):
     # Test-only construction; the game must reject the unmodified v2 fixture.
     assert x['v'] == 2
     return dict(x, v=3, worldMinute=(x['day'] - 1)*1440 + 480,
-                player=dict(x['player'], **player_life_fixture(x['player']['loc'])))
+                player=dict(x['player'], **player_life_fixture(x['player']['loc'])),
+                npcs=[npc_life_fixture(n) for n in x['npcs']],
+                **({'dormantVisitors':[npc_life_fixture(n) for n in x['dormantVisitors']]} if 'dormantVisitors' in x else {}))
 
 initial = expected_v3(legacy_initial)
 results = []
@@ -133,7 +139,11 @@ def upload(page, obj, dialogs, expected, accept=True):
     dialogs["accept"] = True
     path.unlink()
 
-def attach(page, errors, dialogs):
+def attach(page, errors, dialogs, legacy_npc=False):
+    # The historical UI regression scenarios deliberately assert the previous daily NPC outcomes.
+    # Current shared-clock and live playback are covered separately without this flag.
+    if legacy_npc:
+        page.add_init_script('''(() => {const read=Storage.prototype.getItem;Storage.prototype.getItem=function(k){if(k==='wanderer_sandbox_v3'){CONFIG.minuteLife.npcEnabled=false;Storage.prototype.getItem=read;}return read.call(this,k);};})()''')
     page.set_default_timeout(10000)
     page.on("pageerror", lambda e: errors.append(str(e)))
     def handle(dialog):
@@ -147,7 +157,7 @@ def attach(page, errors, dialogs):
 
 def assert_local_people(page, journey):
     panel = page.locator("#local-people")
-    expected = [n["id"] for n in journey["npcs"] if n["loc"] == journey["player"]["loc"]]
+    expected = [n["id"] for n in journey["npcs"] if n["loc"] == journey["player"]["loc"] and n.get("npcActivity",{}).get("kind")!="travel"]
     actual = panel.locator(".person-row .person-name").evaluate_all(
         "buttons=>buttons.map(b=>Number(b.getAttribute('onclick').match(/openPerson\\((\\d+)\\)/)[1]))")
     assert actual == expected, (actual, expected)
@@ -164,7 +174,7 @@ def personal_trade_checks(p):
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     errors = []
     dialogs = {"accept": True, "messages": []}
-    attach(page, errors, dialogs)
+    attach(page, errors, dialogs, legacy_npc=True)
     try:
         page.goto(HTML.as_uri())
         start(page)
@@ -261,7 +271,7 @@ def personal_contract_checks(p):
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width":1280,"height":800})
     errors, dialogs = [], {"accept":True,"messages":[]}
-    attach(page,errors,dialogs)
+    attach(page,errors,dialogs,legacy_npc=True)
     try:
         page.goto(HTML.as_uri())
         start(page)
@@ -346,7 +356,7 @@ def long_delivery_checks(p):
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
-    attach(page,errors,dialogs)
+    attach(page,errors,dialogs,legacy_npc=True)
     try:
         page.goto(HTML.as_uri())
         # Fixed seed 77777 genuinely generates a two-road delivery from town 0.
@@ -407,7 +417,7 @@ def polish_checks(p):
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
-    attach(page,errors,dialogs)
+    attach(page,errors,dialogs,legacy_npc=True)
     try:
         page.goto(HTML.as_uri())
         start(page)
@@ -559,7 +569,7 @@ def interaction_refinement_checks(p):
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
-    attach(page,errors,dialogs)
+    attach(page,errors,dialogs,legacy_npc=True)
     try:
         page.goto(HTML.as_uri())
         start(page)
@@ -696,6 +706,7 @@ def minute_life_ui_checks(p):
         page.locator('#life-adjust input[name="limit"]').fill("60")
         page.evaluate("s.player.stamina=0;save()")
         button(page,"開始活動").click()
+        button(page,"略過進度").click()
         limited=state(page)
         assert limited["activityResult"]["outcome"]=="stopped"
         assert limited["activityResult"]["reason"]=="已達時間上限"
@@ -711,6 +722,7 @@ def minute_life_ui_checks(p):
             page.locator("#life-actions").screenshot(path=OUT/f"life-adjust-{width}.png")
         before=state(page)
         button(page,"開始活動").click()
+        button(page,"略過進度").click()
         done=state(page)
         assert done["worldMinute"]==before["worldMinute"]+60
         assert done["player"]["hp"]==30 and done["player"]["stamina"]==6000
@@ -731,6 +743,66 @@ def minute_life_ui_checks(p):
     finally:
         browser.close()
 
+def npc_life_ui_checks(p):
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page)
+        first=state(page)
+        assert all(16<=t["stock"][0]<=40 for t in first["towns"])
+        assert all(n["satiety"]==6000 and n["stamina"]==6000 for n in first["npcs"])
+        assert page.evaluate("marketCap(0)===60&&marketCap(1)===30")
+        button(page,"等待一小時").click()
+        expect(button(page,"略過進度")).to_be_visible()
+        page.wait_for_function("s.worldMinute>480")
+        button(page,"人物能力").click()
+        frozen=state(page)
+        page.wait_for_timeout(250)
+        assert state(page)==frozen
+        button(page,"關閉人物資訊").click()
+        expect(button(page,"略過進度")).to_be_visible()
+        button(page,"略過進度").click()
+        done=state(page)
+        assert done["worldMinute"]==540
+        assert any(n.get("npcActivity") for n in done["npcs"])
+        assert any(n["stamina"]<6000 for n in done["npcs"])
+        assert page.evaluate("valid(s)") and done==storage(page)
+        page.evaluate("CONFIG.world.travelEncounterPerDanger=0")
+        button(page,"前往白河港").click()
+        expect(page.get_by_label("目前活動")).to_be_visible()
+        assert state(page)["player"]["loc"]==0
+        expect(button(page,"結束活動")).to_have_count(0)
+        expect(page.get_by_text("途中不可自由結束")).to_be_visible()
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.locator("#journey-status").screenshot(path=OUT/f"travel-running-{width}.png")
+        page.reload()
+        checkpoint=state(page)
+        assert checkpoint["playerActivity"]["state"]=="paused" and checkpoint["player"]["loc"]==0
+        page.evaluate("CONFIG.world.travelEncounterPerDanger=0")
+        button(page,"續行活動").click()
+        button(page,"略過進度").click()
+        arrived=state(page)
+        assert arrived["worldMinute"]==1020 and arrived["player"]["loc"]==1
+        assert arrived["activityResult"]["kind"]=="travel"
+        assert page.evaluate("valid(s)") and arrived==storage(page)
+        assert_local_people(page,arrived)
+        header=page.locator("#local-people-title button")
+        header.click()
+        expect(page.locator("#local-people-body")).to_be_hidden()
+        header.press("Enter")
+        expect(page.locator("#local-people-body")).to_be_visible()
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.locator("#local-people").screenshot(path=OUT/f"npc-local-{width}.png")
+        assert not errors,errors
+        passed("default NPC shared-clock, real playback and modal freeze, travel reload/arrival, food cap and local fold")
+    finally:
+        browser.close()
+
 def offline_checks(p):
     errors = []
     dialogs = {"accept": True, "messages": []}
@@ -741,7 +813,7 @@ def offline_checks(p):
             return c
         context = open_context()
         page = context.pages[0] if context.pages else context.new_page()
-        attach(page, errors, dialogs)
+        attach(page, errors, dialogs, legacy_npc=True)
         try:
             page.goto(HTML.as_uri())
             raw = json.dumps(legacy_initial, ensure_ascii=False)
@@ -835,7 +907,7 @@ def offline_checks(p):
             context.close()
             context = open_context()
             page = context.pages[0] if context.pages else context.new_page()
-            attach(page, errors, dialogs)
+            attach(page, errors, dialogs, legacy_npc=True)
             page.goto(HTML.as_uri())
             assert state(page) == storage(page) == before
             passed("reload and full browser restart")
@@ -1515,7 +1587,7 @@ def offline_checks(p):
             touch_context = touch_browser.new_context(has_touch=True, is_mobile=True, viewport={"width":320,"height":600})
             touch_context.set_offline(True)
             touch_page = touch_context.new_page()
-            attach(touch_page, errors, dialogs)
+            attach(touch_page, errors, dialogs, legacy_npc=True)
             try:
                 touch_page.goto(HTML.as_uri())
                 touch_page.evaluate("(obj)=>localStorage.setItem('wanderer_sandbox_v3',JSON.stringify(obj))", date_save)
@@ -1587,6 +1659,7 @@ if __name__ == "__main__":
                 polish_checks(p)
                 interaction_refinement_checks(p)
                 minute_life_ui_checks(p)
+                npc_life_ui_checks(p)
                 offline_checks(p)
             else:
                 pages_checks(p)

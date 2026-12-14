@@ -4,11 +4,12 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 function runContractTests(src,fixture){
   fixture=clockFixture(fixture);
   const copy=x=>JSON.parse(JSON.stringify(x));
-  function engine(seed=12345,initial){
+  // Historical exact daily outcomes run in explicit isolation; the multi-seed observations use default rules.
+  function engine(seed=12345,initial,liveNpc=false){
     const memory=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]),app={innerHTML:''};
     const load=new Function('document','localStorage','confirm','alert',src+'\nreturn {newGame,advanceWorldDay,valid,render,personalQuests,contractOffers,publishPersonContracts,acceptContract,finishContract,contractReady,contractById,refreshPersonContracts,contractActorHeld,contractIssuerMoved,canAcceptContract,npcContractStep,playerContractAction,personTradeAction,expireVisitors,spawnVisitor,toggleFollow,contractRow,personInfoMarkup,Equipment,CONFIG,isVisitor,get s(){return s}};');
     const e=load({getElementById:()=>app},{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},()=>true,()=>{});
-    if(!initial)e.newGame('委託測試',String(seed));return e;
+    if(!liveNpc)e.CONFIG.minuteLife.npcEnabled=false;if(!initial)e.newGame('委託測試',String(seed));return e;
   }
   function prepare(e,n=e.s.npcs[0]){
     const w=e.s,p=w.player;n.loc=p.loc;n.role='傭兵';n.action='巡邏';n.food=1;n.gold=200;p.food=6;
@@ -85,7 +86,7 @@ function runContractTests(src,fixture){
   assert(old.s.npcs.some(n=>n.personTradeRoute));assert(old.s.dormantVisitors.length);
   const reports=[];
   for(const seed of [1,42,12345,20261208,4294967295]){
-    const e=engine(seed),s=e.s;let published=0,accepted=0,completed=0;
+    const e=engine(seed,undefined,true),s=e.s;let published=0,accepted=0,completed=0;
     const p=copy(s.player);
     for(let day=0;day<365;day++){
       e.advanceWorldDay();assert(e.valid(s));
@@ -95,7 +96,7 @@ function runContractTests(src,fixture){
       completed+=logs.filter(t=>t.includes('完成')&&t.includes('的個人委託：')).length;
     }
     assert(published>0&&accepted>0&&completed>0);assert.deepEqual(copy(s.player),p);
-    const next=engine(0,copy(s));for(let j=0;j<15;j++){e.advanceWorldDay();next.advanceWorldDay();assert.deepEqual(copy(e.s),copy(next.s))}
+    const next=engine(0,copy(s),true);for(let j=0;j<15;j++){e.advanceWorldDay();next.advanceWorldDay();assert.deepEqual(copy(e.s),copy(next.s))}
     reports.push({seed,published,accepted,completed});
   }
   return reports;

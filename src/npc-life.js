@@ -27,8 +27,7 @@ function validNpcLife(w){
 }
 function npcTool(n,kind){const i=n.gear?.items.find(i=>i.id===n.gear.slots.tool);return CONFIG.equipment.enabled&&i&&i.durability>0&&Equipment.types[i.type].action===kind?i:null;}
 function npcMeal(n){
-  if(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0){n.food--;n.satiety=Math.min(6000,n.satiety+lifeConfig.mealGain);return true;}
-  return false;
+  let ate=false;while(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0){n.food--;n.satiety=Math.min(6000,n.satiety+lifeConfig.mealGain);ate=true;}return ate;
 }
 function startNpcActivity(n,kind,goal,minutes=null){
   if(n.npcActivity)return false;
@@ -89,6 +88,7 @@ function prepareNpcActivities(){
     if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel'].includes(n.npcActivity.kind))delete n.npcActivity;
     if(!n.npcActivity)chooseNpcActivity(n);
   }
+  for(const n of s.npcs)npcMeal(n);
 }
 function npcProductionNode(n,kind){
   const e=lifeEfficiency(n.stamina),q=n.npcProgress,tool=npcTool(n,kind),practice=kind==='work'?'workPractice':'gatherPractice';

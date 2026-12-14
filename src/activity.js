@@ -30,8 +30,8 @@ function lifeEfficiency(stamina){return stamina>=3000?100:stamina>=1500?80:stami
 function lifePercent(value){return (Math.floor(value/60*10)/10).toFixed(1).replace(/\.0$/,'')+'%';}
 function settlePlayerMeal(){
   const p=s.player,c=lifeConfig;
-  if(p.satiety<=c.mealAt&&p.food>0){p.food--;p.satiety=Math.min(c.scale,p.satiety+c.mealGain);p.starvationMinutes=0;p.foodShortage=false;log('自動進食：糧食 −1，飽食恢復。');}
-  else if(p.satiety<=c.mealAt&&!p.foodShortage){p.foodShortage=true;log('糧食不足，無法自動進食。','player',true);}
+  while(p.satiety<=c.mealAt&&p.food>0){p.food--;p.satiety=Math.min(c.scale,p.satiety+c.mealGain);p.starvationMinutes=0;p.foodShortage=false;log('自動進食：糧食 −1，飽食恢復。');}
+  if(p.satiety<=c.mealAt&&!p.foodShortage){p.foodShortage=true;log('糧食不足，無法自動進食。','player',true);}
   else if(p.satiety>c.mealAt)p.foodShortage=false;
 }
 function nextNeedNode(kind){
@@ -80,6 +80,7 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
     const npcSteps=minuteNpcEnabled()?advanceNpcNeeds(step):[];
     const work=minuteNpcEnabled()?sharedWorkResults(npcSteps,step,playerNeeds?efficiency:0):null;
     after(step,efficiency,healed,food-s.player.food,s.player.stamina-stamina,work);
+    if(playerNeeds&&!s.dead){const stock=s.player.food;settlePlayerMeal();before(stock-s.player.food);}
     if(minuteNpcEnabled())settleNpcActivities(npcSteps,work);
     if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();reconcileLifeProgress();}
     if(!s.dead&&minuteNpcEnabled())prepareNpcActivities();
@@ -270,7 +271,7 @@ function pauseWaitActivity(){
 function resumeWaitActivity(){
   const a=s?.playerActivity;
   if(!a||a.state!=='paused')return false;
-  a.state='running';commit();return advanceLifeActivity(a.startMinute+a.duration-s.worldMinute);
+  a.state='running';commit();playLifeActivity();return true;
 }
 function endWaitActivity(){
   if(!s?.playerActivity||s.playerActivity.kind==='travel'||!confirm('結束目前活動？已經過的時間及消耗不會退回。'))return false;
@@ -280,6 +281,31 @@ function dismissActivityResult(){
   if(!s?.activityResult)return false;
   delete s.activityResult;commit();return true;
 }
-function runLifeActivity(kind,duration=null,stop={mode:'time'}){if(startLifeActivity(kind,duration,stop))advanceLifeActivity(s.playerActivity.duration);}
+function runLifeActivity(kind,duration=null,stop={mode:'time'}){if(startLifeActivity(kind,duration,stop))playLifeActivity();}
 function waitHour(){runLifeActivity('wait');}
 function freeRest(){runLifeActivity('rest');}
+
+// Browser playback advances actual simulation slices. Node tests and isolated historical
+// regression can execute the identical settlement synchronously.
+let playbackTimer=null,playbackWorld=null;
+function clearLifePlayback(){if(playbackTimer!==null&&typeof clearTimeout==='function')clearTimeout(playbackTimer);playbackTimer=null;playbackWorld=null;}
+function playLifeActivity(){
+  const a=s?.playerActivity;if(!a||a.state!=='running')return false;
+  if(typeof window==='undefined'||!minuteNpcEnabled())return advanceLifeActivity(a.startMinute+a.duration-s.worldMinute);
+  clearLifePlayback();playbackWorld=s;
+  const journey=s,activity=a,slice=Math.max(1,Math.ceil(a.duration/24));
+  const frame=()=>{
+    playbackTimer=null;
+    if(s!==journey||s.playerActivity!==activity||activity.state!=='running'){clearLifePlayback();return;}
+    // Native dialogs and confirmation block state progression, not merely display.
+    if(!document.getElementById('person-dialog')?.open)advanceLifeActivity(slice);
+    if(s===journey&&s.playerActivity===activity&&activity.state==='running')playbackTimer=setTimeout(frame,70);
+    else clearLifePlayback();
+  };
+  playbackTimer=setTimeout(frame,70);return true;
+}
+function skipLifePlayback(){
+  const a=s?.playerActivity;
+  if(!a||a.state!=='running'||document.getElementById('person-dialog')?.open)return false;
+  clearLifePlayback();return advanceLifeActivity(a.startMinute+a.duration-s.worldMinute);
+}
