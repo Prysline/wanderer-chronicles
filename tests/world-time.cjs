@@ -81,3 +81,5 @@ const condition=game();vm.runInContext('s.player.hp=29;s.player.stamina=5900',co
 const noNeed=game();assert(!noNeed.c.startLifeActivity('rest',120,{mode:'condition',condition:'both'}));assert(!noNeed.c.startLifeActivity('inn',720,{mode:'condition',condition:'hp'}));
 const skilled=game();vm.runInContext('trainAbility(s.player,"food");s.player.ability.attrs.fill(CONFIG.ability.cap);s.player.ability.skills.fill(CONFIG.ability.cap)',skilled.c);skilled.c.gather(0);assert.equal(skilled.state().activityResult.food,2);
 console.log('life goals: amount, max duration, full-state condition and real skill effect passed');
+
+const refed=game();vm.runInContext('s.player.food=2;s.player.satiety=0',refed.c);refed.c.runLifeActivity('wait',2);assert.equal(refed.state().player.food,0);assert.equal(refed.state().player.satiety,4790);assert.equal(refed.state().activityResult.foodUsed,2);

@@ -495,13 +495,89 @@ function restoreMainUI(v){
   if(v.focusKey){const k=v.focusKey,root=document.querySelector(k.root),button=root&&[...root.querySelectorAll('button')].filter(b=>b.getAttribute('onclick')===k.action)[k.index];if(button&&!button.disabled)button.focus({preventScroll:true})}
   window.scrollTo(v.x,v.y);
 }
-function render(){const v=captureMainUI();renderPage();renderedJourney=s;restoreMainUI(v);const lines=document.querySelector?.('.encounter-popup .battle-lines');if(lines)lines.scrollTop=lines.scrollHeight}
+let lifeAdjust=null;
+function measureJourneyStatus(){const e=document.getElementById('journey-status');if(e?.getBoundingClientRect&&document.documentElement)document.documentElement.style.setProperty('--journey-status-height',Math.ceil(e.getBoundingClientRect().height+10)+'px');}
+if(typeof window!=='undefined')window.addEventListener('resize',measureJourneyStatus);
+function render(){const v=captureMainUI();if(renderedJourney!==s||s?.playerActivity)lifeAdjust=null;renderPage();renderedJourney=s;measureJourneyStatus();restoreMainUI(v);const lines=document.querySelector?.('.encounter-popup .battle-lines');if(lines)lines.scrollTop=lines.scrollHeight}
 
-function activityPanel(){
-  const a=s.playerActivity,r=s.activityResult,names={wait:'等待',rest:'一般休息',inn:'旅館休息',food:'採集糧食',herb:'採集藥草',work:'城鎮工作'};
-  const summary=x=>'<small>取得糧食 '+x.food+'、藥草 '+x.herb+'、報酬 '+x.wage+' G；恢復生命 '+x.healed+'；體力變化 '+(x.staminaChange>0?'+':'')+(x.staminaChange/60).toFixed(1)+'%'+(x.cost?'；已付 '+x.cost+' G（中斷不退）':'')+'</small>';
-  if(a)return '<div class="panel" aria-label="目前活動"><h2>'+names[a.kind]+'</h2><small>已經過 '+(s.worldMinute-a.startMinute)+' / '+a.duration+' 分鐘 · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small>'+summary(a)+'<div class="actions">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):'')+btn('結束活動','endWaitActivity()',false,'alt')+'</div></div>';
-  if(r)return '<div class="panel" aria-label="活動結果"><h2>'+names[r.kind]+({completed:'完成',interrupted:'中斷',failed:'失敗',stopped:'停止'}[r.outcome])+'</h2><small>實際經過 '+(r.endMinute-r.startMinute)+' 分鐘</small>'+summary(r)+(r.reason?'<div class="alert">'+esc(r.reason)+'</div>':'')+'<div class="actions">'+btn('收起結果','dismissActivityResult()',false,'alt')+'</div></div>';
+const lifeNames={wait:'等待',rest:'一般休息',inn:'旅館休息',food:'採集糧食',herb:'採集藥草',work:'城鎮工作',hunt:'討伐匪徒',heal:'使用藥草'};
+const lifeConditions={hp:'生命回滿',stamina:'體力回滿',both:'生命與體力皆回滿'};
+function activityGoal(a){
+  if(a.stop.mode==='condition')return lifeConditions[a.stop.condition];
+  if(a.stop.mode==='amount')return '成果 '+a.produced+'/'+a.stop.target;
   return '';
 }
-function renderPage(){if(!s){app.innerHTML=`<div class="intro panel"><div class="tag">離線沙盒 RPG · 0.3-A</div><h1>旅人紀事</h1><p>沒有預言，沒有指定的英雄。你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label><label>世界種子（留空則隨機）<input id="seed" type="number" placeholder="例如 12345"></label><div class="actions">${btn('踏上旅途',"newGame(document.getElementById('name').value,document.getElementById('seed').value)")}${btn('匯入存檔','importSave()')}</div><small>生活活動使用分鐘結算；移動及主動討伐暫沿用一日結算。世界會同步演變。</small><p class="muted">本開發版使用獨立 v:3 存檔；不讀取或遷移 v:1／v:2，原儲存鍵不變。</p></div>`;return}let t=s.towns[s.player.loc],b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'&&q.until>=s.day),active=s.quests.filter(q=>q.status==='active');app.innerHTML=`<header><div><div class="tag">旅人紀事 · 沙盒原型</div><div class="player-heading"><h1>${personName(s.player)}的旅程</h1></div><small>${worldTimeLabel(s.worldMinute)} · ${towns[s.player.loc].n} · 世界種子 ${s.seed}</small></div><div class="actions">${btn('匯出存檔','exportSave()')}${btn('匯入','importSave()')}${btn('新旅程','resetGame()',false,'alt')}</div></header>${s.dead?'<div class="panel alert">旅程已結束。你可以匯出紀錄或建立新旅程。</div>':''}${storageError?'<div class="panel alert">瀏覽器無法自動儲存，請使用匯出存檔。</div>':''}<div class="stats player-hud" id="player-hud"><div class="hud-primary">${CONFIG.ability.enabled?btn('人物能力','openPerson('+s.player.id+')',!!b,'player-ability-button'):''}${stat('生命',s.player.hp+'/'+s.player.maxhp,`<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div>`)}${stat('飽食',lifePercent(s.player.satiety),s.player.foodShortage?'<small class="alert">糧食不足</small>':'')}${stat('體力',lifePercent(s.player.stamina))}${stat('財產',moneyText(s.player.gold))}</div><div class="hud-secondary">${stat('糧食',s.player.food)}${stat('藥草',s.player.herb)}${CONFIG.ability.enabled?stat('聲望',s.player.rep):stat('等級 / 聲望',s.player.level+' / '+s.player.rep,`<small>經驗 ${s.player.xp}/${s.player.level*CONFIG.growth.xpPerLevel}</small>`)}</div></div>${activityPanel()}<div class="layout"><section>${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人生命 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的生命 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div>${battleLines(s.battleRecord)}<div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。</small></div>`:''}<div class="panel"><h2>世界地圖</h2>${map()}<div class="actions">${adj(s.player.loc).map(i=>btn('前往'+towns[i].n,`travel(${i})`,blocked())).join('')}</div><small>移動暫耗 1 日，依飽食自動進食。危險地區可能遇襲。</small></div>${localPeople()}<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><div class="actions">${btn('一般休息','freeRest()',blocked())}${btn('旅館休息 · '+CONFIG.survival.innCost+' G','rest()',blocked()||s.player.gold<CONFIG.survival.innCost)}${btn('等待一小時','waitHour()',blocked())}${btn('討伐匪徒','hunt()',blocked()||t.danger===0)}${btn('使用藥草','heal()',blocked()||!s.player.herb||s.player.hp===s.player.maxhp)}</div><h3>生活行動</h3><div class="actions">${btn('採集糧食','gather(0)',blocked())}${btn('採集藥草','gather(1)',blocked())}${btn('城鎮工作','townWork()',blocked()||!workAvailable(s.player.loc))}</div><small>糧食 2 小時、藥草 4 小時、勞作 2 小時；成果依有效時間累積，體力低時效率下降。一般休息 2 小時，旅館固定 12 小時。${workAvailable(s.player.loc)?'目前每次有效工作報酬 '+workWage(s.player.loc)+' G，增加市集糧食 1。':'目前無工作機會（糧食供應充足）。'}</small><h3>市集 <small>· 財產 ${moneyText(s.player.gold)}</small></h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'} <small>持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=CONFIG.market.stockCap)}</div></div>`).join('')}${equipmentMarket()}${questManagement(open,active)}</div></section><aside><div class="panel"><h2>世界中的人物</h2><small>全世界常駐 NPC 的動向。常駐 NPC 每日消耗糧食，依活動需要使用藥草，視補給情況自行交易、採集、工作、巡邏或移動。</small>${s.npcs.filter(n=>!isVisitor(n)).map(npcRow).join('')}</div>${roster()}${journalMarkup()}</aside></div><div class="bottom">本機自動存檔 · 無 API、無伺服器 · 數值與內容均為原型測試用<br>不支援降版續玩；使用舊版前請先匯出目前存檔備份。</div>${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}`}
+function activitySummary(x){
+  const parts=[];
+  if(x.kind==='food')parts.push('糧食 +'+x.food);
+  if(x.kind==='herb')parts.push('藥草 +'+x.herb);
+  if(x.kind==='work')parts.push('市集糧食 +'+x.produced,'報酬 '+x.wage+' G');
+  if(['rest','inn'].includes(x.kind))parts.push('恢復生命 '+x.healed);
+  if(x.foodUsed)parts.push('進食 −'+x.foodUsed+' 糧食');
+  parts.push('體力 '+(x.staminaChange>0?'+':'')+(x.staminaChange/60).toFixed(1).replace(/\.0$/,'')+'%');
+  if(x.cost)parts.push('已付 '+x.cost+' G（中斷不退）');
+  return parts.join(' · ');
+}
+function activityPanel(){
+  const a=s.playerActivity,r=s.activityResult;
+  if(a){
+    const elapsed=s.worldMinute-a.startMinute,goal=activityGoal(a);
+    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+lifeNames[a.kind]+'</strong><small>'+elapsed+' / '+a.duration+' 分鐘'+(goal?' · '+goal:'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+elapsed/a.duration*100+'%"></i></div><small>'+activitySummary(a)+'</small></div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):'')+btn('結束活動','endWaitActivity()',false,'alt')+'</div></div>';
+  }
+  if(r)return '<div class="activity-panel" aria-label="活動結果"><div class="activity-main"><strong>'+lifeNames[r.kind]+({completed:'完成',interrupted:'中斷',failed:'失敗',stopped:'停止'}[r.outcome])+'</strong><small>經過 '+(r.endMinute-r.startMinute)+' 分鐘 · '+activitySummary(r)+'</small>'+(r.reason?'<small class="alert">'+esc(r.reason)+'</small>':'')+'</div><div class="activity-controls">'+btn('收起結果','dismissActivityResult()',false,'alt')+'</div></div>';
+  return '';
+}
+function lifeActionReason(kind){
+  if(blocked())return blockedReason();
+  if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return '生活活動未啟用';
+  if(kind==='work'&&!workAvailable(s.player.loc))return '糧食供應充足';
+  if(kind==='hunt'&&s.towns[s.player.loc].danger===0)return '當地無討伐目標';
+  if(kind==='inn'&&s.player.gold<CONFIG.survival.innCost)return '資金不足';
+  if(kind==='heal'&&!s.player.herb)return '缺少藥草';
+  if(kind==='heal'&&s.player.hp===s.player.maxhp)return '生命已滿';
+  return '';
+}
+function lifeAdjustable(kind){return ['food','herb','work','rest','wait'].includes(kind);}
+function toggleLifeAdjust(kind){
+  if(!lifeAdjustable(kind)||lifeActionReason(kind))return;
+  lifeAdjust=lifeAdjust?.kind===kind?null:{kind,mode:'time',minutes:String(lifeConfig.duration[kind]),target:'1',condition:'both',limit:'',error:''};
+  render();
+}
+function setLifeAdjustMode(value){if(lifeAdjust){lifeAdjust.mode=value;lifeAdjust.error='';render();}}
+function updateLifeAdjust(key,value){if(lifeAdjust)lifeAdjust[key]=value;}
+function submitLifeAdjust(event){
+  event?.preventDefault();
+  const a=lifeAdjust;if(!a)return false;
+  const stop=a.mode==='amount'?{mode:'amount',target:Number(a.target)}:a.mode==='condition'?{mode:'condition',condition:a.condition}:{mode:'time'};
+  const duration=a.mode==='time'?Number(a.minutes):a.limit===''?null:Number(a.limit);
+  if(startLifeActivity(a.kind,duration,stop)){lifeAdjust=null;advanceLifeActivity(s.playerActivity.duration);}
+  else{a.error='目前無法開始：請確認正整數時長、成果目標及角色狀態。';render();}
+  return false;
+}
+function lifeAdjustmentForm(){
+  if(!lifeAdjust||blocked())return '';
+  const a=lifeAdjust,modes=[['time','指定時間'],...(LIFE_PRODUCTION.includes(a.kind)?[['amount','指定成果量']]:a.kind==='rest'?[['condition','恢復條件']]:[])];
+  const field=(key,label,value,required=true)=>'<label>'+label+'<input type="number" name="'+key+'" min="1" step="1" '+(required?'required':'')+' value="'+esc(value)+'" oninput="updateLifeAdjust(\''+key+'\',this.value)"></label>';
+  return '<form id="life-adjust" class="life-adjust" onsubmit="return submitLifeAdjust(event)"><strong>'+lifeNames[a.kind]+'調整</strong><label>停止方式<select aria-label="停止方式" onchange="setLifeAdjustMode(this.value)">'+modes.map(([v,label])=>'<option value="'+v+'" '+(a.mode===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+    (a.mode==='time'?field('minutes','分鐘',a.minutes):a.mode==='amount'?field('target','成果量',a.target):'<label>恢復條件<select aria-label="恢復條件" onchange="updateLifeAdjust(\'condition\',this.value)">'+Object.entries(lifeConditions).map(([v,label])=>'<option value="'+v+'" '+(a.condition===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>')+
+    (a.mode==='time'?'':field('limit','時間上限（分鐘，可留空）',a.limit,false))+
+    '<button type="submit">開始活動</button><small>目前採集／勞作效率 '+lifeEfficiency(s.player.stamina)+'%；實際成果依時間及狀態結算。</small>'+(a.error?'<small class="alert">'+esc(a.error)+'</small>':'')+'</form>';
+}
+function lifeActionsPanel(){
+  const specs=[
+    ['food','採集糧食','2 小時','gather(0)'],
+    ['herb','採集藥草','4 小時','gather(1)'],
+    ['work','城鎮工作','2 小時 · '+workWage(s.player.loc)+' G／有效成果','townWork()'],
+    ['hunt','討伐匪徒','暫耗 1 日','hunt()'],
+    ['rest','一般休息','2 小時 · 免費','freeRest()'],
+    ['inn','旅館休息 · '+CONFIG.survival.innCost+' G','12 小時 · '+CONFIG.survival.innCost+' G','rest()'],
+    ['wait','等待一小時','1 小時','waitHour()'],
+    ['heal','使用藥草','即時 · 生命 +'+CONFIG.survival.herbRecovery,'heal()']
+  ];
+  return '<div class="panel" id="life-actions"><h2>生活行動</h2><div class="life-actions-grid">'+specs.map(([kind,label,sub,action])=>{
+    const reason=lifeActionReason(kind),adjust=lifeAdjustable(kind);
+    return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(reason?'disabled':'')+'><strong>'+esc(lifeNames[kind])+'</strong><small>'+esc(sub)+'</small>'+(reason?'<small class="alert">'+esc(reason)+'</small>':'')+'</button>'+
+      (adjust?'<button class="alt life-adjust-button" type="button" aria-label="調整'+lifeNames[kind]+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(reason?'disabled':'')+'>調整</button>':'')+'</div>';
+  }).join('')+'</div>'+lifeAdjustmentForm()+'<small>採集及勞作按有效時間累積，體力低時效率下降；旅館固定時長，一次付費。</small></div>';
+}
+function renderPage(){if(!s){app.innerHTML=`<div class="intro panel"><div class="tag">離線沙盒 RPG · 0.4-A 開發版</div><h1>旅人紀事</h1><p>沒有預言，沒有指定的英雄。你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label><label>世界種子（留空則隨機）<input id="seed" type="number" placeholder="例如 12345"></label><div class="actions">${btn('踏上旅途',"newGame(document.getElementById('name').value,document.getElementById('seed').value)")}${btn('匯入存檔','importSave()')}</div><small>生活活動使用分鐘結算；移動及主動討伐暫沿用一日結算。世界會同步演變。</small><p class="muted">本開發版使用獨立 v:3 存檔；不讀取或遷移 v:1／v:2，原儲存鍵不變。</p></div>`;return}let t=s.towns[s.player.loc],b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'&&q.until>=s.day),active=s.quests.filter(q=>q.status==='active');app.innerHTML=`<header><div><div class="tag">旅人紀事 · 沙盒原型</div><div class="player-heading"><h1>${personName(s.player)}的旅程</h1></div><small>${worldTimeLabel(s.worldMinute)} · ${towns[s.player.loc].n} · 世界種子 ${s.seed}</small></div><div class="actions">${btn('匯出存檔','exportSave()')}${btn('匯入','importSave()')}${btn('新旅程','resetGame()',false,'alt')}</div></header>${s.dead?'<div class="panel alert">旅程已結束。你可以匯出紀錄或建立新旅程。</div>':''}${storageError?'<div class="panel alert">瀏覽器無法自動儲存，請使用匯出存檔。</div>':''}<div id="journey-status"><div class="stats player-hud" id="player-hud"><div class="hud-primary"><span class="hud-clock" aria-label="${worldTimeLabel(s.worldMinute)}">${worldTimeLabel(s.worldMinute).replace('第 ','').replace(' 日','日')}</span>${stat('生命',s.player.hp+'/'+s.player.maxhp,`<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div>`)}${stat('飽食',lifePercent(s.player.satiety))}${stat('體力',lifePercent(s.player.stamina))}${s.player.foodShortage?'<small class="alert hud-food-warning">糧食不足</small>':''}</div><div class="hud-secondary">${CONFIG.ability.enabled?btn('人物能力','openPerson('+s.player.id+')',!!b,'player-ability-button'):''}${stat('財產',moneyText(s.player.gold))}${stat('糧食',s.player.food)}${stat('藥草',s.player.herb)}${CONFIG.ability.enabled?stat('聲望',s.player.rep):stat('等級 / 聲望',s.player.level+' / '+s.player.rep,`<small>經驗 ${s.player.xp}/${s.player.level*CONFIG.growth.xpPerLevel}</small>`)}</div></div>${activityPanel()}</div><div class="layout"><section>${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人生命 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的生命 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div>${battleLines(s.battleRecord)}<div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。</small></div>`:''}<div class="panel"><h2>世界地圖</h2>${map()}<div class="actions">${adj(s.player.loc).map(i=>btn('前往'+towns[i].n,`travel(${i})`,blocked())).join('')}</div><small>移動暫耗 1 日，依飽食自動進食。危險地區可能遇襲。</small></div>${lifeActionsPanel()}${localPeople()}<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><h3>市集 <small>· 財產 ${moneyText(s.player.gold)}</small></h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'} <small>持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=CONFIG.market.stockCap)}</div></div>`).join('')}${equipmentMarket()}${questManagement(open,active)}</div></section><aside><div class="panel"><h2>世界中的人物</h2><small>全世界常駐 NPC 的動向。常駐 NPC 每日消耗糧食，依活動需要使用藥草，視補給情況自行交易、採集、工作、巡邏或移動。</small>${s.npcs.filter(n=>!isVisitor(n)).map(npcRow).join('')}</div>${roster()}${journalMarkup()}</aside></div><div class="bottom">本機自動存檔 · 無 API、無伺服器 · 數值與內容均為原型測試用<br>不支援降版續玩；使用舊版前請先匯出目前存檔備份。</div>${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}`}

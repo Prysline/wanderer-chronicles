@@ -35,7 +35,7 @@ function settlePlayerMeal(){
 }
 function nextNeedNode(kind){
   const p=s.player,c=lifeConfig,rate=c.hungerPerMinute,staminaRate=c.staminaRate[kind]??0;
-  let next=p.satiety>c.mealAt?Math.ceil((p.satiety-c.mealAt)/rate):
+  let next=p.satiety<=c.mealAt&&p.food>0?1:p.satiety>c.mealAt?Math.ceil((p.satiety-c.mealAt)/rate):
     p.satiety>0?Math.ceil(p.satiety/rate):c.starvationInterval-p.starvationMinutes;
   if(staminaRate<0&&LIFE_PRODUCTION.includes(kind)){
     const loss=-staminaRate,st=p.stamina;
@@ -65,17 +65,17 @@ function settlePlayerNeeds(minutes,kind){
   return Math.max(0,p.hp-beforeHp);
 }
 // All player elapsed time uses these nodes; no real-time or per-minute loop.
-function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,after=()=>{},checkpoint=()=>true}={}){
+function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},after=()=>{},checkpoint=()=>true}={}){
   if(!Number.isSafeInteger(minutes)||minutes<0||!Number.isSafeInteger(s.worldMinute+minutes))throw RangeError('無效活動時長');
   const end=s.worldMinute+minutes;
-  if(minutes&&!s.dead)settlePlayerMeal();
+  if(minutes&&!s.dead){const food=s.player.food;settlePlayerMeal();before(food-s.player.food);}
   while(!s.dead&&s.worldMinute<end){
     const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,nextNeedNode(kind),nextExtra());
     if(!Number.isSafeInteger(step)||step<1)throw Error('無效活動結算節點');
     const efficiency=lifeEfficiency(s.player.stamina),food=s.player.food,stamina=s.player.stamina;
     s.worldMinute+=step;
     const healed=settlePlayerNeeds(step,kind);
-    if(!s.dead)after(step,efficiency,healed,food-s.player.food,s.player.stamina-stamina);
+    after(step,efficiency,healed,food-s.player.food,s.player.stamina-stamina);
     if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();reconcileLifeProgress();}
     if(checkpoint()===false)break;
   }
@@ -169,7 +169,7 @@ function validPlayerActivity(w){
   const base=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.hasOwn(lifeConfig.duration,x.kind)&&
     whole(x.startMinute)&&whole(x.duration)&&x.duration>0&&Number.isSafeInteger(x.startMinute+x.duration)&&
     (x.kind!=='inn'||x.duration===lifeConfig.duration.inn)&&Number.isSafeInteger(x.loc)&&x.loc>=0&&x.loc<towns.length&&
-    x.cost===(x.kind==='inn'?CONFIG.survival.innCost:0)&&validLifeStop(x.kind,x.stop)&&['food','herb','wage','healed','produced'].every(k=>whole(x[k]))&&
+    x.cost===(x.kind==='inn'?CONFIG.survival.innCost:0)&&validLifeStop(x.kind,x.stop)&&['food','herb','wage','healed','produced','foodUsed'].every(k=>whole(x[k]))&&
     Number.isSafeInteger(x.staminaChange)&&Math.abs(x.staminaChange)<=lifeConfig.scale;
   if(Object.hasOwn(w,'playerActivity')){
     if(!base(a)||w.dead||w.battle||a.loc!==w.player.loc||!['running','paused'].includes(a.state)||
@@ -203,7 +203,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'}){
   const cost=kind==='inn'?CONFIG.survival.innCost:0;
   s.player.gold-=cost;
   delete s.activityResult;
-  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,cost,food:0,herb:0,wage:0,produced:0,healed:0,staminaChange:0};
+  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,cost,food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
@@ -221,9 +221,10 @@ function advanceLifeActivity(minutes){
   let reason=null;
   advancePlayerTime(target,a.kind,{
     nextExtra:()=>Math.min(productionNode(a.kind),conditionNode(a)),
+    before:foodUsed=>{a.foodUsed+=foodUsed;},
     after:(step,efficiency,healed,foodUsed,staminaChange)=>{
-      a.healed+=healed;a.staminaChange+=staminaChange;
-      if(LIFE_PRODUCTION.includes(a.kind))reason=productionStep(a,step,efficiency);
+      a.healed+=healed;a.staminaChange+=staminaChange;a.foodUsed+=foodUsed;
+      if(!s.dead&&LIFE_PRODUCTION.includes(a.kind))reason=productionStep(a,step,efficiency);
     },
     checkpoint:()=>{
       if(s.dead)finishLifeActivity('failed','生命耗盡');

@@ -675,6 +675,62 @@ def interaction_refinement_checks(p):
     finally:
         browser.close()
 
+def minute_life_ui_checks(p):
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page)
+        initial=state(page)
+        adjust=button(page,"調整採集糧食")
+        adjust.click()
+        expect(page.locator("#life-adjust")).to_be_visible()
+        adjust.click()
+        expect(page.locator("#life-adjust")).to_have_count(0)
+        assert state(page)==storage(page)==initial
+        adjust.click()
+        page.get_by_role("combobox",name="停止方式").select_option("amount")
+        page.locator('#life-adjust input[name="target"]').fill("1")
+        page.locator('#life-adjust input[name="limit"]').fill("60")
+        page.evaluate("s.player.stamina=0;save()")
+        button(page,"開始活動").click()
+        limited=state(page)
+        assert limited["activityResult"]["outcome"]=="stopped"
+        assert limited["activityResult"]["reason"]=="已達時間上限"
+        assert limited["player"]["lifeProgress"]["food"]==3000
+        assert state(page)==storage(page)
+        page.evaluate("s.player.hp=29;s.player.stamina=5900;commit()")
+        button(page,"調整一般休息").click()
+        page.get_by_role("combobox",name="停止方式").select_option("condition")
+        page.get_by_role("combobox",name="恢復條件").select_option("both")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert page.locator("#life-actions").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            page.locator("#life-actions").screenshot(path=OUT/f"life-adjust-{width}.png")
+        before=state(page)
+        button(page,"開始活動").click()
+        done=state(page)
+        assert done["worldMinute"]==before["worldMinute"]+60
+        assert done["player"]["hp"]==30 and done["player"]["stamina"]==6000
+        assert done["activityResult"]["outcome"]=="completed"
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.evaluate("window.scrollTo(0,Math.min(700,document.documentElement.scrollHeight-innerHeight))")
+            sticky=page.locator("#journey-status")
+            assert sticky.evaluate("e=>{const r=e.getBoundingClientRect();return Math.abs(r.top)<=1&&r.right<=innerWidth&&r.height<190}")
+            assert page.locator("#player-hud").evaluate("e=>e.getBoundingClientRect().height<75")
+            sticky.screenshot(path=OUT/f"life-result-{width}.png")
+        page.reload()
+        assert state(page)==storage(page)==done
+        button(page,"收起結果").click()
+        expect(page.get_by_label("活動結果")).to_have_count(0)
+        assert not errors,errors
+        passed("minute-life adjustment, amount limit, recovery condition, two-row normal HUD and sticky result at three widths")
+    finally:
+        browser.close()
+
 def offline_checks(p):
     errors = []
     dialogs = {"accept": True, "messages": []}
@@ -1530,6 +1586,7 @@ if __name__ == "__main__":
                 long_delivery_checks(p)
                 polish_checks(p)
                 interaction_refinement_checks(p)
+                minute_life_ui_checks(p)
                 offline_checks(p)
             else:
                 pages_checks(p)
