@@ -1,13 +1,16 @@
 'use strict';
+const {clockFixture,setFixtureDay}=require('./clock-fixture.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 // Exact generated classic script, with the minimal DOM also used by the other core tests.
 function runTradeTests(src,fixture){
+  fixture=clockFixture(fixture);
   const copy=x=>JSON.parse(JSON.stringify(x));
-  function engine(seed=12345,initial){
-    const memory=new Map(initial?[['wanderer_sandbox_v2',JSON.stringify(initial)]]:[]),app={innerHTML:''};
+  // Historical exact daily outcomes run in explicit isolation; the multi-seed observations use default rules.
+  function engine(seed=12345,initial,liveNpc=false){
+    const memory=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]),app={innerHTML:''};
     const load=new Function('document','localStorage','confirm','alert',src+'\nreturn {newGame,valid,render,advanceWorldDay,personTradeMarkup,personTradeAction,personGoodQuote,personGoodCount,personGoodBand,personGearQuote,personHerbNeed,npcBuyPersonalGood,npcUseHerb,npcPersonalMerchant,price,salePriceFor,trade,startBattle,Equipment,CONFIG,gearWorldView,spawnVisitor,expireVisitors,personPair,isVisitor,get s(){return s}};');
     const e=load({getElementById:()=>app},{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},()=>true,()=>{});
-    if(!initial)e.newGame('交易測試',String(seed));return e;
+    if(!liveNpc)e.CONFIG.minuteLife.npcEnabled=false;if(!initial)e.newGame('交易測試',String(seed));return e;
   }
   const a=engine(),w=a.s,p=w.player,n=w.npcs[0];
   n.loc=p.loc;n.food=0;n.gold=200;n.cargo=[0,0];p.food=8;p.gold=200;
@@ -33,7 +36,7 @@ function runTradeTests(src,fixture){
   assert(h.personTradeAction(hn.id,'sell','good',1,'personal','herb'));assert.equal(hw.player.herb,pending.player.herb-1);
   assert.equal(hn.herbNeedDay,undefined);assert.equal(hn.herb,undefined);assert.deepEqual(hn.cargo,[0,0]);
   const used=copy(hw);assert(!h.personTradeAction(hn.id,'sell','good',1,'personal','herb'));assert.deepEqual(copy(hw),used);
-  hw.day+=2;hn.herbNeedDay=hw.day-2;assert(!h.personHerbNeed(hn));assert(!h.personTradeAction(hn.id,'sell','good',1,'personal','herb'));
+  setFixtureDay(hw,hw.day+2);hn.herbNeedDay=hw.day-2;assert(!h.personHerbNeed(hn));assert(!h.personTradeAction(hn.id,'sell','good',1,'personal','herb'));
   const m=engine(),mw=m.s,mn=mw.npcs[0];mn.loc=mw.player.loc=0;mn.food=3;mn.gold=100;mn.cargo=[0,0];mw.player.food=6;
   mw.towns[0].stock[0]=30;mw.towns[1].stock[0]=0;mw.towns[2].stock[0]=0;
   assert(m.personTradeAction(mn.id,'sell','good',0,'personal','cargo'));assert.equal(mn.cargo[0],1);
@@ -62,7 +65,7 @@ function runTradeTests(src,fixture){
   guest.food=0;guest.gold=100;vw.player.food=6;guest.loc=vw.player.loc;
   assert(v.personTradeAction(guest.id,'sell','good',0,'personal','food'));
   assert.equal(guest.food,1);
-  guest.followed=true;vw.day=guest.visitorUntil;v.expireVisitors();assert(vw.dormantVisitors.some(n=>n.id===guest.id));
+  guest.followed=true;setFixtureDay(vw,guest.visitorUntil);v.expireVisitors();assert(vw.dormantVisitors.some(n=>n.id===guest.id));
   const asleep=copy(vw);assert(!v.personTradeAction(guest.id,'sell','good',0,'personal','food'));assert.deepEqual(copy(vw),asleep);
   assert(v.valid(vw));
   for(const mutate of [x=>x.npcs[0].herbNeedDay=x.day+1,x=>x.npcs[0].herbNeedDay=null,x=>x.player.herbNeedDay=1,x=>x.npcs[0].personTradeRoute={g:0,to:x.npcs[0].loc}]){
@@ -70,10 +73,10 @@ function runTradeTests(src,fixture){
   }
   const reports=[];
   for(const seed of [1,42,12345,20261208,4294967295]){
-    const e=engine(seed),s=e.s,original=copy(s.player);let trades=0;
+    const e=engine(seed,undefined,true),s=e.s,original=copy(s.player);let trades=0;
     for(let day=0;day<365;day++){e.advanceWorldDay();assert(e.valid(s));trades+=s.log.filter(x=>x.day===s.day&&x.t.includes('向')&&x.t.includes('購買')).reduce((total,x)=>total+(x.trade?.qty||1),0)}
     assert(trades>0);assert.deepEqual(copy(s.player),original);
-    const again=engine(0,copy(s));for(let j=0;j<15;j++){e.advanceWorldDay();again.advanceWorldDay();assert.deepEqual(copy(e.s),copy(again.s))}
+    const again=engine(0,copy(s),true);for(let j=0;j<15;j++){e.advanceWorldDay();again.advanceWorldDay();assert.deepEqual(copy(e.s),copy(again.s))}
     reports.push({seed,trades});
   }
   return reports;
@@ -83,6 +86,6 @@ if(require.main===module){
   const old=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.2-d-person-trade-save.json'),'utf8'));
   const reports=runTradeTests(src,old);fs.mkdirSync(path.join(root,'acceptance-results'),{recursive:true});
   fs.writeFileSync(path.join(root,'acceptance-results/person-trade.json'),JSON.stringify(reports,null,2)+'\n');
-  console.log(JSON.stringify(reports));console.log('PASS: direct trade conservation, eligibility, real demand, gear identity, price envelope, legacy save, five autonomous worlds and deterministic resume');
+  console.log(JSON.stringify(reports));console.log('PASS: direct trade conservation, eligibility, real demand, gear identity, price envelope, synthetic v3 fixture, five autonomous worlds and deterministic resume');
 }
 module.exports=runTradeTests;

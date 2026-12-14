@@ -1,10 +1,10 @@
-function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// v:2: C optional followed/dormantVisitors; D optional personal food and workDay; old saves require no conversion.
+function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// v:3 uses an independent storage key and an absolute-minute clock. No older save migration.
 function valid(x){
   const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
   const integer=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
   const town=v=>integer(v,0,towns.length-1), good=v=>integer(v,0,goods.length-1);
   const uint=v=>integer(v,0,0xffffffff), text=v=>typeof v==='string';
-  if(!obj(x)||x.v!==2||!obj(x.player)||!Array.isArray(x.npcs)||!x.npcs.every(obj)||!integer(x.nextCharacterId,1))return false;
+  if(!obj(x)||x.v!==3||!validWorldClock(x)||!obj(x.player)||!Array.isArray(x.npcs)||!x.npcs.every(obj)||!integer(x.nextCharacterId,1))return false;
   if(Object.hasOwn(x,'dormantVisitors')&&!Array.isArray(x.dormantVisitors))return false;
   const dormant=dormantVisitors(x);
   if(dormant.length>CONFIG.visitor.maxRetained||!dormant.every(obj))return false;
@@ -13,7 +13,7 @@ function valid(x){
   const p=x.player;
   if(![p,...x.npcs,...dormant].every(n=>validAbility(n,x))||!dormant.every(n=>!n.ability||n.ability.day<=n.visitorUntil))return false;
   if(!text(p.name)||!town(p.loc)||!integer(x.day,1)||!uint(x.seed)||!uint(x.r)||!integer(p.maxhp,1)||!integer(p.hp,0,p.maxhp)||!integer(p.level,1)||!integer(p.xp)||!Number.isSafeInteger(p.rep)||!integer(x.qid)||!['gold','food','herb'].every(k=>integer(p[k]))||typeof x.dead!=='boolean'||x.dead!==(p.hp===0))return false;
-  if(!Array.isArray(x.towns)||x.towns.length!==towns.length||!x.towns.every(t=>obj(t)&&Array.isArray(t.stock)&&t.stock.length===goods.length&&t.stock.every(v=>integer(v,0,CONFIG.market.stockCap))&&integer(t.danger,0,CONFIG.world.dangerMax)&&(!Object.hasOwn(t,'workDay')||integer(t.workDay,1,x.day))))return false;
+  if(!Array.isArray(x.towns)||x.towns.length!==towns.length||!x.towns.every(t=>obj(t)&&Array.isArray(t.stock)&&t.stock.length===goods.length&&t.stock.every((v,g)=>integer(v,0,marketCap(g)))&&integer(t.danger,0,CONFIG.world.dangerMax)&&(!Object.hasOwn(t,'workDay')||integer(t.workDay,1,x.day))))return false;
   const npc=n=>obj(n)&&text(n.name)&&roles.includes(n.role)&&town(n.loc)&&integer(n.gold)&&integer(n.bold,0,100)&&Array.isArray(n.cargo)&&n.cargo.length===goods.length&&n.cargo.every(v=>integer(v))&&integer(n.wins)&&text(n.action)&&(!Object.hasOwn(n,'followed')||n.followed===true)&&(!Object.hasOwn(n,'food')||integer(n.food));
   if(x.npcs.filter(n=>!isVisitor(n)).length!==names.length||x.npcs.filter(isVisitor).length>CONFIG.visitor.maxActive||!x.npcs.every(n=>npc(n)&&(!isVisitor(n)||integer(n.visitorUntil,contractHeldIn(x,n.id)?1:x.day+(x.dead?0:1),x.day+CONFIG.visitor.stayDays))))return false;
   if(!dormant.every(n=>npc(n)&&n.followed===true&&isVisitor(n)&&integer(n.visitorUntil,1,x.day))||retainedCount(x)>CONFIG.visitor.maxRetained)return false;
@@ -21,10 +21,10 @@ function valid(x){
   if(new Set(x.quests.map(q=>q.id)).size!==x.quests.length||x.quests.filter(q=>q.status==='active').length>CONFIG.quest.activeMax)return false;
   if(!Array.isArray(x.log)||!x.log.every(e=>obj(e)&&integer(e.day,1,x.day)&&text(e.t)))return false;
   if(x.battle!==null&&(!obj(x.battle)||x.dead||!integer(x.battle.max,1)||!integer(x.battle.hp,1,x.battle.max)||!integer(x.battle.atk,1)||typeof x.battle.hunt!=='boolean'))return false;
-  return validJournal(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x);
+  return validNpcLife(x)&&validPlayerLife(p,x)&&validPlayerActivity(x)&&validJournal(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x);
 }
 
-function installJourney(x){let previous=s;s=x;try{render()}catch(e){s=previous;render();throw e}save();render()}
-function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&x.v===1){alert('本版不支援 v:1 存檔，請建立新旅程或使用舊版遊戲。');return}if(!valid(x))throw Error();if(s&&!confirm('以匯入存檔取代目前旅程？'))return;installJourney(x)}catch(e){alert('存檔無法讀取或格式不符。')}};f.click()}
+function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}save();render()}
+function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&(x.v===1||x.v===2)){alert('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!valid(x))throw Error();if(s&&!confirm('以匯入存檔取代目前旅程？'))return;installJourney(x)}catch(e){alert('存檔無法讀取或格式不符。')}};f.click()}
 function resetGame(){if(confirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
-try{let x=JSON.parse(localStorage.getItem(KEY));if(valid(x))s=x}catch(e){}render();
+try{let x=JSON.parse(localStorage.getItem(KEY));if(valid(x))s=hydrateJourney(x)}catch(e){}render();

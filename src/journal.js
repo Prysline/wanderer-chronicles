@@ -73,7 +73,7 @@ function validJournal(w){
     const b=w.battleRecord;
     if(!b||!int(b.day,1,w.day)||!int(b.loc,0,towns.length-1)||typeof b.hunt!=='boolean'||!['active','victory','fled','dead'].includes(b.outcome)||!Array.isArray(b.lines)||b.lines.length>CONFIG.journal.battleMax||!b.lines.every(t=>typeof t==='string'))return false;
     if(Object.hasOwn(b,'warningLines')&&(!Array.isArray(b.warningLines)||b.warningLines.length!==b.lines.length||!b.warningLines.every(v=>typeof v==='boolean')))return false;
-    if(b.outcome==='active'&&(!w.battle||w.battle.hunt!==b.hunt||b.day!==w.day||b.loc!==w.player.loc))return false;
+    if(b.outcome==='active'&&(!w.battle||w.battle.hunt!==b.hunt||(!minuteNpcEnabled()&&b.day!==w.day)||b.loc!==w.player.loc))return false;
     if(w.battle&&b.outcome!=='active')return false;
   }
   return true;

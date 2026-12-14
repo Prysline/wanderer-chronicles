@@ -1,20 +1,20 @@
 // v0.3-A first delivery. Demand and quotes are read-only until a successful settlement.
 function personPair(a,b){
-  return !!(CONFIG.personTrade.enabled&&s&&!s.dead&&a&&b&&a!==b&&a.loc===b.loc&&
+  return !!(CONFIG.personTrade.enabled&&s&&!s.dead&&a&&b&&a!==b&&a.loc===b.loc&&!npcInTransit(a)&&!npcInTransit(b)&&
     (a===s.player||s.npcs.includes(a))&&(b===s.player||s.npcs.includes(b))&&
-    (!(a===s.player||b===s.player)||!s.battle));
+    (!(a===s.player||b===s.player)||(!s.battle&&!s.playerActivity)));
 }
 function personNpcCanAct(n){
-  return s.npcs.includes(n)&&(!isVisitor(n)||s.day>n.visitorUntil-CONFIG.visitor.stayDays);
+  return s.npcs.includes(n)&&!npcInTransit(n)&&(minuteNpcEnabled()||!isVisitor(n)||s.day>n.visitorUntil-CONFIG.visitor.stayDays);
 }
 function personPartners(n){
   return s.npcs.filter(p=>personPair(n,p)&&personNpcCanAct(p)).sort((a,b)=>a.id-b.id);
 }
-function personReserve(n,food=CONFIG.personTrade.reserveFood){
+function personReserve(n,food=minuteNpcEnabled()?3:CONFIG.personTrade.reserveFood){
   return Math.max(0,food-personalFood(n))*price(n.loc,0);
 }
 function personHerbNeed(n){
-  return Number.isSafeInteger(n.herbNeedDay)&&n.herbNeedDay<=s.day&&s.day-n.herbNeedDay<=CONFIG.personTrade.herbNeedDays;
+  return Number.isSafeInteger(n.herbNeedDay)&&n.herbNeedDay<=s.day&&(minuteNpcEnabled()||s.day-n.herbNeedDay<=CONFIG.personTrade.herbNeedDays);
 }
 function personWantedGear(n){
   return n.action==='採集自用糧食'?['huntingKnife']:
@@ -31,7 +31,7 @@ function personGoodBand(loc,g){
 function personGoodCount(n,g,source){
   if(n===s.player)return source==='personal'?n[inventory(g)]:0;
   if(source==='cargo')return n.personTradeRoute?0:n.cargo[g];
-  if(source==='food'&&g===0)return Math.max(0,personalFood(n)-CONFIG.life.npcReserve);
+  if(source==='food'&&g===0)return Math.max(0,personalFood(n)-npcFoodReserve());
   return 0;
 }
 function personGoodSources(n,g){
@@ -55,10 +55,10 @@ function personMerchantPlan(n,g,cost){
 }
 function personGoodNeed(n,g,purpose,cost){
   if(n===s.player)return purpose==='personal'&&Number.isSafeInteger(n[inventory(g)]+1)?{qty:1,reserve:0}:null;
-  if(purpose==='food'&&g===0&&CONFIG.life.enabled&&personalFood(n)<CONFIG.life.npcReserve)
-    return {qty:CONFIG.life.npcReserve-personalFood(n),reserve:0};
+  if(purpose==='food'&&g===0&&CONFIG.life.enabled&&personalFood(n)<npcFoodReserve())
+    return {qty:npcFoodReserve()-personalFood(n),reserve:0};
   if(purpose==='herb'&&g===1&&CONFIG.life.enabled&&personHerbNeed(n))
-    return {qty:1,reserve:personReserve(n,CONFIG.survival.dailyFood)};
+    return {qty:1,reserve:personReserve(n,minuteNpcEnabled()?3:CONFIG.survival.dailyFood)};
   if(purpose==='cargo'){
     const route=personMerchantPlan(n,g,cost);
     if(route)return {qty:CONFIG.npc.tradeQty-n.cargo[g],reserve:CONFIG.life.enabled?personReserve(n):0,route};
@@ -195,13 +195,14 @@ function npcPersonalMerchant(n){
   const i=n.loc,t=s.towns[i],g=n.cargo[0]>0?0:n.cargo[1]>0?1:-1;
   if(n.personTradeRoute){
     const route=n.personTradeRoute;delete n.personTradeRoute;
+    if(minuteNpcEnabled()){startNpcTravel(n,route.to,'商貨運輸');return;}
     n.loc=route.to;n.action='運送'+goods[route.g]+'前往'+towns[route.to].n;
     logPeople([n,'帶著'+goods[route.g]+'離開'+towns[i].n+'。']);return;
   }
   if(g>=0){
     let sold=0;
     for(let k=0;k<CONFIG.npc.tradeQty&&n.cargo[g]>0;k++){
-      const marketOpen=t.stock[g]<CONFIG.npc.sellStockBelow&&t.stock[g]<CONFIG.market.stockCap;
+      const marketOpen=t.stock[g]<(minuteNpcEnabled()&&g===0?lifeConfig.workDemand:CONFIG.npc.sellStockBelow)&&t.stock[g]<marketCap(g);
       const value=salePriceFor(n,i,g);
       if(npcSellPersonalGood(n,g,'cargo',marketOpen?value:0)){sold++;continue}
       if(!marketOpen||!Number.isSafeInteger(n.gold+value))break;
@@ -232,11 +233,12 @@ function npcPersonalMerchant(n){
         for(let k=1;k<CONFIG.npc.tradeQty;k++)if(!npcBuyPersonalGood(n,o.g,'cargo',price(i,o.g)))break;
         delete n.personTradeRoute;
       }
+      if(minuteNpcEnabled()){startNpcTravel(n,o.to,'商貨運輸');return;}
       n.loc=o.to;n.action='運送'+goods[o.g]+'前往'+towns[o.to].n;
       logPeople([n,'帶著'+goods[o.g]+'離開'+towns[i].n+'。']);return;
     }
   }
-  n.action='尋找商機';if(rng()<CONFIG.npc.seekChance)n.loc=adj(i)[rand(0,adj(i).length-1)];
+  n.action='尋找商機';if(rng()<CONFIG.npc.seekChance){const to=adj(i)[rand(0,adj(i).length-1)];if(minuteNpcEnabled())startNpcTravel(n,to,'尋找商機');else n.loc=to;}
 }
 function npcPersonalHunter(n){
   const i=n.loc,t=s.towns[i],cap=CONFIG.market.stockCap;

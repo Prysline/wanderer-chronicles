@@ -1,0 +1,208 @@
+// v0.4-A: persistent NPC activities on the same clock as the PC.
+// Legacy helpers remain available only for the original isolated regression.
+function minuteNpcEnabled(){return CONFIG.minuteLife.enabled&&CONFIG.minuteLife.npcEnabled;}
+function npcFoodReserve(){return minuteNpcEnabled()?lifeConfig.npcReserve:CONFIG.life.npcReserve;}
+function initialNpcLife(loc){return {satiety:6000,stamina:6000,npcGoal:'補給',npcProgress:{loc,food:0,herb:0,work:0,gatherPractice:0,workPractice:0}};}
+function npcInTransit(n){return minuteNpcEnabled()&&n?.npcActivity?.kind==='travel';}
+function validNpcLife(w){
+  if(!minuteNpcEnabled())return true;
+  const int=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
+  for(const n of [...w.npcs,...dormantVisitors(w)]){
+    const q=n.npcProgress,a=n.npcActivity;
+    if(!int(n.satiety,6000)||!int(n.stamina,6000)||typeof n.npcGoal!=='string'||!q||typeof q!=='object'||Array.isArray(q)||
+      !int(q.loc,towns.length-1)||!LIFE_PRODUCTION.every(k=>int(q[k],lifeConfig.duration[k]*100-1))||
+      !int(q.gatherPractice,lifeConfig.practiceUnits-1)||!int(q.workPractice,lifeConfig.practiceUnits-1))return false;
+    if(q.loc!==n.loc&&LIFE_PRODUCTION.some(k=>q[k]!==0))return false;
+    if(Object.hasOwn(q,'foodPurpose')&&!['contract','personal'].includes(q.foodPurpose))return false;
+    if(Object.hasOwn(q,'herbPurpose')&&!['contract','market'].includes(q.herbPurpose))return false;
+    if(Object.hasOwn(q,'herbAbilityDay')&&(!Number.isSafeInteger(q.herbAbilityDay)||q.herbAbilityDay<1||q.herbAbilityDay>w.day))return false;
+    if(Object.hasOwn(n,'npcDayKind')&&!['hunt','labor'].includes(n.npcDayKind))return false;
+    if(Object.hasOwn(n,'npcActivity')){
+      if(!a||!w.npcs.includes(n)||!['food','herb','work','rest','travel','hunt','wait'].includes(a.kind)||
+        !int(a.startMinute,w.worldMinute)||!int(a.loc,towns.length-1)||a.loc!==n.loc||typeof a.goal!=='string')return false;
+      if(LIFE_PRODUCTION.includes(a.kind)){if(Object.hasOwn(a,'endMinute')||Object.hasOwn(a,'to'))return false;}
+      else if(!Number.isSafeInteger(a.endMinute)||a.endMinute<=w.worldMinute||a.endMinute<=a.startMinute)return false;
+      if(a.kind==='travel'){if(!adj(n.loc).includes(a.to)||a.endMinute-a.startMinute!==lifeConfig.roadMinutes)return false;}
+      else if(Object.hasOwn(a,'to'))return false;
+    }
+  }
+  return true;
+}
+function npcTool(n,kind){const i=n.gear?.items.find(i=>i.id===n.gear.slots.tool);return CONFIG.equipment.enabled&&i&&i.durability>0&&Equipment.types[i.type].action===kind?i:null;}
+function npcMeal(n){
+  let ate=false;while(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0){n.food--;n.satiety=Math.min(6000,n.satiety+lifeConfig.mealGain);ate=true;}return ate;
+}
+function startNpcActivity(n,kind,goal,minutes=null){
+  if(n.npcActivity)return false;
+  if(n.npcProgress.loc!==n.loc)n.npcProgress={...n.npcProgress,loc:n.loc,food:0,herb:0,work:0};
+  if(kind==='food'||kind==='herb'){
+    const purpose=goal==='contract'?'contract':kind==='food'?'personal':'market',key=kind+'Purpose';
+    if(n.npcProgress[key]!==purpose)n.npcProgress[kind]=0;
+    n.npcProgress[key]=purpose;
+  }
+  if(LIFE_PRODUCTION.includes(kind))prepareNpcGear(n,kind);
+  n.npcGoal=goal;
+  n.npcActivity={kind,goal,loc:n.loc,startMinute:s.worldMinute};
+  if(!LIFE_PRODUCTION.includes(kind))n.npcActivity.endMinute=s.worldMinute+(minutes??lifeConfig.duration[kind]);
+  const labels={food:goal==='contract'?'採集委託糧食':'採集自用糧食',herb:goal==='contract'?'採集委託藥草':'採集藥草',work:'城鎮工作並補給',rest:'休息恢復體力',hunt:'準備清剿匪徒',wait:'等待／尋找機會',travel:'旅行途中'};
+  n.action=labels[kind];return true;
+}
+function startNpcTravel(n,to,goal){
+  if(!adj(n.loc).includes(to)||!startNpcActivity(n,'travel',goal,lifeConfig.roadMinutes))return false;
+  n.npcActivity.to=to;n.action='前往'+towns[to].n+'途中（'+goal+'）';return true;
+}
+function npcSellHerbs(n){
+  const t=s.towns[n.loc];let sold=0;
+  for(let k=0;k<CONFIG.npc.tradeQty&&n.cargo[1]>0;k++){
+    const value=salePriceFor(n,n.loc,1);
+    if(npcSellPersonalGood(n,1,'cargo',t.stock[1]<marketCap(1)?value:0)){sold++;continue;}
+    if(t.stock[1]>=marketCap(1)||!Number.isSafeInteger(n.gold+value))break;
+    t.stock[1]++;n.cargo[1]--;n.gold+=value;sold++;trainAbility(n,'trade');
+  }
+  if(sold)logPeople([n,'出售藥草 ×'+sold+'。']);
+  return sold;
+}
+function chooseNpcActivity(n){
+  if(n.npcActivity)return;
+  npcMeal(n);
+  if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){buyNpcFood(n);npcMeal(n);}
+  if(n.stamina<lifeConfig.npcRestBelow){startNpcActivity(n,'rest','恢復體力',Math.ceil((lifeConfig.npcRestTarget-n.stamina)/lifeConfig.staminaRate.rest));return;}
+  if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){
+    if(n.satiety<=lifeConfig.mealAt||!playerWorkAvailable(n.loc))startNpcActivity(n,'food','補給');
+    else startNpcActivity(n,'work','賺取補給費');
+    return;
+  }
+  if(CONFIG.life.enabled&&personHerbNeed(n))npcUseHerb(n,false);
+  if(CONFIG.equipment.enabled)npcEquipmentDecision(n);
+  if(npcContractStep(n)&&n.npcActivity)return;
+  if(n.role==='商人'&&CONFIG.personTrade.enabled){
+    npcPersonalMerchant(n);
+    if(n.npcActivity)return;
+    // A market transaction is instant, but a new autonomous decision cannot be.
+    if(playerWorkAvailable(n.loc)&&n.gold<personReserve(n)+price(n.loc,0)*2){startNpcActivity(n,'work','補充旅費');return;}
+  }else if(n.role==='獵人'){
+    if(n.cargo[1])npcSellHerbs(n);
+    if(!n.cargo[1]&&s.towns[n.loc].stock[1]<marketCap(1)){startNpcActivity(n,'herb','出售藥草');return;}
+    if(n.cargo[1]||s.towns[n.loc].stock[1]>=marketCap(1)){const a=adj(n.loc);startNpcTravel(n,a[rand(0,a.length-1)],'尋找藥草銷路');return;}
+  }else if(n.role==='傭兵'){
+    if(s.towns[n.loc].danger>0){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend');startNpcActivity(n,'hunt','清剿匪徒',lifeConfig.huntMinutes);return;}
+    const a=adj(n.loc);if(rng()<CONFIG.npc.patrolMoveChance){startNpcTravel(n,a[rand(0,a.length-1)],'巡邏');return;}
+  }
+  startNpcActivity(n,'wait','尋找機會',60);
+}
+function prepareNpcActivities(){
+  if(!minuteNpcEnabled()||s.dead)return;
+  for(const n of s.npcs.slice().sort((a,b)=>a.id-b.id)){
+    if(n.npcActivity?.kind==='work'&&!playerWorkAvailable(n.loc)){delete n.npcActivity;n.npcProgress.work=0;}
+    if(n.npcActivity?.kind==='hunt'&&s.towns[n.loc].danger===0)delete n.npcActivity;
+    if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel'].includes(n.npcActivity.kind))delete n.npcActivity;
+    if(!n.npcActivity)chooseNpcActivity(n);
+  }
+  for(const n of s.npcs)npcMeal(n);
+}
+function npcProductionNode(n,kind){
+  const e=lifeEfficiency(n.stamina),q=n.npcProgress,tool=npcTool(n,kind),practice=kind==='work'?'workPractice':'gatherPractice';
+  return Math.min(Math.ceil((lifeConfig.duration[kind]*100-q[kind])/e),Math.ceil((lifeConfig.practiceUnits-q[practice])/e),tool?Math.ceil((lifeConfig.practiceUnits-(tool.lifeWearUnits??0))/e):Infinity);
+}
+function nextNpcLifeNode(){
+  let next=Infinity;
+  for(const n of s.npcs){
+    const a=n.npcActivity;if(!a)continue;
+    const rate=lifeConfig.staminaRate[a.kind]??0;
+    if(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0)next=Math.min(next,1);
+    else if(n.satiety>lifeConfig.mealAt)next=Math.min(next,Math.ceil((n.satiety-lifeConfig.mealAt)/lifeConfig.hungerPerMinute));
+    else if(n.satiety>0)next=Math.min(next,Math.ceil(n.satiety/lifeConfig.hungerPerMinute));
+    if(LIFE_PRODUCTION.includes(a.kind)){
+      next=Math.min(next,npcProductionNode(n,a.kind));
+      if(rate<0){
+        const st=n.stamina,loss=-rate;
+        if(st>=3000)next=Math.min(next,Math.floor((st-3000)/loss)+1);
+        else if(st>=1500)next=Math.min(next,Math.floor((st-1500)/loss)+1);
+        else if(st>0)next=Math.min(next,Math.ceil(st/loss));
+      }
+    }else next=Math.min(next,a.endMinute-s.worldMinute);
+  }
+  return next;
+}
+function advanceNpcNeeds(step){
+  return s.npcs.slice().sort((a,b)=>a.id-b.id).filter(n=>n.npcActivity).map(n=>{
+    const a=n.npcActivity,e=lifeEfficiency(n.stamina);
+    n.satiety=Math.max(0,n.satiety-step*lifeConfig.hungerPerMinute);
+    n.stamina=clamp(n.stamina+(lifeConfig.staminaRate[a.kind]??0)*step,0,6000);
+    npcMeal(n);return {n,a,units:step*e};
+  });
+}
+// Resolve simultaneous last work opportunities before any stock or wage is settled.
+function sharedWorkResults(steps,step,playerEfficiency){
+  const contenders=steps.filter(({n,a,units})=>a.kind==='work'&&n.npcProgress.work+units>=lifeConfig.duration.work*100).map(x=>x.n);
+  if(!s.dead&&s.playerActivity?.kind==='work'&&s.player.lifeProgress.work+step*playerEfficiency>=lifeConfig.duration.work*100)contenders.push(s.player);
+  const result=new Map();
+  for(const loc of new Set(contenders.map(n=>n.loc))){
+    const group=contenders.filter(n=>n.loc===loc).sort((a,b)=>a.id-b.id),slots=Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[loc].stock[0]);
+    if(group.length<=slots){for(const n of group)result.set(n.id,workWage(loc,n));continue;}
+    const ranked=group.map(n=>({n,score:abilityScore(n,'work'),roll:0}));
+    for(const a of ranked)if(ranked.filter(b=>b.score===a.score).length>1)a.roll=rand(1,100);
+    ranked.sort((a,b)=>b.score-a.score||b.roll-a.roll);
+    let cutoff=slots;
+    if(cutoff>0&&cutoff<ranked.length&&ranked[cutoff-1].score===ranked[cutoff].score&&ranked[cutoff-1].roll===ranked[cutoff].roll){
+      const tie=ranked[cutoff];while(cutoff>0&&ranked[cutoff-1].score===tie.score&&ranked[cutoff-1].roll===tie.roll)cutoff--;
+      log('城鎮工作競爭平手，未分配爭議名額。','world');
+    }
+    for(let i=0;i<ranked.length;i++){const n=ranked[i].n;result.set(n.id,i<cutoff?workWage(loc,n):null);}
+  }
+  return result;
+}
+function npcProduce(n,a,units,work){
+  const k=a.kind,q=n.npcProgress,limit=lifeConfig.duration[k]*100,practice=k==='work'?'workPractice':'gatherPractice',tool=npcTool(n,k);
+  const denied=k==='work'&&work?.has(n.id)&&work.get(n.id)===null;
+  q[k]+=units;q[practice]+=units;
+  let completed=false;
+  const give=qty=>{
+    if(k==='food'&&a.goal!=='contract'){if(Number.isSafeInteger(personalFood(n)+qty))n.food=personalFood(n)+qty;}
+    else{const g=k==='food'?0:1;if(Number.isSafeInteger(n.cargo[g]+qty))n.cargo[g]+=qty;}
+  };
+  if(q[k]>=limit){
+    q[k]-=limit;completed=true;
+    if(k==='work'){
+      const wage=work?.get(n.id)??workWage(n.loc,n);
+      if(!denied&&playerWorkAvailable(n.loc)&&Number.isSafeInteger(n.gold+wage)){s.towns[n.loc].stock[0]++;n.gold+=wage;logPeople([n,'完成城鎮工作，+'+wage+' G。']);}
+      else q.work=0;
+    }else{
+      const c=CONFIG.ability,bonus=k==='food'?abilityBonus(n,'food',c.gatherStep,c.gatherMax):Number(c.enabled&&abilityScore(n,'herb')>=c.start+c.herbBonusStep&&(s.day%c.herbBonusPeriod+n.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);if(k==='herb'&&bonus)q.herbAbilityDay=s.day;give(1+bonus);
+      logPeople([n,'採集'+(k==='food'?'糧食':'藥草')+' ×'+(1+bonus)+'。']);
+    }
+  }
+  if(q[practice]>=lifeConfig.practiceUnits){q[practice]-=lifeConfig.practiceUnits;trainAbility(n,k);}
+  if(tool){
+    tool.lifeWearUnits=(tool.lifeWearUnits??0)+units;
+    if(tool.lifeWearUnits>=lifeConfig.practiceUnits){
+      tool.lifeWearUnits-=lifeConfig.practiceUnits;
+      const bonus=Equipment.types[tool.type].bonus;
+      if(k==='work'){if(!denied&&Number.isSafeInteger(n.gold+bonus))n.gold+=bonus;}
+      else give(bonus);
+      gearWear(n,k);if(tool.durability===0)completed=true;
+    }
+  }
+  if(n.npcDayKind!=='hunt')n.npcDayKind='labor';
+  return completed;
+}
+function settleNpcActivities(steps,work){
+  for(const {n,a,units} of steps){
+    if(!s.npcs.includes(n)||n.npcActivity!==a)continue;
+    let complete=false;
+    if(LIFE_PRODUCTION.includes(a.kind))complete=npcProduce(n,a,units,work);
+    else if(s.worldMinute>=a.endMinute){
+      complete=true;
+      if(a.kind==='travel'){
+        const from=n.loc;n.loc=a.to;n.npcProgress={...n.npcProgress,loc:n.loc,food:0,herb:0,work:0};n.action='抵達'+towns[n.loc].n;
+        delete n.npcActivity;contractIssuerMoved(n,from);logPeople([n,'抵達'+towns[n.loc].n+'。']);
+      }else if(a.kind==='hunt'){
+        n.npcDayKind='hunt';
+        const t=s.towns[n.loc];
+        if(t.danger>0&&rng()<mercChance(n)&&Number.isSafeInteger(n.gold+CONFIG.npc.mercIncome)){t.danger--;n.gold+=CONFIG.npc.mercIncome;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
+      }
+    }
+    if(complete){delete n.npcActivity;npcMeal(n);if(a.goal==='contract'||a.goal==='履行個人委託'){const q=personalQuests().find(q=>q.carrier===n.id);if(q)finishContract(q,n);}}
+  }
+  refreshPersonContracts();
+}

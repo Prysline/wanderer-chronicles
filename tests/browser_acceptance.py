@@ -13,19 +13,38 @@ OUT = ROOT / "acceptance-results"
 OUT.mkdir(exist_ok=True)
 legacy_initial = json.loads((FIX / "seed12345_initial.json").read_text(encoding="utf-8"))
 
-def expected_v2(old):
+def player_life_fixture(loc):
+    return dict(satiety=6000, stamina=6000, starvationMinutes=0, recoveryRemainder=0, foodShortage=False,
+                lifeProgress=dict(loc=loc, food=0, herb=0, work=0, gatherPractice=0, workPractice=0))
+
+def npc_life_fixture(n):
+    return dict(n, satiety=6000, stamina=6000, npcGoal='補給', npcProgress=dict(loc=n['loc'], food=0, herb=0, work=0, gatherPractice=0, workPractice=0))
+
+def expected_v3(old):
     x = copy.deepcopy(old)
     p = {k: x.pop(k) for k in ("name", "loc", "gold", "hp", "maxhp", "food", "herb", "xp", "level", "rep")}
     p["id"] = 1
+    p["food"] = 6
+    p.update(player_life_fixture(p["loc"]))
     x["player"] = p
     for i, n in enumerate(x["npcs"], 2):
         n["name"] = n.pop("n")
         n["id"] = i
-    x["v"] = 2
+        n.update(npc_life_fixture(n))
+    x["v"] = 3
+    x["worldMinute"] = (x["day"] - 1) * 1440 + 480
     x["nextCharacterId"] = len(x["npcs"]) + 2
     return x
 
-initial = expected_v2(legacy_initial)
+def clock_fixture(x):
+    # Test-only construction; the game must reject the unmodified v2 fixture.
+    assert x['v'] == 2
+    return dict(x, v=3, worldMinute=(x['day'] - 1)*1440 + 480,
+                player=dict(x['player'], **player_life_fixture(x['player']['loc'])),
+                npcs=[npc_life_fixture(n) for n in x['npcs']],
+                **({'dormantVisitors':[npc_life_fixture(n) for n in x['dormantVisitors']]} if 'dormantVisitors' in x else {}))
+
+initial = expected_v3(legacy_initial)
 results = []
 
 def passed(label):
@@ -59,6 +78,11 @@ def equipped_initial(page):
             assert 9 <= q['reward']-market*q['qty']-5*(dist-1) <= 15
             for key in ('to','g','reward','until'):
                 q[key]=old[key]
+    # New food market values are intentional; identity, RNG and every unrelated initial field are retained.
+    if page.evaluate('minuteNpcEnabled()'):
+        for t, old_t in zip(projected['towns'], initial['towns']):
+            assert 16 <= t['stock'][0] <= 40
+            t['stock'][0] = old_t['stock'][0]
     assert projected == initial
     assert actual == storage(page)
     assert actual["player"]["gear"]["items"][0]["type"] == "sword"
@@ -70,7 +94,7 @@ def button(page, name):
     return page.get_by_role("button", name=name, exact=True)
 
 def storage(page):
-    return page.evaluate("JSON.parse(localStorage.getItem('wanderer_sandbox_v2'))")
+    return page.evaluate("JSON.parse(localStorage.getItem('wanderer_sandbox_v3'))")
 
 def start(page, seed=12345):
     if button(page, "新旅程").count():
@@ -78,6 +102,16 @@ def start(page, seed=12345):
     page.locator("#name").fill("基準旅人")
     page.locator("#seed").fill(str(seed))
     button(page, "踏上旅途").click()
+
+def wait_until_next_day(page):
+    day = state(page)['day']
+    for _ in range(24):
+        button(page, '等待一小時').click()
+        page.wait_for_function('!s.playerActivity')
+        if state(page)['day'] > day:
+            return
+        assert not state(page)['dead']
+    raise AssertionError('hourly waits did not reach the next day')
 
 def download(page):
     with page.expect_download() as d:
@@ -111,7 +145,11 @@ def upload(page, obj, dialogs, expected, accept=True):
     dialogs["accept"] = True
     path.unlink()
 
-def attach(page, errors, dialogs):
+def attach(page, errors, dialogs, legacy_npc=False):
+    # The historical UI regression scenarios deliberately assert the previous daily NPC outcomes.
+    # Current shared-clock and live playback are covered separately without this flag.
+    if legacy_npc:
+        page.add_init_script('''(() => {const read=Storage.prototype.getItem;Storage.prototype.getItem=function(k){if(k==='wanderer_sandbox_v3'){CONFIG.minuteLife.npcEnabled=false;Storage.prototype.getItem=read;}return read.call(this,k);};})()''')
     page.set_default_timeout(10000)
     page.on("pageerror", lambda e: errors.append(str(e)))
     def handle(dialog):
@@ -125,12 +163,12 @@ def attach(page, errors, dialogs):
 
 def assert_local_people(page, journey):
     panel = page.locator("#local-people")
-    expected = [n["id"] for n in journey["npcs"] if n["loc"] == journey["player"]["loc"]]
+    expected = [n["id"] for n in journey["npcs"] if n["loc"] == journey["player"]["loc"] and n.get("npcActivity",{}).get("kind")!="travel"]
     actual = panel.locator(".person-row .person-name").evaluate_all(
         "buttons=>buttons.map(b=>Number(b.getAttribute('onclick').match(/openPerson\\((\\d+)\\)/)[1]))")
     assert actual == expected, (actual, expected)
     expect(panel.get_by_role("heading", name=f"當地人物（{len(expected)}）", exact=True)).to_be_visible()
-    assert panel.evaluate("el=>el.previousElementSibling.querySelector('h2').textContent==='世界地圖'")
+    assert panel.evaluate("el=>el.previousElementSibling.id==='life-actions' && el.previousElementSibling.previousElementSibling.querySelector('h2').textContent==='世界地圖'")
     assert panel.locator(".person-row").count() == len(expected)
     assert state(page) == storage(page) == journey
     return panel
@@ -142,7 +180,7 @@ def personal_trade_checks(p):
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     errors = []
     dialogs = {"accept": True, "messages": []}
-    attach(page, errors, dialogs)
+    attach(page, errors, dialogs, legacy_npc=True)
     try:
         page.goto(HTML.as_uri())
         start(page)
@@ -156,8 +194,18 @@ def personal_trade_checks(p):
         raw=state(page)
         nid=raw["npcs"][0]["id"]
         local_panel=assert_local_people(page,raw)
-        local_panel.locator(f'button[onclick="openPerson({nid})"]').click()
         d=page.locator("#person-dialog")
+        local_panel.locator(f'button[onclick="openLocalTrade({nid})"]').click()
+        expect(d.get_by_role("button",name="關閉",exact=True)).to_be_visible()
+        expect(d.get_by_role("tab")).to_have_count(0)
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":600})
+            d.screenshot(path=OUT/f"direct-trade-{width}.png")
+        page.set_viewport_size({"width":1280,"height":800})
+        assert state(page)==storage(page)==raw
+        d.get_by_role("button",name="關閉",exact=True).click()
+        expect(d).to_be_hidden()
+        local_panel.locator(f'button[onclick="openPerson({nid})"]').click()
         d.get_by_role("button",name="交易",exact=True).click()
         expect(d.get_by_role("heading",name="對方願意出售")).to_be_visible()
         expect(d.get_by_role("heading",name="對方願意購買")).to_be_visible()
@@ -205,6 +253,11 @@ def personal_trade_checks(p):
         expect(d.get_by_role("tab",name="物品")).to_have_attribute("aria-selected","true")
         expect(d.locator("#person-items select")).to_have_value("good")
         d.get_by_role("button",name="關閉人物資訊").click()
+        page.locator(f'#local-people button[onclick="openLocalTrade({nid})"]').click()
+        d.locator('[data-trade-side="buy"][data-trade-id="1"][data-trade-source="cargo"] button').click()
+        expect(d.get_by_role("button",name="關閉",exact=True)).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(d).to_be_hidden()
         page.evaluate("""() => {
             const n=s.npcs[0]; n.loc=s.player.loc; n.cargo=[0,0]; n.food=3;
             n.role='傭兵'; delete n.herbNeedDay; commit();
@@ -239,7 +292,7 @@ def personal_contract_checks(p):
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width":1280,"height":800})
     errors, dialogs = [], {"accept":True,"messages":[]}
-    attach(page,errors,dialogs)
+    attach(page,errors,dialogs,legacy_npc=True)
     try:
         page.goto(HTML.as_uri())
         start(page)
@@ -324,7 +377,7 @@ def long_delivery_checks(p):
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
-    attach(page,errors,dialogs)
+    attach(page,errors,dialogs,legacy_npc=True)
     try:
         page.goto(HTML.as_uri())
         # Fixed seed 77777 genuinely generates a two-road delivery from town 0.
@@ -385,7 +438,7 @@ def polish_checks(p):
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
-    attach(page,errors,dialogs)
+    attach(page,errors,dialogs,legacy_npc=True)
     try:
         page.goto(HTML.as_uri())
         start(page)
@@ -429,7 +482,7 @@ def polish_checks(p):
         expect(d.locator("#person-title")).to_have_text(visitor["name"])
         d.get_by_role("button",name="關閉人物資訊").click()
         page.locator(f'#local-people button[onclick="toggleFollow({vid})"]').click()
-        page.evaluate("id=>{s.day=s.npcs.find(n=>n.id===id).visitorUntil;expireVisitors();commit()}",vid)
+        page.evaluate("id=>{s.worldMinute=(s.npcs.find(n=>n.id===id).visitorUntil-1)*1440+s.worldMinute%1440;expireVisitors();commit()}",vid)
         assert any(n["id"]==vid for n in state(page)["dormantVisitors"])
         journal.locator(f'button[onclick="openPerson({vid})"]').first.click()
         expect(d.get_by_text("已離開",exact=False).first).to_be_visible()
@@ -537,7 +590,7 @@ def interaction_refinement_checks(p):
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
-    attach(page,errors,dialogs)
+    attach(page,errors,dialogs,legacy_npc=True)
     try:
         page.goto(HTML.as_uri())
         start(page)
@@ -554,7 +607,7 @@ def interaction_refinement_checks(p):
             hud=page.locator("#player-hud")
             assert hud.evaluate("el=>{const r=el.getBoundingClientRect();return Math.abs(r.top)<=1&&r.height<110&&r.right<=innerWidth&&r.left>=0}")
             assert page.locator("header").evaluate("el=>el.getBoundingClientRect().bottom<=0")
-            assert hud.locator(".stat>small").all_text_contents()==["體力","財產","糧食","藥草","聲望"]
+            assert hud.locator(".stat>small").all_text_contents()==["生命","飽食","體力","財產","糧食","藥草","聲望"]
             assert hud.evaluate("""el=>{
                 const center=r=>(r.top+r.bottom)/2;
                 return [...el.querySelectorAll('.stat')].every(s=>{
@@ -653,6 +706,172 @@ def interaction_refinement_checks(p):
     finally:
         browser.close()
 
+def minute_life_ui_checks(p):
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page)
+        initial=state(page)
+        adjust=button(page,"調整採集糧食")
+        adjust.click()
+        expect(page.locator("#life-adjust")).to_be_visible()
+        adjust.click()
+        expect(page.locator("#life-adjust")).to_have_count(0)
+        assert state(page)==storage(page)==initial
+        adjust.click()
+        page.get_by_role("combobox",name="停止方式").select_option("amount")
+        page.locator('#life-adjust input[name="target"]').fill("1")
+        page.locator('#life-adjust input[name="limit"]').fill("60")
+        page.evaluate("s.player.stamina=0;save()")
+        button(page,"開始活動").click()
+        button(page,"略過進度").click()
+        limited=state(page)
+        assert limited["activityResult"]["outcome"]=="stopped"
+        assert limited["activityResult"]["reason"]=="已達時間上限"
+        assert limited["player"]["lifeProgress"]["food"]==3000
+        assert state(page)==storage(page)
+        button(page,"調整採集糧食").click()
+        expect(page.get_by_role("combobox",name="停止方式")).to_have_value("amount")
+        expect(page.locator('#life-adjust input[name="limit"]')).to_have_value("60")
+        button(page,"調整採集糧食").click()
+        page.reload()
+        button(page,"調整採集糧食").click()
+        expect(page.get_by_role("combobox",name="停止方式")).to_have_value("amount")
+        expect(page.locator('#life-adjust input[name="target"]')).to_have_value("1")
+        expect(page.locator('#life-adjust input[name="limit"]')).to_have_value("60")
+        button(page,"調整採集糧食").click()
+        page.evaluate("s.player.hp=29;s.player.stamina=5900;commit()")
+        button(page,"調整一般休息").click()
+        expect(page.get_by_role("combobox",name="停止方式")).to_have_value("time")
+        page.get_by_role("combobox",name="停止方式").select_option("condition")
+        page.get_by_role("combobox",name="恢復條件").select_option("both")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert page.locator("#life-actions").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            page.locator("#life-actions").screenshot(path=OUT/f"life-adjust-{width}.png")
+        before=state(page)
+        button(page,"開始活動").click()
+        button(page,"略過進度").click()
+        done=state(page)
+        assert done["worldMinute"]==before["worldMinute"]+60
+        assert done["player"]["hp"]==30 and done["player"]["stamina"]==6000
+        assert done["activityResult"]["outcome"]=="completed"
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.evaluate("window.scrollTo(0,Math.min(700,document.documentElement.scrollHeight-innerHeight))")
+            sticky=page.locator("#journey-status")
+            assert sticky.evaluate("e=>{const r=e.getBoundingClientRect();return Math.abs(r.top)<=1&&r.right<=innerWidth&&r.height<190}")
+            assert page.locator("#player-hud").evaluate("e=>e.getBoundingClientRect().height<100")
+            expect(page.locator(".hud-location")).to_have_text("青石鎮")
+            sticky.screenshot(path=OUT/f"life-result-{width}.png")
+        page.reload()
+        assert state(page)==storage(page)==done
+        button(page,"收起結果").click()
+        expect(page.get_by_label("活動結果")).to_have_count(0)
+        assert not errors,errors
+        passed("minute-life adjustment, amount limit, recovery condition, two-row normal HUD and sticky result at three widths")
+    finally:
+        browser.close()
+
+def npc_life_ui_checks(p):
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page)
+        first=state(page)
+        assert all(16<=t["stock"][0]<=40 for t in first["towns"])
+        assert all(n["satiety"]==6000 and n["stamina"]==6000 for n in first["npcs"])
+        assert page.evaluate("marketCap(0)===60&&marketCap(1)===30")
+        assert first["npcs"] and page.locator("#local-people .person-row").count()>0
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.locator("#local-people").screenshot(path=OUT/f"npc-populated-{width}.png")
+        page.set_viewport_size({"width":1280,"height":800})
+        button(page,"等待一小時").click()
+        expect(button(page,"略過進度")).to_be_visible()
+        page.wait_for_function("s.worldMinute>480")
+        button(page,"人物能力").click()
+        frozen=state(page)
+        page.wait_for_timeout(250)
+        assert state(page)==frozen
+        d=page.locator("#person-dialog")
+        d.get_by_role("tab",name="裝備",exact=True).click()
+        expect(d.locator("#person-gear").get_by_role("button",name="卸下",exact=True).first).to_be_disabled()
+        expect(d.locator("#person-gear").get_by_text("活動進行中，僅可查看",exact=True)).to_be_visible()
+        button(page,"關閉人物資訊").click()
+        button(page,"裝備市集與維修").click()
+        frozen_market=state(page)
+        expect(d.locator("#equipment-market").get_by_role("button",name="購買裝備").first).to_be_disabled()
+        page.wait_for_timeout(250)
+        assert state(page)==frozen_market
+        button(page,"關閉裝備市集").click()
+        expect(button(page,"略過進度")).to_be_visible()
+        button(page,"略過進度").click()
+        done=state(page)
+        assert done["worldMinute"]==540
+        assert any(n.get("npcActivity") for n in done["npcs"])
+        assert any(n["stamina"]<6000 for n in done["npcs"])
+        assert page.evaluate("valid(s)") and done==storage(page)
+        page.evaluate("CONFIG.world.travelEncounterPerDanger=0")
+        button(page,"前往白河港").click()
+        expect(page.get_by_label("目前活動")).to_be_visible()
+        assert state(page)["player"]["loc"]==0
+        expect(page.locator(".hud-location")).to_have_text("青石鎮 → 白河港（途中）")
+        expect(button(page,"結束活動")).to_have_count(0)
+        expect(page.get_by_text("途中不可自由結束")).to_be_visible()
+        page.wait_for_function("s.worldMinute>540")
+        page.evaluate("clearLifePlayback()") # Capture an actual stable simulation checkpoint.
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.locator("#journey-status").screenshot(path=OUT/f"travel-running-{width}.png")
+        page.reload()
+        checkpoint=state(page)
+        assert checkpoint["playerActivity"]["state"]=="paused" and checkpoint["player"]["loc"]==0
+        page.evaluate("CONFIG.world.travelEncounterPerDanger=0")
+        button(page,"續行活動").click()
+        button(page,"略過進度").click()
+        arrived=state(page)
+        assert arrived["worldMinute"]==1020 and arrived["player"]["loc"]==1
+        assert arrived["activityResult"]["kind"]=="travel"
+        expect(page.locator(".hud-location")).to_have_text("白河港")
+        assert page.evaluate("valid(s)") and arrived==storage(page)
+        assert_local_people(page,arrived)
+        header=page.locator("#local-people-title button")
+        header.click()
+        expect(page.locator("#local-people-body")).to_be_hidden()
+        header.press("Enter")
+        expect(page.locator("#local-people-body")).to_be_visible()
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.locator("#local-people").screenshot(path=OUT/f"npc-local-{width}.png")
+        # A six-hour hunt preparation is not a battle victory.
+        page.evaluate("""() => {
+            CONFIG.world.dangerRiseChance=0;
+            for(const n of s.npcs){delete n.npcActivity;n.food=6;startNpcActivity(n,'wait','測試隔離',1200)}
+            s.towns[s.player.loc].danger=2;commit();
+        }""")
+        button(page,"討伐匪徒").click()
+        expect(page.get_by_label("目前活動")).to_contain_text("討伐準備")
+        button(page,"略過進度").click()
+        expect(page.locator(".encounter-popup")).to_be_visible()
+        expect(page.get_by_label("活動結果")).to_contain_text("討伐準備完成")
+        expect(page.get_by_label("活動結果")).to_contain_text("尚未取得戰果")
+        expect(page.get_by_text("討伐匪徒完成",exact=True)).to_have_count(0)
+        assert state(page)["battle"] and page.evaluate("valid(s)")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.screenshot(path=OUT/f"hunt-prepared-{width}.png")
+        assert not errors,errors
+        passed("default NPC shared-clock, modal freeze, travel reload/arrival, HUD location, local fold and hunt preparation")
+    finally:
+        browser.close()
+
 def offline_checks(p):
     errors = []
     dialogs = {"accept": True, "messages": []}
@@ -663,7 +882,7 @@ def offline_checks(p):
             return c
         context = open_context()
         page = context.pages[0] if context.pages else context.new_page()
-        attach(page, errors, dialogs)
+        attach(page, errors, dialogs, legacy_npc=True)
         try:
             page.goto(HTML.as_uri())
             raw = json.dumps(legacy_initial, ensure_ascii=False)
@@ -672,18 +891,42 @@ def offline_checks(p):
             assert state(page) is None and storage(page) is None
             assert button(page, "轉換舊版存檔").count() == 0
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v1')") == raw
-            passed("v1 local save ignored without deletion")
+            raw_v2 = json.dumps(dict(expected_v3(legacy_initial), v=2), ensure_ascii=False)
+            page.evaluate("(raw) => localStorage.setItem('wanderer_sandbox_v2', raw)", raw_v2)
+            page.reload()
+            assert state(page) is None and storage(page) is None
+            assert page.evaluate("localStorage.getItem('wanderer_sandbox_v2')") == raw_v2
+            passed("v1/v2 local saves ignored without deletion")
             start(page)
             initial = equipped_initial(page)
+            # Real recovery controls, from a checkpoint created by the formal activity core.
+            page.evaluate('startWaitActivity(60);advanceWaitActivity(30)')
+            checkpoint = state(page)
+            assert checkpoint['worldMinute'] == initial['worldMinute'] + 30
+            page.reload()
+            assert state(page)['playerActivity']['state'] == 'paused'
+            assert state(page)['worldMinute'] == checkpoint['worldMinute']
+            button(page, '續行活動').click()
+            assert state(page)['activityResult']['outcome'] == 'completed'
+            assert state(page)['worldMinute'] == initial['worldMinute'] + 60
+            button(page, '收起結果').click()
+            assert 'activityResult' not in state(page)
+            upload(page, initial, dialogs, initial)
+            passed('actual waiting checkpoint, reload pause, resume and result dismissal')
             assert_local_people(page,initial)
             assert [initial["player"]["id"]] + [n["id"] for n in initial["npcs"]] == list(range(1, 12))
             assert initial["nextCharacterId"] == 12
             passed("offline launch, fixed seed, unique IDs and autosave")
             button(page, "買 1").first.click()
-            assert state(page)["player"]["gold"] < 60 and state(page)["player"]["food"] == 5
+            assert state(page)["player"]["gold"] < 60 and state(page)["player"]["food"] == 7
             button(page, "賣 1").first.click()
-            assert (state(page)["player"]["gold"], state(page)["day"], state(page)["player"]["food"]) == (58, 1, 4)
+            assert (state(page)["player"]["gold"], state(page)["day"], state(page)["player"]["food"]) == (58, 1, 6)
             button(page, "旅館休息 · 5 G").click()
+            rested = state(page)
+            assert rested["worldMinute"] == initial["worldMinute"] + 720 and rested["player"]["hp"] == 30
+            assert rested["player"]["gold"] == 53 and rested["player"]["food"] == 5
+            assert rested["activityResult"]["cost"] == 5
+            wait_until_next_day(page)
             visitors = [n for n in state(page)["npcs"] if "visitorUntil" in n]
             assert len(visitors) == 1 and visitors[0]["loc"] == 0
             assert_local_people(page,state(page))
@@ -701,7 +944,7 @@ def offline_checks(p):
             page.reload()
             assert state(page) == storage(page) == followed
             for _ in range(3):
-                button(page, "等待一天").click()
+                wait_until_next_day(page)
             dormant = state(page)
             assert any(n["id"] == fid for n in dormant["dormantVisitors"])
             assert not any(n["id"] == fid for n in dormant["npcs"])
@@ -733,7 +976,7 @@ def offline_checks(p):
             context.close()
             context = open_context()
             page = context.pages[0] if context.pages else context.new_page()
-            attach(page, errors, dialogs)
+            attach(page, errors, dialogs, legacy_npc=True)
             page.goto(HTML.as_uri())
             assert state(page) == storage(page) == before
             passed("reload and full browser restart")
@@ -743,11 +986,14 @@ def offline_checks(p):
             assert dialogs["messages"][0][0] == "confirm"
             upload(page, legacy_initial, dialogs, before)
             assert dialogs["messages"][0][0] == "alert" and "不支援 v:1" in dialogs["messages"][0][1]
+            upload(page, dict(initial, v=2), dialogs, before)
+            assert dialogs["messages"][0][0] == "alert" and "不支援 v:2" in dialogs["messages"][0][1]
+            assert page.evaluate("localStorage.getItem('wanderer_sandbox_v2')") == raw_v2
             upload(page, initial, dialogs, initial)
             upload(page, exported, dialogs, before)
             assert download(page) == before
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v1')") == raw
-            passed("JSON download, cancel, v1 rejection, v2 roundtrip and original bytes preserved")
+            passed("JSON download, cancel, v1 rejection, v3 roundtrip and original bytes preserved")
             for mutate in (lambda x: x["player"].update(gold=-1),
                            lambda x: x["towns"][0]["stock"].__setitem__(0, -1),
                            lambda x: x.update(npcs=[{}]),
@@ -761,7 +1007,7 @@ def offline_checks(p):
                 page.reload()
                 assert state(page) == storage(page) == before
             passed("D rejections and invalid identity preserve state and persistent save")
-            legacy = expected_v2(legacy_initial)
+            legacy = expected_v3(legacy_initial)
             upload(page, legacy, dialogs, legacy)
             q = next(q for q in legacy["quests"] if q["from"] == 0 and q["type"] == "delivery")
             page.locator(f'button[onclick="accept({q["id"]})"]').click()
@@ -824,19 +1070,19 @@ def offline_checks(p):
             accept_countdown.click()
             entry = page.locator(f'button[onclick="complete({countdown["id"]})"]').locator("xpath=ancestor::div[@class='quest']")
             expect(entry).to_contain_text("剩餘 2 天")
-            button(page, "等待一天").click()
+            wait_until_next_day(page)
             expect(entry.locator(".alert")).to_have_text("剩餘 1 天")
             expect(entry.locator(".date-hint-popup")).to_be_hidden()
             entry.get_by_role("button", name="剩餘 1 天", exact=True).focus()
             expect(entry.locator(".date-hint-popup")).to_have_text(f'第 {countdown["until"]} 日截止')
             expect(entry.locator(".date-hint-popup")).to_be_visible()
             page.keyboard.press("Escape")
-            button(page, "等待一天").click()
+            wait_until_next_day(page)
             expect(entry.locator(".alert")).to_have_text("今日截止")
             assert next(q for q in state(page)["quests"] if q["id"] == countdown["id"])["status"] == "active"
             page.reload()
             expect(entry.locator(".alert")).to_have_text("今日截止")
-            button(page, "等待一天").click()
+            wait_until_next_day(page)
             expect(entry).to_have_count(0)
             assert next(q for q in state(page)["quests"] if q["id"] == countdown["id"])["status"] == "expired"
             passed("quest countdown for open and active quests, inclusive deadline, reload and expiry")
@@ -860,7 +1106,7 @@ def offline_checks(p):
             expect(popup).to_be_visible()
             expect(popup.get_by_role("heading", name="討伐戰 · 匪徒")).to_be_visible()
             expect(popup.get_by_text("你找到一夥匪徒。", exact=True)).to_be_visible()
-            expect(popup.get_by_text(f'你的體力 {battle["player"]["hp"]}/{battle["player"]["maxhp"]}')).to_be_visible()
+            expect(popup.get_by_text(f'你的生命 {battle["player"]["hp"]}/{battle["player"]["maxhp"]}')).to_be_visible()
             popup.get_by_role("button", name="攻擊", exact=True).click()
             attacked = state(page)
             assert attacked["battle"] and attacked["battle"]["hp"] < battle["battle"]["hp"]
@@ -904,7 +1150,7 @@ def offline_checks(p):
             expect(page.get_by_role("dialog")).to_have_count(1)
             expect(popup.get_by_role("heading", name="遭遇戰 · 匪徒")).to_be_visible()
             expect(popup.get_by_text("途中遭遇匪徒襲擊！", exact=True)).to_be_visible()
-            expect(popup.get_by_text("你的體力 30/30")).to_be_visible()
+            expect(popup.get_by_text("你的生命 30/30")).to_be_visible()
             page.set_viewport_size({"width": 390, "height": 844})
             box = popup.bounding_box()
             assert box and box["x"] >= 0 and box["x"] + box["width"] <= 390
@@ -919,7 +1165,7 @@ def offline_checks(p):
             after_attack = state(page)
             assert after_attack["battle"] and after_attack["battle"]["hp"] < travel_battle["battle"]["hp"]
             assert after_attack["player"]["hp"] < travel_battle["player"]["hp"]
-            expect(popup.get_by_text(f'你的體力 {after_attack["player"]["hp"]}/{after_attack["player"]["maxhp"]}')).to_be_visible()
+            expect(popup.get_by_text(f'你的生命 {after_attack["player"]["hp"]}/{after_attack["player"]["maxhp"]}')).to_be_visible()
             for _ in range(12):
                 if not state(page)["battle"]:
                     break
@@ -974,9 +1220,14 @@ def offline_checks(p):
             passed("explicit player ability button visible at five widths, same modal as name, focus and battle priority")
             initial_profile = page.evaluate("abilitiesFor(s.player)")
             button(page, "採集糧食").click()
+            first_food = state(page)
+            assert first_food["worldMinute"] == before_life["worldMinute"] + 120
+            assert first_food["player"]["food"] == before_life["player"]["food"] + 1
+            assert "ability" not in first_food["player"]
+            button(page, "採集糧食").click()
             food = state(page)
-            assert food["day"] == before_life["day"] + 1
-            assert food["player"]["food"] == before_life["player"]["food"] + 1
+            assert food["worldMinute"] == before_life["worldMinute"] + 240
+            assert food["player"]["food"] == before_life["player"]["food"] + 2
             assert food["player"]["ability"]["skills"][2] > initial_profile["skills"][2]
             assert food["player"]["ability"]["attrs"][4] > initial_profile["attrs"][4]
             assert food["player"]["ability"]["attrs"][0] == initial_profile["attrs"][0]
@@ -985,7 +1236,7 @@ def offline_checks(p):
             expect(ability_view.locator(".attribute-card .ability-gain").first).to_be_visible()
             # Actual layout at wide, mobile and short viewports; both tabs, visible gains,
             # native modal isolation, and no mutations of the journey or persistent bytes.
-            raw_save = page.evaluate("localStorage.getItem('wanderer_sandbox_v2')")
+            raw_save = page.evaluate("localStorage.getItem('wanderer_sandbox_v3')")
             for width, height in ((1920, 1080), (1280, 720), (701, 600), (390, 844), (320, 480)):
                 page.set_viewport_size({"width": width, "height": height})
                 for tab in ("基礎屬性", "專業技能"):
@@ -1010,7 +1261,7 @@ def offline_checks(p):
                     }""")
                     assert not problems, (width, height, tab, problems)
                     assert state(page) == storage(page) == food
-                    assert page.evaluate("localStorage.getItem('wanderer_sandbox_v2')") == raw_save
+                    assert page.evaluate("localStorage.getItem('wanderer_sandbox_v3')") == raw_save
                     if width in (1920, 320):
                         ability_view.screenshot(path=OUT / f"person-{width}-{'attrs' if tab == '基礎屬性' else 'skills'}.png")
             ability_view.get_by_role("button", name="關閉人物資訊", exact=True).click()
@@ -1027,34 +1278,38 @@ def offline_checks(p):
             expect(ability_view).to_be_hidden()
             assert state(page) == storage(page) == food
             passed("PC modal, compact attributes and scrollable skills at five viewport sizes, tab keyboard, close, reload and unchanged save")
-            assert any("food" in n for n in food["npcs"])
-            assert any(e["day"] == food["day"] and "購買並使用藥草" in e["t"] for e in food["log"])
+            wait_until_next_day(page)
+            daily = state(page)
+            assert any("food" in n for n in daily["npcs"])
+            assert any(e["day"] == daily["day"] and "購買並使用藥草" in e["t"] for e in daily["log"])
             button(page,"世界動態").click()
             expect(page.locator("#journey-journal .log").get_by_text("購買並使用藥草", exact=False).first).to_be_visible()
+            button(page, "一般休息").click()
+            herb_start = state(page)
             button(page, "採集藥草").click()
             herbs = state(page)
-            assert herbs["day"] == food["day"] + 1
-            assert herbs["player"]["herb"] == food["player"]["herb"] + 1
+            assert herbs["worldMinute"] == herb_start["worldMinute"] + 240
+            assert herbs["player"]["herb"] == herb_start["player"]["herb"] + 1
             start(page, 12345)
             prior_work = state(page)
             assert button(page, "城鎮工作").is_enabled()
             button(page, "城鎮工作").click()
             worked = state(page)
-            assert worked["day"] == prior_work["day"] + 1
+            assert worked["worldMinute"] == prior_work["worldMinute"] + 120
             assert worked["player"]["gold"] > prior_work["player"]["gold"]
-            assert worked["towns"][0]["workDay"] >= prior_work["day"]
+            assert worked["towns"][0]["stock"][0] == prior_work["towns"][0]["stock"][0] + 1
             page.reload()
             assert state(page) == storage(page) == worked == download(page)
             upload(page, initial, dialogs, initial)
             upload(page, worked, dialogs, worked)
-            c_save = json.loads((ROOT / "tests/fixtures/v0.2-c-life-save.json").read_text(encoding="utf-8"))
+            c_save = clock_fixture(json.loads((ROOT / "tests/fixtures/v0.2-c-life-save.json").read_text(encoding="utf-8")))
             upload(page, c_save, dialogs, c_save)
             expect(page.get_by_text("最後已知：", exact=False)).to_be_visible()
             button(page, "採集糧食").click()
-            assert state(page)["day"] == c_save["day"] + 1
+            assert state(page)["worldMinute"] == c_save["worldMinute"] + 120
             assert state(page)["player"]["id"] == c_save["player"]["id"]
             assert state(page) == storage(page)
-            passed("gather food and herbs, town work, NPC provisions, reload and actual C-format v2 import")
+            passed("gather food and herbs, town work, NPC provisions, reload and synthetic C-derived v3 fixture")
             # Narrow side panel, mobile, long names/assets and both follow labels.
             layout_save = copy.deepcopy(c_save)
             resident = next(n for n in layout_save["npcs"] if "visitorUntil" not in n)
@@ -1107,12 +1362,12 @@ def offline_checks(p):
             for width in (1280, 701, 390, 320):
                 page.set_viewport_size({"width": width, "height": 844})
                 problems = rows.evaluate_all("""rows => rows.flatMap((row, i) => {
-                    const info=row.querySelector('.person-info'), button=row.querySelector(':scope > button');
+                    const info=row.querySelector('.person-info'), button=row.querySelector(':scope > .local-person-actions, :scope > button');
                     if(!info||!button)return [{i, reason:'missing column'}];
                     const r=row.getBoundingClientRect(), a=info.getBoundingClientRect(), b=button.getBoundingClientRect();
                     return a.right>b.left+1 || b.right>r.right+1 || b.left<r.left ||
                         a.left<r.left-1 || info.scrollWidth>info.clientWidth+1 ||
-                        button.scrollWidth>button.clientWidth+1 || b.width<80 ||
+                        button.scrollWidth>button.clientWidth+1 || (!button.classList.contains('local-person-actions')&&b.width<80) ||
                         Math.abs(b.right-r.right)>1 ? [{i, r:r.toJSON(), a:a.toJSON(), b:b.toJSON()}] : [];
                 })""")
                 assert not problems, (width, problems)
@@ -1158,7 +1413,7 @@ def offline_checks(p):
             start(page, 12345)
             equipment_start = state(page)
             market = page.locator("#equipment-market")
-            market.locator("summary").click()
+            button(page, "裝備市集與維修").click()
             knife = next(i for i in equipment_start["equipment"]["markets"][0] if i["type"] == "huntingKnife")
             market.locator(".gear-row").filter(has_text="獵刀").get_by_role("button", name="獵刀", exact=True).click()
             expect(ability_view.locator("#item-title")).to_have_text("獵刀")
@@ -1166,11 +1421,14 @@ def offline_checks(p):
             expect(ability_view.locator(".item-detail-fields")).to_contain_text("20 G")
             assert state(page) == storage(page) == equipment_start
             ability_view.get_by_role("button", name="返回", exact=True).click()
-            expect(ability_view).to_be_hidden()
+            expect(market).to_be_visible()
+            assert ability_view.get_attribute("aria-labelledby")=="market-title"
             market.locator(".gear-row").filter(has_text="獵刀").get_by_role("button", name="購買裝備").click()
             bought = state(page)
             assert bought["day"] == equipment_start["day"] and bought["r"] == equipment_start["r"]
             assert any(i["id"] == knife["id"] for i in bought["player"]["gear"]["items"])
+            expect(market).to_be_visible()
+            button(page, "關閉裝備市集").click()
             button(page, "人物能力").click()
             ability_view.get_by_role("tab", name="物品", exact=True).click()
             item_panel = ability_view.locator("#person-items")
@@ -1179,7 +1437,7 @@ def offline_checks(p):
             expect(item_panel.get_by_role("button", name="獵刀", exact=True)).to_be_hidden()
             item_panel.get_by_role("button", name="藥草", exact=True).click()
             expect(ability_view.locator("#item-title")).to_have_text("藥草")
-            expect(ability_view.locator(".item-detail-fields")).to_contain_text("恢復 12 體力")
+            expect(ability_view.locator(".item-detail-fields")).to_contain_text("恢復 3 生命")
             expect(ability_view.locator(".item-detail-fields")).not_to_contain_text("耐久")
             assert state(page) == storage(page) == bought
             page.keyboard.press("Escape")
@@ -1188,7 +1446,7 @@ def offline_checks(p):
             item_panel.get_by_role("combobox").select_option("gear")
             expect(item_panel.get_by_role("button", name="糧食", exact=True)).to_be_hidden()
             item_panel.get_by_role("button", name="獵刀", exact=True).click()
-            expect(ability_view.locator(".item-detail-fields")).to_contain_text("每次使用損耗")
+            expect(ability_view.locator(".item-detail-fields")).to_contain_text("每 4 小時有效使用損耗")
             for width in (1280, 390, 320):
                 page.set_viewport_size({"width": width, "height": 600})
                 assert ability_view.evaluate("d=>d.scrollWidth<=d.clientWidth+1")
@@ -1208,20 +1466,38 @@ def offline_checks(p):
             before_food = state(page)
             button(page, "採集糧食").click()
             after_food = state(page)
-            assert after_food["player"]["food"] == before_food["player"]["food"] + 2
+            assert after_food["player"]["food"] == before_food["player"]["food"] + 1
+            assert next(i for i in after_food["player"]["gear"]["items"] if i["id"] == knife["id"])["durability"] == 100
+            button(page, "採集糧食").click()
+            after_food = state(page)
+            assert after_food["player"]["food"] == before_food["player"]["food"] + 3
             assert next(i for i in after_food["player"]["gear"]["items"] if i["id"] == knife["id"])["durability"] == 92
             page.reload()
             assert state(page) == storage(page) == after_food == download(page)
-            market.locator("summary").click()
             # A repair is only useful once durability falls below the reduced cap.
-            # The new UI must keep the market open across actions.
             button(page, "採集糧食").click()
-            assert market.evaluate("el=>el.open"), "Market collapsed after gathering"
+            button(page, "採集糧食").click()
+            button(page, "裝備市集與維修").click()
+            expect(market).to_be_visible()
+            for width in (1280,390,320):
+                page.set_viewport_size({"width":width,"height":760})
+                assert ability_view.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+                ability_view.screenshot(path=OUT/f"equipment-market-{width}.png")
+                page.set_viewport_size({"width":width,"height":480})
+                heading=ability_view.locator(".person-modal-heading")
+                top_before=heading.bounding_box()["y"]
+                market.evaluate("el=>el.scrollTop=el.scrollHeight")
+                assert market.evaluate("el=>el.scrollTop>0"),"market body not scrollable"
+                assert abs(heading.bounding_box()["y"]-top_before)<1,"market title moved while scrolling"
+                expect(button(page,"關閉裝備市集")).to_be_in_viewport()
+                assert ability_view.evaluate("el=>el.scrollTop===0")
+                ability_view.screenshot(path=OUT/f"equipment-market-scrolled-{width}.png")
+            page.set_viewport_size({"width":1280,"height":720})
             own_row = market.locator(".gear-row").filter(has_text="獵刀").filter(has=page.get_by_role("button", name="維修 10 G", exact=True))
             own_row.get_by_role("button", name="維修 10 G", exact=True).click()
             repaired = state(page)
             assert next(i for i in repaired["player"]["gear"]["items"] if i["id"] == knife["id"])["maxDurability"] == 90
-            assert market.evaluate("el=>el.open"), "Market collapsed after repair"
+            expect(market).to_be_visible()
             dialogs["accept"] = False
             own_row.get_by_role("button", name="出售 9 G", exact=True).click()
             assert state(page) == storage(page) == repaired
@@ -1232,7 +1508,8 @@ def offline_checks(p):
             assert sold["player"]["gear"]["slots"]["tool"] is None
             assert any(i["id"] == knife["id"] for i in sold["equipment"]["markets"][0])
             assert page.evaluate("valid(s)") and sold == storage(page)
-            d_save = json.loads((ROOT / "tests/fixtures/v0.2-d-equipment-save.json").read_text(encoding="utf-8"))
+            button(page, "關閉裝備市集").click()
+            d_save = clock_fixture(json.loads((ROOT / "tests/fixtures/v0.2-d-equipment-save.json").read_text(encoding="utf-8")))
             upload(page, d_save, dialogs, d_save)
             button(page, "人物能力").click()
             ability_view.get_by_role("tab", name="裝備", exact=True).click()
@@ -1250,7 +1527,7 @@ def offline_checks(p):
             expect(npc_items.get_by_role("button", name="裝備", exact=True)).to_have_count(0)
             expect(npc_items.get_by_role("button", name="藥草", exact=True)).to_have_count(1)
             page.keyboard.press("Escape")
-            passed("equipment market, equip, action wear, repair, resale identity, compact category filters and read-only shared item details, NPC cargo and actual D-second-batch v2 continuation")
+            passed("equipment market, equip, action wear, repair, resale identity, compact category filters and read-only shared item details, NPC cargo and synthetic D-derived v3 fixture")
             # Actual rendered screenshots using synthetic, valid journey data, not a player's save.
             start(page, 12345)
             page.evaluate("""() => {
@@ -1396,10 +1673,10 @@ def offline_checks(p):
             touch_context = touch_browser.new_context(has_touch=True, is_mobile=True, viewport={"width":320,"height":600})
             touch_context.set_offline(True)
             touch_page = touch_context.new_page()
-            attach(touch_page, errors, dialogs)
+            attach(touch_page, errors, dialogs, legacy_npc=True)
             try:
                 touch_page.goto(HTML.as_uri())
-                touch_page.evaluate("(obj)=>localStorage.setItem('wanderer_sandbox_v2',JSON.stringify(obj))", date_save)
+                touch_page.evaluate("(obj)=>localStorage.setItem('wanderer_sandbox_v3',JSON.stringify(obj))", date_save)
                 touch_page.reload()
                 touch_hint = touch_page.locator(f'#date-tip-visitor-local-{vid}').locator("xpath=preceding-sibling::button")
                 touch_tip = touch_page.locator(f'#date-tip-visitor-local-{vid}')
@@ -1439,7 +1716,7 @@ def pages_checks(p):
         start(page)
         initial = equipped_initial(page)
         button(page, "買 1").first.click()
-        button(page, "等待一天").click()
+        wait_until_next_day(page)
         assert any("visitorUntil" in n for n in state(page)["npcs"])
         assert_local_people(page,state(page))
         before = state(page)
@@ -1451,7 +1728,7 @@ def pages_checks(p):
         assert dialogs["messages"][0][0] == "alert" and "不支援 v:1" in dialogs["messages"][0][1]
         assert not errors, errors
         page.screenshot(path=OUT / "pages.png", full_page=True)
-        passed("Pages exact HTML, online UI, reload, v2 export/import and v1 rejection")
+        passed("Pages exact HTML, online UI, reload, v3 export/import and v1 rejection")
     finally:
         browser.close()
 
@@ -1467,6 +1744,8 @@ if __name__ == "__main__":
                 long_delivery_checks(p)
                 polish_checks(p)
                 interaction_refinement_checks(p)
+                minute_life_ui_checks(p)
+                npc_life_ui_checks(p)
                 offline_checks(p)
             else:
                 pages_checks(p)

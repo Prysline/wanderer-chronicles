@@ -1,12 +1,16 @@
 
 'use strict';
-const KEY='wanderer_sandbox_v2';
+const KEY='wanderer_sandbox_v3';
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {
-  start: { day: 1, loc: 0, hp: 30, gold: 60, food: 4, herb: 1, xp: 0, level: 1, rep: 0 },
+  start: { day: 1, loc: 0, hp: 30, gold: 60, food: 6, herb: 1, xp: 0, level: 1, rep: 0 },
   market: { foodStock: [8,20], herbStock: [5,15], stockTarget: 12, priceStockStep: 3, buyMin: 2, buyMax: 25, sellMin: 1, spread: 2, stockCap: 30, cheapBaseMax: 7, cheapProduction: 2, normalProduction: 1, consumption: [0,2] },
   world: { initialDanger: [1,4], dangerMax: 5, dangerRiseChance: .14, dangerRise: 1, travelEncounterPerDanger: .08 },
-  survival: { dailyFood: 1, hungerDamage: 4, innCost: 5, herbCost: 1, herbRecovery: 12 },
+  survival: { dailyFood: 1, hungerDamage: 4, innCost: 5, herbCost: 1, herbRecovery: 3 },
+  // Minute-life prototype. The disabled mode is only for the immutable original baseline adapter.
+  minuteLife: {enabled:true,npcEnabled:true,scale:6000,mealAt:2400,mealGain:2400,hungerPerMinute:5,starvationInterval:360,starvationDamage:1,
+    staminaRate:{wait:-2,food:-4,herb:-4,work:-5,travel:-4,hunt:-5,rest:8,inn:12},
+    duration:{wait:60,food:120,herb:240,work:120,rest:120,inn:720,travel:480,hunt:360},practiceUnits:24000,workDemand:36,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
   quest: { activeMax: 3, deliveryQty: 2, deliveryBonus: [9,15], deliveryDays: 7, longDistance: true, extraRoadReward: 5, extraRoadDays: 1, huntMinDanger: 2, huntBaseReward: 15, huntRewardPerDanger: 5, huntDays: 6, completeRep: 2, completeXp: 8, expiryRepLoss: 1, historyDays: 8 },
   combat: { enemyBaseHp: 12, enemyHpPerDanger: 3, enemyBaseAtk: 2, enemyDamageMin: 1, playerDamage: [3,6], loot: [6,14], victoryXp: 10, dangerReduction: 1, fleeChance: .65 },
   growth: { xpPerLevel: 20, hpPerLevel: 5 },

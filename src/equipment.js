@@ -150,7 +150,8 @@ const Equipment = (function equipmentCore(){
     function itemOK(i){
       if(!object(i)||!int(i.id,1,e.nextId-1)||ids.has(i.id)||typeof i.type!=='string'||!own(types,i.type)||
         !int(i.maxDurability,config.repairLoss,config.maxDurability)||i.maxDurability%config.repairLoss!==0||
-        !int(i.durability,0,i.maxDurability)||(i.durability===0&&i.maxDurability<=config.repairLoss))return false;
+        !int(i.durability,0,i.maxDurability)||(i.durability===0&&i.maxDurability<=config.repairLoss)||
+        (own(i,'lifeWearUnits')&&(types[i.type].slot!=='tool'||!int(i.lifeWearUnits,0,CONFIG.minuteLife.practiceUnits-1))))return false;
       ids.add(i.id);return true;
     }
     for(const n of all){
@@ -204,7 +205,7 @@ function npcEquipmentDecision(n){
   const c=CONFIG.equipment,market=s.equipment.markets[n.loc];
   const wanted=personWantedGear(n);
   // After food and herbs: keep at least the cost of the next two rations not held.
-  const reserve=Math.max(0,c.npcReserveFood-personalFood(n))*price(n.loc,0);
+  const reserve=minuteNpcEnabled()?personReserve(n,3):Math.max(0,c.npcReserveFood-personalFood(n))*price(n.loc,0);
   for(const type of wanted){
     const owned=bestOwned(n,type),item=owned[0];
     if(item){
