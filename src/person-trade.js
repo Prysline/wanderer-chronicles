@@ -2,7 +2,7 @@
 function personPair(a,b){
   return !!(CONFIG.personTrade.enabled&&s&&!s.dead&&a&&b&&a!==b&&a.loc===b.loc&&
     (a===s.player||s.npcs.includes(a))&&(b===s.player||s.npcs.includes(b))&&
-    (!(a===s.player||b===s.player)||!s.battle));
+    (!(a===s.player||b===s.player)||(!s.battle&&!s.playerActivity)));
 }
 function personNpcCanAct(n){
   return s.npcs.includes(n)&&(!isVisitor(n)||s.day>n.visitorUntil-CONFIG.visitor.stayDays);

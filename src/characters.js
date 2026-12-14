@@ -5,7 +5,7 @@ function dormantVisitors(world=s){return world.dormantVisitors||[]}
 function retainedCount(world=s){return dormantVisitors(world).length+world.npcs.filter(n=>isVisitor(n)&&n.followed===true).length}
 function removeDormant(id){s.dormantVisitors=dormantVisitors().filter(n=>n.id!==id);if(!s.dormantVisitors.length)delete s.dormantVisitors}
 function toggleFollow(id){
-  if(!s||s.dead)return;
+  if(!s||s.dead||s.playerActivity)return;
   const n=s.npcs.find(n=>n.id===id);
   if(n){
     if(n.followed===true)delete n.followed;

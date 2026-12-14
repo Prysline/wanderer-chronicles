@@ -314,9 +314,80 @@ function makeQuests(i){let t=s.towns[i];if(!s.quests.some(q=>q.from===i&&['open'
 function advanceWorldTime(minutes,onBoundary=updateWorld){
   return advanceMinuteClock(s.worldMinute,minutes,(_from,to)=>{s.worldMinute=to},()=>onBoundary());
 }
-function tick(){advanceWorldTime(MINUTES_PER_DAY,()=>{if(s.player.food>0)s.player.food-=CONFIG.survival.dailyFood;else{s.player.hp=Math.max(0,s.player.hp-CONFIG.survival.hungerDamage);log('缺少糧食，體力 −'+CONFIG.survival.hungerDamage+'。','player',true)}if(!s.player.hp){s.dead=true;log('你倒在旅途中，旅程結束。','player',true);return false}updateWorld()})}
+function settleLegacyDay(){if(s.player.food>0)s.player.food-=CONFIG.survival.dailyFood;else{s.player.hp=Math.max(0,s.player.hp-CONFIG.survival.hungerDamage);log('缺少糧食，體力 −'+CONFIG.survival.hungerDamage+'。','player',true)}if(!s.player.hp){s.dead=true;log('你倒在旅途中，旅程結束。','player',true);return false}updateWorld()}
+function tick(){advanceWorldTime(MINUTES_PER_DAY,settleLegacyDay)}
 // 測試入口：只推進世界，不消耗玩家資源、不儲存或渲染。正常玩法仍由 tick() 控制。
 function advanceWorldDay(){advanceWorldTime(MINUTES_PER_DAY)}
+// v0.4-A: first persisted activity. The wait uses the shared world clock;
+// daily survival is still the legacy settlement until the life rules are converted.
+function validPlayerActivity(w){
+  const a=w.playerActivity,r=w.activityResult,whole=n=>Number.isSafeInteger(n)&&n>=0;
+  const base=x=>x&&typeof x==='object'&&!Array.isArray(x)&&x.kind==='wait'&&
+    whole(x.startMinute)&&whole(x.duration)&&x.duration>0&&Number.isSafeInteger(x.startMinute+x.duration)&&
+    Number.isSafeInteger(x.loc)&&x.loc>=0&&x.loc<towns.length;
+  if(Object.hasOwn(w,'playerActivity')){
+    if(!base(a)||w.dead||w.battle||a.loc!==w.player.loc||!['running','paused'].includes(a.state)||
+      a.startMinute>w.worldMinute||w.worldMinute-a.startMinute>=a.duration||Object.hasOwn(w,'activityResult'))return false;
+  }
+  if(Object.hasOwn(w,'activityResult')){
+    if(!base(r)||!whole(r.endMinute)||r.endMinute<r.startMinute||r.endMinute>w.worldMinute||
+      r.endMinute-r.startMinute>r.duration||!['completed','interrupted','failed'].includes(r.outcome))return false;
+    if(r.outcome==='completed'&&r.endMinute-r.startMinute!==r.duration)return false;
+    if(r.outcome==='interrupted'&&r.endMinute-r.startMinute>=r.duration)return false;
+    if(r.outcome==='failed'&&!w.dead)return false;
+  }
+  return true;
+}
+function hydrateJourney(w){
+  attachWorldClock(w);
+  // No offline simulation, RNG use or extra cost. A successful saved checkpoint is resumed explicitly.
+  if(w.playerActivity)w.playerActivity.state='paused';
+  return w;
+}
+function startWaitActivity(duration=60){
+  if(!s||blocked()||!Number.isSafeInteger(duration)||duration<1||!Number.isSafeInteger(s.worldMinute+duration))return false;
+  delete s.activityResult;
+  s.playerActivity={kind:'wait',state:'running',startMinute:s.worldMinute,duration,loc:s.player.loc};
+  commit();return true;
+}
+function finishWaitActivity(outcome){
+  const a=s.playerActivity;
+  s.activityResult={kind:a.kind,startMinute:a.startMinute,endMinute:s.worldMinute,duration:a.duration,loc:a.loc,outcome};
+  delete s.playerActivity;
+}
+function advanceWaitActivity(minutes){
+  const a=s?.playerActivity;
+  if(!a||a.state!=='running'||!Number.isSafeInteger(minutes)||minutes<1)return false;
+  const end=a.startMinute+a.duration,target=s.worldMinute+Math.min(minutes,end-s.worldMinute);
+  // Checkpoint at each midnight and at the requested node. No per-minute writes.
+  while(s.playerActivity&&s.worldMinute<target){
+    const next=Math.min(target,nextWorldMidnight(s.worldMinute));
+    advanceWorldTime(next-s.worldMinute,settleLegacyDay);
+    if(s.dead)finishWaitActivity('failed');
+    else if(s.worldMinute===end)finishWaitActivity('completed');
+    commit();
+  }
+  return true;
+}
+function pauseWaitActivity(){
+  if(s?.playerActivity?.state!=='running')return false;
+  s.playerActivity.state='paused';commit();return true;
+}
+function resumeWaitActivity(){
+  const a=s?.playerActivity;
+  if(!a||a.state!=='paused')return false;
+  a.state='running';commit();
+  return advanceWaitActivity(a.startMinute+a.duration-s.worldMinute);
+}
+function endWaitActivity(){
+  if(!s?.playerActivity||!confirm('結束目前活動？已經過的時間及消耗不會退回。'))return false;
+  finishWaitActivity('interrupted');commit();return true;
+}
+function dismissActivityResult(){
+  if(!s?.activityResult)return false;
+  delete s.activityResult;commit();return true;
+}
+function waitHour(){if(startWaitActivity(60))advanceWaitActivity(60)}
 // A bounded history, not a character archive. Identity references never retain actors.
 function journalEntry(parts,category,warning=false){
   let t='';const refs=[];
@@ -404,7 +475,7 @@ function dormantVisitors(world=s){return world.dormantVisitors||[]}
 function retainedCount(world=s){return dormantVisitors(world).length+world.npcs.filter(n=>isVisitor(n)&&n.followed===true).length}
 function removeDormant(id){s.dormantVisitors=dormantVisitors().filter(n=>n.id!==id);if(!s.dormantVisitors.length)delete s.dormantVisitors}
 function toggleFollow(id){
-  if(!s||s.dead)return;
+  if(!s||s.dead||s.playerActivity)return;
   const n=s.npcs.find(n=>n.id===id);
   if(n){
     if(n.followed===true)delete n.followed;
@@ -793,7 +864,7 @@ function playerGearAction(action,id,tab){
 function personPair(a,b){
   return !!(CONFIG.personTrade.enabled&&s&&!s.dead&&a&&b&&a!==b&&a.loc===b.loc&&
     (a===s.player||s.npcs.includes(a))&&(b===s.player||s.npcs.includes(b))&&
-    (!(a===s.player||b===s.player)||!s.battle));
+    (!(a===s.player||b===s.player)||(!s.battle&&!s.playerActivity)));
 }
 function personNpcCanAct(n){
   return s.npcs.includes(n)&&(!isVisitor(n)||s.day>n.visitorUntil-CONFIG.visitor.stayDays);
@@ -1342,8 +1413,9 @@ function townWork(){
 function updateWorld(){ensureEquipment();refreshPersonContracts();expireVisitors();if(CONFIG.equipment.enabled)Equipment.restock(s);for(let i=0;i<towns.length;i++){let t=s.towns[i];for(let g=0;g<goods.length;g++){let production=(g===0?towns[i].food:towns[i].herb)<=CONFIG.market.cheapBaseMax?CONFIG.market.cheapProduction:CONFIG.market.normalProduction;t.stock[g]=clamp(t.stock[g]+production-rand(...CONFIG.market.consumption),0,CONFIG.market.stockCap)}if(rng()<CONFIG.world.dangerRiseChance){t.danger=clamp(t.danger+CONFIG.world.dangerRise,0,CONFIG.world.dangerMax);log(towns[i].n+'附近出現新的匪徒。','world')}}for(let n of s.npcs){const from=n.loc;try{if(CONFIG.life.enabled&&npcProvision(n))continue;if(npcContractStep(n))continue;let i=n.loc,t=s.towns[i];if(n.role==='商人'){if(CONFIG.personTrade.enabled){npcPersonalMerchant(n);continue}let g=n.cargo[0]>0?0:n.cargo[1]>0?1:-1;if(g>=0&&t.stock[g]<CONFIG.npc.sellStockBelow){let amt=Math.min(n.cargo[g],CONFIG.market.stockCap-t.stock[g]),revenue=salePriceFor(n,i,g)*amt;if(amt>0&&Number.isSafeInteger(n.gold+revenue)){n.gold+=revenue;t.stock[g]+=amt;n.cargo[g]-=amt;n.action='出售'+goods[g];trainAbility(n,'trade')}else n.action='尋找商機';}else{let opts=[];for(let j of adj(i))for(let k=0;k<goods.length;k++)opts.push({j,k,profit:salePriceFor(n,j,k)-price(i,k)});opts.sort((a,b)=>b.profit-a.profit);let o=opts[0];if(g<0&&o.profit>0&&t.stock[o.k]>=CONFIG.npc.tradeQty&&n.gold>=price(i,o.k)*CONFIG.npc.tradeQty){n.gold-=price(i,o.k)*CONFIG.npc.tradeQty;t.stock[o.k]-=CONFIG.npc.tradeQty;n.cargo[o.k]=CONFIG.npc.tradeQty;trainAbility(n,'trade');n.loc=o.j;n.action='運送'+goods[o.k]+'前往'+towns[o.j].n;logPeople([n,'帶著'+goods[o.k]+'離開'+towns[i].n+'。'])}else{n.action='尋找商機';if(rng()<CONFIG.npc.seekChance)n.loc=adj(i)[rand(0,adj(i).length-1)]}}}else if(n.role==='獵人'){if(CONFIG.personTrade.enabled){npcPersonalHunter(n);continue}if(t.stock[1]<CONFIG.market.stockCap){prepareNpcGear(n,'herb');let qty=Math.min(CONFIG.market.stockCap-t.stock[1],CONFIG.ability.enabled?gatherYield(1,n):1);t.stock[1]+=qty;n.gold+=CONFIG.npc.hunterIncome*qty;n.action='採集並販售藥草';trainAbility(n,'herb');gearWear(n,'herb')}else{n.action='轉往其他地區';n.loc=adj(i)[rand(0,adj(i).length-1)]}}else{if(t.danger>0){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend')}if(t.danger>0&&rng()<mercChance(n)){t.danger--;n.gold+=CONFIG.npc.mercIncome;n.wins++;n.action='清剿匪徒';trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[i].n+'附近清剿匪徒。'])}else{n.action='巡邏';if(rng()<CONFIG.npc.patrolMoveChance)n.loc=adj(i)[rand(0,adj(i).length-1)]}}}finally{contractIssuerMoved(n,from);refreshPersonContracts()}}if(CONFIG.life.enabled)for(const n of s.npcs)npcUseHerb(n);if(CONFIG.equipment.enabled)for(const n of s.npcs)npcEquipmentDecision(n);for(let q of s.quests){if(q.type==='hunt'&&!q.done&&['open','active'].includes(q.status)&&s.towns[q.from].danger===0){if(q.status==='active')log(CONFIG.journal.categorized?'委託取消：'+questName(q)+'，目標已消失，聲望不變。':'當地匪患已由其他冒險者清除，討伐委託取消。');q.status='expired';continue}if(['open','active'].includes(q.status)&&s.day>q.until){if(q.status==='active'){s.player.rep-=CONFIG.quest.expiryRepLoss;log('委託逾期'+(CONFIG.journal.categorized?'：'+questName(q):'')+'，聲望 −'+CONFIG.quest.expiryRepLoss+'。','player',true)}q.status='expired'}}s.quests=s.quests.filter(q=>['open','active'].includes(q.status)||s.day-q.until<CONFIG.quest.historyDays);for(let i=0;i<towns.length;i++)makeQuests(i);refreshPersonContracts();expireVisitors();publishPersonContracts();spawnVisitor()}
 function travel(i){if(blocked()||!adj(s.player.loc).includes(i))return;s.player.loc=i;tick();if(!s.dead){log('抵達'+towns[i].n+'。');if(rng()<s.towns[i].danger*CONFIG.world.travelEncounterPerDanger)startBattle(false)}commit()}
 function trade(g,buy){if(blocked()||!(g===0||g===1))return;let t=s.towns[s.player.loc],k=inventory(g),p=buy?price(s.player.loc,g):salePriceFor(s.player,s.player.loc,g);if(buy&&s.player.gold>=p&&t.stock[g]>0&&Number.isSafeInteger(s.player[k]+1)){s.player.gold-=p;s.player[k]++;t.stock[g]--;trainAbility(s.player,'trade');logMarketTrade(g,true,p)}else if(!buy&&s.player[k]>0&&t.stock[g]<CONFIG.market.stockCap&&Number.isSafeInteger(s.player.gold+p)){s.player.gold+=p;s.player[k]--;t.stock[g]++;trainAbility(s.player,'trade');logMarketTrade(g,false,p)}commit()}
-function rest(){if(blocked()||s.player.gold<CONFIG.survival.innCost)return;s.player.gold-=CONFIG.survival.innCost;tick();if(!s.dead){s.player.hp=s.player.maxhp;log('在旅館休息，體力恢復。')}commit()}function waitDay(){if(blocked())return;tick();commit()}function heal(){if(s.dead||s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)return;s.player.herb-=CONFIG.survival.herbCost;s.player.hp=Math.min(s.player.maxhp,s.player.hp+CONFIG.survival.herbRecovery);if(s.battle){battleMessage('使用藥草，恢復體力。');enemyTurn()}else log('使用藥草，恢復體力。');commit()}
-function blocked(){return s.dead||!!s.battle}function accept(id){if(blocked())return;let q=s.quests.find(q=>q.id===id);if(!q||q.status!=='open'||s.day>q.until||q.from!==s.player.loc||s.quests.filter(q=>q.status==='active').length>=CONFIG.quest.activeMax)return;q.status='active';log('接受委託：'+questName(q));commit()}function abandonTown(id){
+function rest(){if(blocked()||s.player.gold<CONFIG.survival.innCost)return;s.player.gold-=CONFIG.survival.innCost;tick();if(!s.dead){s.player.hp=s.player.maxhp;log('在旅館休息，體力恢復。')}commit()}// Legacy daily test/simulation entry, until all action policies use minute activities.
+function waitDay(){if(startWaitActivity(MINUTES_PER_DAY))advanceWaitActivity(MINUTES_PER_DAY)}function heal(){if(s.dead||s.playerActivity||s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)return;s.player.herb-=CONFIG.survival.herbCost;s.player.hp=Math.min(s.player.maxhp,s.player.hp+CONFIG.survival.herbRecovery);if(s.battle){battleMessage('使用藥草，恢復體力。');enemyTurn()}else log('使用藥草，恢復體力。');commit()}
+function blocked(){return s.dead||!!s.battle||!!s.playerActivity}function accept(id){if(blocked())return;let q=s.quests.find(q=>q.id===id);if(!q||q.status!=='open'||s.day>q.until||q.from!==s.player.loc||s.quests.filter(q=>q.status==='active').length>=CONFIG.quest.activeMax)return;q.status='active';log('接受委託：'+questName(q));commit()}function abandonTown(id){
   if(blocked())return false;
   const q=s.quests.find(q=>q.id===id);
   if(!q||q.status!=='active'||s.day>q.until)return false;
@@ -1361,7 +1433,7 @@ function setQuestView(view){if(!['town','personal'].includes(view))return;questV
 function moneyText(value){return '<span class="money">'+esc(value)+' G</span>'}
 function moneyMarkup(t){return esc(t).replace(/([+−-]?\d+) G/g,'<span class="money">$1 G</span>')}
 function actionReasons(reasons){return reasons.length?'<div class="action-reason">'+esc(reasons.join(' · '))+'</div>':''}
-function blockedReason(){return s.dead?'旅程已結束':s.battle?'戰鬥中':''}
+function blockedReason(){return s.dead?'旅程已結束':s.battle?'戰鬥中':s.playerActivity?'活動進行中':''}
 function townQuestReasons(q){
   if(blocked())return [blockedReason()];
   if(q.until<s.day)return ['委託已逾期'];
@@ -1792,7 +1864,7 @@ function personTab(i){
   if(i!==2)closeGearPicker(false);tabs.forEach((t,j)=>{t.setAttribute('aria-selected',String(j===i));t.tabIndex=j===i?0:-1;panels[j].hidden=j!==i});d.querySelector('.person-summary').hidden=i!==0;d.querySelector('.person-growth').hidden=i>1;tabs[i].focus();
 }
 function personTabKey(e){if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const tabs=[...e.currentTarget.querySelectorAll('[role=tab]')],i=tabs.indexOf(e.target);if(i<0)return;e.preventDefault();personTab(e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length)}
-function followButton(n){return btn(n.followed===true?'解除關注':'關注','toggleFollow('+n.id+')',s.dead,'alt')}
+function followButton(n){return btn(n.followed===true?'解除關注':'關注','toggleFollow('+n.id+')',s.dead||!!s.playerActivity,'alt')+(s.playerActivity?actionReasons(['活動進行中']):'')}
 function roster(){
   const active=s.npcs.filter(n=>n.followed===true);
   const sleeping=dormantVisitors();
@@ -1852,7 +1924,13 @@ function restoreMainUI(v){
 }
 function render(){const v=captureMainUI();renderPage();renderedJourney=s;restoreMainUI(v);const lines=document.querySelector?.('.encounter-popup .battle-lines');if(lines)lines.scrollTop=lines.scrollHeight}
 
-function renderPage(){if(!s){app.innerHTML=`<div class="intro panel"><div class="tag">離線沙盒 RPG · 0.3-A</div><h1>旅人紀事</h1><p>沒有預言，沒有指定的英雄。你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label><label>世界種子（留空則隨機）<input id="seed" type="number" placeholder="例如 12345"></label><div class="actions">${btn('踏上旅途',"newGame(document.getElementById('name').value,document.getElementById('seed').value)")}${btn('匯入存檔','importSave()')}</div><small>每次移動、休息、等待、採集、城鎮工作或主動討伐推進一天。世界會同步演變。</small><p class="muted">本開發版使用獨立 v:3 存檔；不讀取或遷移 v:1／v:2，原儲存鍵不變。</p></div>`;return}let t=s.towns[s.player.loc],b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'&&q.until>=s.day),active=s.quests.filter(q=>q.status==='active');app.innerHTML=`<header><div><div class="tag">旅人紀事 · 沙盒原型</div><div class="player-heading"><h1>${personName(s.player)}的旅程</h1></div><small>${worldTimeLabel(s.worldMinute)} · ${towns[s.player.loc].n} · 世界種子 ${s.seed}</small></div><div class="actions">${btn('匯出存檔','exportSave()')}${btn('匯入','importSave()')}${btn('新旅程','resetGame()',false,'alt')}</div></header>${s.dead?'<div class="panel alert">旅程已結束。你可以匯出紀錄或建立新旅程。</div>':''}${storageError?'<div class="panel alert">瀏覽器無法自動儲存，請使用匯出存檔。</div>':''}<div class="stats player-hud" id="player-hud"><div class="hud-primary">${CONFIG.ability.enabled?btn('人物能力','openPerson('+s.player.id+')',!!b,'player-ability-button'):''}${stat('體力',s.player.hp+'/'+s.player.maxhp,`<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div>`)}${stat('財產',moneyText(s.player.gold))}</div><div class="hud-secondary">${stat('糧食',s.player.food)}${stat('藥草',s.player.herb)}${CONFIG.ability.enabled?stat('聲望',s.player.rep):stat('等級 / 聲望',s.player.level+' / '+s.player.rep,`<small>經驗 ${s.player.xp}/${s.player.level*CONFIG.growth.xpPerLevel}</small>`)}</div></div><div class="layout"><section>${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人體力 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的體力 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div>${battleLines(s.battleRecord)}<div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。</small></div>`:''}<div class="panel"><h2>世界地圖</h2>${map()}<div class="actions">${adj(s.player.loc).map(i=>btn('前往'+towns[i].n,`travel(${i})`,blocked())).join('')}</div><small>移動消耗 1 日與 ${CONFIG.survival.dailyFood} 糧食。危險地區可能遇襲。</small></div>${localPeople()}<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><div class="actions">${btn('旅館休息 · '+CONFIG.survival.innCost+' G','rest()',blocked()||s.player.gold<CONFIG.survival.innCost)}${btn('等待一天','waitDay()',blocked())}${btn('討伐匪徒','hunt()',blocked()||t.danger===0)}${btn('使用藥草','heal()',blocked()||!s.player.herb||s.player.hp===s.player.maxhp)}</div><h3>生活行動</h3><div class="actions">${btn('採集糧食','gather(0)',blocked())}${btn('採集藥草','gather(1)',blocked())}${btn('城鎮工作','townWork()',blocked()||!workAvailable(s.player.loc))}</div><small>各耗 1 日。採集糧食 ×${gatherYield(0)}（先取得再消耗當日口糧）、藥草 ×${gatherYield(1)}；${workAvailable(s.player.loc)?'目前工作報酬 '+workWage(s.player.loc)+' G，增加市集糧食 '+CONFIG.life.workOutput+'。':'目前無工作機會（糧食供應充足或今日名額已用）。'}</small><h3>市集 <small>· 財產 ${moneyText(s.player.gold)}</small></h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'} <small>持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=CONFIG.market.stockCap)}</div></div>`).join('')}${equipmentMarket()}${questManagement(open,active)}</div></section><aside><div class="panel"><h2>世界中的人物</h2><small>全世界常駐 NPC 的動向。常駐 NPC 每日消耗糧食，依活動需要使用藥草，視補給情況自行交易、採集、工作、巡邏或移動。</small>${s.npcs.filter(n=>!isVisitor(n)).map(npcRow).join('')}</div>${roster()}${journalMarkup()}</aside></div><div class="bottom">本機自動存檔 · 無 API、無伺服器 · 數值與內容均為原型測試用<br>不支援降版續玩；使用舊版前請先匯出目前存檔備份。</div>${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}`}
+function activityPanel(){
+  const a=s.playerActivity,r=s.activityResult;
+  if(a)return '<div class="panel" aria-label="目前活動"><h2>等待</h2><small>已經過 '+(s.worldMinute-a.startMinute)+' / '+a.duration+' 分鐘 · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="actions">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):'')+btn('結束活動','endWaitActivity()',false,'alt')+'</div></div>';
+  if(r)return '<div class="panel" aria-label="活動結果"><h2>'+({completed:'等待完成',interrupted:'等待中斷',failed:'等待失敗'}[r.outcome])+'</h2><small>實際經過 '+(r.endMinute-r.startMinute)+' 分鐘</small><div class="actions">'+btn('收起結果','dismissActivityResult()',false,'alt')+'</div></div>';
+  return '';
+}
+function renderPage(){if(!s){app.innerHTML=`<div class="intro panel"><div class="tag">離線沙盒 RPG · 0.3-A</div><h1>旅人紀事</h1><p>沒有預言，沒有指定的英雄。你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label><label>世界種子（留空則隨機）<input id="seed" type="number" placeholder="例如 12345"></label><div class="actions">${btn('踏上旅途',"newGame(document.getElementById('name').value,document.getElementById('seed').value)")}${btn('匯入存檔','importSave()')}</div><small>等待一小時；移動、休息、採集、城鎮工作或主動討伐暫沿用一日結算。世界會同步演變。</small><p class="muted">本開發版使用獨立 v:3 存檔；不讀取或遷移 v:1／v:2，原儲存鍵不變。</p></div>`;return}let t=s.towns[s.player.loc],b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'&&q.until>=s.day),active=s.quests.filter(q=>q.status==='active');app.innerHTML=`<header><div><div class="tag">旅人紀事 · 沙盒原型</div><div class="player-heading"><h1>${personName(s.player)}的旅程</h1></div><small>${worldTimeLabel(s.worldMinute)} · ${towns[s.player.loc].n} · 世界種子 ${s.seed}</small></div><div class="actions">${btn('匯出存檔','exportSave()')}${btn('匯入','importSave()')}${btn('新旅程','resetGame()',false,'alt')}</div></header>${s.dead?'<div class="panel alert">旅程已結束。你可以匯出紀錄或建立新旅程。</div>':''}${storageError?'<div class="panel alert">瀏覽器無法自動儲存，請使用匯出存檔。</div>':''}<div class="stats player-hud" id="player-hud"><div class="hud-primary">${CONFIG.ability.enabled?btn('人物能力','openPerson('+s.player.id+')',!!b,'player-ability-button'):''}${stat('體力',s.player.hp+'/'+s.player.maxhp,`<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div>`)}${stat('財產',moneyText(s.player.gold))}</div><div class="hud-secondary">${stat('糧食',s.player.food)}${stat('藥草',s.player.herb)}${CONFIG.ability.enabled?stat('聲望',s.player.rep):stat('等級 / 聲望',s.player.level+' / '+s.player.rep,`<small>經驗 ${s.player.xp}/${s.player.level*CONFIG.growth.xpPerLevel}</small>`)}</div></div>${activityPanel()}<div class="layout"><section>${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人體力 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的體力 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div>${battleLines(s.battleRecord)}<div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。</small></div>`:''}<div class="panel"><h2>世界地圖</h2>${map()}<div class="actions">${adj(s.player.loc).map(i=>btn('前往'+towns[i].n,`travel(${i})`,blocked())).join('')}</div><small>移動消耗 1 日與 ${CONFIG.survival.dailyFood} 糧食。危險地區可能遇襲。</small></div>${localPeople()}<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><div class="actions">${btn('旅館休息 · '+CONFIG.survival.innCost+' G','rest()',blocked()||s.player.gold<CONFIG.survival.innCost)}${btn('等待一小時','waitHour()',blocked())}${btn('討伐匪徒','hunt()',blocked()||t.danger===0)}${btn('使用藥草','heal()',blocked()||!s.player.herb||s.player.hp===s.player.maxhp)}</div><h3>生活行動</h3><div class="actions">${btn('採集糧食','gather(0)',blocked())}${btn('採集藥草','gather(1)',blocked())}${btn('城鎮工作','townWork()',blocked()||!workAvailable(s.player.loc))}</div><small>各耗 1 日。採集糧食 ×${gatherYield(0)}（先取得再消耗當日口糧）、藥草 ×${gatherYield(1)}；${workAvailable(s.player.loc)?'目前工作報酬 '+workWage(s.player.loc)+' G，增加市集糧食 '+CONFIG.life.workOutput+'。':'目前無工作機會（糧食供應充足或今日名額已用）。'}</small><h3>市集 <small>· 財產 ${moneyText(s.player.gold)}</small></h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'} <small>持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=CONFIG.market.stockCap)}</div></div>`).join('')}${equipmentMarket()}${questManagement(open,active)}</div></section><aside><div class="panel"><h2>世界中的人物</h2><small>全世界常駐 NPC 的動向。常駐 NPC 每日消耗糧食，依活動需要使用藥草，視補給情況自行交易、採集、工作、巡邏或移動。</small>${s.npcs.filter(n=>!isVisitor(n)).map(npcRow).join('')}</div>${roster()}${journalMarkup()}</aside></div><div class="bottom">本機自動存檔 · 無 API、無伺服器 · 數值與內容均為原型測試用<br>不支援降版續玩；使用舊版前請先匯出目前存檔備份。</div>${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}`}
 function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// v:3 uses an independent storage key and an absolute-minute clock. No older save migration.
 function valid(x){
   const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -1876,11 +1954,11 @@ function valid(x){
   if(new Set(x.quests.map(q=>q.id)).size!==x.quests.length||x.quests.filter(q=>q.status==='active').length>CONFIG.quest.activeMax)return false;
   if(!Array.isArray(x.log)||!x.log.every(e=>obj(e)&&integer(e.day,1,x.day)&&text(e.t)))return false;
   if(x.battle!==null&&(!obj(x.battle)||x.dead||!integer(x.battle.max,1)||!integer(x.battle.hp,1,x.battle.max)||!integer(x.battle.atk,1)||typeof x.battle.hunt!=='boolean'))return false;
-  return validJournal(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x);
+  return validPlayerActivity(x)&&validJournal(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x);
 }
 
-function installJourney(x){let previous=s;s=attachWorldClock(x);try{render()}catch(e){s=previous;render();throw e}save();render()}
+function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}save();render()}
 function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&(x.v===1||x.v===2)){alert('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!valid(x))throw Error();if(s&&!confirm('以匯入存檔取代目前旅程？'))return;installJourney(x)}catch(e){alert('存檔無法讀取或格式不符。')}};f.click()}
 function resetGame(){if(confirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
-try{let x=JSON.parse(localStorage.getItem(KEY));if(valid(x))s=attachWorldClock(x)}catch(e){}render();
+try{let x=JSON.parse(localStorage.getItem(KEY));if(valid(x))s=hydrateJourney(x)}catch(e){}render();
 </script></body></html>

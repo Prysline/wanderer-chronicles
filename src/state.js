@@ -16,6 +16,7 @@ function makeQuests(i){let t=s.towns[i];if(!s.quests.some(q=>q.from===i&&['open'
 function advanceWorldTime(minutes,onBoundary=updateWorld){
   return advanceMinuteClock(s.worldMinute,minutes,(_from,to)=>{s.worldMinute=to},()=>onBoundary());
 }
-function tick(){advanceWorldTime(MINUTES_PER_DAY,()=>{if(s.player.food>0)s.player.food-=CONFIG.survival.dailyFood;else{s.player.hp=Math.max(0,s.player.hp-CONFIG.survival.hungerDamage);log('缺少糧食，體力 −'+CONFIG.survival.hungerDamage+'。','player',true)}if(!s.player.hp){s.dead=true;log('你倒在旅途中，旅程結束。','player',true);return false}updateWorld()})}
+function settleLegacyDay(){if(s.player.food>0)s.player.food-=CONFIG.survival.dailyFood;else{s.player.hp=Math.max(0,s.player.hp-CONFIG.survival.hungerDamage);log('缺少糧食，體力 −'+CONFIG.survival.hungerDamage+'。','player',true)}if(!s.player.hp){s.dead=true;log('你倒在旅途中，旅程結束。','player',true);return false}updateWorld()}
+function tick(){advanceWorldTime(MINUTES_PER_DAY,settleLegacyDay)}
 // 測試入口：只推進世界，不消耗玩家資源、不儲存或渲染。正常玩法仍由 tick() 控制。
 function advanceWorldDay(){advanceWorldTime(MINUTES_PER_DAY)}

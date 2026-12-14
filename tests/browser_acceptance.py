@@ -85,6 +85,15 @@ def start(page, seed=12345):
     page.locator("#seed").fill(str(seed))
     button(page, "踏上旅途").click()
 
+def wait_until_next_day(page):
+    day = state(page)['day']
+    for _ in range(24):
+        button(page, '等待一小時').click()
+        if state(page)['day'] > day:
+            return
+        assert not state(page)['dead']
+    raise AssertionError('hourly waits did not reach the next day')
+
 def download(page):
     with page.expect_download() as d:
         button(page, "匯出存檔").click()
@@ -686,6 +695,20 @@ def offline_checks(p):
             passed("v1/v2 local saves ignored without deletion")
             start(page)
             initial = equipped_initial(page)
+            # Real recovery controls, from a checkpoint created by the formal activity core.
+            page.evaluate('startWaitActivity(60);advanceWaitActivity(30)')
+            checkpoint = state(page)
+            assert checkpoint['worldMinute'] == initial['worldMinute'] + 30
+            page.reload()
+            assert state(page)['playerActivity']['state'] == 'paused'
+            assert state(page)['worldMinute'] == checkpoint['worldMinute']
+            button(page, '續行活動').click()
+            assert state(page)['activityResult']['outcome'] == 'completed'
+            assert state(page)['worldMinute'] == initial['worldMinute'] + 60
+            button(page, '收起結果').click()
+            assert 'activityResult' not in state(page)
+            upload(page, initial, dialogs, initial)
+            passed('actual waiting checkpoint, reload pause, resume and result dismissal')
             assert_local_people(page,initial)
             assert [initial["player"]["id"]] + [n["id"] for n in initial["npcs"]] == list(range(1, 12))
             assert initial["nextCharacterId"] == 12
@@ -712,7 +735,7 @@ def offline_checks(p):
             page.reload()
             assert state(page) == storage(page) == followed
             for _ in range(3):
-                button(page, "等待一天").click()
+                wait_until_next_day(page)
             dormant = state(page)
             assert any(n["id"] == fid for n in dormant["dormantVisitors"])
             assert not any(n["id"] == fid for n in dormant["npcs"])
@@ -838,19 +861,19 @@ def offline_checks(p):
             accept_countdown.click()
             entry = page.locator(f'button[onclick="complete({countdown["id"]})"]').locator("xpath=ancestor::div[@class='quest']")
             expect(entry).to_contain_text("剩餘 2 天")
-            button(page, "等待一天").click()
+            wait_until_next_day(page)
             expect(entry.locator(".alert")).to_have_text("剩餘 1 天")
             expect(entry.locator(".date-hint-popup")).to_be_hidden()
             entry.get_by_role("button", name="剩餘 1 天", exact=True).focus()
             expect(entry.locator(".date-hint-popup")).to_have_text(f'第 {countdown["until"]} 日截止')
             expect(entry.locator(".date-hint-popup")).to_be_visible()
             page.keyboard.press("Escape")
-            button(page, "等待一天").click()
+            wait_until_next_day(page)
             expect(entry.locator(".alert")).to_have_text("今日截止")
             assert next(q for q in state(page)["quests"] if q["id"] == countdown["id"])["status"] == "active"
             page.reload()
             expect(entry.locator(".alert")).to_have_text("今日截止")
-            button(page, "等待一天").click()
+            wait_until_next_day(page)
             expect(entry).to_have_count(0)
             assert next(q for q in state(page)["quests"] if q["id"] == countdown["id"])["status"] == "expired"
             passed("quest countdown for open and active quests, inclusive deadline, reload and expiry")
@@ -1453,7 +1476,7 @@ def pages_checks(p):
         start(page)
         initial = equipped_initial(page)
         button(page, "買 1").first.click()
-        button(page, "等待一天").click()
+        wait_until_next_day(page)
         assert any("visitorUntil" in n for n in state(page)["npcs"])
         assert_local_people(page,state(page))
         before = state(page)

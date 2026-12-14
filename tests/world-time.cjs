@@ -46,3 +46,14 @@ const wholeGame=game(init);wholeGame.c.advanceWorldTime(960);assert.deepEqual(wh
 const previous=JSON.parse(JSON.stringify(init));previous.v=2;delete previous.worldMinute;assert(!g.c.valid(previous));
 assert.equal(call('advanceMinuteClock',1439,30,()=>{},()=>false),1440);
 console.log('world-time integration: v3 start, minute state, midnight, deterministic reload and old-format rejection passed');
+
+// Real waiting uses the same clock and saves consistent nodes. A reload pauses, never catches up.
+const partial=game();partial.c.advanceWorldTime(930);const beforeWait=partial.state();assert.equal(beforeWait.worldMinute,1410);
+assert(partial.c.startWaitActivity(60));assert(partial.c.advanceWaitActivity(15));const checkpoint=partial.state();assert.equal(checkpoint.worldMinute,1425);assert.equal(checkpoint.r,beforeWait.r);assert(partial.c.valid(checkpoint));
+const paused=game(checkpoint);assert.equal(paused.state().playerActivity.state,'paused');assert.equal(paused.state().worldMinute,1425);assert.equal(paused.state().r,checkpoint.r);assert.equal(JSON.parse(paused.memory.get('wanderer_sandbox_v3')).playerActivity.state,'running');
+const noAction=paused.state();paused.c.trade(0,true);paused.c.toggleFollow(noAction.npcs[0].id);paused.c.heal();assert.deepEqual(paused.state(),noAction);assert(!paused.c.advanceWaitActivity(10));
+assert(paused.c.resumeWaitActivity());const done=paused.state();assert.equal(done.worldMinute,1470);assert.equal(done.activityResult.outcome,'completed');assert.equal(done.activityResult.endMinute-done.activityResult.startMinute,60);assert.equal(done.player.food,beforeWait.player.food-1);assert(!done.playerActivity);assert(paused.c.valid(done));
+const uninterrupted=game(beforeWait);uninterrupted.c.waitHour();assert.deepEqual(uninterrupted.state(),done);assert.deepEqual(game(done).state(),done);assert(paused.c.dismissActivityResult());assert(!paused.state().activityResult);
+const interrupted=game();interrupted.c.startWaitActivity();interrupted.c.advanceWaitActivity(20);interrupted.c.pauseWaitActivity();assert(interrupted.c.endWaitActivity());assert.equal(interrupted.state().activityResult.outcome,'interrupted');assert.equal(interrupted.state().worldMinute,500);assert(interrupted.c.valid(interrupted.state()));
+const badActivity={...checkpoint,playerActivity:{...checkpoint.playerActivity,duration:5}};assert(!partial.c.valid(badActivity));
+console.log('activity integration: actual wait, midpoint persistence, paused reload, blocked mutations, cross-day deterministic resume and interrupt passed');
