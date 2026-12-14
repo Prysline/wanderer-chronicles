@@ -110,6 +110,7 @@ jobs:
         run: |
           node build.cjs --check
           node tests/build-test.cjs
+          node tests/world-time.cjs
       - name: Candidate identity
         run: |
           git rev-parse HEAD
