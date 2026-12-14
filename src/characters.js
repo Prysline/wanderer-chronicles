@@ -59,16 +59,16 @@ function spawnVisitor(){const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter
 
 // Activity-based ability progression. Optional v:2 state; absent means a stable identity-derived initial profile.
 // Reading a profile (including old saves, arrivals and dormant records) never mutates state or world RNG.
-function abilityInitial(n){
+function abilityInitial(n,world=s){
   const c=CONFIG.ability,attrs=DATA.attributeNames.map(()=>c.start),skills=DATA.skillNames.map(()=>c.start);
-  if(n!==s.player&&roles.includes(n.role)){
-    let h=(s.seed^Math.imul(n.id>>>0,2654435761)^Math.imul(Math.floor(n.id/4294967296),2246822519))>>>0;
+  if(n!==world.player&&roles.includes(n.role)){
+    let h=(world.seed^Math.imul(n.id>>>0,2654435761)^Math.imul(Math.floor(n.id/4294967296),2246822519))>>>0;
     const jitter=()=>{h=(Math.imul(h,1664525)+1013904223)>>>0;return h%(2*c.npcJitter+1)-c.npcJitter};
     for(let i=0;i<attrs.length;i++)attrs[i]+=jitter();
     for(let i=0;i<skills.length;i++)skills[i]+=jitter();
     const [k,a,b]=DATA.abilityRoles[n.role];skills[k]+=c.skillBias;attrs[a]+=c.primaryBias;attrs[b]+=c.secondaryBias;
   }
-  return {attrs:attrs.map(v=>clamp(v,0,c.cap)),skills:skills.map(v=>clamp(v,0,c.cap)),day:0,uses:skills.map(()=>0),gains:[...attrs,...skills].map(()=>0),attackBase:n===s.player?n.level:1};
+  return {attrs:attrs.map(v=>clamp(v,0,c.cap)),skills:skills.map(v=>clamp(v,0,c.cap)),day:0,uses:skills.map(()=>0),gains:[...attrs,...skills].map(()=>0),attackBase:n===world.player?n.level:1};
 }
 function abilitiesFor(n){return n.ability??abilityInitial(n)}
 function abilityScore(n,action){
@@ -83,7 +83,7 @@ function abilityIncrement(v,rate){return v>=CONFIG.ability.cap?0:Math.min(CONFIG
 function trainAbility(n,action){
   const c=CONFIG.ability;if(!c.enabled)return;
   const [k,a,b]=DATA.abilityActions[action],v=abilitiesFor(n);
-  if(v.day!==s.day){v.day=s.day;v.uses.fill(0);v.gains.fill(0)}
+  if(v.day!==s.day){v.day=s.day;v.uses.fill(0);v.gains.fill(0);delete v.roadUses;}
   if(v.uses[k]>=c.dailyUses)return;
   n.ability=v;v.uses[k]++;
   const d=abilityIncrement(v.skills[k],c.skillGain),da=abilityIncrement(v.attrs[a],c.primaryGain),db=abilityIncrement(v.attrs[b],c.secondaryGain);
@@ -114,11 +114,13 @@ function validAbility(n,world){
   if(!v||typeof v!=='object'||Array.isArray(v)||!integer(v.day,1,world.day)||v.attackBase!==(n===world.player?n.level:1))return false;
   const arr=(a,len,max)=>Array.isArray(a)&&a.length===len&&a.every(x=>integer(x,0,max));
   if(!arr(v.attrs,DATA.attributeNames.length,c.cap)||!arr(v.skills,DATA.skillNames.length,c.cap)||!arr(v.uses,DATA.skillNames.length,c.dailyUses)||!arr(v.gains,DATA.attributeNames.length+DATA.skillNames.length,c.cap))return false;
-  if(!v.uses.some(Boolean))return false;
+  if(Object.hasOwn(v,'roadUses')&&!integer(v.roadUses,1,2))return false;
+  if(!v.uses.some(Boolean)&&!v.roadUses)return false;
   const maxima=DATA.attributeNames.map(()=>0);
   for(const [k,a,b] of Object.values(DATA.abilityActions)){
     // Shared gathering skill can use either mapping; this bounds each stat conservatively.
     maxima[a]+=v.uses[k]*c.primaryGain;maxima[b]+=v.uses[k]*c.secondaryGain;
   }
+  maxima[1]+=(v.roadUses??0)*c.secondaryGain;maxima[2]+=(v.roadUses??0)*c.primaryGain;
   return v.attrs.every((x,i)=>v.gains[i]<=x&&v.gains[i]<=maxima[i])&&v.skills.every((x,i)=>v.gains[DATA.attributeNames.length+i]<=x&&v.gains[DATA.attributeNames.length+i]<=v.uses[i]*c.skillGain);
 }

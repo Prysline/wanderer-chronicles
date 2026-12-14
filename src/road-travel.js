@@ -100,12 +100,34 @@ function validTripRoad(p,from,to,stamina,complete=false){
   return !!r&&p.roadId===r.id&&roadDestination(p)===to&&(complete?roadRemaining(p)===0:roadRemaining(p)>0);
 }
 function actorRoadStatsForSave(world,actor){
-  const attrs=CONFIG.ability.enabled?actor.ability?.attrs:null;
+  const attrs=CONFIG.ability.enabled?(actor.ability??abilityInitial(actor,world)).attrs:null;
   return [attrs?.[1]??CONFIG.ability.start,attrs?.[2]??CONFIG.ability.start];
 }
 function actorRoadStats(actor){
   const attrs=CONFIG.ability.enabled?abilitiesFor(actor).attrs:null;
   return [attrs?.[1]??CONFIG.ability.start,attrs?.[2]??CONFIG.ability.start];
+}
+// Travel practice counts only minutes of actual pedestrian movement. Keep the
+// partial four-hour threshold across days/roads; discard completed excess uses.
+const ROAD_PRACTICE_MINUTES=240, ROAD_DAILY_USES=2;
+function validRoadPractice(actor){return !Object.hasOwn(actor,'roadPractice')||roadBoundedInt(actor.roadPractice,0,ROAD_PRACTICE_MINUTES-1);}
+function roadPracticeNode(actor,p){
+  if(!CONFIG.ability.enabled||p.mode==='carriage'||roadResolveRest(p,actor.stamina*ROAD_STAMINA_UNIT+p.staminaRemainder).resting)return Infinity;
+  return ROAD_PRACTICE_MINUTES-(actor.roadPractice??0);
+}
+function settleRoadPractice(actor,minutes){
+  if(!CONFIG.ability.enabled||!minutes)return false;
+  const total=(actor.roadPractice??0)+minutes;
+  actor.roadPractice=total%ROAD_PRACTICE_MINUTES;
+  if(total<ROAD_PRACTICE_MINUTES)return false;
+  const c=CONFIG.ability,v=abilitiesFor(actor);
+  if(v.day!==s.day){v.day=s.day;v.uses.fill(0);v.gains.fill(0);delete v.roadUses;}
+  if((v.roadUses??0)>=ROAD_DAILY_USES)return false;
+  actor.ability=v;v.roadUses=(v.roadUses??0)+1;
+  for(const [i,rate] of [[2,c.primaryGain],[1,c.secondaryGain]]){
+    const gain=abilityIncrement(v.attrs[i],rate);v.attrs[i]+=gain;v.gains[i]+=gain;
+  }
+  return true;
 }
 function actorPosition(world,actor){
   const a=actor===world.player?(world.playerActivity??(world.dead&&world.activityResult?.kind==='travel'&&world.activityResult.outcome==='failed'?world.activityResult:null)):actor.npcActivity;

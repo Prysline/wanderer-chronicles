@@ -442,12 +442,34 @@ function validTripRoad(p,from,to,stamina,complete=false){
   return !!r&&p.roadId===r.id&&roadDestination(p)===to&&(complete?roadRemaining(p)===0:roadRemaining(p)>0);
 }
 function actorRoadStatsForSave(world,actor){
-  const attrs=CONFIG.ability.enabled?actor.ability?.attrs:null;
+  const attrs=CONFIG.ability.enabled?(actor.ability??abilityInitial(actor,world)).attrs:null;
   return [attrs?.[1]??CONFIG.ability.start,attrs?.[2]??CONFIG.ability.start];
 }
 function actorRoadStats(actor){
   const attrs=CONFIG.ability.enabled?abilitiesFor(actor).attrs:null;
   return [attrs?.[1]??CONFIG.ability.start,attrs?.[2]??CONFIG.ability.start];
+}
+// Travel practice counts only minutes of actual pedestrian movement. Keep the
+// partial four-hour threshold across days/roads; discard completed excess uses.
+const ROAD_PRACTICE_MINUTES=240, ROAD_DAILY_USES=2;
+function validRoadPractice(actor){return !Object.hasOwn(actor,'roadPractice')||roadBoundedInt(actor.roadPractice,0,ROAD_PRACTICE_MINUTES-1);}
+function roadPracticeNode(actor,p){
+  if(!CONFIG.ability.enabled||p.mode==='carriage'||roadResolveRest(p,actor.stamina*ROAD_STAMINA_UNIT+p.staminaRemainder).resting)return Infinity;
+  return ROAD_PRACTICE_MINUTES-(actor.roadPractice??0);
+}
+function settleRoadPractice(actor,minutes){
+  if(!CONFIG.ability.enabled||!minutes)return false;
+  const total=(actor.roadPractice??0)+minutes;
+  actor.roadPractice=total%ROAD_PRACTICE_MINUTES;
+  if(total<ROAD_PRACTICE_MINUTES)return false;
+  const c=CONFIG.ability,v=abilitiesFor(actor);
+  if(v.day!==s.day){v.day=s.day;v.uses.fill(0);v.gains.fill(0);delete v.roadUses;}
+  if((v.roadUses??0)>=ROAD_DAILY_USES)return false;
+  actor.ability=v;v.roadUses=(v.roadUses??0)+1;
+  for(const [i,rate] of [[2,c.primaryGain],[1,c.secondaryGain]]){
+    const gain=abilityIncrement(v.attrs[i],rate);v.attrs[i]+=gain;v.gains[i]+=gain;
+  }
+  return true;
 }
 function actorPosition(world,actor){
   const a=actor===world.player?(world.playerActivity??(world.dead&&world.activityResult?.kind==='travel'&&world.activityResult.outcome==='failed'?world.activityResult:null)):actor.npcActivity;
@@ -745,13 +767,14 @@ function advanceLifeActivity(minutes,liveFrame=false){
   if(a.kind==='work'&&!playerWorkAvailable(a.loc)){s.player.lifeProgress.work=0;finishLifeActivity('stopped','工作需求已滿足');commit();return true;}
   let reason=null;
   advancePlayerTime(target,a.kind==='travel'?'roadTravel':a.kind,{
-    nextExtra:()=>a.kind==='travel'?roadNextSegment(a.road,s.player.stamina,...actorRoadStats(s.player)).minutes:Math.min(productionNode(a.kind),conditionNode(a)),
+    nextExtra:()=>a.kind==='travel'?Math.min(roadNextSegment(a.road,s.player.stamina,...actorRoadStats(s.player)).minutes,roadPracticeNode(s.player,a.road)):Math.min(productionNode(a.kind),conditionNode(a)),
     before:foodUsed=>{a.foodUsed+=foodUsed;},
     after:(step,efficiency,healed,foodUsed,staminaChange,work)=>{
       a.healed+=healed;a.staminaChange+=staminaChange;a.foodUsed+=foodUsed;
       if(a.kind==='travel'){
         const before=s.player.stamina,x=roadNextSegment(a.road,before,...actorRoadStats(s.player),step);
         a.road=x.position;s.player.stamina=x.stamina;a.staminaChange+=x.stamina-before;
+        if(settleRoadPractice(s.player,x.walkingMinutes))a.duration=s.worldMinute-a.startMinute+roadEstimate(a.road,s.player.stamina,...actorRoadStats(s.player)).minutes;
       }
       if(!s.dead&&LIFE_PRODUCTION.includes(a.kind))reason=productionStep(a,step,efficiency,work);
     },
@@ -1011,7 +1034,7 @@ function nextNpcLifeNode(){
         else if(st>=1500)next=Math.min(next,Math.floor((st-1500)/loss)+1);
         else if(st>0)next=Math.min(next,Math.ceil(st/loss));
       }
-    }else if(a.kind==='travel')next=Math.min(next,roadNextSegment(a.road,n.stamina,...actorRoadStats(n)).minutes);
+    }else if(a.kind==='travel')next=Math.min(next,roadNextSegment(a.road,n.stamina,...actorRoadStats(n)).minutes,roadPracticeNode(n,a.road));
     else next=Math.min(next,a.endMinute-s.worldMinute);
   }
   return next;
@@ -1024,6 +1047,7 @@ function advanceNpcNeeds(step){
       const x=roadNextSegment(a.road,n.stamina,...actorRoadStats(n),step);
       if(x.minutes!==step)throw Error('NPC 道路節點不一致');
       a.road=x.position;n.stamina=x.stamina;
+      if(settleRoadPractice(n,x.walkingMinutes))a.endMinute=s.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStats(n)).minutes;
     }else n.stamina=clamp(n.stamina+(lifeConfig.staminaRate[a.kind]??0)*step,0,6000);
     npcMeal(n);return {n,a,units:step*e};
   });
@@ -1243,16 +1267,16 @@ function spawnVisitor(){const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter
 
 // Activity-based ability progression. Optional v:2 state; absent means a stable identity-derived initial profile.
 // Reading a profile (including old saves, arrivals and dormant records) never mutates state or world RNG.
-function abilityInitial(n){
+function abilityInitial(n,world=s){
   const c=CONFIG.ability,attrs=DATA.attributeNames.map(()=>c.start),skills=DATA.skillNames.map(()=>c.start);
-  if(n!==s.player&&roles.includes(n.role)){
-    let h=(s.seed^Math.imul(n.id>>>0,2654435761)^Math.imul(Math.floor(n.id/4294967296),2246822519))>>>0;
+  if(n!==world.player&&roles.includes(n.role)){
+    let h=(world.seed^Math.imul(n.id>>>0,2654435761)^Math.imul(Math.floor(n.id/4294967296),2246822519))>>>0;
     const jitter=()=>{h=(Math.imul(h,1664525)+1013904223)>>>0;return h%(2*c.npcJitter+1)-c.npcJitter};
     for(let i=0;i<attrs.length;i++)attrs[i]+=jitter();
     for(let i=0;i<skills.length;i++)skills[i]+=jitter();
     const [k,a,b]=DATA.abilityRoles[n.role];skills[k]+=c.skillBias;attrs[a]+=c.primaryBias;attrs[b]+=c.secondaryBias;
   }
-  return {attrs:attrs.map(v=>clamp(v,0,c.cap)),skills:skills.map(v=>clamp(v,0,c.cap)),day:0,uses:skills.map(()=>0),gains:[...attrs,...skills].map(()=>0),attackBase:n===s.player?n.level:1};
+  return {attrs:attrs.map(v=>clamp(v,0,c.cap)),skills:skills.map(v=>clamp(v,0,c.cap)),day:0,uses:skills.map(()=>0),gains:[...attrs,...skills].map(()=>0),attackBase:n===world.player?n.level:1};
 }
 function abilitiesFor(n){return n.ability??abilityInitial(n)}
 function abilityScore(n,action){
@@ -1267,7 +1291,7 @@ function abilityIncrement(v,rate){return v>=CONFIG.ability.cap?0:Math.min(CONFIG
 function trainAbility(n,action){
   const c=CONFIG.ability;if(!c.enabled)return;
   const [k,a,b]=DATA.abilityActions[action],v=abilitiesFor(n);
-  if(v.day!==s.day){v.day=s.day;v.uses.fill(0);v.gains.fill(0)}
+  if(v.day!==s.day){v.day=s.day;v.uses.fill(0);v.gains.fill(0);delete v.roadUses;}
   if(v.uses[k]>=c.dailyUses)return;
   n.ability=v;v.uses[k]++;
   const d=abilityIncrement(v.skills[k],c.skillGain),da=abilityIncrement(v.attrs[a],c.primaryGain),db=abilityIncrement(v.attrs[b],c.secondaryGain);
@@ -1298,12 +1322,14 @@ function validAbility(n,world){
   if(!v||typeof v!=='object'||Array.isArray(v)||!integer(v.day,1,world.day)||v.attackBase!==(n===world.player?n.level:1))return false;
   const arr=(a,len,max)=>Array.isArray(a)&&a.length===len&&a.every(x=>integer(x,0,max));
   if(!arr(v.attrs,DATA.attributeNames.length,c.cap)||!arr(v.skills,DATA.skillNames.length,c.cap)||!arr(v.uses,DATA.skillNames.length,c.dailyUses)||!arr(v.gains,DATA.attributeNames.length+DATA.skillNames.length,c.cap))return false;
-  if(!v.uses.some(Boolean))return false;
+  if(Object.hasOwn(v,'roadUses')&&!integer(v.roadUses,1,2))return false;
+  if(!v.uses.some(Boolean)&&!v.roadUses)return false;
   const maxima=DATA.attributeNames.map(()=>0);
   for(const [k,a,b] of Object.values(DATA.abilityActions)){
     // Shared gathering skill can use either mapping; this bounds each stat conservatively.
     maxima[a]+=v.uses[k]*c.primaryGain;maxima[b]+=v.uses[k]*c.secondaryGain;
   }
+  maxima[1]+=(v.roadUses??0)*c.secondaryGain;maxima[2]+=(v.roadUses??0)*c.primaryGain;
   return v.attrs.every((x,i)=>v.gains[i]<=x&&v.gains[i]<=maxima[i])&&v.skills.every((x,i)=>v.gains[DATA.attributeNames.length+i]<=x&&v.gains[DATA.attributeNames.length+i]<=v.uses[i]*c.skillGain);
 }
 // D third batch equipment core. Type definitions and prototype parameters live in CONFIG / DATA.
@@ -2858,7 +2884,7 @@ function valid(x){
   const ids=[x.player.id,...x.npcs.map(n=>n.id),...dormant.map(n=>n.id)];
   if(!ids.every(i=>integer(i,1,x.nextCharacterId-1))||new Set(ids).size!==ids.length)return false;
   const p=x.player;
-  if(![p,...x.npcs,...dormant].every(n=>validAbility(n,x))||!dormant.every(n=>!n.ability||n.ability.day<=n.visitorUntil))return false;
+  if(![p,...x.npcs,...dormant].every(n=>validAbility(n,x)&&validRoadPractice(n))||!dormant.every(n=>!n.ability||n.ability.day<=n.visitorUntil))return false;
   if(!text(p.name)||!town(p.loc)||!integer(x.day,1)||!uint(x.seed)||!uint(x.r)||!integer(p.maxhp,1)||!integer(p.hp,0,p.maxhp)||!integer(p.level,1)||!integer(p.xp)||!Number.isSafeInteger(p.rep)||!integer(x.qid)||!['gold','food','herb'].every(k=>integer(p[k]))||typeof x.dead!=='boolean'||x.dead!==(p.hp===0))return false;
   if(!Array.isArray(x.towns)||x.towns.length!==towns.length||!x.towns.every(t=>obj(t)&&Array.isArray(t.stock)&&t.stock.length===goods.length&&t.stock.every((v,g)=>integer(v,0,marketCap(g)))&&integer(t.danger,0,CONFIG.world.dangerMax)&&(!Object.hasOwn(t,'workDay')||integer(t.workDay,1,x.day))))return false;
   const npc=n=>obj(n)&&text(n.name)&&roles.includes(n.role)&&town(n.loc)&&integer(n.gold)&&integer(n.bold,0,100)&&Array.isArray(n.cargo)&&n.cargo.length===goods.length&&n.cargo.every(v=>integer(v))&&integer(n.wins)&&text(n.action)&&(!Object.hasOwn(n,'followed')||n.followed===true)&&(!Object.hasOwn(n,'food')||integer(n.food));

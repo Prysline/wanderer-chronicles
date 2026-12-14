@@ -84,3 +84,16 @@ run("globalThis.reloadedTraveler=s.npcs[0]");
 ctx.runLifeActivity('wait',167);
 equal(run('reloadedTraveler.loc'),1);equal(run('reloadedTraveler.gold'),92);
 console.log('PASS: NPC road estimator, autonomous deadline/fare choice, reserve, zero-stamina carriage, exact arrival and persisted fare');
+
+// Growth is driven by actual walking nodes, independent of professional skill quotas.
+fresh('steady',6000);ctx.advanceLifeActivity(239);
+equal(run('s.player.roadPractice'),239);equal(run('s.player.ability?.roadUses??0'),0);
+ctx.advanceLifeActivity(1);
+equal(run('s.player.ability.attrs[2]'),204);equal(run('s.player.ability.attrs[1]'),202);
+equal(run('s.player.ability.roadUses'),1);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+ctx.advanceLifeActivity(240);equal(run('s.player.ability.roadUses'),2);
+equal(run('s.player.roadPractice'),0);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+fresh('carriage',0);ctx.advanceLifeActivity(267);equal(run('s.player.roadPractice??0'),0);equal(run('s.player.ability?.roadUses??0'),0);
+fresh('stopgo',600);ctx.advanceLifeActivity(150);equal(run('s.player.roadPractice??0'),0);
+ctx.advanceLifeActivity(10);equal(run('s.player.roadPractice'),10);
+console.log('PASS: travel practice counts only actual walking; independent attribute growth, persisted remainder and daily quota');
