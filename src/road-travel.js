@@ -129,9 +129,42 @@ function settleRoadPractice(actor,minutes){
   }
   return true;
 }
+const ROAD_CONTACT_MODES=['passive','active','avoid'];
+const ROAD_SHORT_STOP=30;
+function playerTrip(world=s){
+  return world.playerActivity?.kind==='travel'?world.playerActivity:world.playerRoad??(world.dead&&world.activityResult?.kind==='travel'&&world.activityResult.outcome==='failed'?world.activityResult:null);
+}
+function playerOnRoad(){return !!(s&&playerTrip(s));}
+function townBlocked(){return blocked()||playerOnRoad();}
+function validPlayerTripFields(t){
+  if(!t||!validRoadPosition(t.road)||!roadBoundedInt(t.loc,0,towns.length-1)||!roadBoundedInt(t.cost,0,Number.MAX_SAFE_INTEGER)||!ROAD_CONTACT_MODES.includes(t.contactMode))return false;
+  const r=roadById(t.road.roadId);
+  if(![r.a,r.b].includes(t.loc)||t.to!==roadDestination(t.road))return false;
+  if(t.road.mode==='carriage')return !!t.carriage&&Object.keys(t.carriage).length===1&&roadBoundedInt(t.carriage.shortStopMinutes,0,ROAD_SHORT_STOP)&&t.cost>=roadFare(r.length);
+  return !Object.hasOwn(t,'carriage');
+}
+function validPlayerRoad(w){
+  if(!Object.hasOwn(w,'playerRoad'))return true;
+  const t=w.playerRoad;
+  if(!validPlayerTripFields(t)||t.loc!==w.player.loc||w.playerActivity?.kind==='travel'||w.player.stamina===6000&&t.road.staminaRemainder!==0)return false;
+  const p=t.production;
+  if(!p||Object.keys(p).length!==2||!['food','herb'].every(k=>roadBoundedInt(p[k],0,lifeConfig.duration[k]*100-1)))return false;
+  if(w.playerActivity){
+    const a=w.playerActivity;if(!roadLifeAllowed(t,a.kind))return false;
+    if(t.carriage&&a.duration-(w.worldMinute-a.startMinute)>ROAD_SHORT_STOP-t.carriage.shortStopMinutes)return false;
+  }
+  return true;
+}
+function roadLifeAllowed(t,kind){
+  return ['wait','rest'].includes(kind)||['food','herb'].includes(kind)&&roadById(t.road.roadId)[kind];
+}
+function roadLifeEfficiency(e){return s.playerRoad?Math.floor(e/2):e;}
+function roadTripSnapshot(a){
+  return {loc:a.loc,to:a.to,road:{...a.road},cost:a.cost,contactMode:a.contactMode,...(a.carriage?{carriage:{...a.carriage}}:{})};
+}
 function actorPosition(world,actor){
-  const a=actor===world.player?(world.playerActivity??(world.dead&&world.activityResult?.kind==='travel'&&world.activityResult.outcome==='failed'?world.activityResult:null)):actor.npcActivity;
-  if(a?.kind!=='travel')return {kind:'town',town:actor.loc};
+  const a=actor===world.player?playerTrip(world):actor.npcActivity;
+  if(!a||actor!==world.player&&a.kind!=='travel')return {kind:'town',town:actor.loc};
   const p=a.road;
   if(!validRoadPosition(p))throw RangeError('旅行缺少有效道路位置');
   return {kind:'road',roadId:p.roadId,distance:p.distance,direction:p.direction};

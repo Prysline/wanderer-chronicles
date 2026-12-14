@@ -97,3 +97,25 @@ fresh('carriage',0);ctx.advanceLifeActivity(267);equal(run('s.player.roadPractic
 fresh('stopgo',600);ctx.advanceLifeActivity(150);equal(run('s.player.roadPractice??0'),0);
 ctx.advanceLifeActivity(10);equal(run('s.player.roadPractice'),10);
 console.log('PASS: travel practice counts only actual walking; independent attribute growth, persisted remainder and daily quota');
+
+// Road stop is a real location; time at the stop is not movement or town access.
+fresh('carriage',6000);ctx.advanceLifeActivity(60);
+const atStop=run('s.playerActivity.road.distance');
+assert(run('stopRoadTravel()'));equal(run('actorPosition(s,s.player).kind'),'road');
+equal(run('s.playerRoad.road.distance'),atStop);
+assert(!run("startLifeActivity('work',120)"));assert(!run("startLifeActivity('inn',720)"));
+const stopGold=run('s.player.gold');ctx.trade(0,true);equal(run('s.player.gold'),stopGold);
+ctx.runLifeActivity('wait',20);equal(run('s.playerRoad.carriage.shortStopMinutes'),20);
+equal(run('s.playerRoad.road.distance'),atStop);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+assert(run('turnRoadTrip()'));equal(run('s.playerRoad.road.distance'),atStop);equal(run('s.playerRoad.to'),0);
+equal(run('s.player.gold'),stopGold-run('roadFare(s.playerRoad.road.distance,false)'));
+const paid=run('s.player.gold');assert(run('startRoadContinuation()'));ctx.advanceLifeActivity(60);
+equal(run('s.player.loc'),0);equal(run('s.player.gold'),paid);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+fresh('steady',6000);ctx.advanceLifeActivity(60);assert(run('stopRoadTravel()'));
+const beforeFood=run('s.player.food');ctx.runLifeActivity('food',120);
+equal(run('s.playerRoad.production.food'),6000);equal(run('s.player.food'),beforeFood);
+ctx.runLifeActivity('food',120);equal(run('s.playerRoad.production.food'),0);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+fresh('carriage',6000);ctx.advanceLifeActivity(10);assert(run('stopRoadTravel()'));
+ctx.runLifeActivity('rest',31);assert(run('!s.playerRoad.carriage&&s.playerRoad.road.mode==="steady"'));
+equal(run('s.player.gold'),52);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+console.log('PASS: persistent road stop, no remote town actions, half-rate road gathering, short stop, fare and return');

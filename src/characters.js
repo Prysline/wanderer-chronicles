@@ -10,7 +10,7 @@ function toggleFollow(id){
   if(n){
     if(n.followed===true)delete n.followed;
     else{
-      if(isVisitor(n)&&(n.loc!==s.player.loc||npcInTransit(n)))return;
+      if(isVisitor(n)&&!sameTownPosition(s,n,s.player))return;
       if(isVisitor(n)&&retainedCount()>=CONFIG.visitor.maxRetained){alert('保留訪客名額已滿，請先管理人物名冊。');return}
       n.followed=true;
     }
@@ -43,7 +43,7 @@ function expireVisitors(){
     return false;
   });
 }
-function spawnVisitor(){const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter(isVisitor).length>=c.maxActive||s.npcs.some(n=>isVisitor(n)&&n.loc===loc)||s.nextCharacterId>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(s.day+c.stayDays))return;
+function spawnVisitor(){if(playerOnRoad())return;const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter(isVisitor).length>=c.maxActive||s.npcs.some(n=>isVisitor(n)&&n.loc===loc)||s.nextCharacterId>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(s.day+c.stayDays))return;
   const eligible=dormantVisitors().filter(n=>eligibleForReunion(n,loc));
   if(eligible.length&&rng()<c.reunionChance){
     const n=eligible[rand(0,eligible.length-1)];
