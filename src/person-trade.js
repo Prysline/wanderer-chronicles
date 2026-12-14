@@ -1,6 +1,6 @@
 // v0.3-A first delivery. Demand and quotes are read-only until a successful settlement.
 function personPair(a,b){
-  return !!(CONFIG.personTrade.enabled&&s&&!s.dead&&a&&b&&a!==b&&a.loc===b.loc&&!npcInTransit(a)&&!npcInTransit(b)&&
+  return !!(CONFIG.personTrade.enabled&&s&&!s.dead&&a&&b&&a!==b&&sameTownPosition(s,a,b)&&
     (a===s.player||s.npcs.includes(a))&&(b===s.player||s.npcs.includes(b))&&
     (!(a===s.player||b===s.player)||(!s.battle&&!s.playerActivity)));
 }

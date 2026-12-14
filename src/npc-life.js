@@ -3,7 +3,7 @@
 function minuteNpcEnabled(){return CONFIG.minuteLife.enabled&&CONFIG.minuteLife.npcEnabled;}
 function npcFoodReserve(){return minuteNpcEnabled()?lifeConfig.npcReserve:CONFIG.life.npcReserve;}
 function initialNpcLife(loc){return {satiety:6000,stamina:6000,npcGoal:'補給',npcProgress:{loc,food:0,herb:0,work:0,gatherPractice:0,workPractice:0}};}
-function npcInTransit(n){return minuteNpcEnabled()&&n?.npcActivity?.kind==='travel';}
+function npcInTransit(n){return !!(minuteNpcEnabled()&&n&&actorPosition(s,n).kind==='road');}
 function validNpcLife(w){
   if(!minuteNpcEnabled())return true;
   const int=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
