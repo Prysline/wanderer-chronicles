@@ -73,3 +73,11 @@ const gathering=game();gathering.c.startLifeActivity('food');gathering.c.advance
 const herbed=game();vm.runInContext('s.player.hp=10',herbed.c);herbed.c.heal();assert.equal(herbed.state().player.hp,13);assert.equal(herbed.state().worldMinute,480);
 const corrupt=game().state();for(const mutate of [x=>x.player.satiety=6001,x=>x.player.stamina=-1,x=>x.player.starvationMinutes=360,x=>x.player.lifeProgress.food=12000,x=>x.player.recoveryRemainder=720]){const x=JSON.parse(JSON.stringify(corrupt));mutate(x);assert(!fresh.c.valid(x));}
 console.log('minute life: meal threshold, starvation, rest/inn cost and recovery, effective gathering, checkpoint invariance and validation passed');
+
+// Amount and condition goals use actual output/recovery, never a precomputed reward.
+const amount=game();vm.runInContext('s.player.stamina=0',amount.c);amount.c.runLifeActivity('food',null,{mode:'amount',target:1});assert.equal(amount.state().worldMinute,720);assert.equal(amount.state().activityResult.outcome,'completed');assert.equal(amount.state().activityResult.food,1);
+const limited=game();vm.runInContext('s.player.stamina=0',limited.c);limited.c.runLifeActivity('food',60,{mode:'amount',target:1});assert.equal(limited.state().activityResult.outcome,'stopped');assert.equal(limited.state().activityResult.reason,'已達時間上限');assert.equal(limited.state().player.lifeProgress.food,3000);
+const condition=game();vm.runInContext('s.player.hp=29;s.player.stamina=5900',condition.c);condition.c.runLifeActivity('rest',120,{mode:'condition',condition:'both'});assert.equal(condition.state().worldMinute,540);assert.equal(condition.state().player.hp,30);assert.equal(condition.state().player.stamina,6000);assert.equal(condition.state().activityResult.outcome,'completed');assert(condition.c.valid(condition.state()));
+const noNeed=game();assert(!noNeed.c.startLifeActivity('rest',120,{mode:'condition',condition:'both'}));assert(!noNeed.c.startLifeActivity('inn',720,{mode:'condition',condition:'hp'}));
+const skilled=game();vm.runInContext('trainAbility(s.player,"food");s.player.ability.attrs.fill(CONFIG.ability.cap);s.player.ability.skills.fill(CONFIG.ability.cap)',skilled.c);skilled.c.gather(0);assert.equal(skilled.state().activityResult.food,2);
+console.log('life goals: amount, max duration, full-state condition and real skill effect passed');

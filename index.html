@@ -329,7 +329,7 @@ function initialPlayerLife(loc){
   return {satiety:lifeConfig.scale,stamina:lifeConfig.scale,starvationMinutes:0,recoveryRemainder:0,foodShortage:false,
     lifeProgress:{loc,food:0,herb:0,work:0,gatherPractice:0,workPractice:0}};
 }
-function validPlayerLife(p){
+function validPlayerLife(p,w){
   const int=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
   const q=p.lifeProgress;
   return int(p.satiety,lifeConfig.scale)&&int(p.stamina,lifeConfig.scale)&&int(p.starvationMinutes,lifeConfig.starvationInterval-1)&&
@@ -337,7 +337,8 @@ function validPlayerLife(p){
     q&&typeof q==='object'&&!Array.isArray(q)&&Number.isInteger(q.loc)&&q.loc>=0&&q.loc<towns.length&&
     (q.loc===p.loc||q.food===0&&q.herb===0&&q.work===0)&&
     LIFE_PRODUCTION.every(k=>int(q[k],lifeConfig.duration[k]*100-1))&&
-    int(q.gatherPractice,lifeConfig.practiceUnits-1)&&int(q.workPractice,lifeConfig.practiceUnits-1);
+    int(q.gatherPractice,lifeConfig.practiceUnits-1)&&int(q.workPractice,lifeConfig.practiceUnits-1)&&
+    (!Object.hasOwn(q,'herbAbilityDay')||Number.isSafeInteger(q.herbAbilityDay)&&q.herbAbilityDay>=1&&q.herbAbilityDay<=w.day);
 }
 function reconcileLifeProgress(){
   const q=s.player.lifeProgress;
@@ -428,11 +429,19 @@ function productionStep(a,minutes,efficiency){
     if(kind==='work'){
       const wage=workWage(p.loc,p);
       if(!Number.isSafeInteger(p.gold+wage)){q.work=0;return '財產已達上限';}
-      s.towns[p.loc].stock[0]++;p.gold+=wage;a.wage+=wage;
+      s.towns[p.loc].stock[0]++;p.gold+=wage;a.wage+=wage;a.produced++;
       log('完成城鎮工作，+'+wage+' G；市集糧食 +1。');
     }else{
-      if(!Number.isSafeInteger(p[kind]+1)){q[kind]=0;return '物資已達上限';}
-      p[kind]++;a[kind]++;log('採集'+(kind==='food'?'糧食':'藥草')+' ×1。');
+      const c=CONFIG.ability;
+      // Keep the existing skill effect, but grant it only with a settled base unit.
+      // The old herb bonus was at most once on its identity-phased day.
+      const extra=kind==='food'?abilityBonus(p,'food',c.gatherStep,c.gatherMax):
+        Number(c.enabled&&abilityScore(p,'herb')>=c.start+c.herbBonusStep&&
+          (s.day%c.herbBonusPeriod+p.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);
+      const qty=1+extra;
+      if(!Number.isSafeInteger(p[kind]+qty)){q[kind]=0;return '物資已達上限';}
+      if(kind==='herb'&&extra)q.herbAbilityDay=s.day;
+      p[kind]+=qty;a[kind]+=qty;a.produced+=qty;log('採集'+(kind==='food'?'糧食':'藥草')+' ×'+qty+'。');
     }
   }
   if(q[practice]>=lifeConfig.practiceUnits){q[practice]-=lifeConfig.practiceUnits;trainAbility(p,kind);}
@@ -443,19 +452,48 @@ function productionStep(a,minutes,efficiency){
       tool.lifeWearUnits-=lifeConfig.practiceUnits;
       const bonus=DATA.equipmentTypes[tool.type].bonus;
       if(kind==='work'&&Number.isSafeInteger(p.gold+bonus)){p.gold+=bonus;a.wage+=bonus;log('勞作工具額外報酬 +'+bonus+' G。');}
-      else if(kind!=='work'&&Number.isSafeInteger(p[kind]+bonus)){p[kind]+=bonus;a[kind]+=bonus;log('工具額外採集 ×'+bonus+'。');}
+      else if(kind!=='work'&&Number.isSafeInteger(p[kind]+bonus)){p[kind]+=bonus;a[kind]+=bonus;a.produced+=bonus;log('工具額外採集 ×'+bonus+'。');}
       gearWear(p,kind);
       if(tool.durability===0)return '生活工具已失效';
     }
   }
   return null;
 }
+function validLifeStop(kind,stop){
+  if(!stop||typeof stop!=='object'||Array.isArray(stop))return false;
+  if(stop.mode==='time')return Object.keys(stop).length===1;
+  if(stop.mode==='amount')return LIFE_PRODUCTION.includes(kind)&&Object.keys(stop).length===2&&Number.isSafeInteger(stop.target)&&stop.target>0;
+  return stop.mode==='condition'&&kind==='rest'&&Object.keys(stop).length===2&&['hp','stamina','both'].includes(stop.condition);
+}
+function lifeGoalMet(a,p=s.player){
+  if(a.stop.mode==='amount')return (a.kind==='work'?a.produced:a[a.kind])>=a.stop.target;
+  if(a.stop.mode==='condition'){
+    const hp=p.hp===p.maxhp,stamina=p.stamina===lifeConfig.scale;
+    return a.stop.condition==='hp'?hp:a.stop.condition==='stamina'?stamina:hp&&stamina;
+  }
+  return false;
+}
+function conditionNode(a){
+  if(a.stop.mode!=='condition')return Infinity;
+  const p=s.player,heal=a.stop.condition!=='stamina',stamina=a.stop.condition!=='hp';
+  const hpTime=heal&&p.hp<p.maxhp&&p.satiety>0?
+    Math.max(1,Math.ceil(((p.maxhp-p.hp)*720-p.recoveryRemainder)/12)):Infinity;
+  const stTime=stamina&&p.stamina<lifeConfig.scale?Math.ceil((lifeConfig.scale-p.stamina)/lifeConfig.staminaRate.rest):Infinity;
+  return Math.min(hpTime,stTime);
+}
+function defaultActivityLimit(kind,stop){
+  if(stop.mode==='time')return lifeConfig.duration[kind];
+  if(stop.mode==='amount')return lifeConfig.duration[kind]*stop.target*2;
+  const p=s.player,hp=stop.condition==='stamina'?0:(p.maxhp-p.hp)*60,
+    stamina=stop.condition==='hp'?0:Math.ceil((lifeConfig.scale-p.stamina)/lifeConfig.staminaRate.rest);
+  return Math.max(hp,stamina);
+}
 function validPlayerActivity(w){
   const a=w.playerActivity,r=w.activityResult,whole=n=>Number.isSafeInteger(n)&&n>=0;
   const base=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.hasOwn(lifeConfig.duration,x.kind)&&
     whole(x.startMinute)&&whole(x.duration)&&x.duration>0&&Number.isSafeInteger(x.startMinute+x.duration)&&
     (x.kind!=='inn'||x.duration===lifeConfig.duration.inn)&&Number.isSafeInteger(x.loc)&&x.loc>=0&&x.loc<towns.length&&
-    x.cost===(x.kind==='inn'?CONFIG.survival.innCost:0)&&['food','herb','wage','healed'].every(k=>whole(x[k]))&&
+    x.cost===(x.kind==='inn'?CONFIG.survival.innCost:0)&&validLifeStop(x.kind,x.stop)&&['food','herb','wage','healed','produced'].every(k=>whole(x[k]))&&
     Number.isSafeInteger(x.staminaChange)&&Math.abs(x.staminaChange)<=lifeConfig.scale;
   if(Object.hasOwn(w,'playerActivity')){
     if(!base(a)||w.dead||w.battle||a.loc!==w.player.loc||!['running','paused'].includes(a.state)||
@@ -464,7 +502,8 @@ function validPlayerActivity(w){
   if(Object.hasOwn(w,'activityResult')){
     if(!base(r)||!whole(r.endMinute)||r.endMinute<r.startMinute||r.endMinute>w.worldMinute||
       r.endMinute-r.startMinute>r.duration||!['completed','interrupted','failed','stopped'].includes(r.outcome)||typeof r.reason!=='string')return false;
-    if(r.outcome==='completed'&&r.endMinute-r.startMinute!==r.duration)return false;
+    if(r.outcome==='completed'&&r.stop.mode==='time'&&r.endMinute-r.startMinute!==r.duration)return false;
+    if(r.outcome==='completed'&&r.stop.mode==='amount'&&!lifeGoalMet(r,w.player))return false;
     if(r.outcome==='interrupted'&&r.endMinute-r.startMinute>=r.duration)return false;
     if(r.outcome==='failed'&&!w.dead)return false;
   }
@@ -475,8 +514,11 @@ function hydrateJourney(w){
   if(w.playerActivity)w.playerActivity.state='paused';
   return w;
 }
-function startLifeActivity(kind,duration=lifeConfig.duration[kind]){
-  if(!s||blocked()||!Object.hasOwn(lifeConfig.duration,kind)||!Number.isSafeInteger(duration)||duration<1||!Number.isSafeInteger(s.worldMinute+duration))return false;
+function startLifeActivity(kind,duration=null,stop={mode:'time'}){
+  if(!s||blocked()||!Object.hasOwn(lifeConfig.duration,kind)||!validLifeStop(kind,stop))return false;
+  if(duration===null)duration=defaultActivityLimit(kind,stop);
+  if(!Number.isSafeInteger(duration)||duration<1||!Number.isSafeInteger(s.worldMinute+duration))return false;
+  if(stop.mode==='condition'&&lifeGoalMet({stop}))return false;
   if(kind==='inn'&&(duration!==lifeConfig.duration.inn||s.player.gold<CONFIG.survival.innCost))return false;
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return false;
   if(kind==='work'&&!playerWorkAvailable(s.player.loc))return false;
@@ -485,7 +527,7 @@ function startLifeActivity(kind,duration=lifeConfig.duration[kind]){
   const cost=kind==='inn'?CONFIG.survival.innCost:0;
   s.player.gold-=cost;
   delete s.activityResult;
-  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,loc:s.player.loc,cost,food:0,herb:0,wage:0,healed:0,staminaChange:0};
+  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,cost,food:0,herb:0,wage:0,produced:0,healed:0,staminaChange:0};
   commit();return true;
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
@@ -502,7 +544,7 @@ function advanceLifeActivity(minutes){
   if(a.kind==='work'&&!playerWorkAvailable(a.loc)){s.player.lifeProgress.work=0;finishLifeActivity('stopped','工作需求已滿足');commit();return true;}
   let reason=null;
   advancePlayerTime(target,a.kind,{
-    nextExtra:()=>productionNode(a.kind),
+    nextExtra:()=>Math.min(productionNode(a.kind),conditionNode(a)),
     after:(step,efficiency,healed,foodUsed,staminaChange)=>{
       a.healed+=healed;a.staminaChange+=staminaChange;
       if(LIFE_PRODUCTION.includes(a.kind))reason=productionStep(a,step,efficiency);
@@ -510,8 +552,10 @@ function advanceLifeActivity(minutes){
     checkpoint:()=>{
       if(s.dead)finishLifeActivity('failed','生命耗盡');
       else if(reason)finishLifeActivity('stopped',reason);
-      else if(a.kind==='work'&&!playerWorkAvailable(a.loc)){s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end?'completed':'stopped',s.worldMinute===end?'':'工作需求已滿足');}
-      else if(s.worldMinute===end)finishLifeActivity('completed');
+      else if(lifeGoalMet(a))finishLifeActivity('completed');
+      else if(a.kind==='work'&&!playerWorkAvailable(a.loc)){s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end&&a.stop.mode==='time'?'completed':'stopped',s.worldMinute===end&&a.stop.mode==='time'?'':'工作需求已滿足');}
+      else if(a.stop.mode==='condition'&&a.stop.condition!=='stamina'&&s.player.hp<s.player.maxhp&&s.player.satiety===0&&s.player.food===0)finishLifeActivity('stopped','飢餓，無法恢復生命');
+      else if(s.worldMinute===end)finishLifeActivity(a.stop.mode==='time'?'completed':'stopped',a.stop.mode==='time'?'':'已達時間上限');
       reconcileLifeProgress();save();
       return !!s.playerActivity;
     }
@@ -536,7 +580,7 @@ function dismissActivityResult(){
   if(!s?.activityResult)return false;
   delete s.activityResult;commit();return true;
 }
-function runLifeActivity(kind,duration=lifeConfig.duration[kind]){if(startLifeActivity(kind,duration))advanceLifeActivity(duration);}
+function runLifeActivity(kind,duration=null,stop={mode:'time'}){if(startLifeActivity(kind,duration,stop))advanceLifeActivity(s.playerActivity.duration);}
 function waitHour(){runLifeActivity('wait');}
 function freeRest(){runLifeActivity('rest');}
 // A bounded history, not a character archive. Identity references never retain actors.
@@ -2109,7 +2153,7 @@ function valid(x){
   if(new Set(x.quests.map(q=>q.id)).size!==x.quests.length||x.quests.filter(q=>q.status==='active').length>CONFIG.quest.activeMax)return false;
   if(!Array.isArray(x.log)||!x.log.every(e=>obj(e)&&integer(e.day,1,x.day)&&text(e.t)))return false;
   if(x.battle!==null&&(!obj(x.battle)||x.dead||!integer(x.battle.max,1)||!integer(x.battle.hp,1,x.battle.max)||!integer(x.battle.atk,1)||typeof x.battle.hunt!=='boolean'))return false;
-  return validPlayerLife(p)&&validPlayerActivity(x)&&validJournal(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x);
+  return validPlayerLife(p,x)&&validPlayerActivity(x)&&validJournal(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x);
 }
 
 function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}save();render()}
