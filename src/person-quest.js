@@ -142,7 +142,7 @@ function playerContractAction(id,action){
 }
 function contractRoadBudget(q){return minuteNpcEnabled()?Math.max(0,Math.floor((q.until*MINUTES_PER_DAY-1-s.worldMinute)/lifeConfig.roadMinutes)):q.until-s.day;}
 function contractNpcCanTry(q,n){
-  if(n.personTradeRoute||!canAcceptContract(q,n)||q.created>=s.day)return false;
+  if(n.personTradeRoute||!canAcceptContract(q,n)||(!minuteNpcEnabled()&&q.created>=s.day))return false;
   const issuer=contractActor(q.issuer),need=contractNeed(q,issuer);
   if(q.kind!=='gear')return !!contractSource(q,n)||personalFood(n)>=CONFIG.survival.dailyFood||n.gold>=personReserve(n)+price(n.loc,0);
   if(contractGearItem(q,n,need))return true;

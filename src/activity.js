@@ -232,7 +232,7 @@ function settleAdventureActivity(a){
     else log('當地匪患已被其他冒險者清除，未找到敵人。');
   }
 }
-function advanceLifeActivity(minutes){
+function advanceLifeActivity(minutes,liveFrame=false){
   const a=s?.playerActivity;
   if(!a||a.state!=='running'||!Number.isSafeInteger(minutes)||minutes<1)return false;
   const end=a.startMinute+a.duration,target=Math.min(minutes,end-s.worldMinute);
@@ -262,7 +262,7 @@ function advanceLifeActivity(minutes){
       return !!s.playerActivity;
     }
   });
-  render();return true;
+  if(liveFrame&&s.playerActivity)renderLifeFrame();else render();return true;
 }
 function advanceWaitActivity(minutes){return advanceLifeActivity(minutes);}
 function pauseWaitActivity(){
@@ -299,7 +299,7 @@ function playLifeActivity(){
     playbackTimer=null;
     if(s!==journey||s.playerActivity!==activity||activity.state!=='running'){clearLifePlayback();return;}
     // Native dialogs and confirmation block state progression, not merely display.
-    if(!document.getElementById('person-dialog')?.open)advanceLifeActivity(slice);
+    if(!document.getElementById('person-dialog')?.open)advanceLifeActivity(slice,true);
     if(s===journey&&s.playerActivity===activity&&activity.state==='running')playbackTimer=setTimeout(frame,70);
     else clearLifePlayback();
   };

@@ -782,6 +782,8 @@ def npc_life_ui_checks(p):
         assert state(page)["player"]["loc"]==0
         expect(button(page,"結束活動")).to_have_count(0)
         expect(page.get_by_text("途中不可自由結束")).to_be_visible()
+        page.wait_for_function("s.worldMinute>540")
+        page.evaluate("clearLifePlayback()") # Capture an actual stable simulation checkpoint.
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
             page.locator("#journey-status").screenshot(path=OUT/f"travel-running-{width}.png")
@@ -1299,12 +1301,12 @@ def offline_checks(p):
             for width in (1280, 701, 390, 320):
                 page.set_viewport_size({"width": width, "height": 844})
                 problems = rows.evaluate_all("""rows => rows.flatMap((row, i) => {
-                    const info=row.querySelector('.person-info'), button=row.querySelector(':scope > button');
+                    const info=row.querySelector('.person-info'), button=row.querySelector(':scope > .local-person-actions, :scope > button');
                     if(!info||!button)return [{i, reason:'missing column'}];
                     const r=row.getBoundingClientRect(), a=info.getBoundingClientRect(), b=button.getBoundingClientRect();
                     return a.right>b.left+1 || b.right>r.right+1 || b.left<r.left ||
                         a.left<r.left-1 || info.scrollWidth>info.clientWidth+1 ||
-                        button.scrollWidth>button.clientWidth+1 || b.width<80 ||
+                        button.scrollWidth>button.clientWidth+1 || (!button.classList.contains('local-person-actions')&&b.width<80) ||
                         Math.abs(b.right-r.right)>1 ? [{i, r:r.toJSON(), a:a.toJSON(), b:b.toJSON()}] : [];
                 })""")
                 assert not problems, (width, problems)

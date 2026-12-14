@@ -58,7 +58,7 @@ function personGoodNeed(n,g,purpose,cost){
   if(purpose==='food'&&g===0&&CONFIG.life.enabled&&personalFood(n)<npcFoodReserve())
     return {qty:npcFoodReserve()-personalFood(n),reserve:0};
   if(purpose==='herb'&&g===1&&CONFIG.life.enabled&&personHerbNeed(n))
-    return {qty:1,reserve:personReserve(n,CONFIG.survival.dailyFood)};
+    return {qty:1,reserve:personReserve(n,minuteNpcEnabled()?3:CONFIG.survival.dailyFood)};
   if(purpose==='cargo'){
     const route=personMerchantPlan(n,g,cost);
     if(route)return {qty:CONFIG.npc.tradeQty-n.cargo[g],reserve:CONFIG.life.enabled?personReserve(n):0,route};
