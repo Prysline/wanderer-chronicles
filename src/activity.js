@@ -106,15 +106,18 @@ function productionStep(a,minutes,efficiency,work=null){
   q[kind]+=units;
   const practice=kind==='work'?'workPractice':'gatherPractice';
   q[practice]+=units;
+  let denied=null;
   // Production and practice are settled only at their respective effective-time thresholds.
   if(q[kind]>=limit){
     q[kind]-=limit;
     if(kind==='work'){
-      if(work?.has(p.id)&&work.get(p.id)===null){q.work=0;return '共同工作需求已由其他人物完成';}
-      const wage=work?.get(p.id)??workWage(p.loc,p);
-      if(!Number.isSafeInteger(p.gold+wage)){q.work=0;return '財產已達上限';}
-      s.towns[p.loc].stock[0]++;p.gold+=wage;a.wage+=wage;a.produced++;
-      log('完成城鎮工作，+'+wage+' G；市集糧食 +1。');
+      if(work?.has(p.id)&&work.get(p.id)===null){q.work=0;denied='共同工作需求已由其他人物完成';}
+      else{
+        const wage=work?.get(p.id)??workWage(p.loc,p);
+        if(!Number.isSafeInteger(p.gold+wage)){q.work=0;denied='財產已達上限';}
+        else{s.towns[p.loc].stock[0]++;p.gold+=wage;a.wage+=wage;a.produced++;
+          log('完成城鎮工作，+'+wage+' G；市集糧食 +1。');}
+      }
     }else{
       const c=CONFIG.ability;
       // Keep the existing skill effect, but grant it only with a settled base unit.
@@ -123,9 +126,9 @@ function productionStep(a,minutes,efficiency,work=null){
         Number(c.enabled&&abilityScore(p,'herb')>=c.start+c.herbBonusStep&&
           (s.day%c.herbBonusPeriod+p.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);
       const qty=1+extra;
-      if(!Number.isSafeInteger(p[kind]+qty)){q[kind]=0;return '物資已達上限';}
-      if(kind==='herb'&&extra)q.herbAbilityDay=s.day;
-      p[kind]+=qty;a[kind]+=qty;a.produced+=qty;log('採集'+(kind==='food'?'糧食':'藥草')+' ×'+qty+'。');
+      if(!Number.isSafeInteger(p[kind]+qty)){q[kind]=0;denied='物資已達上限';}
+      else{if(kind==='herb'&&extra)q.herbAbilityDay=s.day;
+        p[kind]+=qty;a[kind]+=qty;a.produced+=qty;log('採集'+(kind==='food'?'糧食':'藥草')+' ×'+qty+'。');}
     }
   }
   if(q[practice]>=lifeConfig.practiceUnits){q[practice]-=lifeConfig.practiceUnits;trainAbility(p,kind);}
@@ -135,13 +138,13 @@ function productionStep(a,minutes,efficiency,work=null){
     if(tool.lifeWearUnits>=lifeConfig.practiceUnits){
       tool.lifeWearUnits-=lifeConfig.practiceUnits;
       const bonus=DATA.equipmentTypes[tool.type].bonus;
-      if(kind==='work'&&Number.isSafeInteger(p.gold+bonus)){p.gold+=bonus;a.wage+=bonus;log('勞作工具額外報酬 +'+bonus+' G。');}
-      else if(kind!=='work'&&Number.isSafeInteger(p[kind]+bonus)){p[kind]+=bonus;a[kind]+=bonus;a.produced+=bonus;log('工具額外採集 ×'+bonus+'。');}
+      if(!denied&&kind==='work'&&Number.isSafeInteger(p.gold+bonus)){p.gold+=bonus;a.wage+=bonus;log('勞作工具額外報酬 +'+bonus+' G。');}
+      else if(!denied&&kind!=='work'&&Number.isSafeInteger(p[kind]+bonus)){p[kind]+=bonus;a[kind]+=bonus;a.produced+=bonus;log('工具額外採集 ×'+bonus+'。');}
       gearWear(p,kind);
-      if(tool.durability===0)return '生活工具已失效';
+      if(tool.durability===0)return denied||'生活工具已失效';
     }
   }
-  return null;
+  return denied;
 }
 function validLifeStop(kind,stop){
   if(!stop||typeof stop!=='object'||Array.isArray(stop))return false;

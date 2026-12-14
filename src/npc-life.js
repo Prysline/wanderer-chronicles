@@ -202,7 +202,7 @@ function settleNpcActivities(steps,work){
         if(t.danger>0&&rng()<mercChance(n)&&Number.isSafeInteger(n.gold+CONFIG.npc.mercIncome)){t.danger--;n.gold+=CONFIG.npc.mercIncome;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
       }
     }
-    if(complete){delete n.npcActivity;npcMeal(n);if(a.goal==='contract'){const q=personalQuests().find(q=>q.carrier===n.id);if(q)finishContract(q,n);}}
+    if(complete){delete n.npcActivity;npcMeal(n);if(a.goal==='contract'||a.goal==='履行個人委託'){const q=personalQuests().find(q=>q.carrier===n.id);if(q)finishContract(q,n);}}
   }
   refreshPersonContracts();
 }

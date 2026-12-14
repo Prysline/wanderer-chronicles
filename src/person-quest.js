@@ -188,7 +188,7 @@ function npcContractStep(n){
     if(!contractGearItem(q,n,need))contractBuyGear(q,n,need);
     if(finishContract(q,n)){n.action='完成個人委託';return false}
     if(contractGearItem(q,n,need))return contractMove(n,issuer.loc,q);
-    const market=(s.equipment?.markets||[]).map((m,i)=>({i,m})).filter(o=>o.i!==n.loc&&roadDistance(n.loc,o.i)+roadDistance(o.i,issuer.loc)<=q.until-s.day&&o.m.some(i=>i.type===q.type&&i.durability>need.min&&Equipment.buyPrice(i)<q.reward&&n.gold-Equipment.buyPrice(i)>=personReserve(n))).sort((a,b)=>roadDistance(n.loc,a.i)-roadDistance(n.loc,b.i)||a.i-b.i)[0];
+    const market=(s.equipment?.markets||[]).map((m,i)=>({i,m})).filter(o=>o.i!==n.loc&&roadDistance(n.loc,o.i)+roadDistance(o.i,issuer.loc)<=contractRoadBudget(q)&&o.m.some(i=>i.type===q.type&&i.durability>need.min&&Equipment.buyPrice(i)<q.reward&&n.gold-Equipment.buyPrice(i)>=personReserve(n))).sort((a,b)=>roadDistance(n.loc,a.i)-roadDistance(n.loc,b.i)||a.i-b.i)[0];
     return !!market&&contractMove(n,market.i);
   }
   if(contractSource(q,n))return contractMove(n,issuer.loc,q);

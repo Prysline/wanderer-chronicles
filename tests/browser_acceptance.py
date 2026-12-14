@@ -761,6 +761,11 @@ def npc_life_ui_checks(p):
         assert all(16<=t["stock"][0]<=40 for t in first["towns"])
         assert all(n["satiety"]==6000 and n["stamina"]==6000 for n in first["npcs"])
         assert page.evaluate("marketCap(0)===60&&marketCap(1)===30")
+        assert first["npcs"] and page.locator("#local-people .person-row").count()>0
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.locator("#local-people").screenshot(path=OUT/f"npc-populated-{width}.png")
+        page.set_viewport_size({"width":1280,"height":800})
         button(page,"等待一小時").click()
         expect(button(page,"略過進度")).to_be_visible()
         page.wait_for_function("s.worldMinute>480")
