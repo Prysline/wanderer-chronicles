@@ -31,7 +31,7 @@ def expected_v4(old):
         n["name"] = n.pop("n")
         n["id"] = i
         n.update(npc_life_fixture(n))
-    x["v"] = 3
+    x["v"] = 4
     x["worldMinute"] = (x["day"] - 1) * 1440 + 480
     x["nextCharacterId"] = len(x["npcs"]) + 2
     return x
@@ -899,7 +899,8 @@ def offline_checks(p):
             page.reload()
             assert state(page) is None and storage(page) is None
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v2')") == raw_v2
-            passed("v1/v2 local saves ignored without deletion")
+            assert page.evaluate("localStorage.getItem('wanderer_sandbox_v3')") == raw_v3
+            passed("v1/v2/v3 local saves ignored without deletion")
             start(page)
             initial = equipped_initial(page)
             # Real recovery controls, from a checkpoint created by the formal activity core.
@@ -991,6 +992,8 @@ def offline_checks(p):
             assert dialogs["messages"][0][0] == "alert" and "不支援 v:1" in dialogs["messages"][0][1]
             upload(page, dict(initial, v=2), dialogs, before)
             assert dialogs["messages"][0][0] == "alert" and "不支援 v:2" in dialogs["messages"][0][1]
+            upload(page, dict(initial, v=3), dialogs, before)
+            assert dialogs["messages"][0][0] == "alert" and "不支援 v:3" in dialogs["messages"][0][1]
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v2')") == raw_v2
             upload(page, initial, dialogs, initial)
             upload(page, exported, dialogs, before)
