@@ -119,3 +119,22 @@ fresh('carriage',6000);ctx.advanceLifeActivity(10);assert(run('stopRoadTravel()'
 ctx.runLifeActivity('rest',31);assert(run('!s.playerRoad.carriage&&s.playerRoad.road.mode==="steady"'));
 equal(run('s.player.gold'),52);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
 console.log('PASS: persistent road stop, no remote town actions, half-rate road gathering, short stop, fare and return');
+
+function riskTrip(){
+  ctx.newGame('道路遇襲','42');
+  run(`CONFIG.world.travelEncounterPerDanger=.08;CONFIG.world.dangerRiseChance=0;CONFIG.visitor.maxActive=0;
+    CONFIG.combat.fleeChance=1;s.towns[1].danger=3;
+    for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}`);
+  assert(run("startLifeActivity('travel',480,{mode:'time'},1)"));
+  run('s.playerActivity.risk.threshold=roadRiskRate(s.playerActivity)*120*ROAD_UNIT');
+}
+riskTrip();ctx.advanceLifeActivity(120);
+assert(run('s.battle.district===1&&s.playerRoad.road.distance===120*ROAD_UNIT&&s.player.loc===0'));
+assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+const riskSaved=run('JSON.stringify(s)');ctx.flee();
+equal(run('s.playerRoad.road.distance'),120000000);equal(run('s.worldMinute'),605);
+assert(run('!s.battle&&s.playerRoad.risk.triggered'));
+ctx.continueRoadTrip();equal(run('s.player.loc'),1);assert(run('!s.battle&&!s.playerRoad&&valid(JSON.parse(JSON.stringify(s)))'));
+const afterRisk=run('JSON.stringify(s)');ctx.installJourney(JSON.parse(riskSaved));ctx.flee();ctx.continueRoadTrip();equal(run('JSON.stringify(s)'),afterRisk);
+riskTrip();ctx.advanceLifeActivity(29);ctx.advanceLifeActivity(91);equal(run('JSON.stringify(s)'),riskSaved);
+console.log('PASS: distance hazard triggers at saved road position; split, reload and escape preserve encounter and continuation');

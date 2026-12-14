@@ -21,6 +21,8 @@ function valid(x){
   if(new Set(x.quests.map(q=>q.id)).size!==x.quests.length||x.quests.filter(q=>q.status==='active').length>CONFIG.quest.activeMax)return false;
   if(!Array.isArray(x.log)||!x.log.every(e=>obj(e)&&integer(e.day,1,x.day)&&text(e.t)))return false;
   if(x.battle!==null&&(!obj(x.battle)||x.dead||!integer(x.battle.max,1)||!integer(x.battle.hp,1,x.battle.max)||!integer(x.battle.atk,1)||typeof x.battle.hunt!=='boolean'))return false;
+  if(x.battle&&Object.hasOwn(x.battle,'district')&&(!town(x.battle.district)||x.battle.hunt||!x.playerRoad?.risk?.triggered||x.playerRoad.risk.district!==x.battle.district))return false;
+  if(x.battle&&x.playerRoad&&!Object.hasOwn(x.battle,'district'))return false;
   return validNpcLife(x)&&validPlayerLife(p,x)&&validPlayerActivity(x)&&validJournal(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x);
 }
 

@@ -34,13 +34,13 @@ function logPersonalGoods(seller,buyer,g,source,purpose,cost){
   const parts=[buyer,'向',seller,'購買'+(purpose==='herb'?'並使用':'')+goods[g]];
   logTrade(parts,JSON.stringify(['person',seller.loc,seller.id,buyer.id,g,source,purpose]),cost,'',seller===s.player||buyer===s.player?'player':'world');
 }
-function beginBattleRecord(hunt){
-  if(CONFIG.journal.categorized)s.battleRecord={day:s.day,loc:s.player.loc,hunt,outcome:'active',lines:[]};
+function beginBattleRecord(hunt,loc=s.player.loc){
+  if(CONFIG.journal.categorized)s.battleRecord={day:s.day,loc,hunt,outcome:'active',lines:[]};
 }
 function battleMessage(t,warning=false){
   if(!CONFIG.journal.categorized){log(t);return}
   if(!s.battleRecord||s.battleRecord.outcome!=='active'){
-    beginBattleRecord(!!s.battle?.hunt);s.battleRecord.lines.push('舊存檔：先前戰鬥細節仍保留於原旅程紀錄。');
+    beginBattleRecord(!!s.battle?.hunt,s.battle?.district??s.player.loc);s.battleRecord.lines.push('舊存檔：先前戰鬥細節仍保留於原旅程紀錄。');
   }
   const b=s.battleRecord;
   if(warning||b.warningLines){if(!b.warningLines)b.warningLines=b.lines.map(()=>false);b.warningLines.push(!!warning);b.warningLines=b.warningLines.slice(-CONFIG.journal.battleMax)}
@@ -73,7 +73,7 @@ function validJournal(w){
     const b=w.battleRecord;
     if(!b||!int(b.day,1,w.day)||!int(b.loc,0,towns.length-1)||typeof b.hunt!=='boolean'||!['active','victory','fled','dead'].includes(b.outcome)||!Array.isArray(b.lines)||b.lines.length>CONFIG.journal.battleMax||!b.lines.every(t=>typeof t==='string'))return false;
     if(Object.hasOwn(b,'warningLines')&&(!Array.isArray(b.warningLines)||b.warningLines.length!==b.lines.length||!b.warningLines.every(v=>typeof v==='boolean')))return false;
-    if(b.outcome==='active'&&(!w.battle||w.battle.hunt!==b.hunt||(!minuteNpcEnabled()&&b.day!==w.day)||b.loc!==w.player.loc))return false;
+    if(b.outcome==='active'&&(!w.battle||w.battle.hunt!==b.hunt||(!minuteNpcEnabled()&&b.day!==w.day)||b.loc!==(w.battle.district??w.player.loc)))return false;
     if(w.battle&&b.outcome!=='active')return false;
   }
   return true;

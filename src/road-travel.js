@@ -131,13 +131,45 @@ function settleRoadPractice(actor,minutes){
 }
 const ROAD_CONTACT_MODES=['passive','active','avoid'];
 const ROAD_SHORT_STOP=30;
+// Fixed-point cumulative hazard: each moving micro-unit contributes an integer
+// rate, so caller slices, pauses and reloads cannot change the risk threshold.
+const ROAD_RISK_SCALE=1000000000000;
+const ROAD_RISK_MAX=Math.ceil(-Math.log(1/4294967296)*ROAD_RISK_SCALE);
+function newRoadRisk(){return {threshold:Math.max(1,Math.ceil(-Math.log1p(-rng())*ROAD_RISK_SCALE)),units:0,triggered:false};}
+function validRoadRisk(risk,road){
+  if(!risk||!roadBoundedInt(risk.threshold,1,ROAD_RISK_MAX)||!roadBoundedInt(risk.units,0,risk.threshold)||typeof risk.triggered!=='boolean')return false;
+  if(!risk.triggered)return risk.units<risk.threshold&&!Object.hasOwn(risk,'district')&&!Object.hasOwn(risk,'danger');
+  const r=roadById(road.roadId);
+  return risk.units===risk.threshold&&[r.a,r.b].includes(risk.district)&&roadBoundedInt(risk.danger,1,CONFIG.world.dangerMax);
+}
+function roadRiskRate(t){
+  const p=clamp(s.towns[t.to].danger*CONFIG.world.travelEncounterPerDanger,0,1);
+  return p===1?t.risk.threshold:Math.round(-Math.log1p(-p)*ROAD_RISK_SCALE/ROAD_LENGTH);
+}
+function roadRiskNode(t){
+  if(t.risk.triggered)return Infinity;
+  const rate=roadRiskRate(t);
+  const speed=roadRates(t.road,s.player.stamina*ROAD_STAMINA_UNIT+t.road.staminaRemainder,...actorRoadStats(s.player)).speed;
+  if(!rate||!speed)return Infinity;
+  const distance=Math.ceil((t.risk.threshold-t.risk.units)/rate);
+  return distance>roadRemaining(t.road)?Infinity:Math.max(1,Math.ceil(distance/speed));
+}
+function settleRoadRisk(t,distance){
+  if(!distance||t.risk.triggered)return false;
+  const rate=roadRiskRate(t);if(!rate)return false;
+  const risk=t.risk;
+  if(distance>=Math.ceil((risk.threshold-risk.units)/rate)){
+    risk.units=risk.threshold;risk.triggered=true;risk.district=t.to;risk.danger=s.towns[t.to].danger;return true;
+  }
+  risk.units+=rate*distance;return false;
+}
 function playerTrip(world=s){
   return world.playerActivity?.kind==='travel'?world.playerActivity:world.playerRoad??(world.dead&&world.activityResult?.kind==='travel'&&world.activityResult.outcome==='failed'?world.activityResult:null);
 }
 function playerOnRoad(){return !!(s&&playerTrip(s));}
 function townBlocked(){return blocked()||playerOnRoad();}
 function validPlayerTripFields(t){
-  if(!t||!validRoadPosition(t.road)||!roadBoundedInt(t.loc,0,towns.length-1)||!roadBoundedInt(t.cost,0,Number.MAX_SAFE_INTEGER)||!ROAD_CONTACT_MODES.includes(t.contactMode))return false;
+  if(!t||!validRoadPosition(t.road)||!validRoadRisk(t.risk,t.road)||!roadBoundedInt(t.loc,0,towns.length-1)||!roadBoundedInt(t.cost,0,Number.MAX_SAFE_INTEGER)||!ROAD_CONTACT_MODES.includes(t.contactMode))return false;
   const r=roadById(t.road.roadId);
   if(![r.a,r.b].includes(t.loc)||t.to!==roadDestination(t.road))return false;
   if(t.road.mode==='carriage')return !!t.carriage&&Object.keys(t.carriage).length===1&&roadBoundedInt(t.carriage.shortStopMinutes,0,ROAD_SHORT_STOP)&&t.cost>=roadFare(r.length);
@@ -160,7 +192,7 @@ function roadLifeAllowed(t,kind){
 }
 function roadLifeEfficiency(e){return s.playerRoad?Math.floor(e/2):e;}
 function roadTripSnapshot(a){
-  return {loc:a.loc,to:a.to,road:{...a.road},cost:a.cost,contactMode:a.contactMode,...(a.carriage?{carriage:{...a.carriage}}:{})};
+  return {loc:a.loc,to:a.to,road:{...a.road},cost:a.cost,contactMode:a.contactMode,risk:{...a.risk},...(a.carriage?{carriage:{...a.carriage}}:{})};
 }
 function actorPosition(world,actor){
   const a=actor===world.player?playerTrip(world):actor.npcActivity;

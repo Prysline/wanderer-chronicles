@@ -237,7 +237,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   const cost=kind==='inn'?CONFIG.survival.innCost:road?.mode==='carriage'?roadFare(roadById(road.roadId).length):0;
   s.player.gold-=cost;
   delete s.activityResult;
-  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(kind==='travel'?{to,road,contactMode,...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
+  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
@@ -267,7 +267,7 @@ function parkPlayerRoad(reason='停留在道路上'){
   const a=s.playerActivity;if(a?.kind!=='travel')return false;
   clearLifePlayback();
   s.playerRoad={...roadTripSnapshot(a),production:{food:0,herb:0}};
-  finishLifeActivity('interrupted',reason);return true;
+  finishLifeActivity(roadRemaining(a.road)===0?'stopped':'interrupted',reason);return true;
 }
 function stopRoadTravel(){
   if(s.dead||s.battle||!parkPlayerRoad())return false;
@@ -297,7 +297,7 @@ function continueRoadTrip(){if(startRoadContinuation()&&s.playerActivity)playLif
 function settleAdventureActivity(a){
   if(a.kind==='travel'){
     s.player.loc=a.to;reconcileLifeProgress();log('抵達'+towns[a.to].n+'。');
-    if(rng()<s.towns[a.to].danger*CONFIG.world.travelEncounterPerDanger)startBattle(false);
+    // Distance-based risk was already settled on the road; no arrival reroll.
   }else if(a.kind==='hunt'){
     if(s.towns[a.loc].danger>0)startBattle(true);
     else log('當地匪患已被其他冒險者清除，未找到敵人。');
@@ -309,15 +309,16 @@ function advanceLifeActivity(minutes,liveFrame=false){
   const end=a.startMinute+a.duration,target=Math.min(minutes,end-s.worldMinute);
   if(!CONFIG.minuteLife.enabled){advanceWorldTime(target,settleLegacyDay);if(s.dead)finishLifeActivity('failed');else if(s.worldMinute===end)finishLifeActivity('completed');commit();return true;}
   if(a.kind==='work'&&!playerWorkAvailable(a.loc)){s.player.lifeProgress.work=0;finishLifeActivity('stopped','工作需求已滿足');commit();return true;}
-  let reason=null;
+  let reason=null,riskEncounter=false;
   advancePlayerTime(target,a.kind==='travel'?'roadTravel':a.kind,{
-    nextExtra:()=>a.kind==='travel'?Math.min(roadNextSegment(a.road,s.player.stamina,...actorRoadStats(s.player)).minutes,roadPracticeNode(s.player,a.road)):Math.min(productionNode(a.kind),conditionNode(a)),
+    nextExtra:()=>a.kind==='travel'?Math.min(roadNextSegment(a.road,s.player.stamina,...actorRoadStats(s.player)).minutes,roadPracticeNode(s.player,a.road),roadRiskNode(a)):Math.min(productionNode(a.kind),conditionNode(a)),
     before:foodUsed=>{a.foodUsed+=foodUsed;},
     after:(step,efficiency,healed,foodUsed,staminaChange,work)=>{
       a.healed+=healed;a.staminaChange+=staminaChange;a.foodUsed+=foodUsed;
       if(a.kind==='travel'){
         const before=s.player.stamina,x=roadNextSegment(a.road,before,...actorRoadStats(s.player),step);
         a.road=x.position;s.player.stamina=x.stamina;a.staminaChange+=x.stamina-before;
+        riskEncounter=settleRoadRisk(a,x.distance);
         if(settleRoadPractice(s.player,x.walkingMinutes))a.duration=s.worldMinute-a.startMinute+roadEstimate(a.road,s.player.stamina,...actorRoadStats(s.player)).minutes;
       }
       if(s.playerRoad?.carriage)s.playerRoad.carriage.shortStopMinutes+=step;
@@ -325,6 +326,7 @@ function advanceLifeActivity(minutes,liveFrame=false){
     },
     checkpoint:()=>{
       if(s.dead)finishLifeActivity('failed','生命耗盡');
+      else if(riskEncounter){parkPlayerRoad('途中遭遇匪徒');startBattle(false,a.risk.district,a.risk.danger);}
       else if(reason)finishLifeActivity('stopped',reason);
       else if(a.kind==='hunt'&&s.towns[a.loc].danger===0)finishLifeActivity('stopped','當地匪患已被其他人物清除');
       else if(lifeGoalMet(a))finishLifeActivity('completed');
