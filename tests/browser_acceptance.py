@@ -198,6 +198,10 @@ def personal_trade_checks(p):
         local_panel.locator(f'button[onclick="openLocalTrade({nid})"]').click()
         expect(d.get_by_role("button",name="關閉",exact=True)).to_be_visible()
         expect(d.get_by_role("tab")).to_have_count(0)
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":600})
+            d.screenshot(path=OUT/f"direct-trade-{width}.png")
+        page.set_viewport_size({"width":1280,"height":800})
         assert state(page)==storage(page)==raw
         d.get_by_role("button",name="關閉",exact=True).click()
         expect(d).to_be_hidden()
@@ -846,8 +850,25 @@ def npc_life_ui_checks(p):
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
             page.locator("#local-people").screenshot(path=OUT/f"npc-local-{width}.png")
+        # A six-hour hunt preparation is not a battle victory.
+        page.evaluate("""() => {
+            CONFIG.world.dangerRiseChance=0;
+            for(const n of s.npcs){delete n.npcActivity;n.food=6;startNpcActivity(n,'wait','測試隔離',1200)}
+            s.towns[s.player.loc].danger=2;commit();
+        }""")
+        button(page,"討伐匪徒").click()
+        expect(page.get_by_label("目前活動")).to_contain_text("討伐準備")
+        button(page,"略過進度").click()
+        expect(page.locator(".encounter-popup")).to_be_visible()
+        expect(page.get_by_label("活動結果")).to_contain_text("討伐準備完成")
+        expect(page.get_by_label("活動結果")).to_contain_text("尚未取得戰果")
+        expect(page.get_by_text("討伐匪徒完成",exact=True)).to_have_count(0)
+        assert state(page)["battle"] and page.evaluate("valid(s)")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.screenshot(path=OUT/f"hunt-prepared-{width}.png")
         assert not errors,errors
-        passed("default NPC shared-clock, real playback and modal freeze, travel reload/arrival, food cap and local fold")
+        passed("default NPC shared-clock, modal freeze, travel reload/arrival, HUD location, local fold and hunt preparation")
     finally:
         browser.close()
 
@@ -1462,6 +1483,15 @@ def offline_checks(p):
                 page.set_viewport_size({"width":width,"height":760})
                 assert ability_view.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
                 ability_view.screenshot(path=OUT/f"equipment-market-{width}.png")
+                page.set_viewport_size({"width":width,"height":480})
+                heading=ability_view.locator(".person-modal-heading")
+                top_before=heading.bounding_box()["y"]
+                market.evaluate("el=>el.scrollTop=el.scrollHeight")
+                assert market.evaluate("el=>el.scrollTop>0"),"market body not scrollable"
+                assert abs(heading.bounding_box()["y"]-top_before)<1,"market title moved while scrolling"
+                expect(button(page,"關閉裝備市集")).to_be_in_viewport()
+                assert ability_view.evaluate("el=>el.scrollTop===0")
+                ability_view.screenshot(path=OUT/f"equipment-market-scrolled-{width}.png")
             page.set_viewport_size({"width":1280,"height":720})
             own_row = market.locator(".gear-row").filter(has_text="獵刀").filter(has=page.get_by_role("button", name="維修 10 G", exact=True))
             own_row.get_by_role("button", name="維修 10 G", exact=True).click()

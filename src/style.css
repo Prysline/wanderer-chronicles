@@ -209,3 +209,8 @@ html{scroll-padding-top:var(--journey-status-height,98px)}
 .encounter-popup>h2{position:sticky;top:0;z-index:2;background:#222720;padding:4px 0}
 .hud-clock{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px 7px;white-space:normal;max-width:100%}.hud-location,.hud-time{white-space:nowrap}.hud-location{color:#e5ddc9;font-weight:600}
 @media(max-width:420px){.hud-clock{gap:2px 5px}.hud-location{white-space:normal}}
+
+/* The equipment-market body, not its title or independent sublists, owns scrolling. */
+#person-dialog:has(>#equipment-market:not([hidden])){overflow:hidden}
+#person-dialog #equipment-market .gear-list{max-height:none;overflow:visible}
+.compact-food-effect{white-space:nowrap}@media(max-width:420px){.compact-food-effect{font-size:12px}}

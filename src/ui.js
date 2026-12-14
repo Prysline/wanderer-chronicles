@@ -181,7 +181,7 @@ function personGearRow(i,n,action,slot=''){
 }
 function stackRow(g,qty,n,context,pc){
   const purpose=pc?'':'<small class="inventory-purpose">'+(context==='cargo'?'商貨':'自用口糧')+'</small>';
-  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,g===0?'<span title="飽食 +40 個百分點" aria-label="飽食 +40 個百分點">+40%</span>':'生命 +'+CONFIG.survival.herbRecovery,'×'+qty,'—');
+  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,g===0?'<span class="compact-food-effect" title="飽食 +40 個百分點" aria-label="飽食 +40 個百分點">飽+40%</span>':'生命 +'+CONFIG.survival.herbRecovery,'×'+qty,'—');
 }
 function filterItems(value){
   const panel=document.getElementById('person-items');if(!panel)return;
@@ -260,13 +260,13 @@ function openEquipmentMarket(view=null){
   delete d._itemReturn;delete d._tradeReturn;d.setAttribute('aria-labelledby','market-title');
   d.innerHTML='<div class="person-modal-heading"><div><h2 id="market-title">裝備市集與維修</h2><small>'+towns[s.player.loc].n+' · 財產 '+moneyText(s.player.gold)+'</small></div><button class="alt person-close" aria-label="關閉裝備市集" onclick="closePerson()">×</button></div>'+equipmentMarketContents();
   d.showModal();
-  if(view){[...d.querySelectorAll('.gear-list')].forEach((el,i)=>el.scrollTop=view.lists[i]||0);const target=[...d.querySelectorAll('button')].find(b=>b.getAttribute('onclick')===view.action&&!b.disabled);if(target)target.focus({preventScroll:true});d.scrollTop=view.scroll;}
+  if(view){d.querySelector('#equipment-market').scrollTop=view.marketScroll||0;[...d.querySelectorAll('.gear-list')].forEach((el,i)=>el.scrollTop=view.lists[i]||0);const target=[...d.querySelectorAll('button')].find(b=>b.getAttribute('onclick')===view.action&&!b.disabled);if(target)target.focus({preventScroll:true});d.scrollTop=view.scroll;}
   return true;
 }
 function runMarketGearAction(action,id){
   const d=document.getElementById('person-dialog');
   if(!d?.open||!d.querySelector('#equipment-market')||blocked())return false;
-  const view={scroll:d.scrollTop,lists:[...d.querySelectorAll('.gear-list')].map(el=>el.scrollTop),action:document.activeElement?.getAttribute('onclick')};
+  const view={scroll:d.scrollTop,marketScroll:d.querySelector('#equipment-market').scrollTop,lists:[...d.querySelectorAll('.gear-list')].map(el=>el.scrollTop),action:document.activeElement?.getAttribute('onclick')};
   if(!playerGearAction(action,id))return false;
   return openEquipmentMarket(view);
 }
@@ -304,7 +304,7 @@ function openItemDetail(kind,id,owner,context){
   if(!s||s.battle||!CONFIG.equipment.enabled)return;
   const d=document.getElementById('person-dialog'),html=itemDetailMarkup(kind,id,owner,context);
   if(!d||!html||d.querySelector('.item-detail-view'))return;
-  const nested=d.open,focus=document.activeElement,scroll=d.scrollTop,list=focus?.closest?.('.gear-list,.person-trade-list,.inventory-list')||d.querySelector('#person-items .gear-list'),listScroll=list?.scrollTop??0;
+  const nested=d.open,focus=document.activeElement,scroll=d.scrollTop,list=focus?.closest?.('#equipment-market')||focus?.closest?.('.gear-list,.person-trade-list,.inventory-list')||d.querySelector('#person-items .gear-list'),listScroll=list?.scrollTop??0;
   if(!nested)d.innerHTML='';
   const previous=[...d.children].map(el=>[el,el.hidden]);
   previous.forEach(([el])=>el.hidden=true);
