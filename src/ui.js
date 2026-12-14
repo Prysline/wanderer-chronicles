@@ -260,7 +260,7 @@ function itemDetailMarkup(kind,id,owner,context){
     const t=Equipment.types[i.type];
     name=t.name;category='裝備／'+gearSlotNames[t.slot];description=t.description;
     field('效果',gearEffect(i)+(i.durability===0?'（失效）':''));
-    field('物品 ID','#'+i.id);field('耐久',i.durability+'/'+i.maxDurability);field('原始最大耐久',CONFIG.equipment.maxDurability);field('每次使用損耗',t.wear);
+    field('物品 ID','#'+i.id);field('耐久',i.durability+'/'+i.maxDurability);field('原始最大耐久',CONFIG.equipment.maxDurability);field(t.slot==='tool'?'每 4 小時有效使用損耗':'每次使用損耗',t.wear);
     if(context!=='stock')field('狀態',Object.values(v.gear.slots).includes(i.id)?'已裝備':'未裝備');
     if(context==='stock')field('買價',Equipment.buyPrice(i)+' G');
     if(context==='own'){field('售價',Equipment.sellPrice(i)+' G');field('維修費',Equipment.repairPrice(i)+' G')}else if(context==='person'&&n===s.player)field('維修費',Equipment.repairPrice(i)+' G');
