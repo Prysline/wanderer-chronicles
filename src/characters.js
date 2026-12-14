@@ -10,7 +10,7 @@ function toggleFollow(id){
   if(n){
     if(n.followed===true)delete n.followed;
     else{
-      if(isVisitor(n)&&n.loc!==s.player.loc)return;
+      if(isVisitor(n)&&(n.loc!==s.player.loc||npcInTransit(n)))return;
       if(isVisitor(n)&&retainedCount()>=CONFIG.visitor.maxRetained){alert('保留訪客名額已滿，請先管理人物名冊。');return}
       n.followed=true;
     }
@@ -39,7 +39,7 @@ function expireVisitors(){
     withdrawIssuerContracts(n);
     logPeople([n,'（訪客 #'+n.id+'）帶著 '+n.gold+' G、糧食 '+n.cargo[0]+'、藥草 '+n.cargo[1]+(CONFIG.life.enabled?'、自用糧食 '+personalFood(n):'')+' 離開地區。']);
     // 在休眠池中，visitorUntil 記錄原活動結束日（即離開日）。
-    if(n.followed===true){(s.dormantVisitors??=[]).push({...n,visitorUntil:s.day});logPeople([n,'（訪客 #'+n.id+'）的資料已保留於人物名冊。'])}
+    if(n.followed===true){const frozen={...n,visitorUntil:s.day};delete frozen.npcActivity;(s.dormantVisitors??=[]).push(frozen);logPeople([n,'（訪客 #'+n.id+'）的資料已保留於人物名冊。'])}
     return false;
   });
 }
@@ -50,7 +50,7 @@ function spawnVisitor(){const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter
     removeDormant(n.id);
     const returning={...n,loc,visitorUntil:s.day+c.stayDays,action:'再次抵達城鎮'};
     // A past local commercial plan is not a binding obligation; re-evaluate after reunion.
-    delete returning.personTradeRoute;
+    delete returning.personTradeRoute;delete returning.npcActivity;if(returning.npcProgress){returning.npcProgress={...returning.npcProgress,loc,food:0,herb:0,work:0};}
     s.npcs.push(returning);
     logPeople([n,'（訪客 #'+n.id+'）再次抵達'+towns[loc].n+'。']);
     return;

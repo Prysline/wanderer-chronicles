@@ -205,7 +205,7 @@ function npcEquipmentDecision(n){
   const c=CONFIG.equipment,market=s.equipment.markets[n.loc];
   const wanted=personWantedGear(n);
   // After food and herbs: keep at least the cost of the next two rations not held.
-  const reserve=Math.max(0,c.npcReserveFood-personalFood(n))*price(n.loc,0);
+  const reserve=minuteNpcEnabled()?personReserve(n,3):Math.max(0,c.npcReserveFood-personalFood(n))*price(n.loc,0);
   for(const type of wanted){
     const owned=bestOwned(n,type),item=owned[0];
     if(item){

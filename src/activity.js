@@ -20,10 +20,11 @@ function reconcileLifeProgress(){
   const q=s.player.lifeProgress;
   if(q.loc!==s.player.loc){q.loc=s.player.loc;q.food=q.herb=q.work=0;}
   if(CONFIG.minuteLife.enabled&&!playerWorkAvailable(s.player.loc))q.work=0;
+  if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;v.food=v.herb=v.work=0;}if(v&&!playerWorkAvailable(n.loc))v.work=0;}
 }
 function playerWorkAvailable(i){
   const stock=s.towns[i].stock[0];
-  return CONFIG.life.enabled&&stock<lifeConfig.workDemand&&stock<CONFIG.market.stockCap;
+  return CONFIG.life.enabled&&stock<lifeConfig.workDemand&&stock<marketCap(0);
 }
 function lifeEfficiency(stamina){return stamina>=3000?100:stamina>=1500?80:stamina>0?60:50;}
 function lifePercent(value){return (Math.floor(value/60*10)/10).toFixed(1).replace(/\.0$/,'')+'%';}
@@ -65,18 +66,23 @@ function settlePlayerNeeds(minutes,kind){
   return Math.max(0,p.hp-beforeHp);
 }
 // All player elapsed time uses these nodes; no real-time or per-minute loop.
-function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},after=()=>{},checkpoint=()=>true}={}){
+function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},after=()=>{},checkpoint=()=>true,playerNeeds=true}={}){
   if(!Number.isSafeInteger(minutes)||minutes<0||!Number.isSafeInteger(s.worldMinute+minutes))throw RangeError('無效活動時長');
   const end=s.worldMinute+minutes;
-  if(minutes&&!s.dead){const food=s.player.food;settlePlayerMeal();before(food-s.player.food);}
+  if(minutes&&!s.dead&&playerNeeds){const food=s.player.food;settlePlayerMeal();before(food-s.player.food);}
+  if(minutes&&!s.dead&&minuteNpcEnabled())prepareNpcActivities();
   while(!s.dead&&s.worldMinute<end){
-    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,nextNeedNode(kind),nextExtra());
+    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,playerNeeds?nextNeedNode(kind):Infinity,nextExtra(),minuteNpcEnabled()?nextNpcLifeNode():Infinity);
     if(!Number.isSafeInteger(step)||step<1)throw Error('無效活動結算節點');
     const efficiency=lifeEfficiency(s.player.stamina),food=s.player.food,stamina=s.player.stamina;
     s.worldMinute+=step;
-    const healed=settlePlayerNeeds(step,kind);
-    after(step,efficiency,healed,food-s.player.food,s.player.stamina-stamina);
+    const healed=playerNeeds?settlePlayerNeeds(step,kind):0;
+    const npcSteps=minuteNpcEnabled()?advanceNpcNeeds(step):[];
+    const work=minuteNpcEnabled()?sharedWorkResults(npcSteps,step,playerNeeds?efficiency:0):null;
+    after(step,efficiency,healed,food-s.player.food,s.player.stamina-stamina,work);
+    if(minuteNpcEnabled())settleNpcActivities(npcSteps,work);
     if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();reconcileLifeProgress();}
+    if(!s.dead&&minuteNpcEnabled())prepareNpcActivities();
     if(checkpoint()===false)break;
   }
   return s.worldMinute;
@@ -93,7 +99,7 @@ function productionNode(kind){
   return Math.min(Math.ceil((lifeConfig.duration[kind]*100-q[kind])/e),Math.ceil((lifeConfig.practiceUnits-q[practice])/e),
     tool?Math.ceil((lifeConfig.practiceUnits-(tool.lifeWearUnits??0))/e):Infinity);
 }
-function productionStep(a,minutes,efficiency){
+function productionStep(a,minutes,efficiency,work=null){
   const p=s.player,q=p.lifeProgress,kind=a.kind,units=minutes*efficiency,limit=lifeConfig.duration[kind]*100;
   if(kind==='work'&&!playerWorkAvailable(p.loc)){q.work=0;return '工作需求已滿足';}
   q[kind]+=units;
@@ -103,7 +109,8 @@ function productionStep(a,minutes,efficiency){
   if(q[kind]>=limit){
     q[kind]-=limit;
     if(kind==='work'){
-      const wage=workWage(p.loc,p);
+      if(work?.has(p.id)&&work.get(p.id)===null){q.work=0;return '共同工作需求已由其他人物完成';}
+      const wage=work?.get(p.id)??workWage(p.loc,p);
       if(!Number.isSafeInteger(p.gold+wage)){q.work=0;return '財產已達上限';}
       s.towns[p.loc].stock[0]++;p.gold+=wage;a.wage+=wage;a.produced++;
       log('完成城鎮工作，+'+wage+' G；市集糧食 +1。');
@@ -222,9 +229,9 @@ function advanceLifeActivity(minutes){
   advancePlayerTime(target,a.kind,{
     nextExtra:()=>Math.min(productionNode(a.kind),conditionNode(a)),
     before:foodUsed=>{a.foodUsed+=foodUsed;},
-    after:(step,efficiency,healed,foodUsed,staminaChange)=>{
+    after:(step,efficiency,healed,foodUsed,staminaChange,work)=>{
       a.healed+=healed;a.staminaChange+=staminaChange;a.foodUsed+=foodUsed;
-      if(!s.dead&&LIFE_PRODUCTION.includes(a.kind))reason=productionStep(a,step,efficiency);
+      if(!s.dead&&LIFE_PRODUCTION.includes(a.kind))reason=productionStep(a,step,efficiency,work);
     },
     checkpoint:()=>{
       if(s.dead)finishLifeActivity('failed','生命耗盡');
