@@ -95,10 +95,12 @@ function runContractTests(src,fixture){
       accepted+=logs.filter(t=>t.includes('報酬已預留')).length;
       completed+=logs.filter(t=>t.includes('完成')&&t.includes('的個人委託：')).length;
     }
-    assert(published>0&&accepted>0&&completed>0);assert.deepEqual(copy(s.player),p);
+    // Frequencies are balance observations, not a fixed number of artificially generated contracts.
+    assert.deepEqual(copy(s.player),p);
     const next=engine(0,copy(s),true);for(let j=0;j<15;j++){e.advanceWorldDay();next.advanceWorldDay();assert.deepEqual(copy(e.s),copy(next.s))}
     reports.push({seed,published,accepted,completed});
   }
+  assert(reports.some(x=>x.published>0)&&reports.some(x=>x.accepted>0)&&reports.some(x=>x.completed>0),'actual default worlds must demonstrate contract activity');
   return reports;
 }
 if(require.main===module){

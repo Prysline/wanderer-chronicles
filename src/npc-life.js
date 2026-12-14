@@ -13,6 +13,9 @@ function validNpcLife(w){
       !int(q.loc,towns.length-1)||!LIFE_PRODUCTION.every(k=>int(q[k],lifeConfig.duration[k]*100-1))||
       !int(q.gatherPractice,lifeConfig.practiceUnits-1)||!int(q.workPractice,lifeConfig.practiceUnits-1))return false;
     if(q.loc!==n.loc&&LIFE_PRODUCTION.some(k=>q[k]!==0))return false;
+    if(Object.hasOwn(q,'foodPurpose')&&!['contract','personal'].includes(q.foodPurpose))return false;
+    if(Object.hasOwn(q,'herbPurpose')&&!['contract','market'].includes(q.herbPurpose))return false;
+    if(Object.hasOwn(q,'herbAbilityDay')&&(!Number.isSafeInteger(q.herbAbilityDay)||q.herbAbilityDay<1||q.herbAbilityDay>w.day))return false;
     if(Object.hasOwn(n,'npcDayKind')&&!['hunt','labor'].includes(n.npcDayKind))return false;
     if(Object.hasOwn(n,'npcActivity')){
       if(!a||!w.npcs.includes(n)||!['food','herb','work','rest','travel','hunt','wait'].includes(a.kind)||
@@ -32,6 +35,11 @@ function npcMeal(n){
 function startNpcActivity(n,kind,goal,minutes=null){
   if(n.npcActivity)return false;
   if(n.npcProgress.loc!==n.loc)n.npcProgress={...n.npcProgress,loc:n.loc,food:0,herb:0,work:0};
+  if(kind==='food'||kind==='herb'){
+    const purpose=goal==='contract'?'contract':kind==='food'?'personal':'market',key=kind+'Purpose';
+    if(n.npcProgress[key]!==purpose)n.npcProgress[kind]=0;
+    n.npcProgress[key]=purpose;
+  }
   if(LIFE_PRODUCTION.includes(kind))prepareNpcGear(n,kind);
   n.npcGoal=goal;
   n.npcActivity={kind,goal,loc:n.loc,startMinute:s.worldMinute};
@@ -64,6 +72,7 @@ function chooseNpcActivity(n){
     else startNpcActivity(n,'work','賺取補給費');
     return;
   }
+  if(CONFIG.life.enabled&&personHerbNeed(n))npcUseHerb(n,false);
   if(CONFIG.equipment.enabled)npcEquipmentDecision(n);
   if(npcContractStep(n)&&n.npcActivity)return;
   if(n.role==='商人'&&CONFIG.personTrade.enabled){
@@ -85,6 +94,7 @@ function prepareNpcActivities(){
   if(!minuteNpcEnabled()||s.dead)return;
   for(const n of s.npcs.slice().sort((a,b)=>a.id-b.id)){
     if(n.npcActivity?.kind==='work'&&!playerWorkAvailable(n.loc)){delete n.npcActivity;n.npcProgress.work=0;}
+    if(n.npcActivity?.kind==='hunt'&&s.towns[n.loc].danger===0)delete n.npcActivity;
     if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel'].includes(n.npcActivity.kind))delete n.npcActivity;
     if(!n.npcActivity)chooseNpcActivity(n);
   }
@@ -158,7 +168,7 @@ function npcProduce(n,a,units,work){
       if(!denied&&playerWorkAvailable(n.loc)&&Number.isSafeInteger(n.gold+wage)){s.towns[n.loc].stock[0]++;n.gold+=wage;logPeople([n,'完成城鎮工作，+'+wage+' G。']);}
       else q.work=0;
     }else{
-      const c=CONFIG.ability,bonus=k==='food'?abilityBonus(n,'food',c.gatherStep,c.gatherMax):0;give(1+bonus);
+      const c=CONFIG.ability,bonus=k==='food'?abilityBonus(n,'food',c.gatherStep,c.gatherMax):Number(c.enabled&&abilityScore(n,'herb')>=c.start+c.herbBonusStep&&(s.day%c.herbBonusPeriod+n.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);if(k==='herb'&&bonus)q.herbAbilityDay=s.day;give(1+bonus);
       logPeople([n,'採集'+(k==='food'?'糧食':'藥草')+' ×'+(1+bonus)+'。']);
     }
   }
@@ -192,7 +202,7 @@ function settleNpcActivities(steps,work){
         if(t.danger>0&&rng()<mercChance(n)&&Number.isSafeInteger(n.gold+CONFIG.npc.mercIncome)){t.danger--;n.gold+=CONFIG.npc.mercIncome;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
       }
     }
-    if(complete){delete n.npcActivity;npcMeal(n);}
+    if(complete){delete n.npcActivity;npcMeal(n);if(a.goal==='contract'){const q=personalQuests().find(q=>q.carrier===n.id);if(q)finishContract(q,n);}}
   }
   refreshPersonContracts();
 }

@@ -102,3 +102,13 @@ console.log('NPC and adventure integration: actual shared needs, work competitio
 const splitNpc=game(),wholeNpc=game();splitNpc.c.startWaitActivity(720);wholeNpc.c.startWaitActivity(720);
 for(const step of [13,17,59,83,103,145,300])splitNpc.c.advanceLifeActivity(step);
 wholeNpc.c.advanceLifeActivity(720);assert.deepEqual(splitNpc.state(),wholeNpc.state());assert(splitNpc.c.valid(splitNpc.state()));
+
+// Actual timed NPC contract gathering and delivery: no free goods or duplicate escrow.
+const contractGame=game();vm.runInContext(`CONFIG.visitor.maxActive=0;CONFIG.equipment.enabled=false;
+  for(const n of s.npcs){n.loc=0;n.npcProgress.loc=0;n.food=3;n.gold=100;n.cargo=[0,0];startNpcActivity(n,'wait','測試隔離',3000);}
+  const issuer=s.npcs[0],carrier=s.npcs[1];issuer.role='傭兵';issuer.food=1;issuer.gold=200;issuer.action='巡邏';s.towns[0].stock[0]=0;publishPersonContracts();
+  const offer=personalQuests().find(q=>q.issuer===issuer.id&&q.kind==='food');if(!offer)throw Error('no funded contract');
+  if(!acceptContract(offer,carrier))throw Error('contract not accepted');delete carrier.npcActivity;startNpcActivity(carrier,'food','contract');`,contractGame.c);
+const issued=contractGame.state(),q=issued.personalQuests.find(q=>q.carrier===issued.npcs[1].id);assert(q&&q.escrow===q.reward);
+contractGame.c.runLifeActivity('wait',119);assert.equal(contractGame.state().personalQuests.find(x=>x.id===q.id).escrow,q.reward);assert.equal(contractGame.state().npcs[1].cargo[0],0);
+contractGame.c.runLifeActivity('wait',1);const fulfilled=contractGame.state();assert(!fulfilled.personalQuests.some(x=>x.id===q.id));assert(fulfilled.npcs[0].food>issued.npcs[0].food);assert(fulfilled.npcs[1].gold>=issued.npcs[1].gold+q.reward);assert(contractGame.c.valid(fulfilled));

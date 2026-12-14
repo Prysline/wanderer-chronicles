@@ -78,6 +78,11 @@ def equipped_initial(page):
             assert 9 <= q['reward']-market*q['qty']-5*(dist-1) <= 15
             for key in ('to','g','reward','until'):
                 q[key]=old[key]
+    # New food market values are intentional; identity, RNG and every unrelated initial field are retained.
+    if page.evaluate('minuteNpcEnabled()'):
+        for t, old_t in zip(projected['towns'], initial['towns']):
+            assert 16 <= t['stock'][0] <= 40
+            t['stock'][0] = old_t['stock'][0]
     assert projected == initial
     assert actual == storage(page)
     assert actual["player"]["gear"]["items"][0]["type"] == "sword"
@@ -102,6 +107,7 @@ def wait_until_next_day(page):
     day = state(page)['day']
     for _ in range(24):
         button(page, '等待一小時').click()
+        page.wait_for_function('!s.playerActivity')
         if state(page)['day'] > day:
             return
         assert not state(page)['dead']

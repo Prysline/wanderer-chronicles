@@ -144,7 +144,7 @@ function map(){return `<svg viewBox="0 0 560 220" aria-label="城鎮地圖">${ro
 const gearSlotNames={weapon:'武器',armor:'防具',tool:'工具'};
 function gearEffect(i){
   const t=Equipment.types[i.type];
-  return ({attack:'傷害 +',defend:'減傷 ',food:'採糧 +',herb:'採藥 +',work:'報酬 +'}[t.action])+t.bonus+(t.action==='work'?' G':'');
+  return ({attack:'傷害 +',defend:'減傷 ',food:'採糧 +',herb:'採藥 +',work:'報酬 +'}[t.action])+t.bonus+(t.action==='work'?' G':'')+(t.slot==='tool'?'／4h 有效使用':'');
 }
 function goodEffect(g){return g===0?'飽食 +40%':'恢復 '+CONFIG.survival.herbRecovery+' 生命'}
 function detailLink(name,kind,id,owner,context){
@@ -446,7 +446,7 @@ function roster(){
   return '<div class="panel"><h2>人物名冊</h2><small>保留訪客 '+retainedCount()+'/'+CONFIG.visitor.maxRetained+' 名（常駐人物不占名額）</small><p class="muted">關注不影響人物行程。重逢並非必然。'+(retainedCount()>=CONFIG.visitor.maxRetained?' 名額已滿，請解除不再保留的訪客關注。':'')+'</p>'+(rows.join('')||'<small>尚未關注人物。</small>')+'</div>';
 }
 function openLocalTrade(id){if(blocked())return;openPerson(id);openPersonTrade(id);}
-function npcRow(n,local=false){return `<div class="row person-row"><div class="person-info"><strong>${personName(n)}</strong> <span class="tag">${n.role}${isVisitor(n)?' · 訪客 #'+n.id:''}</span><div class="muted">${towns[n.loc].n} · ${esc(n.action)}${isVisitor(n)?' · '+visitorDateHint(n,'local'):''}</div><small class="person-assets">${n.gold} G · 自用糧食 ${personalFood(n)}</small></div>${local?'<div class="local-person-actions">'+btn('交易','openLocalTrade('+n.id+')',blocked()||!personPair(n,s.player),'alt')+btn('交談','',true,'alt')+'<small title="簡易傳聞尚未提供">交談尚未開放</small>'+followButton(n)+'</div>':followButton(n)}</div>`}
+function npcRow(n,local=false){return `<div class="row person-row"><div class="person-info"><strong>${personName(n)}</strong> <span class="tag">${n.role}${isVisitor(n)?' · 訪客 #'+n.id:''}</span><div class="muted">${towns[n.loc].n} · ${esc(n.action)}${isVisitor(n)?' · '+visitorDateHint(n,'local'):''}</div><small class="person-assets">${n.gold} G · 自用糧食 ${personalFood(n)}</small></div>${local?'<div class="local-person-actions">'+btn('交易','openLocalTrade('+n.id+')',blocked()||!personPair(n,s.player),'alt')+'<button type="button" class="alt" disabled title="簡易傳聞尚未提供">交談</button>'+'<small title="簡易傳聞尚未提供">交談尚未開放</small>'+(s.playerActivity?actionReasons(['活動進行中，僅可查看']):'')+followButton(n)+'</div>':followButton(n)}</div>`}
 let localPeopleExpanded=true;
 function toggleLocalPeople(){localPeopleExpanded=!localPeopleExpanded;render();}
 function localPeople(){
@@ -549,7 +549,7 @@ function toggleLifeAdjust(kind){
   render();
 }
 function setLifeAdjustMode(value){if(lifeAdjust){lifeAdjust.mode=value;lifeAdjust.error='';render();}}
-function updateLifeAdjust(key,value){if(lifeAdjust)lifeAdjust[key]=value;}
+function updateLifeAdjust(key,value){if(lifeAdjust){lifeAdjust[key]=value;const e=document.getElementById('life-estimate');if(e)e.textContent=estimateLifeAdjustment(lifeAdjust);}}
 function submitLifeAdjust(event){
   event?.preventDefault();
   const a=lifeAdjust;if(!a)return false;
@@ -559,6 +559,19 @@ function submitLifeAdjust(event){
   else{a.error='目前無法開始：請確認正整數時長、成果目標及角色狀態。';render();}
   return false;
 }
+function estimateLifeAdjustment(a){
+  const stop=a.mode==='amount'?{mode:'amount',target:Number(a.target)}:a.mode==='condition'?{mode:'condition',condition:a.condition}:{mode:'time'};
+  const limit=a.mode==='time'?Number(a.minutes):a.limit===''?defaultActivityLimit(a.kind,stop):Number(a.limit);
+  if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(s.worldMinute+limit))return '請輸入有效的正整數時間及成果目標。';
+  const e=lifeEfficiency(s.player.stamina),q=s.player.lifeProgress;
+  let expected=limit,extra='';
+  if(LIFE_PRODUCTION.includes(a.kind)){
+    const per=lifeConfig.duration[a.kind]*100;
+    if(stop.mode==='amount')expected=Math.min(limit,Math.max(1,Math.ceil((stop.target*per-q[a.kind])/e)));
+    else extra='；以目前效率估計 '+Math.floor((q[a.kind]+limit*e)/per)+' 份基礎成果';
+  }else if(stop.mode==='condition')expected=Math.min(limit,defaultActivityLimit(a.kind,stop));
+  return '估計 '+expected+' 分鐘，至 '+worldTimeLabel(s.worldMinute+expected)+extra+'。體力、供需與事件會改變實際結果。';
+}
 function lifeAdjustmentForm(){
   if(!lifeAdjust||blocked())return '';
   const a=lifeAdjust,modes=[['time','指定時間'],...(LIFE_PRODUCTION.includes(a.kind)?[['amount','指定成果量']]:a.kind==='rest'?[['condition','恢復條件']]:[])];
@@ -566,7 +579,7 @@ function lifeAdjustmentForm(){
   return '<form id="life-adjust" class="life-adjust" onsubmit="return submitLifeAdjust(event)"><strong>'+lifeNames[a.kind]+'調整</strong><label>停止方式<select aria-label="停止方式" onchange="setLifeAdjustMode(this.value)">'+modes.map(([v,label])=>'<option value="'+v+'" '+(a.mode===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
     (a.mode==='time'?field('minutes','分鐘',a.minutes):a.mode==='amount'?field('target','成果量',a.target):'<label>恢復條件<select aria-label="恢復條件" onchange="updateLifeAdjust(\'condition\',this.value)">'+Object.entries(lifeConditions).map(([v,label])=>'<option value="'+v+'" '+(a.condition===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>')+
     (a.mode==='time'?'':field('limit','時間上限（分鐘，可留空）',a.limit,false))+
-    '<button type="submit">開始活動</button><small>目前採集／勞作效率 '+lifeEfficiency(s.player.stamina)+'%；實際成果依時間及狀態結算。</small>'+(a.error?'<small class="alert">'+esc(a.error)+'</small>':'')+'</form>';
+    '<button type="submit">開始活動</button><small id="life-estimate">'+esc(estimateLifeAdjustment(a))+'</small>'+(a.error?'<small class="alert">'+esc(a.error)+'</small>':'')+'</form>';
 }
 function lifeActionsPanel(){
   const specs=[
