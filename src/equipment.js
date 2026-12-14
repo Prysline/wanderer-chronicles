@@ -150,7 +150,8 @@ const Equipment = (function equipmentCore(){
     function itemOK(i){
       if(!object(i)||!int(i.id,1,e.nextId-1)||ids.has(i.id)||typeof i.type!=='string'||!own(types,i.type)||
         !int(i.maxDurability,config.repairLoss,config.maxDurability)||i.maxDurability%config.repairLoss!==0||
-        !int(i.durability,0,i.maxDurability)||(i.durability===0&&i.maxDurability<=config.repairLoss))return false;
+        !int(i.durability,0,i.maxDurability)||(i.durability===0&&i.maxDurability<=config.repairLoss)||
+        (own(i,'lifeWearUnits')&&(types[i.type].slot!=='tool'||!int(i.lifeWearUnits,0,CONFIG.minuteLife.practiceUnits-1))))return false;
       ids.add(i.id);return true;
     }
     for(const n of all){

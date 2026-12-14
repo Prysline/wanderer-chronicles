@@ -1,17 +1,144 @@
-// v0.4-A: first persisted activity. The wait uses the shared world clock;
-// daily survival is still the legacy settlement until the life rules are converted.
+// v0.4-A player needs and resumable life activities. NPC scheduling is separate.
+const lifeConfig=CONFIG.minuteLife;
+const LIFE_PRODUCTION=['food','herb','work'];
+function initialPlayerLife(loc){
+  return {satiety:lifeConfig.scale,stamina:lifeConfig.scale,starvationMinutes:0,recoveryRemainder:0,foodShortage:false,
+    lifeProgress:{loc,food:0,herb:0,work:0,gatherPractice:0,workPractice:0}};
+}
+function validPlayerLife(p){
+  const int=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
+  const q=p.lifeProgress;
+  return int(p.satiety,lifeConfig.scale)&&int(p.stamina,lifeConfig.scale)&&int(p.starvationMinutes,lifeConfig.starvationInterval-1)&&
+    (p.satiety===0||p.starvationMinutes===0)&&int(p.recoveryRemainder,719)&&typeof p.foodShortage==='boolean'&&
+    q&&typeof q==='object'&&!Array.isArray(q)&&q.loc===p.loc&&
+    LIFE_PRODUCTION.every(k=>int(q[k],lifeConfig.duration[k]*100-1))&&
+    int(q.gatherPractice,lifeConfig.practiceUnits-1)&&int(q.workPractice,lifeConfig.practiceUnits-1);
+}
+function reconcileLifeProgress(){
+  const q=s.player.lifeProgress;
+  if(q.loc!==s.player.loc){q.loc=s.player.loc;q.food=q.herb=q.work=0;}
+  if(CONFIG.minuteLife.enabled&&!playerWorkAvailable(s.player.loc))q.work=0;
+}
+function playerWorkAvailable(i){
+  const stock=s.towns[i].stock[0];
+  return CONFIG.life.enabled&&stock<lifeConfig.workDemand&&stock<CONFIG.market.stockCap;
+}
+function lifeEfficiency(stamina){return stamina>=3000?100:stamina>=1500?80:stamina>0?60:50;}
+function lifePercent(value){return (Math.floor(value/60*10)/10).toFixed(1).replace(/\.0$/,'')+'%';}
+function settlePlayerMeal(){
+  const p=s.player,c=lifeConfig;
+  if(p.satiety<=c.mealAt&&p.food>0){p.food--;p.satiety=Math.min(c.scale,p.satiety+c.mealGain);p.starvationMinutes=0;p.foodShortage=false;log('自動進食：糧食 −1，飽食恢復。');}
+  else if(p.satiety<=c.mealAt&&!p.foodShortage){p.foodShortage=true;log('糧食不足，無法自動進食。','player',true);}
+  else if(p.satiety>c.mealAt)p.foodShortage=false;
+}
+function nextNeedNode(kind){
+  const p=s.player,c=lifeConfig,rate=c.hungerPerMinute,staminaRate=c.staminaRate[kind]??0;
+  let next=p.satiety>c.mealAt?Math.ceil((p.satiety-c.mealAt)/rate):
+    p.satiety>0?Math.ceil(p.satiety/rate):c.starvationInterval-p.starvationMinutes;
+  if(staminaRate<0&&LIFE_PRODUCTION.includes(kind)){
+    const loss=-staminaRate,st=p.stamina;
+    if(st>=3000)next=Math.min(next,Math.floor((st-3000)/loss)+1);
+    else if(st>=1500)next=Math.min(next,Math.floor((st-1500)/loss)+1);
+    else if(st>0)next=Math.min(next,Math.ceil(st/loss));
+  }
+  return next;
+}
+function settlePlayerNeeds(minutes,kind){
+  const p=s.player,c=lifeConfig,wasFed=p.satiety>0,beforeHp=p.hp;
+  p.satiety=Math.max(0,p.satiety-minutes*c.hungerPerMinute);
+  p.stamina=clamp(p.stamina+(c.staminaRate[kind]??0)*minutes,0,c.scale);
+  if(!wasFed){
+    p.starvationMinutes+=minutes;
+    if(p.starvationMinutes>=c.starvationInterval){p.starvationMinutes-=c.starvationInterval;p.hp=Math.max(0,p.hp-c.starvationDamage);log('持續飢餓，生命 −'+c.starvationDamage+'。','player',true);}
+  }
+  if(p.hp===0){p.recoveryRemainder=0;s.dead=true;log('你倒在旅途中，旅程結束。','player',true);return 0;}
+  if(wasFed&&(kind==='rest'||kind==='inn')&&p.hp<p.maxhp){
+    // Denominator 720 preserves exact fractions for both free rest (1/h) and inn (max HP/12h).
+    const amount=BigInt(p.recoveryRemainder)+BigInt(kind==='rest'?12:p.maxhp)*BigInt(minutes);
+    const heal=Number(amount/720n);
+    p.hp=Math.min(p.maxhp,p.hp+Math.min(heal,p.maxhp-p.hp));
+    p.recoveryRemainder=p.hp===p.maxhp?0:Number(amount%720n);
+  }else if(p.hp===p.maxhp)p.recoveryRemainder=0;
+  settlePlayerMeal();
+  return Math.max(0,p.hp-beforeHp);
+}
+// All player elapsed time uses these nodes; no real-time or per-minute loop.
+function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,after=()=>{},checkpoint=()=>true}={}){
+  if(!Number.isSafeInteger(minutes)||minutes<0||!Number.isSafeInteger(s.worldMinute+minutes))throw RangeError('無效活動時長');
+  const end=s.worldMinute+minutes;
+  if(minutes&&!s.dead)settlePlayerMeal();
+  while(!s.dead&&s.worldMinute<end){
+    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,nextNeedNode(kind),nextExtra());
+    if(!Number.isSafeInteger(step)||step<1)throw Error('無效活動結算節點');
+    const efficiency=lifeEfficiency(s.player.stamina),food=s.player.food,stamina=s.player.stamina;
+    s.worldMinute+=step;
+    const healed=settlePlayerNeeds(step,kind);
+    if(!s.dead)after(step,efficiency,healed,food-s.player.food,s.player.stamina-stamina);
+    if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();reconcileLifeProgress();}
+    if(checkpoint()===false)break;
+  }
+  return s.worldMinute;
+}
+function activityTool(kind){
+  if(!CONFIG.equipment.enabled||!LIFE_PRODUCTION.includes(kind))return null;
+  const p=s.player,tool=p.gear?.items.find(i=>i.id===p.gear.slots.tool);
+  return tool&&tool.durability>0&&DATA.equipmentTypes[tool.type].action===kind?tool:null;
+}
+function productionNode(kind){
+  if(!LIFE_PRODUCTION.includes(kind))return Infinity;
+  const p=s.player,q=p.lifeProgress,e=lifeEfficiency(p.stamina),tool=activityTool(kind);
+  const practice=kind==='work'?'workPractice':'gatherPractice';
+  return Math.min(Math.ceil((lifeConfig.duration[kind]*100-q[kind])/e),Math.ceil((lifeConfig.practiceUnits-q[practice])/e),
+    tool?Math.ceil((lifeConfig.practiceUnits-(tool.lifeWearUnits??0))/e):Infinity);
+}
+function productionStep(a,minutes,efficiency){
+  const p=s.player,q=p.lifeProgress,kind=a.kind,units=minutes*efficiency,limit=lifeConfig.duration[kind]*100;
+  if(kind==='work'&&!playerWorkAvailable(p.loc)){q.work=0;return '工作需求已滿足';}
+  q[kind]+=units;
+  const practice=kind==='work'?'workPractice':'gatherPractice';
+  q[practice]+=units;
+  // Ability bonuses influence production through effective practice/skill, without a free per-click bonus.
+  if(q[kind]>=limit){
+    q[kind]-=limit;
+    if(kind==='work'){
+      const wage=workWage(p.loc,p);
+      if(!Number.isSafeInteger(p.gold+wage)){q.work=0;return '財產已達上限';}
+      s.towns[p.loc].stock[0]++;p.gold+=wage;a.wage+=wage;
+      log('完成城鎮工作，+'+wage+' G；市集糧食 +1。');
+    }else{
+      if(!Number.isSafeInteger(p[kind]+1)){q[kind]=0;return '物資已達上限';}
+      p[kind]++;a[kind]++;log('採集'+(kind==='food'?'糧食':'藥草')+' ×1。');
+    }
+  }
+  if(q[practice]>=lifeConfig.practiceUnits){q[practice]-=lifeConfig.practiceUnits;trainAbility(p,kind);}
+  const tool=activityTool(kind);
+  if(tool){
+    tool.lifeWearUnits=(tool.lifeWearUnits??0)+units;
+    if(tool.lifeWearUnits>=lifeConfig.practiceUnits){
+      tool.lifeWearUnits-=lifeConfig.practiceUnits;
+      const bonus=DATA.equipmentTypes[tool.type].bonus;
+      if(kind==='work'&&Number.isSafeInteger(p.gold+bonus)){p.gold+=bonus;a.wage+=bonus;log('勞作工具額外報酬 +'+bonus+' G。');}
+      else if(kind!=='work'&&Number.isSafeInteger(p[kind]+bonus)){p[kind]+=bonus;a[kind]+=bonus;log('工具額外採集 ×'+bonus+'。');}
+      gearWear(p,kind);
+      if(tool.durability===0)return '生活工具已失效';
+    }
+  }
+  return null;
+}
 function validPlayerActivity(w){
   const a=w.playerActivity,r=w.activityResult,whole=n=>Number.isSafeInteger(n)&&n>=0;
-  const base=x=>x&&typeof x==='object'&&!Array.isArray(x)&&x.kind==='wait'&&
+  const base=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.hasOwn(lifeConfig.duration,x.kind)&&
     whole(x.startMinute)&&whole(x.duration)&&x.duration>0&&Number.isSafeInteger(x.startMinute+x.duration)&&
-    Number.isSafeInteger(x.loc)&&x.loc>=0&&x.loc<towns.length;
+    (x.kind!=='inn'||x.duration===lifeConfig.duration.inn)&&Number.isSafeInteger(x.loc)&&x.loc>=0&&x.loc<towns.length&&
+    x.cost===(x.kind==='inn'?CONFIG.survival.innCost:0)&&['food','herb','wage','healed'].every(k=>whole(x[k]))&&
+    Number.isSafeInteger(x.staminaChange)&&Math.abs(x.staminaChange)<=lifeConfig.scale;
   if(Object.hasOwn(w,'playerActivity')){
     if(!base(a)||w.dead||w.battle||a.loc!==w.player.loc||!['running','paused'].includes(a.state)||
       a.startMinute>w.worldMinute||w.worldMinute-a.startMinute>=a.duration||Object.hasOwn(w,'activityResult'))return false;
   }
   if(Object.hasOwn(w,'activityResult')){
     if(!base(r)||!whole(r.endMinute)||r.endMinute<r.startMinute||r.endMinute>w.worldMinute||
-      r.endMinute-r.startMinute>r.duration||!['completed','interrupted','failed'].includes(r.outcome))return false;
+      r.endMinute-r.startMinute>r.duration||!['completed','interrupted','failed','stopped'].includes(r.outcome)||typeof r.reason!=='string')return false;
     if(r.outcome==='completed'&&r.endMinute-r.startMinute!==r.duration)return false;
     if(r.outcome==='interrupted'&&r.endMinute-r.startMinute>=r.duration)return false;
     if(r.outcome==='failed'&&!w.dead)return false;
@@ -20,35 +147,52 @@ function validPlayerActivity(w){
 }
 function hydrateJourney(w){
   attachWorldClock(w);
-  // No offline simulation, RNG use or extra cost. A successful saved checkpoint is resumed explicitly.
   if(w.playerActivity)w.playerActivity.state='paused';
   return w;
 }
-function startWaitActivity(duration=60){
-  if(!s||blocked()||!Number.isSafeInteger(duration)||duration<1||!Number.isSafeInteger(s.worldMinute+duration))return false;
+function startLifeActivity(kind,duration=lifeConfig.duration[kind]){
+  if(!s||blocked()||!Object.hasOwn(lifeConfig.duration,kind)||!Number.isSafeInteger(duration)||duration<1||!Number.isSafeInteger(s.worldMinute+duration))return false;
+  if(kind==='inn'&&(duration!==lifeConfig.duration.inn||s.player.gold<CONFIG.survival.innCost))return false;
+  if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return false;
+  if(kind==='work'&&!playerWorkAvailable(s.player.loc))return false;
+  reconcileLifeProgress();
+  if(LIFE_PRODUCTION.includes(kind))ensureEquipment();
+  const cost=kind==='inn'?CONFIG.survival.innCost:0;
+  s.player.gold-=cost;
   delete s.activityResult;
-  s.playerActivity={kind:'wait',state:'running',startMinute:s.worldMinute,duration,loc:s.player.loc};
+  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,loc:s.player.loc,cost,food:0,herb:0,wage:0,healed:0,staminaChange:0};
   commit();return true;
 }
-function finishWaitActivity(outcome){
-  const a=s.playerActivity;
-  s.activityResult={kind:a.kind,startMinute:a.startMinute,endMinute:s.worldMinute,duration:a.duration,loc:a.loc,outcome};
+function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
+function finishLifeActivity(outcome,reason=''){
+  const {state,...a}=s.playerActivity;
+  s.activityResult={...a,endMinute:s.worldMinute,outcome,reason};
   delete s.playerActivity;
 }
-function advanceWaitActivity(minutes){
+function advanceLifeActivity(minutes){
   const a=s?.playerActivity;
   if(!a||a.state!=='running'||!Number.isSafeInteger(minutes)||minutes<1)return false;
-  const end=a.startMinute+a.duration,target=s.worldMinute+Math.min(minutes,end-s.worldMinute);
-  // Checkpoint at each midnight and at the requested node. No per-minute writes.
-  while(s.playerActivity&&s.worldMinute<target){
-    const next=Math.min(target,nextWorldMidnight(s.worldMinute));
-    advanceWorldTime(next-s.worldMinute,settleLegacyDay);
-    if(s.dead)finishWaitActivity('failed');
-    else if(s.worldMinute===end)finishWaitActivity('completed');
-    commit();
-  }
-  return true;
+  const end=a.startMinute+a.duration,target=Math.min(minutes,end-s.worldMinute);
+  if(!CONFIG.minuteLife.enabled){advanceWorldTime(target,settleLegacyDay);if(s.dead)finishLifeActivity('failed');else if(s.worldMinute===end)finishLifeActivity('completed');commit();return true;}
+  let reason=null;
+  advancePlayerTime(target,a.kind,{
+    nextExtra:()=>productionNode(a.kind),
+    after:(step,efficiency,healed,foodUsed,staminaChange)=>{
+      a.healed+=healed;a.staminaChange+=staminaChange;
+      if(LIFE_PRODUCTION.includes(a.kind))reason=productionStep(a,step,efficiency);
+    },
+    checkpoint:()=>{
+      if(s.dead)finishLifeActivity('failed','生命耗盡');
+      else if(reason)finishLifeActivity('stopped',reason);
+      else if(a.kind==='work'&&!playerWorkAvailable(a.loc)){s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end?'completed':'stopped',s.worldMinute===end?'':'工作需求已滿足');}
+      else if(s.worldMinute===end)finishLifeActivity('completed');
+      reconcileLifeProgress();save();
+      return !!s.playerActivity;
+    }
+  });
+  render();return true;
 }
+function advanceWaitActivity(minutes){return advanceLifeActivity(minutes);}
 function pauseWaitActivity(){
   if(s?.playerActivity?.state!=='running')return false;
   s.playerActivity.state='paused';commit();return true;
@@ -56,15 +200,16 @@ function pauseWaitActivity(){
 function resumeWaitActivity(){
   const a=s?.playerActivity;
   if(!a||a.state!=='paused')return false;
-  a.state='running';commit();
-  return advanceWaitActivity(a.startMinute+a.duration-s.worldMinute);
+  a.state='running';commit();return advanceLifeActivity(a.startMinute+a.duration-s.worldMinute);
 }
 function endWaitActivity(){
   if(!s?.playerActivity||!confirm('結束目前活動？已經過的時間及消耗不會退回。'))return false;
-  finishWaitActivity('interrupted');commit();return true;
+  finishLifeActivity('interrupted');commit();return true;
 }
 function dismissActivityResult(){
   if(!s?.activityResult)return false;
   delete s.activityResult;commit();return true;
 }
-function waitHour(){if(startWaitActivity(60))advanceWaitActivity(60)}
+function runLifeActivity(kind,duration=lifeConfig.duration[kind]){if(startLifeActivity(kind,duration))advanceLifeActivity(duration);}
+function waitHour(){runLifeActivity('wait');}
+function freeRest(){runLifeActivity('rest');}
