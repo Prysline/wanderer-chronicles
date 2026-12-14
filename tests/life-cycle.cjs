@@ -18,12 +18,12 @@ assert(cSave.dormantVisitors.length&&cSave.npcs.some(n=>n.visitorUntil));assert(
 const cResume=engine(0,cSave);assert.deepEqual(copy(cResume.s),cSave);
 for(let i=0;i<30;i++){cResume.c.advanceWorldDay();assert(cResume.c.valid(cResume.s))}
 
-const first=copy(s.player);c.gather(0);assert.equal(s.day,2);assert.equal(s.player.food,first.food+config.life.gatherFood-1);
-const food=s.player.food;c.gather(1);assert.equal(s.day,3);assert.equal(s.player.food,food-1);assert.equal(s.player.herb,first.herb+config.life.gatherHerb);
-s.player.food=0;s.player.hp=1;c.gather(0);assert(!s.dead);assert.equal(s.player.food,1);
-const {c:w,s:ws}=engine(12345);const town=ws.towns[0],gold=ws.player.gold,stock=town.stock[0],day=ws.day,wage=w.workWage(0);
-assert(w.workAvailable(0));assert.equal(w.performTownWork(ws.player),wage);assert.equal(ws.player.gold,gold+wage);assert.equal(town.stock[0],stock+config.life.workOutput);assert.equal(town.workDay,day);assert(!w.workAvailable(0));assert.equal(w.performTownWork(ws.player),0);
-const frozen=copy(ws);w.render();w.save();assert.deepEqual(copy(ws),frozen);const reload=engine(0,frozen);assert(!reload.c.workAvailable(0));reload.c.townWork();assert.deepEqual(copy(reload.s),frozen);
+const first=copy(s.player),start=s.worldMinute;c.gather(0);assert.equal(s.worldMinute,start+120);assert.equal(s.player.food,first.food+1);
+const food=s.player.food;c.gather(1);assert.equal(s.worldMinute,start+360);assert.equal(s.player.food,food);assert.equal(s.player.herb,first.herb+1);
+s.player.food=0;s.player.hp=1;c.gather(0);assert(!s.dead);
+const {c:w,s:ws}=engine(12345);const town=ws.towns[0],gold=ws.player.gold,stock=town.stock[0],at=ws.worldMinute,wage=w.workWage(0);
+assert(w.workAvailable(0));w.townWork();assert.equal(ws.player.gold,gold+wage);assert.equal(town.stock[0],stock+1);assert.equal(ws.worldMinute,at+120);assert(w.workAvailable(0));
+const frozen=copy(ws);w.render();w.save();assert.deepEqual(copy(ws),frozen);const reload=engine(0,frozen);assert.deepEqual(copy(reload.s),frozen);
 w.advanceWorldDay();assert(w.valid(ws));
 const priorStock=town.stock[0];town.stock[0]=config.market.stockCap;const noJob=copy(ws);assert(!w.workAvailable(0));w.townWork();assert.deepEqual(copy(ws),noJob);town.stock[0]=priorStock;
 const {c:nc,s:ns}=engine();const n=ns.npcs[0];n.loc=0;n.food=0;n.gold=100;ns.towns[0].stock[0]=10;const cargo=copy(n.cargo),money=n.gold;assert(nc.npcProvision(n));assert.equal(n.food,config.life.npcReserve-1);assert.equal(ns.towns[0].stock[0],10-config.life.npcReserve);assert(n.gold<money);assert.deepEqual(copy(n.cargo),cargo);assert(!nc.npcProvision(n));assert.equal(n.food,1);
@@ -50,7 +50,7 @@ for(const seed of [1,42,12345,20261208,4294967295]){
  assert(provision>0);assert(allEmptyDays<365,'all markets empty every day');assert(herbUses>0);assert(allHerbEmpty<365);reports.push({seed,emptyTownDays:empty,fullTownDays:full,allEmptyDays,npcWorkDays:jobs,provisionDays:provision,herbEmptyTownDays:herbEmpty,herbFullTownDays:herbFull,allHerbEmpty,herbUses});
  const resumed=engine(seed,copy(a));for(let i=0;i<30;i++){e.c.advanceWorldDay();resumed.c.advanceWorldDay();assert.deepEqual(copy(a),copy(resumed.s))}
 }
-const g=engine(1);for(let i=0;i<90;i++)g.c.gather(0);assert(!g.s.dead);assert.equal(g.s.day,91);
+const g=engine(1);for(let i=0;i<90;i++)g.c.gather(0);assert(!g.s.dead);assert.equal(g.s.worldMinute,480+90*120);
 const labor=engine(1);let jobs=0;for(let i=0;i<90;i++){const {c,s}=labor;if(s.player.food<2&&s.towns[s.player.loc].stock[0]>0&&s.player.gold>=c.price(s.player.loc,0))c.trade(0,true);if(s.player.food===0)c.gather(0);else if(c.workAvailable(s.player.loc)){c.townWork();jobs++}else c.gather(0)}assert(!labor.s.dead&&jobs>0);assert(labor.c.valid(labor.s));
-const out={world:reports,gather90:{food:g.s.player.food,alive:!g.s.dead},labor90:{jobs,gold:labor.s.player.gold,alive:!labor.s.dead}};
+const out={world:reports,gather90Actions:{food:g.s.player.food,alive:!g.s.dead},labor90:{jobs,gold:labor.s.player.gold,alive:!labor.s.dead}};
 fs.mkdirSync(path.join(__dirname,'../acceptance-results'),{recursive:true});fs.writeFileSync(path.join(__dirname,'../acceptance-results/life-cycle.json'),JSON.stringify(out,null,2)+'\n');console.log(JSON.stringify(out));console.log('PASS: life actions, shared work limit, NPC personal rations and herb purchases with food reserve, synthetic v3 fixtures, deterministic continuation and 90-day living policies');

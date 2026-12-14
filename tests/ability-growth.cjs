@@ -26,13 +26,13 @@ assert.equal(resumed.c.attackBonus(resumed.s.player),old.player.level);
 const oldProfile=copy(resumed.c.abilitiesFor(resumed.s.player));resumed.c.render();assert.deepEqual(copy(resumed.s),old);
 assert.deepEqual(copy(resumed.c.abilitiesFor(resumed.s.player)),oldProfile);
 resumed.c.gain(9999);assert.deepEqual(copy(resumed.s),old);
-resumed.c.gather(0);assert.equal(resumed.s.player.level,old.player.level);assert.equal(resumed.s.player.xp,old.player.xp);assert.equal(resumed.s.player.maxhp,old.player.maxhp);
+resumed.c.gather(0);resumed.c.gather(0);assert.equal(resumed.s.player.level,old.player.level);assert.equal(resumed.s.player.xp,old.player.xp);assert.equal(resumed.s.player.maxhp,old.player.maxhp);
 assert.equal(resumed.s.player.ability.attackBase,old.player.level);
 assert.equal(resumed.c.attackBonus(resumed.s.player),old.player.level);assert(resumed.c.valid(resumed.s));
 const snapshot=copy(resumed.s),again=engine(0,snapshot);
 for(let i=0;i<30;i++){resumed.c.advanceWorldDay();again.c.advanceWorldDay();assert.deepEqual(copy(resumed.s),copy(again.s));assert(resumed.c.valid(resumed.s))}
 // Effective gathering: only skill and its associated stats grow; no level/HP awards.
-const g=engine(1);g.c.gather(0);const v=g.s.player.ability;
+const g=engine(1);g.c.gather(0);assert.equal(g.s.player.ability,undefined);g.c.gather(0);const v=g.s.player.ability;
 assert(v.skills[2]>a.start&&v.attrs[4]>a.start&&v.attrs[2]>a.start);
 assert.equal(v.attrs[0],a.start);assert.equal(v.attrs[1],a.start);assert.equal(v.attrs[3],a.start);assert.equal(v.attrs[5],a.start);
 assert.equal(v.skills[0],a.start);assert.equal(v.day,1);assert.equal(g.s.player.level,1);assert.equal(g.s.player.xp,0);
@@ -45,7 +45,7 @@ const reloaded=engine(0,copy(traded.s));reloaded.c.trade(0,true);reloaded.c.trad
 traded.s.player.gold=0;const denied=copy(traded.s);traded.c.trade(0,true);assert.deepEqual(copy(traded.s),denied);
 traded.c.advanceWorldDay();traded.s.player.gold=60;traded.c.trade(0,true);assert.equal(traded.s.player.ability.uses[3],1);
 assert(traded.s.player.ability.skills[3]>quota.skills[3]);
-const wages=engine();assert(wages.c.workAvailable(0));const wage=wages.c.workWage(0);wages.c.townWork();
+const wages=engine();assert(wages.c.workAvailable(0));const wage=wages.c.workWage(0);wages.c.townWork();wages.c.townWork();
 assert(wages.s.player.ability.skills[4]>a.start&&wages.s.player.ability.attrs[0]>a.start);
 assert(wages.s.player.gold>=60+wage);
 const noJob=engine();noJob.s.towns[0].stock[0]=30;const frozen=copy(noJob.s);noJob.c.townWork();assert.deepEqual(copy(noJob.s),frozen);
@@ -102,7 +102,7 @@ for(const seed of [1,42,12345,20261208,4294967295]){
 }
 const gather=engine(1);
 for(let i=0;i<90;i++){gather.c.gather(0);assert(gather.c.valid(gather.s))}
-assert(!gather.s.dead&&gather.s.day===91&&gather.s.player.ability.skills[2]>a.start);
+assert(!gather.s.dead&&gather.s.worldMinute===480+90*120&&gather.s.player.ability.skills[2]>a.start);
 const labor=engine(1);let jobs=0;
 for(let i=0;i<90;i++){const {c,s}=labor;if(s.player.food<2&&s.towns[s.player.loc].stock[0]>0&&s.player.gold>=c.price(s.player.loc,0))c.trade(0,true);if(s.player.food===0)c.gather(0);else if(c.workAvailable(s.player.loc)){c.townWork();jobs++}else c.gather(0);assert(c.valid(s))}
 assert(!labor.s.dead&&jobs>0&&labor.s.player.ability.skills[4]>a.start);

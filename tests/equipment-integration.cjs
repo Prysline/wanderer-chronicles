@@ -16,7 +16,7 @@ const view=copy(w);c.render();c.gearActorView(w.player);assert.deepEqual(copy(w)
 const id=w.equipment.markets[0].find(i=>i.type==='huntingKnife').id;
 assert(c.playerGearAction('buy',id));assert(c.playerGearAction('equip',id));
 const knife=w.player.gear.items.find(i=>i.id===id),food=w.player.food;
-c.gather(0);assert.equal(w.player.food,food+2);assert.equal(knife.durability,92);
+c.gather(0);assert.equal(w.player.food,food+1);assert.equal(knife.durability,100);assert.equal(knife.lifeWearUnits,12000);c.gather(0);assert.equal(w.player.food,food+3);assert.equal(knife.durability,92);
 const sword=w.player.gear.items.find(i=>i.type==='sword');
 c.startBattle(false);assert(!c.playerGearAction('unequip','weapon'));const hp=w.battle.hp;
 c.attack();assert.equal(sword.durability,96);assert(!w.battle||w.battle.hp<hp);assert(c.valid(w));
@@ -46,7 +46,7 @@ for(const [type,action] of [['herbKnife','herb'],['workTool','work']]){
  assert(zc.playerGearAction('buy',id)&&zc.playerGearAction('equip',id));
  const before=copy(zw.player),wage=zc.workWage(0);
  if(action==='herb'){zc.gather(1);assert.equal(zw.player.herb,before.herb+2)}
- else{zc.townWork();assert.equal(zw.player.gold,before.gold+wage)}
+ else{zc.townWork();const nextWage=zc.workWage(0);zc.townWork();assert.equal(zw.player.gold,before.gold+wage+nextWage+2)}
  assert.equal(item.durability,92);assert(zc.valid(zw));
 }
 const life=engine(),l=life.s();life.c.advanceWorldDay();const visitor=l.npcs.find(life.c.isVisitor);life.c.toggleFollow(visitor.id);

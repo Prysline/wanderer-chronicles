@@ -21,8 +21,8 @@ function run(seed){
   function plans(from,available){return ctx.adj(from).flatMap(to=>[0,1].map(g=>quote(from,to,g,12,available))).filter(Boolean).sort((a,b)=>b.profit-a.profit||a.to-b.to||a.g-b.g);}
   function resolve(){for(let i=0;s.battle&&i<40;i++){if(player.hp<=14&&player.herb>0)act('heal');else act('flee');}assert(!s.battle);}
   function sellSurplus(g){let reserve=g===0?3:1,k=ctx.inventory(g);while(player[k]>reserve&&s.towns[player.loc].stock[g]<c.market.stockCap){const price=sale(player.loc,g);act('trade',g,false);m.tradeSell+=price;}}
-  for(let i=0;i<90&&!s.dead;i++){
-    const day=s.day;resolve();if(s.dead)break;
+  for(let i=0;i<270&&s.day<91&&!s.dead;i++){
+    const day=s.day,minute=s.worldMinute;resolve();if(s.dead)break;
     // Buy enough food for a route, only carry surplus for resale. Avoid selling the last healing herb.
     buy(0,Math.max(0,3-player.food),'foodBuy');
     if(player.hp<=14&&player.gold>=c.survival.innCost){act('rest');m.inn+=c.survival.innCost;}
@@ -37,8 +37,9 @@ function run(seed){
       }
     }
     if(s.battle){m.encounters++;resolve();}
-    assert(s.dead||s.day===day+1);assert(ctx.valid(s),'Produced invalid save');m.days=s.day-1;
+    assert(s.dead||(minute===undefined?s.day===day+1:s.worldMinute>minute&&s.day>=day&&s.day<=day+1));assert(ctx.valid(s),'Produced invalid save');m.days=s.day-1;
   }
+  assert(s.dead||s.day>=91,'Trade policy did not reach observation horizon');
   return {seed,days:s.day-1,dead:s.dead,gold:player.gold,food:player.food,herb:player.herb,...m};
 }
 const result=seeds.map(run);console.log(JSON.stringify(result,null,2));

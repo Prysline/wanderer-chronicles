@@ -23,7 +23,7 @@ const d=engine(arrived),world=d.raw(),v=world.npcs.find(d.ctx.isVisitor);v.gold=
 assert(!world.npcs.some(n=>n.id===v.id));assert.deepEqual(copy({towns:world.towns,player:world.player,quests:world.quests,nextCharacterId:world.nextCharacterId}),before);assert(world.log[0].t.includes('77 G、糧食 2、藥草 1'));
 const bad=[x=>x.npcs.find(c.isVisitor).visitorUntil=x.day-1,x=>x.npcs.find(c.isVisitor).visitorUntil=x.day+4,x=>x.npcs.find(c.isVisitor).visitorUntil='5',x=>x.npcs.find(c.isVisitor).id=x.player.id,x=>delete x.npcs.find(c.isVisitor).visitorUntil,x=>{for(let i=0;i<4;i++)x.npcs.push({...x.npcs.find(c.isVisitor),id:x.nextCharacterId++})}];
 for(const mutate of bad){const x=copy(arrived);mutate(x);assert(!c.valid(x));}
-const dead=engine(arrived),ds=dead.raw();setFixtureDay(ds,ds.npcs.find(dead.ctx.isVisitor).visitorUntil-1);ds.player.hp=1;ds.player.food=0;dead.ctx.tick();assert(ds.dead);assert(dead.ctx.valid(ds)); // old death-day world-stop semantics
+const dead=engine(arrived),ds=dead.raw();setFixtureDay(ds,ds.npcs.find(dead.ctx.isVisitor).visitorUntil-1);ds.player.hp=1;ds.player.food=0;ds.player.satiety=0;dead.ctx.tick();assert(ds.dead);assert(dead.ctx.valid(ds)); // Minute starvation stops world time at death, before any later boundary.
 // C: real core follows, freezes, reuses identity and resources, then releases.
 const f=engine(arrived),fc=f.ctx,fw=f.raw();
 const originalVisitor=fw.npcs.find(fc.isVisitor),fid=originalVisitor.id;

@@ -57,3 +57,19 @@ const uninterrupted=game(beforeWait);uninterrupted.c.waitHour();assert.deepEqual
 const interrupted=game();interrupted.c.startWaitActivity();interrupted.c.advanceWaitActivity(20);interrupted.c.pauseWaitActivity();assert(interrupted.c.endWaitActivity());assert.equal(interrupted.state().activityResult.outcome,'interrupted');assert.equal(interrupted.state().worldMinute,500);assert(interrupted.c.valid(interrupted.state()));
 const badActivity={...checkpoint,playerActivity:{...checkpoint.playerActivity,duration:5}};assert(!partial.c.valid(badActivity));
 console.log('activity integration: actual wait, midpoint persistence, paused reload, blocked mutations, cross-day deterministic resume and interrupt passed');
+
+// New life mechanics are exercised against the actual generated game, without the legacy isolation flag.
+const fresh=game(),p0=fresh.state().player;assert.equal(p0.food,6);assert.equal(p0.satiety,6000);assert.equal(p0.stamina,6000);
+fresh.c.startWaitActivity(720);fresh.c.advanceWaitActivity(719);assert.equal(fresh.state().player.food,6);assert.equal(fresh.state().player.satiety,2405);
+fresh.c.advanceWaitActivity(1);assert.equal(fresh.state().player.food,5);assert.equal(fresh.state().player.satiety,4800);
+const starve=game();vm.runInContext('s.player.food=0;s.player.satiety=0;s.player.hp=2;s.player.stamina=0',starve.c);
+starve.c.startLifeActivity('rest',360);starve.c.advanceLifeActivity(359);assert.equal(starve.state().player.hp,2);assert.equal(starve.state().player.starvationMinutes,359);starve.c.advanceLifeActivity(1);assert.equal(starve.state().player.hp,1);assert(starve.state().player.stamina>0);assert(starve.state().player.foodShortage);
+const inn=game();vm.runInContext('s.player.hp=1;s.player.stamina=0',inn.c);assert(!inn.c.startLifeActivity('inn',60));assert(inn.c.startLifeActivity('inn'));assert.equal(inn.state().player.gold,55);inn.c.advanceLifeActivity(180);const innSaved=inn.state();assert.equal(innSaved.player.hp,8);assert.equal(innSaved.player.recoveryRemainder,360);
+const innReload=game(innSaved);assert(innReload.c.resumeWaitActivity());assert.equal(innReload.state().player.gold,55);assert.equal(innReload.state().player.hp,30);assert.equal(innReload.state().worldMinute,1200);assert.equal(innReload.state().activityResult.cost,5);
+const fullInn=game();fullInn.c.rest();assert.equal(fullInn.state().worldMinute,1200);assert.equal(fullInn.state().player.hp,30);
+const stopInn=game();stopInn.c.startLifeActivity('inn');stopInn.c.advanceLifeActivity(20);assert(stopInn.c.endWaitActivity());assert.equal(stopInn.state().player.gold,55);assert.equal(stopInn.state().activityResult.outcome,'interrupted');
+const low=game();vm.runInContext('s.player.stamina=0',low.c);low.c.gather(0);assert.equal(low.state().player.food,6);assert.equal(low.state().player.lifeProgress.food,6000);low.c.gather(0);assert.equal(low.state().player.food,7);assert.equal(low.state().player.lifeProgress.food,0);
+const gathering=game();gathering.c.startLifeActivity('food');gathering.c.advanceLifeActivity(53);const gatherReload=game(gathering.state());gatherReload.c.resumeWaitActivity();const direct=game();direct.c.gather(0);assert.deepEqual(gatherReload.state(),direct.state());
+const herbed=game();vm.runInContext('s.player.hp=10',herbed.c);herbed.c.heal();assert.equal(herbed.state().player.hp,13);assert.equal(herbed.state().worldMinute,480);
+const corrupt=game().state();for(const mutate of [x=>x.player.satiety=6001,x=>x.player.stamina=-1,x=>x.player.starvationMinutes=360,x=>x.player.lifeProgress.food=12000,x=>x.player.recoveryRemainder=720]){const x=JSON.parse(JSON.stringify(corrupt));mutate(x);assert(!fresh.c.valid(x));}
+console.log('minute life: meal threshold, starvation, rest/inn cost and recovery, effective gathering, checkpoint invariance and validation passed');

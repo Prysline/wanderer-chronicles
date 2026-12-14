@@ -10,7 +10,8 @@ function validPlayerLife(p){
   const q=p.lifeProgress;
   return int(p.satiety,lifeConfig.scale)&&int(p.stamina,lifeConfig.scale)&&int(p.starvationMinutes,lifeConfig.starvationInterval-1)&&
     (p.satiety===0||p.starvationMinutes===0)&&int(p.recoveryRemainder,719)&&typeof p.foodShortage==='boolean'&&
-    q&&typeof q==='object'&&!Array.isArray(q)&&q.loc===p.loc&&
+    q&&typeof q==='object'&&!Array.isArray(q)&&Number.isInteger(q.loc)&&q.loc>=0&&q.loc<towns.length&&
+    (q.loc===p.loc||q.food===0&&q.herb===0&&q.work===0)&&
     LIFE_PRODUCTION.every(k=>int(q[k],lifeConfig.duration[k]*100-1))&&
     int(q.gatherPractice,lifeConfig.practiceUnits-1)&&int(q.workPractice,lifeConfig.practiceUnits-1);
 }
@@ -97,7 +98,7 @@ function productionStep(a,minutes,efficiency){
   q[kind]+=units;
   const practice=kind==='work'?'workPractice':'gatherPractice';
   q[practice]+=units;
-  // Ability bonuses influence production through effective practice/skill, without a free per-click bonus.
+  // Production and practice are settled only at their respective effective-time thresholds.
   if(q[kind]>=limit){
     q[kind]-=limit;
     if(kind==='work'){
@@ -174,6 +175,7 @@ function advanceLifeActivity(minutes){
   if(!a||a.state!=='running'||!Number.isSafeInteger(minutes)||minutes<1)return false;
   const end=a.startMinute+a.duration,target=Math.min(minutes,end-s.worldMinute);
   if(!CONFIG.minuteLife.enabled){advanceWorldTime(target,settleLegacyDay);if(s.dead)finishLifeActivity('failed');else if(s.worldMinute===end)finishLifeActivity('completed');commit();return true;}
+  if(a.kind==='work'&&!playerWorkAvailable(a.loc)){s.player.lifeProgress.work=0;finishLifeActivity('stopped','工作需求已滿足');commit();return true;}
   let reason=null;
   advancePlayerTime(target,a.kind,{
     nextExtra:()=>productionNode(a.kind),

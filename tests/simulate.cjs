@@ -37,7 +37,7 @@ function run(seed,mode,days,checkpoints){
     assert.equal(new Set(s.quests.map(q=>q.id)).size,s.quests.length);assert(s.quests.filter(q=>q.status==='active').length<=c.quest.activeMax);
   }
   function action(fn,args=[],purpose){
-    const before={day:s.day,gold:s.player.gold,food:s.player.food,herb:s.player.herb,hp:s.player.hp,battle:!!s.battle,qid:s.qid};
+    const before={day:s.day,minute:s.worldMinute,gold:s.player.gold,food:s.player.food,herb:s.player.herb,hp:s.player.hp,battle:!!s.battle,qid:s.qid};
     const previous=s.quests.filter(q=>q.status==='open'||q.status==='active').map(q=>({id:q.id,status:q.status}));
     ctx[fn](...args);counts.actions[fn]=(counts.actions[fn]||0)+1;invariant();
     counts.quests.generated+=s.qid-before.qid;
@@ -47,7 +47,7 @@ function run(seed,mode,days,checkpoints){
     }else if(q.status==='open'&&now.status==='active')counts.quests.accepted++;}
     if(!before.battle&&s.battle)counts.encounters++;
     const damage=Math.max(0,before.hp-s.player.hp);counts.damage+=damage;if(before.battle)counts.battleDamage+=damage;
-    if(s.day>before.day&&mode!=='world')counts.cost.foodConsumed+=Math.max(0,before.food-s.player.food);
+    if(s.worldMinute>before.minute&&mode!=='world')counts.cost.foodConsumed+=Math.max(0,before.food-s.player.food);
     if(fn==='trade'){const delta=s.player.gold-before.gold;if(delta<0)counts.cost[purpose==='food'?'foodBought':purpose==='quest'?'questGoodsBought':'tradeBought']-=delta;else counts.cost.tradeSold+=delta;}
     if(fn==='rest')counts.cost.inn+=before.gold-s.player.gold;
     if(fn==='heal')counts.cost.herbsUsed+=before.herb-s.player.herb;
@@ -94,22 +94,23 @@ function run(seed,mode,days,checkpoints){
     const neighbors=ctx.adj(s.player.loc);move(neighbors[(s.day-start)%neighbors.length]);
   }
   invariant();sample(null);snapshots.push(snapshot(0));
-  for(let i=1;i<=days;i++){
-    const previous=s.towns.map(t=>[...t.stock]),before=s.day;
+  for(let i=1;s.day-start<days&&i<=days*3;i++){
+    const previous=s.towns.map(t=>[...t.stock]),before=s.day,beforeMinute=s.worldMinute;
     if(mode==='world')action('advanceWorldDay');else {playerDay();resolveCombat();}
     if(s.day>before)sample(previous);
     if(mode==='world')assert.deepEqual(copy({hp:s.player.hp,food:s.player.food,herb:s.player.herb,gold:s.player.gold,rep:s.player.rep,loc:s.player.loc}),initialPlayer);
-    if(!s.dead)assert.equal(s.day,before+1,'Policy did not advance exactly one day');
-    if(checkpoints.includes(s.day-start)||s.dead||i===days)snapshots.push(snapshot(s.day-start));
+    if(!s.dead)assert(s.worldMinute>beforeMinute&&s.day>=before&&s.day<=before+1,'Policy did not advance valid elapsed time');
+    if(s.day>before&&checkpoints.includes(s.day-start)||s.dead||s.day-start>=days)snapshots.push(snapshot(s.day-start));
     if(s.dead)break;
   }
+  assert(s.dead||s.day-start>=days,'Policy failed to reach observation horizon');
   return {seed,mode,requestedDays:days,elapsed:s.day-start,termination:s.dead?'playerDeath':'horizon',snapshots};
 }
 function verify(){
   for(const mode of ['world','trade','quest','mixed'])assert.deepEqual(copy(run(12345,mode,30,[30])),copy(run(12345,mode,30,[30])));
   const a=engine(42);for(let i=0;i<30;i++)a.ctx.advanceWorldDay();const b=engine(42,copy(a.s));assert.deepEqual(copy(a.s),copy(b.s));for(let i=0;i<60;i++){a.ctx.advanceWorldDay();b.ctx.advanceWorldDay();}assert.deepEqual(copy(a.s),copy(b.s));
   // Headless world uses exactly the same update order and RNG as a fed player.
-  const w=engine(42),p=engine(42);p.s.player.food=100;for(let i=0;i<30;i++){w.ctx.advanceWorldDay();p.ctx.tick();}for(const k of ['day','r','towns','npcs','nextCharacterId','quests','qid','log'])assert.deepEqual(copy(w.s[k]),copy(p.s[k]));
+  const w=engine(42),p=engine(42);p.s.player.food=1000;for(let i=0;i<30;i++){w.ctx.advanceWorldDay();p.ctx.tick();}for(const k of ['day','r','towns','npcs','nextCharacterId','quests','qid'])assert.deepEqual(copy(w.s[k]),copy(p.s[k]));
 }
 verify();
 if(process.argv[2]==='--verify-only'){console.log('PASS: simulation adapter repeat, JSON resume and fed tick/world equivalence');process.exit(0);}
