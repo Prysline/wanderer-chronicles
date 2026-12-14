@@ -52,4 +52,8 @@ ctx.advanceLifeActivity(240);
 equal(run('actorPosition(s,s.player).town'),1);
 assert(run('valid(JSON.parse(JSON.stringify(s)))'));
 
+// Real game movement and new-format save validation, not a parallel simulator.
+function fresh(mode,stamina){ctx.newGame('道路整合','42');run('CONFIG.world.travelEncounterPerDanger=0;s.player.stamina='+stamina);assert(run("startLifeActivity('travel',480,{mode:'time'},1,'"+mode+"')"));}
+fresh('carriage',0);equal(run('s.player.gold'),52);equal(run('s.playerActivity.duration'),267);ctx.advanceLifeActivity(100);equal(run('actorPosition(s,s.player).distance'),180000000);equal(run('s.player.stamina'),0);assert(run('valid(JSON.parse(JSON.stringify(s)))'));assert(!run('(()=>{const x=JSON.parse(JSON.stringify(s));delete x.playerActivity.road;return valid(x)})()'));ctx.advanceLifeActivity(167);equal(run('s.player.loc'),1);equal(run('s.player.gold'),52);equal(run('s.worldMinute'),747);
+fresh('stopgo',600);ctx.advanceLifeActivity(60);equal(run('s.playerActivity.road.distance'),0);equal(run('s.player.stamina'),1080);ctx.advanceLifeActivity(90);equal(run('s.playerActivity.road.distance'),0);equal(run('s.player.stamina'),1800);ctx.advanceLifeActivity(10);assert(run('s.playerActivity.road.distance')>0);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
 console.log('PASS: road topology, fixed-point movement, fatigue/rest, fare, attributes, 84 segment-equivalence cases, crossings and current-game position adapter');

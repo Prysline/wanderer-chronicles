@@ -93,16 +93,27 @@ function roadEstimate(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG.ab
   }
   throw Error('道路估算未收斂');
 }
-// Transitional adapter: existing A activities still use fixed-duration travel.
-// The next integration step replaces these clocks with persistent road state.
+// Save actual road state with each active trip. NPC scheduling retains the
+// previous fixed-duration rate until the shared movement integration is complete.
+function validTripRoad(p,from,to,stamina,complete=false){
+  if(!validRoadPosition(p)||!roadBoundedInt(stamina,0,6000)||stamina===6000&&p.staminaRemainder!==0)return false;
+  const r=roadBetween(from,to);
+  return !!r&&p.roadId===r.id&&roadDestination(p)===to&&(complete?roadRemaining(p)===0:roadRemaining(p)>0);
+}
+function actorRoadStatsForSave(world,actor){
+  const attrs=CONFIG.ability.enabled?actor.ability?.attrs:null;
+  return [attrs?.[1]??CONFIG.ability.start,attrs?.[2]??CONFIG.ability.start];
+}
+function actorRoadStats(actor){
+  const attrs=CONFIG.ability.enabled?abilitiesFor(actor).attrs:null;
+  return [attrs?.[1]??CONFIG.ability.start,attrs?.[2]??CONFIG.ability.start];
+}
 function actorPosition(world,actor){
-  const a=actor===world.player?world.playerActivity:actor.npcActivity;
+  const a=actor===world.player?(world.playerActivity??(world.dead&&world.activityResult?.kind==='travel'&&world.activityResult.outcome==='failed'?world.activityResult:null)):actor.npcActivity;
   if(a?.kind!=='travel')return {kind:'town',town:actor.loc};
-  const r=roadBetween(a.loc,a.to);if(!r)throw RangeError('旅行引用不存在的道路');
-  const duration=actor===world.player?a.duration:a.endMinute-a.startMinute;
-  const elapsed=Math.max(0,Math.min(duration,world.worldMinute-a.startMinute));
-  const progress=Math.floor(r.length*elapsed/duration);
-  return {kind:'road',roadId:r.id,distance:a.loc===r.a?progress:r.length-progress,direction:a.loc===r.a?1:-1};
+  const p=a.road;
+  if(!validRoadPosition(p))throw RangeError('旅行缺少有效道路位置');
+  return {kind:'road',roadId:p.roadId,distance:p.distance,direction:p.direction};
 }
 function sameTownPosition(world,a,b){
   const x=actorPosition(world,a),y=actorPosition(world,b);

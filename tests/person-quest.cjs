@@ -6,7 +6,7 @@ function runContractTests(src,fixture){
   const copy=x=>JSON.parse(JSON.stringify(x));
   // Historical exact daily outcomes run in explicit isolation; the multi-seed observations use default rules.
   function engine(seed=12345,initial,liveNpc=false){
-    const memory=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]),app={innerHTML:''};
+    const memory=new Map(initial?[['wanderer_sandbox_v4',JSON.stringify(initial)]]:[]),app={innerHTML:''};
     const load=new Function('document','localStorage','confirm','alert',src+'\nreturn {newGame,advanceWorldDay,valid,render,personalQuests,contractOffers,publishPersonContracts,acceptContract,finishContract,contractReady,contractById,refreshPersonContracts,contractActorHeld,contractIssuerMoved,canAcceptContract,npcContractStep,playerContractAction,personTradeAction,expireVisitors,spawnVisitor,toggleFollow,contractRow,personInfoMarkup,Equipment,CONFIG,isVisitor,get s(){return s}};');
     const e=load({getElementById:()=>app},{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},()=>true,()=>{});
     if(!liveNpc)e.CONFIG.minuteLife.npcEnabled=false;if(!initial)e.newGame('委託測試',String(seed));return e;

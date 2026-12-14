@@ -20,7 +20,7 @@ def player_life_fixture(loc):
 def npc_life_fixture(n):
     return dict(n, satiety=6000, stamina=6000, npcGoal='補給', npcProgress=dict(loc=n['loc'], food=0, herb=0, work=0, gatherPractice=0, workPractice=0))
 
-def expected_v3(old):
+def expected_v4(old):
     x = copy.deepcopy(old)
     p = {k: x.pop(k) for k in ("name", "loc", "gold", "hp", "maxhp", "food", "herb", "xp", "level", "rep")}
     p["id"] = 1
@@ -39,12 +39,12 @@ def expected_v3(old):
 def clock_fixture(x):
     # Test-only construction; the game must reject the unmodified v2 fixture.
     assert x['v'] == 2
-    return dict(x, v=3, worldMinute=(x['day'] - 1)*1440 + 480,
+    return dict(x, v=4, worldMinute=(x['day'] - 1)*1440 + 480,
                 player=dict(x['player'], **player_life_fixture(x['player']['loc'])),
                 npcs=[npc_life_fixture(n) for n in x['npcs']],
                 **({'dormantVisitors':[npc_life_fixture(n) for n in x['dormantVisitors']]} if 'dormantVisitors' in x else {}))
 
-initial = expected_v3(legacy_initial)
+initial = expected_v4(legacy_initial)
 results = []
 
 def passed(label):
@@ -94,7 +94,7 @@ def button(page, name):
     return page.get_by_role("button", name=name, exact=True)
 
 def storage(page):
-    return page.evaluate("JSON.parse(localStorage.getItem('wanderer_sandbox_v3'))")
+    return page.evaluate("JSON.parse(localStorage.getItem('wanderer_sandbox_v4'))")
 
 def start(page, seed=12345):
     if button(page, "新旅程").count():
@@ -149,7 +149,7 @@ def attach(page, errors, dialogs, legacy_npc=False):
     # The historical UI regression scenarios deliberately assert the previous daily NPC outcomes.
     # Current shared-clock and live playback are covered separately without this flag.
     if legacy_npc:
-        page.add_init_script('''(() => {const read=Storage.prototype.getItem;Storage.prototype.getItem=function(k){if(k==='wanderer_sandbox_v3'){CONFIG.minuteLife.npcEnabled=false;Storage.prototype.getItem=read;}return read.call(this,k);};})()''')
+        page.add_init_script('''(() => {const read=Storage.prototype.getItem;Storage.prototype.getItem=function(k){if(k==='wanderer_sandbox_v4'){CONFIG.minuteLife.npcEnabled=false;Storage.prototype.getItem=read;}return read.call(this,k);};})()''')
     page.set_default_timeout(10000)
     page.on("pageerror", lambda e: errors.append(str(e)))
     def handle(dialog):
@@ -891,7 +891,10 @@ def offline_checks(p):
             assert state(page) is None and storage(page) is None
             assert button(page, "轉換舊版存檔").count() == 0
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v1')") == raw
-            raw_v2 = json.dumps(dict(expected_v3(legacy_initial), v=2), ensure_ascii=False)
+            raw_v2 = json.dumps(dict(expected_v4(legacy_initial), v=2), ensure_ascii=False)
+            raw_v3 = json.dumps(dict(expected_v4(legacy_initial), v=3), ensure_ascii=False)
+            page.evaluate("(raw) => localStorage.setItem('wanderer_sandbox_v3', raw)", raw_v3)
+            assert page.evaluate("localStorage.getItem('wanderer_sandbox_v3')") == raw_v3
             page.evaluate("(raw) => localStorage.setItem('wanderer_sandbox_v2', raw)", raw_v2)
             page.reload()
             assert state(page) is None and storage(page) is None
@@ -993,7 +996,8 @@ def offline_checks(p):
             upload(page, exported, dialogs, before)
             assert download(page) == before
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v1')") == raw
-            passed("JSON download, cancel, v1 rejection, v3 roundtrip and original bytes preserved")
+            assert page.evaluate("localStorage.getItem('wanderer_sandbox_v3')") == raw_v3
+            passed("JSON download, cancel, v1 rejection, v4 roundtrip and original bytes preserved")
             for mutate in (lambda x: x["player"].update(gold=-1),
                            lambda x: x["towns"][0]["stock"].__setitem__(0, -1),
                            lambda x: x.update(npcs=[{}]),
@@ -1007,7 +1011,7 @@ def offline_checks(p):
                 page.reload()
                 assert state(page) == storage(page) == before
             passed("D rejections and invalid identity preserve state and persistent save")
-            legacy = expected_v3(legacy_initial)
+            legacy = expected_v4(legacy_initial)
             upload(page, legacy, dialogs, legacy)
             q = next(q for q in legacy["quests"] if q["from"] == 0 and q["type"] == "delivery")
             page.locator(f'button[onclick="accept({q["id"]})"]').click()
@@ -1236,7 +1240,7 @@ def offline_checks(p):
             expect(ability_view.locator(".attribute-card .ability-gain").first).to_be_visible()
             # Actual layout at wide, mobile and short viewports; both tabs, visible gains,
             # native modal isolation, and no mutations of the journey or persistent bytes.
-            raw_save = page.evaluate("localStorage.getItem('wanderer_sandbox_v3')")
+            raw_save = page.evaluate("localStorage.getItem('wanderer_sandbox_v4')")
             for width, height in ((1920, 1080), (1280, 720), (701, 600), (390, 844), (320, 480)):
                 page.set_viewport_size({"width": width, "height": height})
                 for tab in ("基礎屬性", "專業技能"):
@@ -1261,7 +1265,7 @@ def offline_checks(p):
                     }""")
                     assert not problems, (width, height, tab, problems)
                     assert state(page) == storage(page) == food
-                    assert page.evaluate("localStorage.getItem('wanderer_sandbox_v3')") == raw_save
+                    assert page.evaluate("localStorage.getItem('wanderer_sandbox_v4')") == raw_save
                     if width in (1920, 320):
                         ability_view.screenshot(path=OUT / f"person-{width}-{'attrs' if tab == '基礎屬性' else 'skills'}.png")
             ability_view.get_by_role("button", name="關閉人物資訊", exact=True).click()
@@ -1309,7 +1313,7 @@ def offline_checks(p):
             assert state(page)["worldMinute"] == c_save["worldMinute"] + 120
             assert state(page)["player"]["id"] == c_save["player"]["id"]
             assert state(page) == storage(page)
-            passed("gather food and herbs, town work, NPC provisions, reload and synthetic C-derived v3 fixture")
+            passed("gather food and herbs, town work, NPC provisions, reload and synthetic C-derived v4 fixture")
             # Narrow side panel, mobile, long names/assets and both follow labels.
             layout_save = copy.deepcopy(c_save)
             resident = next(n for n in layout_save["npcs"] if "visitorUntil" not in n)
@@ -1527,7 +1531,7 @@ def offline_checks(p):
             expect(npc_items.get_by_role("button", name="裝備", exact=True)).to_have_count(0)
             expect(npc_items.get_by_role("button", name="藥草", exact=True)).to_have_count(1)
             page.keyboard.press("Escape")
-            passed("equipment market, equip, action wear, repair, resale identity, compact category filters and read-only shared item details, NPC cargo and synthetic D-derived v3 fixture")
+            passed("equipment market, equip, action wear, repair, resale identity, compact category filters and read-only shared item details, NPC cargo and synthetic D-derived v4 fixture")
             # Actual rendered screenshots using synthetic, valid journey data, not a player's save.
             start(page, 12345)
             page.evaluate("""() => {
@@ -1676,7 +1680,7 @@ def offline_checks(p):
             attach(touch_page, errors, dialogs, legacy_npc=True)
             try:
                 touch_page.goto(HTML.as_uri())
-                touch_page.evaluate("(obj)=>localStorage.setItem('wanderer_sandbox_v3',JSON.stringify(obj))", date_save)
+                touch_page.evaluate("(obj)=>localStorage.setItem('wanderer_sandbox_v4',JSON.stringify(obj))", date_save)
                 touch_page.reload()
                 touch_hint = touch_page.locator(f'#date-tip-visitor-local-{vid}').locator("xpath=preceding-sibling::button")
                 touch_tip = touch_page.locator(f'#date-tip-visitor-local-{vid}')
@@ -1728,7 +1732,7 @@ def pages_checks(p):
         assert dialogs["messages"][0][0] == "alert" and "不支援 v:1" in dialogs["messages"][0][1]
         assert not errors, errors
         page.screenshot(path=OUT / "pages.png", full_page=True)
-        passed("Pages exact HTML, online UI, reload, v3 export/import and v1 rejection")
+        passed("Pages exact HTML, online UI, reload, v4 export/import and v1 rejection")
     finally:
         browser.close()
 

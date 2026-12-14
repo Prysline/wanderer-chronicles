@@ -5,7 +5,7 @@ const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(
 const copy=x=>JSON.parse(JSON.stringify(x));
 // Focused legacy daily assertions isolate the old NPC/market rules; long runs use the actual default.
 function engine(seed=12345,initial,liveNpc=false){
- const mem=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]),app={innerHTML:''};
+ const mem=new Map(initial?[['wanderer_sandbox_v4',JSON.stringify(initial)]]:[]),app={innerHTML:''};
  const c=vm.createContext({document:{getElementById:()=>app},localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},confirm:()=>true,alert:()=>{}});
  vm.runInContext(source,c);if(!liveNpc)vm.runInContext('CONFIG.minuteLife.npcEnabled=false',c);if(!initial)c.newGame('裝備測試',String(seed));
  return {c,s:()=>vm.runInContext('s',c),E:vm.runInContext('Equipment',c),app};
@@ -60,4 +60,4 @@ const rows=[];for(const seed of [1,42,12345,20261208,4294967295]){
  rows.push({seed,maxItems,day:y.day,nextId:y.equipment.nextId,market:y.equipment.markets.flat().length});
  const reload=engine(0,copy(y),true);for(let i=0;i<20;i++){x.c.advanceWorldDay();reload.c.advanceWorldDay();assert.deepEqual(copy(y),copy(reload.s()))}
 }
-console.log(JSON.stringify(rows));console.log('PASS: actual game equipment actions, synthetic v3 equipment initialization, combat and gathering wear, dormant state and 5 x 365-day validity');
+console.log(JSON.stringify(rows));console.log('PASS: actual game equipment actions, synthetic v4 equipment initialization, combat and gathering wear, dormant state and 5 x 365-day validity');

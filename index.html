@@ -216,7 +216,7 @@ html{scroll-padding-top:var(--journey-status-height,98px)}
 .compact-food-effect{white-space:nowrap}@media(max-width:420px){.compact-food-effect{font-size:12px}}
 </style></head><body><main id="app"></main><script>
 'use strict';
-const KEY='wanderer_sandbox_v3';
+const KEY='wanderer_sandbox_v4';
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {
   start: { day: 1, loc: 0, hp: 30, gold: 60, food: 6, herb: 1, xp: 0, level: 1, rep: 0 },
@@ -435,16 +435,27 @@ function roadEstimate(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG.ab
   }
   throw Error('道路估算未收斂');
 }
-// Transitional adapter: existing A activities still use fixed-duration travel.
-// The next integration step replaces these clocks with persistent road state.
+// Save actual road state with each active trip. NPC scheduling retains the
+// previous fixed-duration rate until the shared movement integration is complete.
+function validTripRoad(p,from,to,stamina,complete=false){
+  if(!validRoadPosition(p)||!roadBoundedInt(stamina,0,6000)||stamina===6000&&p.staminaRemainder!==0)return false;
+  const r=roadBetween(from,to);
+  return !!r&&p.roadId===r.id&&roadDestination(p)===to&&(complete?roadRemaining(p)===0:roadRemaining(p)>0);
+}
+function actorRoadStatsForSave(world,actor){
+  const attrs=CONFIG.ability.enabled?actor.ability?.attrs:null;
+  return [attrs?.[1]??CONFIG.ability.start,attrs?.[2]??CONFIG.ability.start];
+}
+function actorRoadStats(actor){
+  const attrs=CONFIG.ability.enabled?abilitiesFor(actor).attrs:null;
+  return [attrs?.[1]??CONFIG.ability.start,attrs?.[2]??CONFIG.ability.start];
+}
 function actorPosition(world,actor){
-  const a=actor===world.player?world.playerActivity:actor.npcActivity;
+  const a=actor===world.player?(world.playerActivity??(world.dead&&world.activityResult?.kind==='travel'&&world.activityResult.outcome==='failed'?world.activityResult:null)):actor.npcActivity;
   if(a?.kind!=='travel')return {kind:'town',town:actor.loc};
-  const r=roadBetween(a.loc,a.to);if(!r)throw RangeError('旅行引用不存在的道路');
-  const duration=actor===world.player?a.duration:a.endMinute-a.startMinute;
-  const elapsed=Math.max(0,Math.min(duration,world.worldMinute-a.startMinute));
-  const progress=Math.floor(r.length*elapsed/duration);
-  return {kind:'road',roadId:r.id,distance:a.loc===r.a?progress:r.length-progress,direction:a.loc===r.a?1:-1};
+  const p=a.road;
+  if(!validRoadPosition(p))throw RangeError('旅行缺少有效道路位置');
+  return {kind:'road',roadId:p.roadId,distance:p.distance,direction:p.direction};
 }
 function sameTownPosition(world,a,b){
   const x=actorPosition(world,a),y=actorPosition(world,b);
@@ -469,7 +480,7 @@ function createCharacter(world,name,loc,gold,extra={}){
   world.nextCharacterId++;
   return {...(extra.role?initialNpcLife(loc):{}),...extra,id,name,loc,gold};
 }
-function newGame(name,seed){let v=Number(seed);s=attachWorldClock({v:3,r:Number.isFinite(v)&&seed!==''?v>>>0:(Date.now()>>>0),seed:0,worldMinute:minuteAt(CONFIG.start.day,8),player:null,towns:[],npcs:[],nextCharacterId:1,quests:[],qid:0,log:[],battle:null,dead:false});s.player=createCharacter(s,name.trim()||'無名旅人',CONFIG.start.loc,CONFIG.start.gold,{hp:CONFIG.start.hp,maxhp:CONFIG.start.hp,food:CONFIG.start.food,herb:CONFIG.start.herb,xp:CONFIG.start.xp,level:CONFIG.start.level,rep:CONFIG.start.rep,...initialPlayerLife(CONFIG.start.loc)});s.seed=s.r;s.towns=towns.map(()=>({stock:[rand(...(minuteNpcEnabled()?lifeConfig.foodStock:CONFIG.market.foodStock)),rand(...CONFIG.market.herbStock)],danger:rand(...CONFIG.world.initialDanger)}));s.npcs=names.map((n,i)=>createCharacter(s,n,rand(0,towns.length-1),rand(...CONFIG.npc.initialGold),{role:roles[i%roles.length],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'準備出發'}));for(let i=0;i<towns.length;i++)makeQuests(i);if(CONFIG.equipment.enabled)Equipment.initialize(s);log('你帶著少量旅費抵達青石鎮。往後的人生由你決定。');commit()}
+function newGame(name,seed){let v=Number(seed);s=attachWorldClock({v:4,r:Number.isFinite(v)&&seed!==''?v>>>0:(Date.now()>>>0),seed:0,worldMinute:minuteAt(CONFIG.start.day,8),player:null,towns:[],npcs:[],nextCharacterId:1,quests:[],qid:0,log:[],battle:null,dead:false});s.player=createCharacter(s,name.trim()||'無名旅人',CONFIG.start.loc,CONFIG.start.gold,{hp:CONFIG.start.hp,maxhp:CONFIG.start.hp,food:CONFIG.start.food,herb:CONFIG.start.herb,xp:CONFIG.start.xp,level:CONFIG.start.level,rep:CONFIG.start.rep,...initialPlayerLife(CONFIG.start.loc)});s.seed=s.r;s.towns=towns.map(()=>({stock:[rand(...(minuteNpcEnabled()?lifeConfig.foodStock:CONFIG.market.foodStock)),rand(...CONFIG.market.herbStock)],danger:rand(...CONFIG.world.initialDanger)}));s.npcs=names.map((n,i)=>createCharacter(s,n,rand(0,towns.length-1),rand(...CONFIG.npc.initialGold),{role:roles[i%roles.length],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'準備出發'}));for(let i=0;i<towns.length;i++)makeQuests(i);if(CONFIG.equipment.enabled)Equipment.initialize(s);log('你帶著少量旅費抵達青石鎮。往後的人生由你決定。');commit()}
 function marketCap(g){return minuteNpcEnabled()&&g===0?lifeConfig.foodCap:CONFIG.market.stockCap}
 function price(i,g,stock=s.towns[i].stock[g]){let base=g===0?towns[i].food:towns[i].herb,food=minuteNpcEnabled()&&g===0;return clamp(base+Math.floor(((food?lifeConfig.foodTarget:CONFIG.market.stockTarget)-stock)/(food?lifeConfig.foodPriceStep:CONFIG.market.priceStockStep)),CONFIG.market.buyMin,CONFIG.market.buyMax)}function sellPrice(i,g){return Math.max(CONFIG.market.sellMin,price(i,g)-CONFIG.market.spread)}function inventory(g){return g===0?'food':'herb'}
 function makeQuests(i){let t=s.towns[i];if(!s.quests.some(q=>q.from===i&&['open','active'].includes(q.status)&&q.type==='delivery')){let targets=CONFIG.quest.longDistance?towns.map((_,j)=>j).filter(j=>j!==i&&Number.isFinite(roadDistance(i,j))):adj(i);if(targets.length){let to=targets[rand(0,targets.length-1)],extra=roadDistance(i,to)-1;let g=s.towns[to].stock[0]<s.towns[to].stock[1]?0:1;s.quests.push({id:++s.qid,type:'delivery',from:i,to,g,qty:CONFIG.quest.deliveryQty,reward:price(to,g)*CONFIG.quest.deliveryQty+rand(...CONFIG.quest.deliveryBonus)+extra*CONFIG.quest.extraRoadReward,until:s.day+CONFIG.quest.deliveryDays+extra*CONFIG.quest.extraRoadDays,status:'open'})}}if(t.danger>=CONFIG.quest.huntMinDanger&&!s.quests.some(q=>q.from===i&&['open','active'].includes(q.status)&&q.type==='hunt'))s.quests.push({id:++s.qid,type:'hunt',from:i,to:i,reward:CONFIG.quest.huntBaseReward+t.danger*CONFIG.quest.huntRewardPerDanger,until:s.day+CONFIG.quest.huntDays,status:'open',done:false})}
@@ -663,18 +674,20 @@ function validPlayerActivity(w){
   const a=w.playerActivity,r=w.activityResult,whole=n=>Number.isSafeInteger(n)&&n>=0;
   const base=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.hasOwn(lifeConfig.duration,x.kind)&&
     whole(x.startMinute)&&whole(x.duration)&&x.duration>0&&Number.isSafeInteger(x.startMinute+x.duration)&&
-    (!['inn','travel','hunt'].includes(x.kind)||x.duration===lifeConfig.duration[x.kind])&&Number.isSafeInteger(x.loc)&&x.loc>=0&&x.loc<towns.length&&
-    x.cost===(x.kind==='inn'?CONFIG.survival.innCost:0)&&validLifeStop(x.kind,x.stop)&&['food','herb','wage','healed','produced','foodUsed'].every(k=>whole(x[k]))&&
+    (!['inn','hunt'].includes(x.kind)||x.duration===lifeConfig.duration[x.kind])&&Number.isSafeInteger(x.loc)&&x.loc>=0&&x.loc<towns.length&&
+    x.cost===(x.kind==='inn'?CONFIG.survival.innCost:x.kind==='travel'&&x.road?.mode==='carriage'?roadFare(roadById(x.road.roadId)?.length??0):0)&&validLifeStop(x.kind,x.stop)&&['food','herb','wage','healed','produced','foodUsed'].every(k=>whole(x[k]))&&
     Number.isSafeInteger(x.staminaChange)&&Math.abs(x.staminaChange)<=lifeConfig.scale&&
-    (x.kind==='travel'?adj(x.loc).includes(x.to):!Object.hasOwn(x,'to'));
+    (x.kind==='travel'?adj(x.loc).includes(x.to)&&validRoadPosition(x.road)&&roadBetween(x.loc,x.to)?.id===x.road.roadId&&roadDestination(x.road)===x.to:!Object.hasOwn(x,'to')&&!Object.hasOwn(x,'road'));
   if(Object.hasOwn(w,'playerActivity')){
     if(!base(a)||w.dead||w.battle||a.loc!==w.player.loc||!['running','paused'].includes(a.state)||
       a.startMinute>w.worldMinute||w.worldMinute-a.startMinute>=a.duration||Object.hasOwn(w,'activityResult'))return false;
+    if(a.kind==='travel'&&(!validTripRoad(a.road,a.loc,a.to,w.player.stamina)||w.worldMinute-a.startMinute+roadEstimate(a.road,w.player.stamina,...actorRoadStatsForSave(w,w.player)).minutes!==a.duration))return false;
   }
   if(Object.hasOwn(w,'activityResult')){
     if(!base(r)||!whole(r.endMinute)||r.endMinute<r.startMinute||r.endMinute>w.worldMinute||
       r.endMinute-r.startMinute>r.duration||!['completed','interrupted','failed','stopped'].includes(r.outcome)||typeof r.reason!=='string')return false;
     if(r.outcome==='completed'&&r.stop.mode==='time'&&r.endMinute-r.startMinute!==r.duration)return false;
+    if(r.kind==='travel'&&r.outcome==='completed'&&roadRemaining(r.road)!==0)return false;
     if(r.outcome==='completed'&&r.stop.mode==='amount'&&!lifeGoalMet(r,w.player))return false;
     if(r.outcome==='interrupted'&&r.endMinute-r.startMinute>=r.duration)return false;
     if(r.outcome==='failed'&&!w.dead)return false;
@@ -686,22 +699,28 @@ function hydrateJourney(w){
   if(w.playerActivity)w.playerActivity.state='paused';
   return w;
 }
-function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null){
+function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelMode='steady'){
   if(!s||blocked()||!Object.hasOwn(lifeConfig.duration,kind)||!validLifeStop(kind,stop))return false;
   if(duration===null)duration=defaultActivityLimit(kind,stop);
   if(!Number.isSafeInteger(duration)||duration<1||!Number.isSafeInteger(s.worldMinute+duration))return false;
   if(stop.mode==='condition'&&lifeGoalMet({stop}))return false;
   if(kind==='inn'&&(duration!==lifeConfig.duration.inn||s.player.gold<CONFIG.survival.innCost))return false;
-  if(kind==='travel'&&(duration!==lifeConfig.roadMinutes||!adj(s.player.loc).includes(to)))return false;
+  let road=null;
+  if(kind==='travel'){
+    if(duration!==lifeConfig.roadMinutes||!adj(s.player.loc).includes(to)||!ROAD_MODES.includes(travelMode)||stop.mode!=='time')return false;
+    road=roadDeparture(s.player.loc,to,travelMode);
+    if(travelMode==='carriage'&&s.player.gold<roadFare(roadBetween(s.player.loc,to).length))return false;
+    duration=roadEstimate(road,s.player.stamina,...actorRoadStats(s.player)).minutes;
+  }
   if(kind==='hunt'&&(duration!==lifeConfig.huntMinutes||s.towns[s.player.loc].danger===0))return false;
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return false;
   if(kind==='work'&&!playerWorkAvailable(s.player.loc))return false;
   reconcileLifeProgress();
   if(LIFE_PRODUCTION.includes(kind))ensureEquipment();
-  const cost=kind==='inn'?CONFIG.survival.innCost:0;
+  const cost=kind==='inn'?CONFIG.survival.innCost:road?.mode==='carriage'?roadFare(roadById(road.roadId).length):0;
   s.player.gold-=cost;
   delete s.activityResult;
-  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(kind==='travel'?{to}:{}),cost,food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
+  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(kind==='travel'?{to,road}:{}),cost,food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
@@ -726,11 +745,15 @@ function advanceLifeActivity(minutes,liveFrame=false){
   if(!CONFIG.minuteLife.enabled){advanceWorldTime(target,settleLegacyDay);if(s.dead)finishLifeActivity('failed');else if(s.worldMinute===end)finishLifeActivity('completed');commit();return true;}
   if(a.kind==='work'&&!playerWorkAvailable(a.loc)){s.player.lifeProgress.work=0;finishLifeActivity('stopped','工作需求已滿足');commit();return true;}
   let reason=null;
-  advancePlayerTime(target,a.kind,{
-    nextExtra:()=>Math.min(productionNode(a.kind),conditionNode(a)),
+  advancePlayerTime(target,a.kind==='travel'?'roadTravel':a.kind,{
+    nextExtra:()=>a.kind==='travel'?roadNextSegment(a.road,s.player.stamina,...actorRoadStats(s.player)).minutes:Math.min(productionNode(a.kind),conditionNode(a)),
     before:foodUsed=>{a.foodUsed+=foodUsed;},
     after:(step,efficiency,healed,foodUsed,staminaChange,work)=>{
       a.healed+=healed;a.staminaChange+=staminaChange;a.foodUsed+=foodUsed;
+      if(a.kind==='travel'){
+        const before=s.player.stamina,x=roadNextSegment(a.road,before,...actorRoadStats(s.player),step);
+        a.road=x.position;s.player.stamina=x.stamina;a.staminaChange+=x.stamina-before;
+      }
       if(!s.dead&&LIFE_PRODUCTION.includes(a.kind))reason=productionStep(a,step,efficiency,work);
     },
     checkpoint:()=>{
@@ -740,7 +763,7 @@ function advanceLifeActivity(minutes,liveFrame=false){
       else if(lifeGoalMet(a))finishLifeActivity('completed');
       else if(a.kind==='work'&&!playerWorkAvailable(a.loc)){s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end&&a.stop.mode==='time'?'completed':'stopped',s.worldMinute===end&&a.stop.mode==='time'?'':'工作需求已滿足');}
       else if(a.stop.mode==='condition'&&a.stop.condition!=='stamina'&&s.player.hp<s.player.maxhp&&s.player.satiety===0&&s.player.food===0)finishLifeActivity('stopped','飢餓，無法恢復生命');
-      else if(s.worldMinute===end){
+      else if(a.kind==='travel'?roadRemaining(a.road)===0:s.worldMinute===end){
         const adventure=['travel','hunt'].includes(a.kind);
         finishLifeActivity(a.stop.mode==='time'?'completed':'stopped',a.stop.mode==='time'?'':'已達時間上限');
         if(adventure)settleAdventureActivity(a);
@@ -821,8 +844,11 @@ function validNpcLife(w){
         !int(a.startMinute,w.worldMinute)||!int(a.loc,towns.length-1)||a.loc!==n.loc||typeof a.goal!=='string')return false;
       if(LIFE_PRODUCTION.includes(a.kind)){if(Object.hasOwn(a,'endMinute')||Object.hasOwn(a,'to'))return false;}
       else if(!Number.isSafeInteger(a.endMinute)||a.endMinute<=w.worldMinute||a.endMinute<=a.startMinute)return false;
-      if(a.kind==='travel'){if(!adj(n.loc).includes(a.to)||a.endMinute-a.startMinute!==lifeConfig.roadMinutes)return false;}
-      else if(Object.hasOwn(a,'to'))return false;
+      if(a.kind==='travel'){
+        if(!adj(n.loc).includes(a.to)||a.endMinute-a.startMinute!==lifeConfig.roadMinutes||!validTripRoad(a.road,a.loc,a.to,n.stamina)||a.road.mode!=='steady'||a.road.resting||a.road.staminaRemainder!==0)return false;
+        const r=roadById(a.road.roadId),elapsed=w.worldMinute-a.startMinute,progress=elapsed*ROAD_UNIT;
+        if(a.road.distance!==(a.loc===r.a?progress:r.length-progress))return false;
+      }else if(Object.hasOwn(a,'to')||Object.hasOwn(a,'road'))return false;
     }
   }
   return true;
@@ -848,7 +874,7 @@ function startNpcActivity(n,kind,goal,minutes=null){
 }
 function startNpcTravel(n,to,goal){
   if(!adj(n.loc).includes(to)||!startNpcActivity(n,'travel',goal,lifeConfig.roadMinutes))return false;
-  n.npcActivity.to=to;n.action='前往'+towns[to].n+'途中（'+goal+'）';return true;
+  n.npcActivity.to=to;n.npcActivity.road=roadDeparture(n.loc,to);n.action='前往'+towns[to].n+'途中（'+goal+'）';return true;
 }
 function npcSellHerbs(n){
   const t=s.towns[n.loc];let sold=0;
@@ -928,6 +954,7 @@ function advanceNpcNeeds(step){
     const a=n.npcActivity,e=lifeEfficiency(n.stamina);
     n.satiety=Math.max(0,n.satiety-step*lifeConfig.hungerPerMinute);
     n.stamina=clamp(n.stamina+(lifeConfig.staminaRate[a.kind]??0)*step,0,6000);
+    if(a.kind==='travel')a.road.distance+=a.road.direction*Math.min(roadRemaining(a.road),step*ROAD_UNIT);
     npcMeal(n);return {n,a,units:step*e};
   });
 }
@@ -2634,8 +2661,8 @@ function activitySummary(x){
 function activityPanel(){
   const a=s.playerActivity,r=s.activityResult;
   if(a){
-    const elapsed=s.worldMinute-a.startMinute,goal=activityGoal(a);
-    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+activityDisplayName(a.kind)+'</strong><small>'+elapsed+' / '+a.duration+' 分鐘'+(goal?' · '+goal:'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+elapsed/a.duration*100+'%"></i></div><small>'+activitySummary(a)+'</small></div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):btn('略過進度','skipLifePlayback()',false,'alt'))+(a.kind==='travel'?'<small>途中不可自由結束</small>':btn('結束活動','endWaitActivity()',false,'alt'))+'</div></div>';
+    const elapsed=s.worldMinute-a.startMinute,goal=activityGoal(a),progress=a.kind==='travel'?100*(1-roadRemaining(a.road)/roadById(a.road.roadId).length):elapsed/a.duration*100;
+    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+activityDisplayName(a.kind)+'</strong><small>'+elapsed+' / '+a.duration+' 分鐘'+(goal?' · '+goal:'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+progress+'%"></i></div><small>'+activitySummary(a)+'</small></div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):btn('略過進度','skipLifePlayback()',false,'alt'))+(a.kind==='travel'?'<small>途中不可自由結束</small>':btn('結束活動','endWaitActivity()',false,'alt'))+'</div></div>';
   }
   if(r)return '<div class="activity-panel" aria-label="活動結果"><div class="activity-main"><strong>'+activityDisplayName(r.kind)+({completed:'完成',interrupted:'中斷',failed:'失敗',stopped:'停止'}[r.outcome])+'</strong><small>經過 '+(r.endMinute-r.startMinute)+' 分鐘 · '+activitySummary(r)+'</small>'+(r.kind==='hunt'&&r.outcome==='completed'&&s.battle?'<small>已找到敵人，尚未取得戰果。</small>':'')+(r.reason?'<small class="alert">'+esc(r.reason)+'</small>':'')+'</div><div class="activity-controls">'+btn('收起結果','dismissActivityResult()',false,'alt')+'</div></div>';
   return '';
@@ -2744,14 +2771,14 @@ function renderLifeFrame(){
   measureJourneyStatus();
 }
 function journeyHeading(){const a=s.playerActivity,place=a?.kind==='travel'?towns[a.loc].n+' → '+towns[a.to].n+'（途中）':towns[s.player.loc].n;return worldTimeLabel(s.worldMinute)+' · '+place+' · 世界種子 '+s.seed;}
-function renderPage(){if(!s){app.innerHTML=`<div class="intro panel"><div class="tag">離線沙盒 RPG · 0.4-A 開發版</div><h1>旅人紀事</h1><p>沒有預言，沒有指定的英雄。你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label><label>世界種子（留空則隨機）<input id="seed" type="number" placeholder="例如 12345"></label><div class="actions">${btn('踏上旅途',"newGame(document.getElementById('name').value,document.getElementById('seed').value)")}${btn('匯入存檔','importSave()')}</div><small>生活活動、旅行與討伐準備均推進世界分鐘時鐘。世界會同步演變。</small><p class="muted">本開發版使用獨立 v:3 存檔；不讀取或遷移 v:1／v:2，原儲存鍵不變。</p></div>`;return}let t=s.towns[s.player.loc],b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'&&q.until>=s.day),active=s.quests.filter(q=>q.status==='active');app.innerHTML=`<header><div><div class="tag">旅人紀事 · 沙盒原型</div><div class="player-heading"><h1>${personName(s.player)}的旅程</h1></div><small id="journey-clock">${journeyHeading()}</small></div><div class="actions">${btn('匯出存檔','exportSave()')}${btn('匯入','importSave()')}${btn('新旅程','resetGame()',false,'alt')}</div></header>${s.dead?'<div class="panel alert">旅程已結束。你可以匯出紀錄或建立新旅程。</div>':''}${storageError?'<div class="panel alert">瀏覽器無法自動儲存，請使用匯出存檔。</div>':''}${journeyStatusMarkup()}<div class="layout"><section>${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人生命 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的生命 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div>${battleLines(s.battleRecord)}<div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。${minuteNpcEnabled()?'每次戰鬥操作耗時 5 分鐘。':''}</small></div>`:''}<div class="panel"><h2>世界地圖</h2>${map()}<div class="actions">${adj(s.player.loc).map(i=>btn('前往'+towns[i].n,`travel(${i})`,blocked())).join('')}</div><small>${minuteNpcEnabled()?'每段道路 8 小時，抵達前不可自由中斷。':'移動暫耗 1 日。'}依飽食自動進食，危險地區可能遇襲。</small></div>${lifeActionsPanel()}${localPeople()}<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><h3>市集 <small>· 財產 ${moneyText(s.player.gold)}</small></h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'} <small>持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i))}</div></div>`).join('')}${equipmentMarket()}${questManagement(open,active)}</div></section><aside><div class="panel" id="world-people"><h2>世界中的人物</h2><small>全世界常駐 NPC 的動向。人物與旅人共享時鐘，依飽食、體力、補給與目標安排活動；途中人物未抵達前不可當地交易。</small>${s.npcs.filter(n=>!isVisitor(n)).map(npcRow).join('')}</div>${roster()}${journalMarkup()}</aside></div><div class="bottom">本機自動存檔 · 無 API、無伺服器 · 數值與內容均為原型測試用<br>不支援降版續玩；使用舊版前請先匯出目前存檔備份。</div>${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}`}
-function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// v:3 uses an independent storage key and an absolute-minute clock. No older save migration.
+function renderPage(){if(!s){app.innerHTML=`<div class="intro panel"><div class="tag">離線沙盒 RPG · 0.4-B 開發版</div><h1>旅人紀事</h1><p>沒有預言，沒有指定的英雄。你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label><label>世界種子（留空則隨機）<input id="seed" type="number" placeholder="例如 12345"></label><div class="actions">${btn('踏上旅途',"newGame(document.getElementById('name').value,document.getElementById('seed').value)")}${btn('匯入存檔','importSave()')}</div><small>生活活動、旅行與討伐準備均推進世界分鐘時鐘。世界會同步演變。</small><p class="muted">本開發版使用獨立 v:4 存檔；不讀取或遷移 v:1／v:2／v:3，原儲存鍵不變。</p></div>`;return}let t=s.towns[s.player.loc],b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'&&q.until>=s.day),active=s.quests.filter(q=>q.status==='active');app.innerHTML=`<header><div><div class="tag">旅人紀事 · 沙盒原型</div><div class="player-heading"><h1>${personName(s.player)}的旅程</h1></div><small id="journey-clock">${journeyHeading()}</small></div><div class="actions">${btn('匯出存檔','exportSave()')}${btn('匯入','importSave()')}${btn('新旅程','resetGame()',false,'alt')}</div></header>${s.dead?'<div class="panel alert">旅程已結束。你可以匯出紀錄或建立新旅程。</div>':''}${storageError?'<div class="panel alert">瀏覽器無法自動儲存，請使用匯出存檔。</div>':''}${journeyStatusMarkup()}<div class="layout"><section>${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人生命 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的生命 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div>${battleLines(s.battleRecord)}<div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。${minuteNpcEnabled()?'每次戰鬥操作耗時 5 分鐘。':''}</small></div>`:''}<div class="panel"><h2>世界地圖</h2>${map()}<div class="actions">${adj(s.player.loc).map(i=>btn('前往'+towns[i].n,`travel(${i})`,blocked())).join('')}</div><small>${minuteNpcEnabled()?'每段道路 8 小時，抵達前不可自由中斷。':'移動暫耗 1 日。'}依飽食自動進食，危險地區可能遇襲。</small></div>${lifeActionsPanel()}${localPeople()}<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><h3>市集 <small>· 財產 ${moneyText(s.player.gold)}</small></h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'} <small>持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i))}</div></div>`).join('')}${equipmentMarket()}${questManagement(open,active)}</div></section><aside><div class="panel" id="world-people"><h2>世界中的人物</h2><small>全世界常駐 NPC 的動向。人物與旅人共享時鐘，依飽食、體力、補給與目標安排活動；途中人物未抵達前不可當地交易。</small>${s.npcs.filter(n=>!isVisitor(n)).map(npcRow).join('')}</div>${roster()}${journalMarkup()}</aside></div><div class="bottom">本機自動存檔 · 無 API、無伺服器 · 數值與內容均為原型測試用<br>不支援降版續玩；使用舊版前請先匯出目前存檔備份。</div>${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}`}
+function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// v:4 uses its own storage key; old formats are never migrated or removed.
 function valid(x){
   const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
   const integer=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
   const town=v=>integer(v,0,towns.length-1), good=v=>integer(v,0,goods.length-1);
   const uint=v=>integer(v,0,0xffffffff), text=v=>typeof v==='string';
-  if(!obj(x)||x.v!==3||!validWorldClock(x)||!obj(x.player)||!Array.isArray(x.npcs)||!x.npcs.every(obj)||!integer(x.nextCharacterId,1))return false;
+  if(!obj(x)||x.v!==4||!validWorldClock(x)||!obj(x.player)||!Array.isArray(x.npcs)||!x.npcs.every(obj)||!integer(x.nextCharacterId,1))return false;
   if(Object.hasOwn(x,'dormantVisitors')&&!Array.isArray(x.dormantVisitors))return false;
   const dormant=dormantVisitors(x);
   if(dormant.length>CONFIG.visitor.maxRetained||!dormant.every(obj))return false;
@@ -2772,7 +2799,7 @@ function valid(x){
 }
 
 function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}save();render()}
-function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&(x.v===1||x.v===2)){alert('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!valid(x))throw Error();if(s&&!confirm('以匯入存檔取代目前旅程？'))return;installJourney(x)}catch(e){alert('存檔無法讀取或格式不符。')}};f.click()}
+function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&(x.v===1||x.v===2||x.v===3)){alert('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!valid(x))throw Error();if(s&&!confirm('以匯入存檔取代目前旅程？'))return;installJourney(x)}catch(e){alert('存檔無法讀取或格式不符。')}};f.click()}
 function resetGame(){if(confirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
 try{let x=JSON.parse(localStorage.getItem(KEY));if(valid(x))s=hydrateJourney(x)}catch(e){}render();
 </script></body></html>

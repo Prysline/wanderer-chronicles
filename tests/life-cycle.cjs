@@ -5,7 +5,7 @@ const src=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<s
 const copy=x=>JSON.parse(JSON.stringify(x));
 // Focused legacy daily assertions isolate the old NPC/market rules; long runs use the actual default.
 function engine(seed=12345,initial,liveNpc=false){
-  const mem=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]);
+  const mem=new Map(initial?[['wanderer_sandbox_v4',JSON.stringify(initial)]]:[]);
   const c=vm.createContext({document:{getElementById:()=>({innerHTML:''})},localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},confirm:()=>true});
   vm.runInContext(src,c);if(!liveNpc)vm.runInContext('CONFIG.minuteLife.npcEnabled=false',c);
   if(!initial)c.newGame('生活測試',String(seed));
@@ -54,4 +54,4 @@ for(const seed of [1,42,12345,20261208,4294967295]){
 const g=engine(1);for(let i=0;i<90;i++)g.c.gather(0);assert(!g.s.dead);assert.equal(g.s.worldMinute,480+90*120);
 const labor=engine(1);let jobs=0;for(let i=0;i<90;i++){const {c,s}=labor;if(s.player.food<2&&s.towns[s.player.loc].stock[0]>0&&s.player.gold>=c.price(s.player.loc,0))c.trade(0,true);if(s.player.food===0)c.gather(0);else if(c.workAvailable(s.player.loc)){c.townWork();jobs++}else c.gather(0)}assert(!labor.s.dead&&jobs>0);assert(labor.c.valid(labor.s));
 const out={world:reports,gather90Actions:{food:g.s.player.food,alive:!g.s.dead},labor90:{jobs,gold:labor.s.player.gold,alive:!labor.s.dead}};
-fs.mkdirSync(path.join(__dirname,'../acceptance-results'),{recursive:true});fs.writeFileSync(path.join(__dirname,'../acceptance-results/life-cycle.json'),JSON.stringify(out,null,2)+'\n');console.log(JSON.stringify(out));console.log('PASS: life actions, shared work limit, NPC personal rations and herb purchases with food reserve, synthetic v3 fixtures, deterministic continuation and 90-day living policies');
+fs.mkdirSync(path.join(__dirname,'../acceptance-results'),{recursive:true});fs.writeFileSync(path.join(__dirname,'../acceptance-results/life-cycle.json'),JSON.stringify(out,null,2)+'\n');console.log(JSON.stringify(out));console.log('PASS: life actions, shared work limit, NPC personal rations and herb purchases with food reserve, synthetic v4 fixtures, deterministic continuation and 90-day living policies');

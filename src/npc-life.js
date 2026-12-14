@@ -22,8 +22,11 @@ function validNpcLife(w){
         !int(a.startMinute,w.worldMinute)||!int(a.loc,towns.length-1)||a.loc!==n.loc||typeof a.goal!=='string')return false;
       if(LIFE_PRODUCTION.includes(a.kind)){if(Object.hasOwn(a,'endMinute')||Object.hasOwn(a,'to'))return false;}
       else if(!Number.isSafeInteger(a.endMinute)||a.endMinute<=w.worldMinute||a.endMinute<=a.startMinute)return false;
-      if(a.kind==='travel'){if(!adj(n.loc).includes(a.to)||a.endMinute-a.startMinute!==lifeConfig.roadMinutes)return false;}
-      else if(Object.hasOwn(a,'to'))return false;
+      if(a.kind==='travel'){
+        if(!adj(n.loc).includes(a.to)||a.endMinute-a.startMinute!==lifeConfig.roadMinutes||!validTripRoad(a.road,a.loc,a.to,n.stamina)||a.road.mode!=='steady'||a.road.resting||a.road.staminaRemainder!==0)return false;
+        const r=roadById(a.road.roadId),elapsed=w.worldMinute-a.startMinute,progress=elapsed*ROAD_UNIT;
+        if(a.road.distance!==(a.loc===r.a?progress:r.length-progress))return false;
+      }else if(Object.hasOwn(a,'to')||Object.hasOwn(a,'road'))return false;
     }
   }
   return true;
@@ -49,7 +52,7 @@ function startNpcActivity(n,kind,goal,minutes=null){
 }
 function startNpcTravel(n,to,goal){
   if(!adj(n.loc).includes(to)||!startNpcActivity(n,'travel',goal,lifeConfig.roadMinutes))return false;
-  n.npcActivity.to=to;n.action='前往'+towns[to].n+'途中（'+goal+'）';return true;
+  n.npcActivity.to=to;n.npcActivity.road=roadDeparture(n.loc,to);n.action='前往'+towns[to].n+'途中（'+goal+'）';return true;
 }
 function npcSellHerbs(n){
   const t=s.towns[n.loc];let sold=0;
@@ -129,6 +132,7 @@ function advanceNpcNeeds(step){
     const a=n.npcActivity,e=lifeEfficiency(n.stamina);
     n.satiety=Math.max(0,n.satiety-step*lifeConfig.hungerPerMinute);
     n.stamina=clamp(n.stamina+(lifeConfig.staminaRate[a.kind]??0)*step,0,6000);
+    if(a.kind==='travel')a.road.distance+=a.road.direction*Math.min(roadRemaining(a.road),step*ROAD_UNIT);
     npcMeal(n);return {n,a,units:step*e};
   });
 }

@@ -7,7 +7,7 @@ function runTradeTests(src,fixture){
   const copy=x=>JSON.parse(JSON.stringify(x));
   // Historical exact daily outcomes run in explicit isolation; the multi-seed observations use default rules.
   function engine(seed=12345,initial,liveNpc=false){
-    const memory=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]),app={innerHTML:''};
+    const memory=new Map(initial?[['wanderer_sandbox_v4',JSON.stringify(initial)]]:[]),app={innerHTML:''};
     const load=new Function('document','localStorage','confirm','alert',src+'\nreturn {newGame,valid,render,advanceWorldDay,personTradeMarkup,personTradeAction,personGoodQuote,personGoodCount,personGoodBand,personGearQuote,personHerbNeed,npcBuyPersonalGood,npcUseHerb,npcPersonalMerchant,price,salePriceFor,trade,startBattle,Equipment,CONFIG,gearWorldView,spawnVisitor,expireVisitors,personPair,isVisitor,get s(){return s}};');
     const e=load({getElementById:()=>app},{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},()=>true,()=>{});
     if(!liveNpc)e.CONFIG.minuteLife.npcEnabled=false;if(!initial)e.newGame('交易測試',String(seed));return e;
@@ -86,6 +86,6 @@ if(require.main===module){
   const old=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.2-d-person-trade-save.json'),'utf8'));
   const reports=runTradeTests(src,old);fs.mkdirSync(path.join(root,'acceptance-results'),{recursive:true});
   fs.writeFileSync(path.join(root,'acceptance-results/person-trade.json'),JSON.stringify(reports,null,2)+'\n');
-  console.log(JSON.stringify(reports));console.log('PASS: direct trade conservation, eligibility, real demand, gear identity, price envelope, synthetic v3 fixture, five autonomous worlds and deterministic resume');
+  console.log(JSON.stringify(reports));console.log('PASS: direct trade conservation, eligibility, real demand, gear identity, price envelope, synthetic v4 fixture, five autonomous worlds and deterministic resume');
 }
 module.exports=runTradeTests;
