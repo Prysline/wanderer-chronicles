@@ -143,8 +143,8 @@ function contactTrip(mode){
   ctx.newGame('相遇整合','123');
   run(`CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
     for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
-    const n=s.npcs[0];delete n.npcActivity;n.loc=1;n.npcProgress.loc=1;n.food=6;
-    startNpcTravel(n,0,'巡邏',{deadline:s.worldMinute+2000});`);
+    {const n=s.npcs[0];delete n.npcActivity;n.loc=1;n.npcProgress.loc=1;n.food=6;
+    startNpcTravel(n,0,'巡邏',{deadline:s.worldMinute+2000});}`);
   assert(run("startLifeActivity('travel',480,{mode:'time'},1,'steady','"+mode+"')"));
 }
 contactTrip('active');ctx.advanceLifeActivity(480);

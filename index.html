@@ -2581,7 +2581,7 @@ function roadSetupMarkup(){
 }
 function roadNavigationMarkup(){
   const t=playerTrip();
-  if(!t)return '<div class="actions">'+adj(s.player.loc).map(i=>btn('前往'+towns[i].n,'openRoadDeparture('+i+')',townBlocked())).join('')+'</div>'+roadSetupMarkup()+'<small>'+ (minuteNpcEnabled()?'先選道路、移動方式及接觸意願。':'移動暫耗 1 日。')+'</small>';
+  if(!t)return '<div class="actions">'+adj(s.player.loc).map(i=>btn('前往'+towns[i].n,(minuteNpcEnabled()?'openRoadDeparture(':'travel(')+i+')',townBlocked())).join('')+'</div>'+roadSetupMarkup()+'<small>'+ (minuteNpcEnabled()?'先選道路、移動方式及接觸意願。':'移動暫耗 1 日。')+'</small>';
   const parked=!!s.playerRoad,disabled=s.dead||!!s.battle||!!s.playerActivity&&s.playerActivity.kind!=='travel',modes=ROAD_MODES.filter(v=>v!=='carriage'||t.road.mode==='carriage');
   return '<div class="road-setup" aria-label="道路狀態"><strong>'+esc(roadRouteLabel(t))+' · '+(parked?'道路停留':'旅行中')+'</strong><small id="road-position-summary">'+roadPositionSummary(t)+'</small><div class="road-fields">'+roadSelect('移動方式',modes,t.road.mode,roadModeNames,'changeRoadMode',disabled)+roadSelect('接觸意願',ROAD_CONTACT_MODES,t.contactMode,roadContactNames,'setRoadContactMode',disabled)+'</div>'+
     (t.carriage?'<small>車資已支付 '+t.cost+' G · 自主短停剩餘 '+(ROAD_SHORT_STOP-t.carriage.shortStopMinutes)+' 分鐘</small>':'')+

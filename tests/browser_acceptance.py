@@ -848,6 +848,32 @@ def npc_life_ui_checks(p):
         expect(page.locator(".hud-location")).to_have_text("白河港")
         assert page.evaluate("valid(s)") and arrived==storage(page)
         assert_local_people(page,arrived)
+        # Exercise the new setup, stop and turn controls without relying on real-time playback speed.
+        button(page,"前往青石鎮").click()
+        page.get_by_label("移動方式",exact=True).select_option("carriage")
+        page.get_by_label("接觸意願",exact=True).select_option("avoid")
+        gold=state(page)["player"]["gold"]
+        button(page,"開始旅行").click()
+        page.evaluate("clearLifePlayback();advanceLifeActivity(20)")
+        button(page,"途中停留").click()
+        parked=state(page)
+        assert parked["playerRoad"]["road"]["mode"]=="carriage"
+        assert parked["player"]["gold"]==gold-8
+        assert page.evaluate("valid(s)") and parked==storage(page)
+        expect(button(page,"裝備市集與維修")).to_have_count(0)
+        expect(button(page,"原路折返")).to_be_visible()
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            panel=page.locator("#road-navigation")
+            assert panel.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            panel.screenshot(path=OUT/f"travel-parked-{width}.png")
+        page.reload()
+        assert state(page)==parked
+        button(page,"原路折返").click()
+        button(page,"繼續旅行").click()
+        button(page,"略過進度").click()
+        assert state(page)["player"]["loc"]==1 and "playerRoad" not in state(page)
+        assert page.evaluate("valid(s)")
         header=page.locator("#local-people-title button")
         header.click()
         expect(page.locator("#local-people-body")).to_be_hidden()
