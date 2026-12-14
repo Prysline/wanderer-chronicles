@@ -1,9 +1,11 @@
 'use strict';
+const {clockFixture,setFixtureDay}=require('./clock-fixture.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 function runPolish(src,fixture){
+  fixture=clockFixture(fixture);
   const copy=x=>JSON.parse(JSON.stringify(x));
   function engine(seed=12345,initial){
-    let yes=true;const app={innerHTML:''},mem=new Map(initial?[['wanderer_sandbox_v2',JSON.stringify(initial)]]:[]);
+    let yes=true;const app={innerHTML:''},mem=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]);
     const load=new Function('document','localStorage','confirm','alert',src+'\nreturn {newGame,valid,render,trade,log,logPeople,journalText,journalMarkup,logPersonalGoods,startBattle,attack,flee,heal,advanceWorldDay,spawnVisitor,expireVisitors,isVisitor,toggleFollow,accept,complete,abandonTown,quest,contractRow,contractReady,publishPersonContracts,personalQuests,playerContractAction,personTradeAction,playerGearAction,gearChoices,gearWear,battleMessage,roadDistance,Equipment,CONFIG,get s(){return s},get html(){return app.innerHTML}};');
     const e=load({getElementById:()=>app},{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},()=>yes,()=>{});
     if(!initial)e.newGame('紀錄測試',String(seed));e.answer=v=>yes=v;return e;
@@ -22,7 +24,7 @@ function runPolish(src,fixture){
   a.spawnVisitor();const guest=w.npcs.find(a.isVisitor),id=guest.id,name=guest.name;
   const arrival=w.log.find(e=>e.refs?.some(r=>r.id===id));
   assert(a.journalText(arrival).includes('openPerson('+id+')'));
-  a.toggleFollow(id);w.day=guest.visitorUntil;a.expireVisitors();
+  a.toggleFollow(id);setFixtureDay(w,guest.visitorUntil);a.expireVisitors();
   assert((w.dormantVisitors||[]).some(n=>n.id===id));assert(a.journalText(arrival).includes('openPerson('+id+')'));
   a.toggleFollow(id);assert(!(w.dormantVisitors||[]).some(n=>n.id===id));assert(!w.npcs.some(n=>n.id===id));
   a.spawnVisitor();const other=w.npcs.find(a.isVisitor);other.name=name;assert(other.id!==id);
@@ -81,6 +83,6 @@ function runPolish(src,fixture){
 if(require.main===module){
   const root=path.join(__dirname,'..'),src=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
   runPolish(src,JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.3-a-second-save.json'),'utf8')));
-  console.log('PASS: independent journal retention, actual-price trade grouping, stable visitor identity, battle history, abandon, gear safety, old save and autonomous worlds');
+  console.log('PASS: independent journal retention, actual-price trade grouping, stable visitor identity, battle history, abandon, gear safety, synthetic v3 fixture and autonomous worlds');
 }
 module.exports=runPolish;

@@ -1,9 +1,10 @@
 'use strict';
+const {clockFixture,setFixtureDay}=require('./clock-fixture.cjs');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),source=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 const copy=x=>JSON.parse(JSON.stringify(x));
 function engine(seed=12345,initial){
-  const mem=new Map(initial?[['wanderer_sandbox_v2',JSON.stringify(initial)]]:[]),app={innerHTML:''};
+  const mem=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]),app={innerHTML:''};
   const c=vm.createContext({document:{getElementById:()=>app},localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},confirm:()=>true});
   vm.runInContext(source,c);if(!initial)c.newGame('能力測試',String(seed));
   return {c,s:vm.runInContext('s',c),config:vm.runInContext('CONFIG',c),app};
@@ -18,7 +19,7 @@ for(const [role,k] of [['商人',3],['獵人',2],['傭兵',0]]){
 }
 // Actual D-first-batch core at 0476219 produced this synthetic level-2, injured, active+dormant save.
 // Optional missing profiles are deterministically interpreted without changing any old state or RNG.
-const old=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.2-d-growth-save.json'),'utf8'));
+const old=clockFixture(JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.2-d-growth-save.json'),'utf8')));
 assert(old.player.level>1&&old.player.hp<old.player.maxhp&&old.dormantVisitors.length&&old.npcs.some(c.isVisitor));
 const resumed=engine(0,old);assert.deepEqual(copy(resumed.s),old);assert(resumed.c.valid(resumed.s));
 assert.equal(resumed.c.attackBonus(resumed.s.player),old.player.level);
@@ -61,7 +62,7 @@ assert(strong.c.defenseBonus(strong.s.player)>0);
 assert(strong.c.workWage(0)>first.c.workWage(0));
 assert(strong.c.gatherYield(0)>first.c.gatherYield(0));
 let bonusHerbs=0,premium=0;
-for(let i=0;i<a.herbBonusPeriod;i++){bonusHerbs+=strong.c.gatherYield(1)-config.life.gatherHerb;strong.s.day++}
+for(let i=0;i<a.herbBonusPeriod;i++){bonusHerbs+=strong.c.gatherYield(1)-config.life.gatherHerb;setFixtureDay(strong.s,strong.s.day+1)}
 assert.equal(bonusHerbs,1);
 for(let i=0;i<5;i++)for(let k=0;k<2;k++)for(let stock=1;stock<=config.market.stockCap;stock++){
   strong.s.towns[i].stock[k]=stock;
@@ -108,4 +109,4 @@ assert(!labor.s.dead&&jobs>0&&labor.s.player.ability.skills[4]>a.start);
 const report={world,gather90:{food:gather.s.player.food,ability:gather.s.player.ability},labor90:{gold:labor.s.player.gold,jobs,ability:labor.s.player.ability}};
 fs.mkdirSync(path.join(root,'acceptance-results'),{recursive:true});fs.writeFileSync(path.join(root,'acceptance-results/ability-growth.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify({totals:Object.fromEntries(Object.keys(world[0]).filter(k=>k!=='seed'&&k!=='residents').map(k=>[k,world.reduce((sum,w)=>sum+w[k],0)])),gather90:report.gather90,labor90:report.labor90}));
-console.log('PASS: independent activity growth, bounded results, daily cap/reload, no instant trade profit, legacy save/HP, malformed ability data, NPC growth, dormancy and 5 x 365-day observations');
+console.log('PASS: independent activity growth, bounded results, daily cap/reload, no instant trade profit, synthetic missing-ability fixture/HP, malformed ability data, NPC growth, dormancy and 5 x 365-day observations');

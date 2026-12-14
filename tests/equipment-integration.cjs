@@ -1,9 +1,10 @@
 'use strict';
+const {clockFixture,setFixtureDay}=require('./clock-fixture.cjs');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 const copy=x=>JSON.parse(JSON.stringify(x));
 function engine(seed=12345,initial){
- const mem=new Map(initial?[['wanderer_sandbox_v2',JSON.stringify(initial)]]:[]),app={innerHTML:''};
+ const mem=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]),app={innerHTML:''};
  const c=vm.createContext({document:{getElementById:()=>app},localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},confirm:()=>true,alert:()=>{}});
  vm.runInContext(source,c);if(!initial)c.newGame('裝備測試',String(seed));
  return {c,s:()=>vm.runInContext('s',c),E:vm.runInContext('Equipment',c),app};
@@ -21,7 +22,7 @@ c.startBattle(false);assert(!c.playerGearAction('unequip','weapon'));const hp=w.
 c.attack();assert.equal(sword.durability,96);assert(!w.battle||w.battle.hp<hp);assert(c.valid(w));
 const resumed=engine(0,copy(w));assert.deepEqual(copy(resumed.s()),copy(w));
 // Synthetic D second-batch save produced by the actual main 69a9726 game, not a player save.
-const old=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.2-d-equipment-save.json'),'utf8'));
+const old=clockFixture(JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.2-d-equipment-save.json'),'utf8')));
 assert(old.player.ability&&old.dormantVisitors.length&&old.npcs.some(c.isVisitor));assert(c.valid(old));
 const legacy=engine(0,old);assert.deepEqual(copy(legacy.s()),old);const preview=copy(legacy.c.gearWorldView());assert.deepEqual(copy(legacy.s()),old);
 assert(legacy.c.playerGearAction('buy',preview.equipment.markets[old.player.loc][0].id));
@@ -58,4 +59,4 @@ const rows=[];for(const seed of [1,42,12345,20261208,4294967295]){
  rows.push({seed,maxItems,day:y.day,nextId:y.equipment.nextId,market:y.equipment.markets.flat().length});
  const reload=engine(0,copy(y));for(let i=0;i<20;i++){x.c.advanceWorldDay();reload.c.advanceWorldDay();assert.deepEqual(copy(y),copy(reload.s()))}
 }
-console.log(JSON.stringify(rows));console.log('PASS: actual game equipment actions, old v2 initialization, combat and gathering wear, dormant state and 5 x 365-day validity');
+console.log(JSON.stringify(rows));console.log('PASS: actual game equipment actions, synthetic v3 equipment initialization, combat and gathering wear, dormant state and 5 x 365-day validity');

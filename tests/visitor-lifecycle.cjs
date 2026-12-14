@@ -1,10 +1,11 @@
 'use strict';
+const {clockFixture,setFixtureDay}=require('./clock-fixture.cjs');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),source=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 const copy=x=>JSON.parse(JSON.stringify(x));
 function engine(initial){
   const memory=new Map(),app={innerHTML:''};
-  if(initial)memory.set('wanderer_sandbox_v2',JSON.stringify(initial));
+  if(initial)memory.set('wanderer_sandbox_v3',JSON.stringify(initial));
   const ctx=vm.createContext({document:{getElementById:()=>app},localStorage:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},confirm:()=>true});
   vm.runInContext(source,ctx);
   return {ctx,app,memory,state:()=>copy(vm.runInContext('s',ctx)),raw:()=>vm.runInContext('s',ctx)};
@@ -18,11 +19,11 @@ assert.equal(first.id,12);assert.equal(first.loc,0);assert.equal(first.visitorUn
 c.render();c.save();assert.deepEqual(e.state(),arrived);assert.deepEqual(engine(arrived).state(),arrived);
 const resumed=engine(arrived);for(let i=0;i<10;i++){c.advanceWorldDay();resumed.ctx.advanceWorldDay();assert.deepEqual(e.state(),resumed.state());assert(c.valid(e.raw()));}
 assert(!e.state().npcs.some(n=>n.id===first.id));assert(e.state().nextCharacterId>first.id);
-const d=engine(arrived),world=d.raw(),v=world.npcs.find(d.ctx.isVisitor);v.gold=77;v.cargo=[2,1];world.day=v.visitorUntil;const before=copy({towns:world.towns,player:world.player,quests:world.quests,nextCharacterId:world.nextCharacterId});d.ctx.expireVisitors();
+const d=engine(arrived),world=d.raw(),v=world.npcs.find(d.ctx.isVisitor);v.gold=77;v.cargo=[2,1];setFixtureDay(world,v.visitorUntil);const before=copy({towns:world.towns,player:world.player,quests:world.quests,nextCharacterId:world.nextCharacterId});d.ctx.expireVisitors();
 assert(!world.npcs.some(n=>n.id===v.id));assert.deepEqual(copy({towns:world.towns,player:world.player,quests:world.quests,nextCharacterId:world.nextCharacterId}),before);assert(world.log[0].t.includes('77 G、糧食 2、藥草 1'));
 const bad=[x=>x.npcs.find(c.isVisitor).visitorUntil=x.day-1,x=>x.npcs.find(c.isVisitor).visitorUntil=x.day+4,x=>x.npcs.find(c.isVisitor).visitorUntil='5',x=>x.npcs.find(c.isVisitor).id=x.player.id,x=>delete x.npcs.find(c.isVisitor).visitorUntil,x=>{for(let i=0;i<4;i++)x.npcs.push({...x.npcs.find(c.isVisitor),id:x.nextCharacterId++})}];
 for(const mutate of bad){const x=copy(arrived);mutate(x);assert(!c.valid(x));}
-const dead=engine(arrived),ds=dead.raw();ds.day=ds.npcs.find(dead.ctx.isVisitor).visitorUntil-1;ds.player.hp=1;ds.player.food=0;dead.ctx.tick();assert(ds.dead);assert(dead.ctx.valid(ds)); // old death-day world-stop semantics
+const dead=engine(arrived),ds=dead.raw();setFixtureDay(ds,ds.npcs.find(dead.ctx.isVisitor).visitorUntil-1);ds.player.hp=1;ds.player.food=0;dead.ctx.tick();assert(ds.dead);assert(dead.ctx.valid(ds)); // old death-day world-stop semantics
 // C: real core follows, freezes, reuses identity and resources, then releases.
 const f=engine(arrived),fc=f.ctx,fw=f.raw();
 const originalVisitor=fw.npcs.find(fc.isVisitor),fid=originalVisitor.id;
@@ -33,7 +34,7 @@ const followed=f.state();delete followed.npcs.find(n=>n.id===fid).followed;
 assert.deepEqual(followed,beforeFollow,'following must not advance time, RNG, or resources');
 const frozen=copy(originalVisitor);frozen.gold=77;frozen.cargo=[2,1];frozen.wins=9;frozen.food=2;
 Object.assign(originalVisitor,frozen);
-fw.day=originalVisitor.visitorUntil;
+setFixtureDay(fw,originalVisitor.visitorUntil);
 const worldBefore=copy({towns:fw.towns,player:fw.player,quests:fw.quests,nextCharacterId:fw.nextCharacterId});
 fc.expireVisitors();
 assert.deepEqual(copy(fw.dormantVisitors[0]),frozen);
@@ -44,10 +45,10 @@ const dormantState=f.state();
 const reunion=engine(dormantState),rc=reunion.ctx,rw=reunion.raw();
 vm.runInContext('CONFIG.visitor.reunionChance=1',rc);
 assert(!rc.eligibleForReunion(rw.dormantVisitors[0],frozen.loc));
-rw.day+=2;assert(rc.eligibleForReunion(rw.dormantVisitors[0],frozen.loc));
+setFixtureDay(rw,rw.day+2);assert(rc.eligibleForReunion(rw.dormantVisitors[0],frozen.loc));
 const other=(frozen.loc===0?4:0);
 assert(!rc.eligibleForReunion(rw.dormantVisitors[0],other));
-rw.day+=2;rw.player.loc=other;
+setFixtureDay(rw,rw.day+2);rw.player.loc=other;
 rw.npcs=rw.npcs.filter(n=>!rc.isVisitor(n));
 const nextBefore=rw.nextCharacterId;
 rc.spawnVisitor();
@@ -58,7 +59,7 @@ assert.deepEqual(copy(returned.ability??null),copy(frozen.ability??null));
 assert.deepEqual(copy(returned.gear),copy(frozen.gear));
 assert.equal((rw.dormantVisitors||[]).length,0);assert(rc.valid(rw));
 rc.toggleFollow(fid);assert.equal(rc.retainedCount(),0);assert(rw.npcs.some(n=>n.id===fid));
-rw.day=returned.visitorUntil;rc.expireVisitors();assert(!rw.npcs.some(n=>n.id===fid));assert(!rw.dormantVisitors);
+setFixtureDay(rw,returned.visitorUntil);rc.expireVisitors();assert(!rw.npcs.some(n=>n.id===fid));assert(!rw.dormantVisitors);
 const frozenDays=engine(dormantState),fdc=frozenDays.ctx;
 vm.runInContext('CONFIG.visitor.reunionChance=0',fdc);
 for(let i=0;i<7;i++){fdc.advanceWorldDay();assert.deepEqual(frozenDays.state().dormantVisitors,[frozen]);assert(fdc.valid(frozenDays.raw()));}
@@ -68,7 +69,7 @@ uc.confirm=()=>true;uc.toggleFollow(fid);assert.equal(uc.retainedCount(),0);asse
 assert.equal(remove.raw().nextCharacterId,dormantState.nextCharacterId);
 // Capacity counts retained visitors, not residents; full roster never evicts.
 const full=engine(arrived),fullw=full.raw(),fullc=full.ctx;
-fullw.day+=0;fullw.dormantVisitors=Array.from({length:20},()=>({...copy(frozen),id:fullw.nextCharacterId++,visitorUntil:fullw.day,gear:{items:[],slots:{weapon:null,armor:null,tool:null}}}));
+setFixtureDay(fullw,fullw.day+0);fullw.dormantVisitors=Array.from({length:20},()=>({...copy(frozen),id:fullw.nextCharacterId++,visitorUntil:fullw.day,gear:{items:[],slots:{weapon:null,armor:null,tool:null}}}));
 assert(fullc.valid(fullw));const fullBefore=full.state();let warned=false;fullc.alert=()=>{warned=true};
 fullc.toggleFollow(first.id);assert(warned);assert.deepEqual(full.state(),fullBefore);
 fullc.toggleFollow(fullw.npcs[0].id);assert.equal(fullc.retainedCount(),20);assert(fullw.npcs[0].followed);
