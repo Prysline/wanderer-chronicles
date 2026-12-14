@@ -2059,13 +2059,19 @@ function gearEffect(i){
   const t=Equipment.types[i.type];
   return ({attack:'傷害 +',defend:'減傷 ',food:'採糧 +',herb:'採藥 +',work:'報酬 +'}[t.action])+t.bonus+(t.action==='work'?' G':'')+(t.slot==='tool'?'／4h 有效使用':'');
 }
+function compactGearEffect(i){
+  const t=Equipment.types[i.type];
+  if(t.slot!=='tool')return gearEffect(i).replace(' G','G');
+  const label=({food:'糧+',herb:'藥+',work:'+'}[t.action])+t.bonus+(t.action==='work'?'G':'')+'/4h';
+  return '<span title="'+esc(gearEffect(i))+'" aria-label="'+esc(gearEffect(i))+'">'+label+'</span>';
+}
 function goodEffect(g){return g===0?'飽食 +40%':'恢復 '+CONFIG.survival.herbRecovery+' 生命'}
 function detailLink(name,kind,id,owner,context){
   return btn(esc(name),"openItemDetail('"+kind+"',"+id+","+owner+",'"+context+"')",!!s.battle,'item-name');
 }
 function gearItemText(i,owner,context,status='',prefix=''){
   const t=Equipment.types[i.type];
-  return '<div class="gear-line"><span class="gear-name">'+(prefix?'<small>'+prefix+' </small>':'')+detailLink(t.name,'gear',i.id,owner,context)+(status?'<small class="gear-status"> '+status+'</small>':'')+'</span><span class="gear-effect">'+gearEffect(i)+(i.durability===0?'（失效）':'')+'</span><span class="gear-value">'+i.durability+'/'+i.maxDurability+'</span></div>';
+  return '<div class="gear-line"><span class="gear-name">'+(prefix?'<small>'+prefix+' </small>':'')+detailLink(t.name,'gear',i.id,owner,context)+(status?'<small class="gear-status"> '+status+'</small>':'')+'</span><span class="gear-effect">'+compactGearEffect(i)+(i.durability===0?'（失效）':'')+'</span><span class="gear-value">'+i.durability+'/'+i.maxDurability+'</span></div>';
 }
 function itemGroup(label,rows,category){
   return rows.length?'<section class="item-group" data-category="'+category+'"><div class="item-group-label">'+label+'</div>'+rows.join('')+'</section>':'';
@@ -2084,7 +2090,7 @@ function inventorySub(label,rows){return rows.length?'<div class="inventory-sub"
 function inventoryCategory(label,contents,category){return contents?'<section class="inventory-category" data-category="'+category+'"><div class="inventory-main">'+label+'</div>'+contents+'</section>':''}
 function personGearRow(i,n,action,slot=''){
   const t=Equipment.types[i.type];
-  return inventoryRow(detailLink(t.name,'gear',i.id,n.id,'person'),gearEffect(i).replace(' G','G')+(i.durability===0?'（失效）':''),i.durability+'/'+i.maxDurability,action,slot);
+  return inventoryRow(detailLink(t.name,'gear',i.id,n.id,'person'),compactGearEffect(i)+(i.durability===0?'（失效）':''),i.durability+'/'+i.maxDurability,action,slot);
 }
 function stackRow(g,qty,n,context,pc){
   const purpose=pc?'':'<small class="inventory-purpose">'+(context==='cargo'?'商貨':'自用口糧')+'</small>';
@@ -2107,7 +2113,7 @@ function openGearPicker(slot){
   if(!d.querySelector('#person-gear button[onclick="openGearPicker(\''+slot+'\')"]'))return false;
   const choices=gearChoices(s.player,slot);if(!choices.length)return false;
   panel.dataset.slot=slot;
-  panel.innerHTML='<div class="gear-picker-heading"><strong>選擇'+gearSlotNames[slot]+'</strong>'+btn('返回','closeGearPicker()',false,'alt')+'</div><div class="inventory-list">'+inventoryHeading()+choices.map(i=>inventoryRow(esc(Equipment.types[i.type].name)+' <small>#'+i.id+'</small>',gearEffect(i).replace(' G','G'),i.durability+'/'+i.maxDurability,btn('裝備',"chooseGear('"+slot+"',"+i.id+")"))).join('')+'</div>';
+  panel.innerHTML='<div class="gear-picker-heading"><strong>選擇'+gearSlotNames[slot]+'</strong>'+btn('返回','closeGearPicker()',false,'alt')+'</div><div class="inventory-list">'+inventoryHeading()+choices.map(i=>inventoryRow(esc(Equipment.types[i.type].name)+' <small>#'+i.id+'</small>',compactGearEffect(i),i.durability+'/'+i.maxDurability,btn('裝備',"chooseGear('"+slot+"',"+i.id+")"))).join('')+'</div>';
   panel.hidden=false;panel.querySelector('button')?.focus();return true;
 }
 function closeGearPicker(focus=true){
