@@ -42,7 +42,7 @@ equal(run(`(()=>{const p=d=>({kind:'road',roadId:'road-0-1',distance:d});return 
 equal(run(`(()=>{const p=d=>({kind:'road',roadId:'road-0-1',distance:d});return roadCrossing(p(10),p(20),p(30),p(40));})()`),null);
 ctx.newGame('道路測試','12345');
 run('CONFIG.world.travelEncounterPerDanger=0');
-assert(run("startLifeActivity('travel',480,{mode:'time'},1)"));
+assert(run("startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid')"));
 ctx.advanceLifeActivity(240);
 equal(run('actorPosition(s,s.player).distance'),240000000);
 equal(run('actorPosition(s,s.player).kind'),'road');
@@ -53,7 +53,7 @@ equal(run('actorPosition(s,s.player).town'),1);
 assert(run('valid(JSON.parse(JSON.stringify(s)))'));
 
 // Real game movement and new-format save validation, not a parallel simulator.
-function fresh(mode,stamina){ctx.newGame('道路整合','42');run('CONFIG.world.travelEncounterPerDanger=0;s.player.stamina='+stamina);assert(run("startLifeActivity('travel',480,{mode:'time'},1,'"+mode+"')"));}
+function fresh(mode,stamina){ctx.newGame('道路整合','42');run('CONFIG.world.travelEncounterPerDanger=0;s.player.stamina='+stamina);assert(run("startLifeActivity('travel',480,{mode:'time'},1,'"+mode+"','avoid')"));}
 fresh('carriage',0);equal(run('s.player.gold'),52);equal(run('s.playerActivity.duration'),267);ctx.advanceLifeActivity(100);equal(run('actorPosition(s,s.player).distance'),180000000);equal(run('s.player.stamina'),0);assert(run('valid(JSON.parse(JSON.stringify(s)))'));assert(!run('(()=>{const x=JSON.parse(JSON.stringify(s));delete x.playerActivity.road;return valid(x)})()'));ctx.advanceLifeActivity(167);equal(run('s.player.loc'),1);equal(run('s.player.gold'),52);equal(run('s.worldMinute'),747);
 fresh('stopgo',600);ctx.advanceLifeActivity(60);equal(run('s.playerActivity.road.distance'),0);equal(run('s.player.stamina'),1080);ctx.advanceLifeActivity(90);equal(run('s.playerActivity.road.distance'),0);equal(run('s.player.stamina'),1800);ctx.advanceLifeActivity(10);assert(run('s.playerActivity.road.distance')>0);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
 console.log('PASS: road topology, fixed-point movement, fatigue/rest, fare, attributes, 84 segment-equivalence cases, crossings and current-game position adapter');
@@ -125,7 +125,7 @@ function riskTrip(){
   run(`CONFIG.world.travelEncounterPerDanger=.08;CONFIG.world.dangerRiseChance=0;CONFIG.visitor.maxActive=0;
     CONFIG.combat.fleeChance=1;s.towns[1].danger=3;
     for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}`);
-  assert(run("startLifeActivity('travel',480,{mode:'time'},1)"));
+  assert(run("startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid')"));
   run('s.playerActivity.risk.threshold=roadRiskRate(s.playerActivity)*120*ROAD_UNIT');
 }
 riskTrip();ctx.advanceLifeActivity(120);
@@ -138,3 +138,22 @@ ctx.continueRoadTrip();equal(run('s.player.loc'),1);assert(run('!s.battle&&!s.pl
 const afterRisk=run('JSON.stringify(s)');ctx.installJourney(JSON.parse(riskSaved));ctx.flee();ctx.continueRoadTrip();equal(run('JSON.stringify(s)'),afterRisk);
 riskTrip();ctx.advanceLifeActivity(29);ctx.advanceLifeActivity(91);equal(run('JSON.stringify(s)'),riskSaved);
 console.log('PASS: distance hazard triggers at saved road position; split, reload and escape preserve encounter and continuation');
+
+function contactTrip(mode){
+  ctx.newGame('相遇整合','123');
+  run(`CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
+    for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+    const n=s.npcs[0];delete n.npcActivity;n.loc=1;n.npcProgress.loc=1;n.food=6;
+    startNpcTravel(n,0,'巡邏',{deadline:s.worldMinute+2000});`);
+  assert(run("startLifeActivity('travel',480,{mode:'time'},1,'steady','"+mode+"')"));
+}
+contactTrip('active');ctx.advanceLifeActivity(480);
+assert(run('s.playerRoad&&playerRoadContacts().length===1&&personPair(s.player,s.npcs[0])'));
+assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+const contactSave=run('JSON.stringify(s)'),contactAt=run('s.worldMinute');
+ctx.installJourney(JSON.parse(contactSave));equal(run('s.worldMinute'),contactAt);
+assert(run('personPair(s.player,s.npcs[0])'));
+assert(run('declineRoadContact(s.npcs[0].id)'));assert(run('!personPair(s.player,s.npcs[0])'));
+ctx.continueRoadTrip();assert(run('s.player.loc===1&&!playerOnRoad()'));
+contactTrip('avoid');ctx.advanceLifeActivity(480);assert(run('s.player.loc===1&&!playerOnRoad()'));
+console.log('PASS: actual crossing, saved contact, refusal, continuation and avoid mode');

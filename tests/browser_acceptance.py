@@ -820,11 +820,17 @@ def npc_life_ui_checks(p):
         assert page.evaluate("valid(s)") and done==storage(page)
         page.evaluate("CONFIG.world.travelEncounterPerDanger=0")
         button(page,"前往白河港").click()
+        expect(page.get_by_label("旅行設定")).to_be_visible()
+        page.get_by_label("接觸意願",exact=True).select_option("avoid")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.get_by_label("旅行設定").screenshot(path=OUT/f"travel-setup-{width}.png")
+        button(page,"開始旅行").click()
         expect(page.get_by_label("目前活動")).to_be_visible()
         assert state(page)["player"]["loc"]==0
         expect(page.locator(".hud-location")).to_have_text("青石鎮 → 白河港（途中）")
         expect(button(page,"結束活動")).to_have_count(0)
-        expect(page.get_by_text("途中不可自由結束")).to_be_visible()
+        expect(button(page,"途中停留")).to_be_visible()
         page.wait_for_function("s.worldMinute>540")
         page.evaluate("clearLifePlayback()") # Capture an actual stable simulation checkpoint.
         for width in (1280,390,320):
