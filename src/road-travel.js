@@ -218,7 +218,7 @@ function roadCrossing(a0,a1,b0,b1){
 // Resolve crossings at shared integer minutes, without relocating either traveller.
 const ROAD_CONTACT_MAX=5*ROAD_UNIT;
 let roadOfferProbe=false;
-function roadActors(w=s){return [w.player,...w.npcs].map(n=>({n,p:actorPosition(w,n)})).filter(x=>x.p.kind==='road');}
+function roadActors(w=s){return [w.player,...w.npcs].map(n=>({n,p:actorPosition(w,n)})).filter(x=>x.p.kind==='road').sort((a,b)=>a.n.id-b.n.id);}
 function contactActors(c,w=s){const all=[w.player,...w.npcs];return [all.find(n=>n.id===c.a),all.find(n=>n.id===c.b)];}
 function contactNear(c,w=s){
   const [a,b]=contactActors(c,w);if(!a||!b)return false;
@@ -273,7 +273,23 @@ function roadProvisionOffer(seller,buyer,side='ask'){
   for(const [g,purpose] of [[0,'food'],[1,'herb']])for(const source of personGoodSources(seller,g)){
     if(personGoodQuote(seller,buyer,g,source,purpose,side))return {g,purpose,source,side};
   }
+  for(const i of gearActorView(seller).gear?.items||[]){
+    if(personGearQuote(seller,buyer,i.id,side))return {gear:i.id,side};
+  }
   return null;
+}
+function roadContactContract(a,b){
+  if(!CONFIG.personQuest.enabled)return null;
+  return personalQuests().find(q=>q.kind!=='cargo'&&((q.issuer===a.id&&q.carrier===b.id)||(q.issuer===b.id&&q.carrier===a.id))&&contractReady(q,contractActor(q.carrier)))??null;
+}
+function roadContactUrgent(n){
+  if(!CONFIG.personQuest.enabled)return false;
+  return personalQuests().some(q=>{
+    if(q.carrier!==n.id)return false;
+    const issuer=contractActor(q.issuer);if(!issuer)return false;
+    const trip=issuer===s.player?playerTrip():issuer.npcActivity?.kind==='travel'?issuer.npcActivity:null;
+    return s.worldMinute+roadActorEta(n,trip?.to??issuer.loc)>=q.until*MINUTES_PER_DAY-60;
+  });
 }
 function refreshRoadEta(n){
   if(n===s.player){if(s.playerActivity?.kind==='travel')updateActiveRoadEstimate(s.playerActivity);return;}
@@ -294,14 +310,17 @@ function settleRoadMeetings(before){
     if(a.n===s.player||b.n===s.player){
       const npc=a.n===s.player?b.n:a.n,mode=playerTrip()?.contactMode;
       let request=false;roadOfferProbe=true;
-      try{request=!!roadProvisionOffer(s.player,npc,'bid');}finally{roadOfferProbe=false;}
-      if(s.dead||s.battle||mode==='avoid'||mode!=='active'&&!request)c.status='passed';
-      else logPeople([npc,request?'在道路上提出補給交易需求。':'在道路上與你相遇。']);
+      try{request=!!(roadContactContract(s.player,npc)||roadProvisionOffer(s.player,npc,'bid'));}finally{roadOfferProbe=false;}
+      if(s.dead||s.battle||mode==='avoid'||!request&&(mode!=='active'||roadContactUrgent(npc)))c.status='passed';
+      else logPeople([npc,request?'在道路上提出交易或委託需求。':'在道路上與你相遇。']);
     }else{
       const pairs=[[a.n,b.n],[b.n,a.n]].sort((x,y)=>x[1].id-y[1].id);
-      for(const [seller,buyer] of pairs){
+      const q=roadContactContract(a.n,b.n);
+      if(q&&finishContract(q,contractActor(q.carrier))){refreshRoadEta(a.n);refreshRoadEta(b.n);}
+      else for(const [seller,buyer] of pairs){
+        if(roadContactUrgent(seller)||roadContactUrgent(buyer))continue;
         const offer=roadProvisionOffer(seller,buyer);
-        if(offer&&settlePersonGood(seller,buyer,offer.g,offer.source,offer.purpose,offer.side)){refreshRoadEta(seller);refreshRoadEta(buyer);break;}
+        if(offer&&(offer.gear!==undefined?settlePersonGear(seller,buyer,offer.gear,offer.side):settlePersonGood(seller,buyer,offer.g,offer.source,offer.purpose,offer.side))){refreshRoadEta(seller);refreshRoadEta(buyer);break;}
       }
       c.status='passed';
     }

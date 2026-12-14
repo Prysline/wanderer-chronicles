@@ -70,8 +70,8 @@ function npcTravelOptions(n,to,{profit=Infinity}={}){
 // This is a forecast, not a guarantee of future market prices or NPC decisions.
 function roadActorEta(n,to,via=null){
   let from=n.loc,minutes=0,stamina=n.stamina,satiety=n.satiety,food=personalFood(n),gold=n.gold;
-  const active=n===s.player?s.playerActivity:n.npcActivity;
-  if(active?.kind==='travel'){
+  const active=n===s.player?playerTrip():n.npcActivity?.kind==='travel'?n.npcActivity:null;
+  if(active?.road){
     const x=roadEstimate(active.road,stamina,...actorRoadStats(n)),meals=roadMeals(satiety,x.minutes);
     from=roadDestination(active.road);minutes=x.minutes;stamina=x.stamina;food=Math.max(0,food-meals);
     satiety=clamp(satiety-x.minutes*lifeConfig.hungerPerMinute+Math.min(personalFood(n),meals)*lifeConfig.mealGain,0,6000);

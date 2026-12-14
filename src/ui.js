@@ -150,7 +150,7 @@ const roadContactNames={passive:'被動接觸',active:'主動接觸',avoid:'避�
 function roadRouteLabel(t){const r=roadById(t.road.roadId);return towns[t.to===r.a?r.b:r.a].n+' → '+towns[t.to].n;}
 function roadPositionSummary(t){
   const p=t.road,r=roadById(p.roadId),remaining=roadRemaining(p),eta=roadEstimate(p,s.player.stamina,...actorRoadStats(s.player)).minutes;
-  return roadModeNames[p.mode]+(p.resting?' · 正在恢復體力':'')+' · 距目的地 '+(remaining/ROAD_UNIT).toFixed(1)+' / '+r.length/ROAD_UNIT+' 路程 · 約 '+eta+' 分鐘';
+  return roadModeNames[p.mode]+(p.resting?' · 正在恢復體力':'')+' · 距目的地 '+(remaining/ROAD_UNIT).toFixed(1)+' / '+r.length/ROAD_UNIT+' 路程 · 約 '+eta+' 分鐘 · 預計抵達 '+worldTimeLabel(s.worldMinute+eta);
 }
 function roadSelect(label,values,selected,names,action,disabled=false){return '<label>'+label+'<select aria-label="'+label+'" onchange="'+action+'(this.value)" '+(disabled?'disabled':'')+'>'+values.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+names[v]+'</option>').join('')+'</select></label>';}
 function openRoadDeparture(i){
@@ -707,6 +707,7 @@ function renderLifeFrame(){
   const roadMarker=document.getElementById('road-player-dot'),trip=playerTrip();
   if(roadMarker&&trip){const r=roadById(trip.road.roadId),f=trip.road.distance/r.length;roadMarker.setAttribute('cx',towns[r.a].x+(towns[r.b].x-towns[r.a].x)*f);roadMarker.setAttribute('cy',towns[r.a].y+(towns[r.b].y-towns[r.a].y)*f);}
   const summary=document.getElementById('road-position-summary');if(summary&&trip)summary.textContent=roadPositionSummary(trip);
+  const modeSelect=document.querySelector('select[aria-label="移動方式"]');if(trip&&modeSelect&&document.activeElement!==modeSelect)modeSelect.value=trip.road.mode;
   const from=scratch.querySelectorAll('.hud-secondary .stat'),to=root.querySelectorAll('.hud-secondary .stat');
   from.forEach((e,i)=>{if(to[i]&&to[i].innerHTML!==e.innerHTML)to[i].innerHTML=e.innerHTML;});
   const heading=document.getElementById('journey-clock');

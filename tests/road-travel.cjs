@@ -157,3 +157,7 @@ assert(run('declineRoadContact(s.npcs[0].id)'));assert(run('!personPair(s.player
 ctx.continueRoadTrip();assert(run('s.player.loc===1&&!playerOnRoad()'));
 contactTrip('avoid');ctx.advanceLifeActivity(480);assert(run('s.player.loc===1&&!playerOnRoad()'));
 console.log('PASS: actual crossing, saved contact, refusal, continuation and avoid mode');
+
+contactTrip('active');ctx.advanceLifeActivity(480);
+equal(run("roadActorEta(s.player,playerTrip().to)"),run("roadEstimate(playerTrip().road,s.player.stamina,...actorRoadStats(s.player)).minutes"));
+console.log('PASS: parked road ETA uses actual remaining distance');
