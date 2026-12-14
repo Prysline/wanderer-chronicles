@@ -181,7 +181,7 @@ function personGearRow(i,n,action,slot=''){
 }
 function stackRow(g,qty,n,context,pc){
   const purpose=pc?'':'<small class="inventory-purpose">'+(context==='cargo'?'商貨':'自用口糧')+'</small>';
-  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,g===0?'口糧 '+CONFIG.survival.dailyFood+'/日':'體力 +'+CONFIG.survival.herbRecovery,'×'+qty,'—');
+  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,g===0?'飽食+40%':'生命 +'+CONFIG.survival.herbRecovery,'×'+qty,'—');
 }
 function filterItems(value){
   const panel=document.getElementById('person-items');if(!panel)return;
@@ -214,9 +214,9 @@ function chooseGear(slot,id){
   return playerGearAction('equip',id,2);
 }
 function gearPanels(n){
-  const v=gearActorView(n),g=v.gear,pc=n===s.player,disabled=s.dead;
+  const v=gearActorView(n),g=v.gear,pc=n===s.player,disabled=blocked();
   if(!g)return '';
-  const slots=Object.keys(gearSlotNames),dash='—';
+  const slots=Object.keys(gearSlotNames),dash='—',readOnly=pc&&disabled?actionReasons([blockedReason()+'，僅可查看']):'';
   const equipRows=slots.map(slot=>{
     const i=g.items.find(i=>i.id===g.slots[slot]);
     const options=gearChoices(n,slot),pick=btn(i?'更換':'裝備',"openGearPicker('"+slot+"')",disabled||!options.length,'alt');
@@ -232,7 +232,7 @@ function gearPanels(n){
   const herb=pc?[stackRow(1,n.herb,n,'personal',true)]:[];
   if(!pc){food.push(stackRow(0,n.cargo[0],n,'cargo',false));herb.push(stackRow(1,n.cargo[1],n,'cargo',false))}
   const goodsRows=inventorySub(DATA.consumableInfo[0].sub,food)+inventorySub(DATA.consumableInfo[1].sub,herb);
-  return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden><div class="inventory-list equip-list">'+inventoryHeading(true)+equipRows+'</div><div id="gear-picker" hidden></div></div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden><div class="item-filter"><label>分類 <select aria-label="物品分類" onchange="filterItems(this.value)"><option value="all">全部</option><option value="gear">裝備</option><option value="good">消耗品</option></select></label></div><div class="gear-list inventory-list">'+inventoryHeading()+inventoryCategory('裝備',equipment,'gear')+inventoryCategory('消耗品',goodsRows,'good')+'<small class="item-empty" hidden>此分類沒有物品。</small></div></div>';
+  return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden>'+readOnly+'<div class="inventory-list equip-list">'+inventoryHeading(true)+equipRows+'</div><div id="gear-picker" hidden></div></div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden>'+readOnly+'<div class="item-filter"><label>分類 <select aria-label="物品分類" onchange="filterItems(this.value)"><option value="all">全部</option><option value="gear">裝備</option><option value="good">消耗品</option></select></label></div><div class="gear-list inventory-list">'+inventoryHeading()+inventoryCategory('裝備',equipment,'gear')+inventoryCategory('消耗品',goodsRows,'good')+'<small class="item-empty" hidden>此分類沒有物品。</small></div></div>';
 }
 function marketReasons(i){
   if(blocked())return [blockedReason()];
@@ -243,16 +243,32 @@ function marketReasons(i){
   else if(t.stock[i]>=marketCap(i))reasons.push('市集庫存已滿');
   return reasons;
 }
-function equipmentMarket(){
-  if(!CONFIG.equipment.enabled)return '';
+function equipmentMarket(){return CONFIG.equipment.enabled?'<div class="actions">'+btn('裝備市集與維修','openEquipmentMarket()',!!s.battle,'alt')+'</div>':''}
+function equipmentMarketContents(){
   const w=gearWorldView(),market=w.equipment?.markets[w.player.loc]||[],p=w.player,g=p.gear;
   if(!g)return '';
-  const rows=gearGroups(market,i=>'<div class="gear-row">'+gearItemText(i,p.id,'stock')+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn('購買裝備',"playerGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+(blocked()||p.gold<Equipment.buyPrice(i)?'<small class="action-reason gear-reason">'+esc(blockedReason()||'資金不足')+'</small>':'')+'</div>');
+  const rows=gearGroups(market,i=>'<div class="gear-row">'+gearItemText(i,p.id,'stock')+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn('購買裝備',"runMarketGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+(blocked()||p.gold<Equipment.buyPrice(i)?'<small class="action-reason gear-reason">'+esc(blockedReason()||'資金不足')+'</small>':'')+'</div>');
   const own=gearGroups(g.items,i=>{
     const cost=Equipment.repairPrice(i),value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType;
-    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+'<div class="actions">'+btn('維修 '+cost+' G',"playerGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"playerGearAction('sell',"+i.id+")",blocked()||!value||full,'alt')+'</div>'+actionReasons(blocked()?[blockedReason()]:[p.gold<cost?'維修資金不足':'',i.maxDurability-CONFIG.equipment.repairLoss<=i.durability?'目前無法提升耐久':'',!value?'無出售價值':full?'市集同類裝備已滿':''].filter(Boolean))+'</div>';
+    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full,'alt')+'</div>'+actionReasons(blocked()?[blockedReason()]:[p.gold<cost?'維修資金不足':'',i.maxDurability-CONFIG.equipment.repairLoss<=i.durability?'目前無法提升耐久':'',!value?'無出售價值':full?'市集同類裝備已滿':''].filter(Boolean))+'</div>';
   });
-  return '<details id="equipment-market"><summary>裝備市集與維修</summary><small>有限個體庫存。維修降低最大耐久；買賣與維修不推進時間。</small><div class="gear-list">'+(rows||'<small>目前沒有裝備商品。</small>')+'</div><h3>我的裝備物品</h3><div class="gear-list">'+(own||'<small>沒有可管理的裝備。</small>')+'</div></details>';
+  return '<section id="equipment-market"><small>有限個體庫存。維修降低最大耐久；買賣與維修不推進時間。</small>'+actionReasons(blocked()?[blockedReason()+'，僅可查看']:[])+'<h3>市集庫存</h3><div class="gear-list">'+(rows||'<small>目前沒有裝備商品。</small>')+'</div><h3>我的裝備物品</h3><div class="gear-list">'+(own||'<small>沒有可管理的裝備。</small>')+'</div></section>';
+}
+function openEquipmentMarket(view=null){
+  if(!s||s.battle||!CONFIG.equipment.enabled)return false;
+  const d=document.getElementById('person-dialog');if(!d||d.open)return false;
+  delete d._itemReturn;delete d._tradeReturn;d.setAttribute('aria-labelledby','market-title');
+  d.innerHTML='<div class="person-modal-heading"><div><h2 id="market-title">裝備市集與維修</h2><small>'+towns[s.player.loc].n+' · 財產 '+moneyText(s.player.gold)+'</small></div><button class="alt person-close" aria-label="關閉裝備市集" onclick="closePerson()">×</button></div>'+equipmentMarketContents();
+  d.showModal();
+  if(view){[...d.querySelectorAll('.gear-list')].forEach((el,i)=>el.scrollTop=view.lists[i]||0);const target=[...d.querySelectorAll('button')].find(b=>b.getAttribute('onclick')===view.action&&!b.disabled);if(target)target.focus({preventScroll:true});d.scrollTop=view.scroll;}
+  return true;
+}
+function runMarketGearAction(action,id){
+  const d=document.getElementById('person-dialog');
+  if(!d?.open||!d.querySelector('#equipment-market')||blocked())return false;
+  const view={scroll:d.scrollTop,lists:[...d.querySelectorAll('.gear-list')].map(el=>el.scrollTop),action:document.activeElement?.getAttribute('onclick')};
+  if(!playerGearAction(action,id))return false;
+  return openEquipmentMarket(view);
 }
 function itemDetailMarkup(kind,id,owner,context){
   const n=[s.player,...s.npcs,...dormantVisitors()].find(n=>n.id===owner);
@@ -293,7 +309,7 @@ function openItemDetail(kind,id,owner,context){
   const previous=[...d.children].map(el=>[el,el.hidden]);
   previous.forEach(([el])=>el.hidden=true);
   const panel=document.createElement('div');panel.className='item-detail-view';panel.innerHTML=html;
-  d.append(panel);d._itemReturn={nested,previous,focus,scroll,list,listScroll};
+  d.append(panel);d._itemReturn={nested,previous,focus,scroll,list,listScroll,label:d.getAttribute('aria-labelledby')};
   d.setAttribute('aria-labelledby','item-title');if(!nested)d.showModal();d.scrollTop=0;panel.querySelector('button').focus();
 }
 function backItemDetail(){
@@ -301,7 +317,7 @@ function backItemDetail(){
   if(!r)return;
   d.querySelector('.item-detail-view')?.remove();delete d._itemReturn;
   r.previous.forEach(([el,hidden])=>el.hidden=hidden);
-  d.setAttribute('aria-labelledby','person-title');
+  d.setAttribute('aria-labelledby',r.label||'person-title');
   if(!r.nested)d.close();
   if(r.focus?.isConnected)r.focus.focus({preventScroll:true});
   if(r.nested){d.scrollTop=r.scroll;if(r.list?.isConnected)r.list.scrollTop=r.listScroll}
@@ -407,7 +423,7 @@ function personInfoMarkup(n){
   const gearTabs=CONFIG.equipment.enabled?'<button id="person-gear-tab" role="tab" aria-selected="false" aria-controls="person-gear" tabindex="-1" onclick="personTab(2)">裝備</button><button id="person-items-tab" role="tab" aria-selected="false" aria-controls="person-items" tabindex="-1" onclick="personTab(3)">物品</button>':'';
   const sub=pc?'玩家角色 · '+towns[n.loc].n:esc(n.role)+' · '+(sleeping?'已離開 · 最後已知：':'活動中 · ')+towns[n.loc].n;
   const summary=pc?'<div class="person-summary-values"><span>生命 '+n.hp+'/'+n.maxhp+'</span><span>飽食 '+lifePercent(n.satiety)+'</span><span>體力 '+lifePercent(n.stamina)+'</span><span>財產 '+n.gold+' G</span><span>聲望 '+n.rep+'</span><span>糧食 '+n.food+'</span><span>藥草 '+n.herb+'</span></div>':'<div class="person-summary-values"><span>財產 '+n.gold+' G</span><span>自用糧食 '+personalFood(n)+'</span>'+ (minuteNpcEnabled()?'<span>飽食 '+lifePercent(n.satiety)+'</span><span>體力 '+lifePercent(n.stamina)+'</span>':'') +'</div><small>'+(sleeping?'離開時活動：':'目前活動：')+esc(n.action)+'</small>'+(isVisitor(n)?'<small>'+(sleeping?'第 '+n.visitorUntil+' 日離開':visitorDateHint(n,'person'))+'</small>':'');
-  return '<div class="person-modal-heading"><div><h2 id="person-title">'+esc(n.name)+'</h2><small>'+sub+'</small></div><div class="person-heading-actions">'+(personPair(n,s.player)?btn('交易','openPersonTrade('+n.id+')',false,'alt person-trade-entry'):'')+'<button type="button" class="alt person-close" aria-label="關閉人物資訊" onclick="closePerson()">×</button></div></div><div class="person-summary">'+summary+'</div><div class="person-tabs '+(CONFIG.equipment.enabled?'gear-tabs':'')+'" role="tablist" aria-label="人物資訊" onkeydown="personTabKey(event)"><button id="person-attr-tab" role="tab" aria-selected="true" aria-controls="person-attr" tabindex="0" onclick="personTab(0)">基礎屬性</button><button id="person-skill-tab" role="tab" aria-selected="false" aria-controls="person-skill" tabindex="-1" onclick="personTab(1)">專業技能</button>'+gearTabs+'</div><div id="person-attr" role="tabpanel" aria-labelledby="person-attr-tab"><div class="attribute-grid">'+attrs+'</div>'+personContractsMarkup(n)+'</div><div id="person-skill" role="tabpanel" aria-labelledby="person-skill-tab" hidden><div class="skill-list" tabindex="0" aria-label="技能清單">'+skills+'</div><small>共 '+k.length+' 項技能</small></div>'+(CONFIG.equipment.enabled?gearPanels(n):'')+'<small class="person-growth">'+(v.day?(v.gains.some(Boolean)?'最近成長：第 ':'最近有效活動：第 ')+v.day+' 日':'初始能力 · 尚未成長')+'</small>';
+  return '<div class="person-modal-heading"><div><h2 id="person-title">'+esc(n.name)+'</h2><small>'+sub+'</small></div><div class="person-heading-actions">'+(personPair(n,s.player)?btn('交易','openPersonTrade('+n.id+')',false,'alt person-trade-entry'):!pc&&!sleeping&&n.loc===s.player.loc&&s.playerActivity?btn('交易','openPersonTrade('+n.id+')',true,'alt person-trade-entry'):'')+'<button type="button" class="alt person-close" aria-label="關閉人物資訊" onclick="closePerson()">×</button></div></div><div class="person-summary">'+summary+(s.playerActivity?actionReasons(['活動進行中，僅可查看']):'')+'</div><div class="person-tabs '+(CONFIG.equipment.enabled?'gear-tabs':'')+'" role="tablist" aria-label="人物資訊" onkeydown="personTabKey(event)"><button id="person-attr-tab" role="tab" aria-selected="true" aria-controls="person-attr" tabindex="0" onclick="personTab(0)">基礎屬性</button><button id="person-skill-tab" role="tab" aria-selected="false" aria-controls="person-skill" tabindex="-1" onclick="personTab(1)">專業技能</button>'+gearTabs+'</div><div id="person-attr" role="tabpanel" aria-labelledby="person-attr-tab"><div class="attribute-grid">'+attrs+'</div>'+personContractsMarkup(n)+'</div><div id="person-skill" role="tabpanel" aria-labelledby="person-skill-tab" hidden><div class="skill-list" tabindex="0" aria-label="技能清單">'+skills+'</div><small>共 '+k.length+' 項技能</small></div>'+(CONFIG.equipment.enabled?gearPanels(n):'')+'<small class="person-growth">'+(v.day?(v.gains.some(Boolean)?'最近成長：第 ':'最近有效活動：第 ')+v.day+' 日':'初始能力 · 尚未成長')+'</small>';
 }
 function capturePersonUI(){
   const d=document.getElementById('person-dialog');
@@ -488,7 +504,7 @@ let renderedJourney=null;
 function captureMainUI(){
   if(typeof window==='undefined'||!document.querySelectorAll||renderedJourney!==s||!s)return null;
   const details=[...document.querySelectorAll('#equipment-market,#recent-battle,#personal-quests .personal-contract details')].filter(e=>e.open).map(e=>e.id?'#'+e.id:'#personal-quests [data-contract-id="'+e.closest('[data-contract-id]').dataset.contractId+'"] details');
-  const lists=[...document.querySelectorAll('#equipment-market .gear-list,#journey-journal .log')].map(e=>({scroll:e.scrollTop}));
+  const lists=[...document.querySelectorAll('#journey-journal .log')].map(e=>({scroll:e.scrollTop}));
   const focus=document.activeElement,action=focus?.getAttribute?.('onclick'),scope=focus?.closest?.('#local-people,#equipment-market,#quest-management,#journey-journal,#player-hud,#person-dialog,aside,section');
   let focusKey=null;
   if(action&&scope&&scope.id!=='person-dialog'){
@@ -501,7 +517,7 @@ function captureMainUI(){
 function restoreMainUI(v){
   if(!v)return;
   for(const selector of v.details){const el=document.querySelector(selector);if(el)el.open=true}
-  [...document.querySelectorAll('#equipment-market .gear-list,#journey-journal .log')].forEach((e,i)=>{if(v.lists[i])e.scrollTop=v.lists[i].scroll});
+  [...document.querySelectorAll('#journey-journal .log')].forEach((e,i)=>{if(v.lists[i])e.scrollTop=v.lists[i].scroll});
   if(v.focusKey){const k=v.focusKey,root=document.querySelector(k.root),button=root&&[...root.querySelectorAll('button')].filter(b=>b.getAttribute('onclick')===k.action)[k.index];if(button&&!button.disabled)button.focus({preventScroll:true})}
   window.scrollTo(v.x,v.y);
 }

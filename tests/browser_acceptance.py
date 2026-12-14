@@ -773,7 +773,17 @@ def npc_life_ui_checks(p):
         frozen=state(page)
         page.wait_for_timeout(250)
         assert state(page)==frozen
+        d=page.locator("#person-dialog")
+        d.get_by_role("tab",name="裝備",exact=True).click()
+        expect(d.locator("#person-gear").get_by_role("button",name="卸下",exact=True).first).to_be_disabled()
+        expect(d.locator("#person-gear").get_by_text("活動進行中，僅可查看",exact=True)).to_be_visible()
         button(page,"關閉人物資訊").click()
+        button(page,"裝備市集與維修").click()
+        frozen_market=state(page)
+        expect(d.locator("#equipment-market").get_by_role("button",name="購買裝備").first).to_be_disabled()
+        page.wait_for_timeout(250)
+        assert state(page)==frozen_market
+        button(page,"關閉裝備市集").click()
         expect(button(page,"略過進度")).to_be_visible()
         button(page,"略過進度").click()
         done=state(page)
@@ -1357,7 +1367,7 @@ def offline_checks(p):
             start(page, 12345)
             equipment_start = state(page)
             market = page.locator("#equipment-market")
-            market.locator("summary").click()
+            button(page, "裝備市集與維修").click()
             knife = next(i for i in equipment_start["equipment"]["markets"][0] if i["type"] == "huntingKnife")
             market.locator(".gear-row").filter(has_text="獵刀").get_by_role("button", name="獵刀", exact=True).click()
             expect(ability_view.locator("#item-title")).to_have_text("獵刀")
@@ -1365,11 +1375,14 @@ def offline_checks(p):
             expect(ability_view.locator(".item-detail-fields")).to_contain_text("20 G")
             assert state(page) == storage(page) == equipment_start
             ability_view.get_by_role("button", name="返回", exact=True).click()
-            expect(ability_view).to_be_hidden()
+            expect(market).to_be_visible()
+            assert ability_view.get_attribute("aria-labelledby")=="market-title"
             market.locator(".gear-row").filter(has_text="獵刀").get_by_role("button", name="購買裝備").click()
             bought = state(page)
             assert bought["day"] == equipment_start["day"] and bought["r"] == equipment_start["r"]
             assert any(i["id"] == knife["id"] for i in bought["player"]["gear"]["items"])
+            expect(market).to_be_visible()
+            button(page, "關閉裝備市集").click()
             button(page, "人物能力").click()
             ability_view.get_by_role("tab", name="物品", exact=True).click()
             item_panel = ability_view.locator("#person-items")
@@ -1415,17 +1428,21 @@ def offline_checks(p):
             assert next(i for i in after_food["player"]["gear"]["items"] if i["id"] == knife["id"])["durability"] == 92
             page.reload()
             assert state(page) == storage(page) == after_food == download(page)
-            market.locator("summary").click()
             # A repair is only useful once durability falls below the reduced cap.
-            # The new UI must keep the market open across activities.
             button(page, "採集糧食").click()
             button(page, "採集糧食").click()
-            assert market.evaluate("el=>el.open"), "Market collapsed after gathering"
+            button(page, "裝備市集與維修").click()
+            expect(market).to_be_visible()
+            for width in (1280,390,320):
+                page.set_viewport_size({"width":width,"height":760})
+                assert ability_view.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+                ability_view.screenshot(path=OUT/f"equipment-market-{width}.png")
+            page.set_viewport_size({"width":1280,"height":720})
             own_row = market.locator(".gear-row").filter(has_text="獵刀").filter(has=page.get_by_role("button", name="維修 10 G", exact=True))
             own_row.get_by_role("button", name="維修 10 G", exact=True).click()
             repaired = state(page)
             assert next(i for i in repaired["player"]["gear"]["items"] if i["id"] == knife["id"])["maxDurability"] == 90
-            assert market.evaluate("el=>el.open"), "Market collapsed after repair"
+            expect(market).to_be_visible()
             dialogs["accept"] = False
             own_row.get_by_role("button", name="出售 9 G", exact=True).click()
             assert state(page) == storage(page) == repaired
@@ -1436,6 +1453,7 @@ def offline_checks(p):
             assert sold["player"]["gear"]["slots"]["tool"] is None
             assert any(i["id"] == knife["id"] for i in sold["equipment"]["markets"][0])
             assert page.evaluate("valid(s)") and sold == storage(page)
+            button(page, "關閉裝備市集").click()
             d_save = clock_fixture(json.loads((ROOT / "tests/fixtures/v0.2-d-equipment-save.json").read_text(encoding="utf-8")))
             upload(page, d_save, dialogs, d_save)
             button(page, "人物能力").click()

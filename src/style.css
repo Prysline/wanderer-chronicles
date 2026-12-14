@@ -192,3 +192,12 @@ html{scroll-padding-top:var(--journey-status-height,98px)}
 @media(max-width:420px){#journey-status .player-hud .bar{flex-basis:16px;width:16px}#journey-status .hud-primary,#journey-status .hud-secondary{gap:3px 5px}.life-main{padding:5px}.life-adjust-button{padding:3px 4px}.activity-panel{flex-wrap:wrap}.activity-main{flex-basis:100%}.activity-controls{margin-left:auto;align-items:center}}
 
 .local-people-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;letter-spacing:inherit}.local-people-toggle span{font:12px system-ui,sans-serif;color:#aaa897}.local-people-toggle:focus-visible{outline:2px solid #9aab73;outline-offset:3px}.local-person-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;max-width:190px}.local-person-actions button{font-size:12px;padding:4px 6px;white-space:nowrap}.local-person-actions>small{font-size:10px;flex-basis:100%;text-align:right}.local-person-actions .action-reason{flex-basis:100%;text-align:right}@media(max-width:420px){.local-person-actions{max-width:103px}.local-person-actions button{padding:3px 5px}}
+
+/* Equipment market shares the native read-only/interaction modal. */
+#person-dialog #equipment-market{border:0;padding:0;margin:0;min-width:0}
+#person-dialog #equipment-market h3{margin:8px 0 4px}
+#person-dialog #equipment-market .gear-row{flex-wrap:wrap;gap:4px 6px}
+#person-dialog #equipment-market .gear-row>.gear-line{flex:1 1 100%}
+#person-dialog #equipment-market .gear-price{margin-left:auto}
+#person-dialog #equipment-market .gear-row>.actions{margin-left:auto}
+#person-dialog #equipment-market .gear-list{max-height:220px}
