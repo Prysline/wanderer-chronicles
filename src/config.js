@@ -1,6 +1,6 @@
 
 'use strict';
-const KEY='wanderer_sandbox_v2';
+const KEY='wanderer_sandbox_v3';
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {
   start: { day: 1, loc: 0, hp: 30, gold: 60, food: 4, herb: 1, xp: 0, level: 1, rep: 0 },

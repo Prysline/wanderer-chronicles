@@ -50,7 +50,19 @@ function advanceMinuteClock(start, duration, onSegment, onDayBoundary) {
     const next = Math.min(end, nextWorldMidnight(current));
     onSegment(current, next);
     current = next;
-    if (current % MINUTES_PER_DAY === 0) onDayBoundary(current);
+    if (current % MINUTES_PER_DAY === 0 && onDayBoundary(current) === false) break;
   }
   return current;
+}
+
+// The saved day is a read-only projection for existing date-based rules.
+// Hydration changes only the property descriptor; it does not advance time.
+function attachWorldClock(world) {
+  assertWorldMinute(world.worldMinute);
+  Object.defineProperty(world, 'day', { enumerable: true, configurable: true,
+    get() { return worldDayAt(this.worldMinute); } });
+  return world;
+}
+function validWorldClock(world) {
+  return Number.isSafeInteger(world.worldMinute) && world.worldMinute >= 0 && world.day === worldDayAt(world.worldMinute);
 }

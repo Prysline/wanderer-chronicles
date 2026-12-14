@@ -29,3 +29,20 @@ assert.throws(() => call('minuteAt', 0, 8, 0), /RangeError/);
 assert.throws(() => call('minuteAt', 1, 24, 0), /RangeError/);
 assert.throws(() => call('advanceMinuteClock', 0, -1, ()=>{}, ()=>{}), /RangeError/);
 console.log('world-time: passed');
+
+// Exercise the actual generated game, not a separate simulator.
+const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+function game(initial){
+  const memory=new Map(initial?[['wanderer_sandbox_v3',JSON.stringify(initial)]]:[]);
+  const c=vm.createContext({document:{getElementById:()=>({innerHTML:''})},localStorage:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},confirm:()=>true});
+  vm.runInContext(script,c);if(!initial)c.newGame('時鐘測試','12345');
+  return {c,state:()=>JSON.parse(vm.runInContext('JSON.stringify(s)',c)),memory};
+}
+const g=game();const init=g.state();assert.equal(init.v,3);assert.equal(init.worldMinute,480);assert.equal(init.day,1);
+g.c.advanceWorldTime(959);assert.equal(g.state().worldMinute,1439);assert.equal(g.state().day,1);assert.equal(g.state().r,init.r);g.c.save();
+const reload=game(g.state());assert.deepEqual(reload.state(),g.state());reload.c.advanceWorldTime(1);g.c.advanceWorldTime(1);assert.deepEqual(reload.state(),g.state());assert.equal(g.state().day,2);
+const wholeGame=game(init);wholeGame.c.advanceWorldTime(960);assert.deepEqual(wholeGame.state(),g.state());
+const previous=JSON.parse(JSON.stringify(init));previous.v=2;delete previous.worldMinute;assert(!g.c.valid(previous));
+assert.equal(call('advanceMinuteClock',1439,30,()=>{},()=>false),1440);
+console.log('world-time integration: v3 start, minute state, midnight, deterministic reload and old-format rejection passed');
