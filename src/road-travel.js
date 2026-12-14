@@ -214,3 +214,96 @@ function roadCrossing(a0,a1,b0,b1){
   if(Math.sign(start)===Math.sign(end))return null;
   return start/(start-end);
 }
+
+// Resolve crossings at shared integer minutes, without relocating either traveller.
+const ROAD_CONTACT_MAX=5*ROAD_UNIT;
+let roadOfferProbe=false;
+function roadActors(w=s){return [w.player,...w.npcs].map(n=>({n,p:actorPosition(w,n)})).filter(x=>x.p.kind==='road');}
+function contactActors(c,w=s){const all=[w.player,...w.npcs];return [all.find(n=>n.id===c.a),all.find(n=>n.id===c.b)];}
+function contactNear(c,w=s){
+  const [a,b]=contactActors(c,w);if(!a||!b)return false;
+  const x=actorPosition(w,a),y=actorPosition(w,b);
+  return x.kind==='road'&&y.kind==='road'&&x.roadId===c.roadId&&y.roadId===c.roadId&&Math.abs(x.distance-y.distance)<=c.range;
+}
+function roadPairContact(a,b,w=s){return (w.roadContacts??[]).find(c=>c.a===Math.min(a.id,b.id)&&c.b===Math.max(a.id,b.id)&&contactNear(c,w));}
+function openRoadPair(a,b){return roadPairContact(a,b)?.status==='open';}
+function playerRoadContacts(w=s){return (w.roadContacts??[]).filter(c=>c.status==='open'&&(c.a===w.player.id||c.b===w.player.id)&&contactNear(c,w));}
+function pruneRoadContacts(w=s){
+  if(!w.roadContacts)return;
+  w.roadContacts=w.roadContacts.filter(c=>contactNear(c,w));
+  if(w.dead)for(const c of w.roadContacts)c.status='passed';
+  if(!w.roadContacts.length)delete w.roadContacts;
+}
+function releaseRoadContacts(){for(const c of playerRoadContacts())c.status='passed';}
+function declineRoadContact(id){
+  if(!s||blocked())return false;
+  const c=playerRoadContacts().find(c=>c.a===id||c.b===id);if(!c)return false;
+  c.status='passed';commit();return true;
+}
+function validRoadContacts(w){
+  if(!Object.hasOwn(w,'roadContacts'))return true;
+  const cs=w.roadContacts;
+  if(!Array.isArray(cs)||!cs.length||cs.length>(w.npcs.length+1)*w.npcs.length/2)return false;
+  const pairs=new Set();
+  for(const c of cs){
+    if(!c||Object.keys(c).length!==6||!roadBoundedInt(c.a,1,w.nextCharacterId-1)||!roadBoundedInt(c.b,c.a+1,w.nextCharacterId-1)||!roadById(c.roadId)||!roadBoundedInt(c.range,ROAD_UNIT,ROAD_CONTACT_MAX)||!roadBoundedInt(c.at,0,w.worldMinute)||!['open','passed'].includes(c.status)||pairs.has(c.a+':'+c.b)||!contactNear(c,w))return false;
+    if(c.status==='open'&&(!w.playerRoad||w.playerActivity||w.dead||c.a!==w.player.id&&c.b!==w.player.id))return false;
+    pairs.add(c.a+':'+c.b);
+  }
+  return true;
+}
+function roadVelocity(n){
+  const a=n===s.player?s.playerActivity:n.npcActivity;
+  if(a?.kind!=='travel'||n===s.player&&a.state!=='running')return 0;
+  return a.road.direction*roadRates(a.road,n.stamina*ROAD_STAMINA_UNIT+a.road.staminaRemainder,...actorRoadStats(n)).speed;
+}
+function roadMeetingNode(list){
+  let next=Infinity;
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+    const a=list[i],b=list[j];if(a.p.roadId!==b.p.roadId)continue;
+    const d=b.p.distance-a.p.distance,v=roadVelocity(a.n)-roadVelocity(b.n),old=roadPairContact(a.n,b.n);
+    if(old){if(v!==0)next=Math.min(next,Math.max(1,Math.floor((old.range+Math.sign(v)*d)/Math.abs(v))+1));continue;}
+    if(d===0)next=Math.min(next,1);
+    else if(d*v>0)next=Math.min(next,Math.ceil(d/v));
+  }
+  return next;
+}
+function roadQuoteTown(n){const p=actorPosition(s,n);if(p.kind==='town')return p.town;const r=roadById(p.roadId);return p.distance*2<=r.length?r.a:r.b;}
+function roadProvisionOffer(seller,buyer,side='ask'){
+  for(const [g,purpose] of [[0,'food'],[1,'herb']])for(const source of personGoodSources(seller,g)){
+    if(personGoodQuote(seller,buyer,g,source,purpose,side))return {g,purpose,source,side};
+  }
+  return null;
+}
+function refreshRoadEta(n){
+  if(n===s.player){if(s.playerActivity?.kind==='travel')updateActiveRoadEstimate(s.playerActivity);return;}
+  const a=n.npcActivity;if(a?.kind==='travel')a.endMinute=s.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStats(n)).minutes;
+}
+function settleRoadMeetings(before){
+  const old=new Set((s.roadContacts??[]).map(c=>c.a+':'+c.b));pruneRoadContacts();
+  const map=new Map(roadActors().map(x=>[x.n.id,x]));
+  for(let i=0;i<before.length;i++)for(let j=i+1;j<before.length;j++){
+    const a=before[i],b=before[j],x=map.get(a.n.id),y=map.get(b.n.id);
+    if(!x||!y||roadCrossing(a.p,x.p,b.p,y.p)===null)continue;
+    const lo=Math.min(a.n.id,b.n.id),hi=Math.max(a.n.id,b.n.id);
+    if(old.has(lo+':'+hi)||roadPairContact(a.n,b.n))continue;
+    const range=Math.max(ROAD_UNIT,Math.abs(x.p.distance-y.p.distance));
+    if(range>ROAD_CONTACT_MAX)continue;
+    const c={a:lo,b:hi,roadId:x.p.roadId,range,at:s.worldMinute,status:'open'};
+    (s.roadContacts??=[]).push(c);
+    if(a.n===s.player||b.n===s.player){
+      const npc=a.n===s.player?b.n:a.n,mode=playerTrip()?.contactMode;
+      let request=false;roadOfferProbe=true;
+      try{request=!!roadProvisionOffer(s.player,npc,'bid');}finally{roadOfferProbe=false;}
+      if(s.dead||s.battle||mode==='avoid'||mode!=='active'&&!request)c.status='passed';
+      else logPeople([npc,request?'在道路上提出補給交易需求。':'在道路上與你相遇。']);
+    }else{
+      const pairs=[[a.n,b.n],[b.n,a.n]].sort((x,y)=>x[1].id-y[1].id);
+      for(const [seller,buyer] of pairs){
+        const offer=roadProvisionOffer(seller,buyer);
+        if(offer&&settlePersonGood(seller,buyer,offer.g,offer.source,offer.purpose,offer.side)){refreshRoadEta(seller);refreshRoadEta(buyer);break;}
+      }
+      c.status='passed';
+    }
+  }
+}

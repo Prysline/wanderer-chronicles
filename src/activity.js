@@ -77,7 +77,8 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
   if(minutes&&!s.dead&&playerNeeds){const food=s.player.food;settlePlayerMeal();before(food-s.player.food);}
   if(minutes&&!s.dead&&minuteNpcEnabled())prepareNpcActivities();
   while(!s.dead&&s.worldMinute<end){
-    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,playerNeeds?nextNeedNode(kind):Infinity,nextExtra(),minuteNpcEnabled()?nextNpcLifeNode():Infinity);
+    const roadBefore=minuteNpcEnabled()?roadActors():[];
+    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,playerNeeds?nextNeedNode(kind):Infinity,nextExtra(),minuteNpcEnabled()?Math.min(nextNpcLifeNode(),roadMeetingNode(roadBefore)):Infinity);
     if(!Number.isSafeInteger(step)||step<1)throw Error('無效活動結算節點');
     const efficiency=lifeEfficiency(s.player.stamina),food=s.player.food,stamina=s.player.stamina;
     s.worldMinute+=step;
@@ -88,7 +89,7 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
     if(playerNeeds&&!s.dead){const stock=s.player.food;settlePlayerMeal();before(stock-s.player.food);}
     if(minuteNpcEnabled()){settleNpcActivities(npcSteps,work);refreshHuntObjectives();}
     if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();reconcileLifeProgress();}
-    if(!s.dead&&minuteNpcEnabled())prepareNpcActivities();
+    if(!s.dead&&minuteNpcEnabled()){settleRoadMeetings(roadBefore);prepareNpcActivities();}
     if(checkpoint()===false)break;
   }
   return s.worldMinute;
@@ -231,6 +232,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
     if(!confirm('此活動超過馬車剩餘自主短停額度，須結束搭乘且已付費用不退。確定？'))return false;
     disembarkRoadTrip(s.playerRoad);
   }
+  if(s.playerRoad)releaseRoadContacts();
   reconcileLifeProgress();
   if(road){const q=s.player.lifeProgress;q.food=q.herb=q.work=0;}
   if(LIFE_PRODUCTION.includes(kind))ensureEquipment();
@@ -261,7 +263,7 @@ function changeRoadMode(mode){
 }
 function setRoadContactMode(mode){
   const t=playerTrip();if(!t||s.dead||s.battle||!ROAD_CONTACT_MODES.includes(mode))return false;
-  t.contactMode=mode;commit();return true;
+  t.contactMode=mode;if(mode==='avoid')releaseRoadContacts();commit();return true;
 }
 function parkPlayerRoad(reason='停留在道路上'){
   const a=s.playerActivity;if(a?.kind!=='travel')return false;
@@ -285,7 +287,7 @@ function turnRoadTrip(){
 }
 function startRoadContinuation(){
   const t=s.playerRoad;if(!t||blocked())return false;
-  delete s.activityResult;
+  releaseRoadContacts();delete s.activityResult;
   if(roadRemaining(t.road)===0){
     s.player.loc=t.to;delete s.playerRoad;reconcileLifeProgress();log('抵達'+towns[t.to].n+'。');commit();return true;
   }
@@ -327,6 +329,7 @@ function advanceLifeActivity(minutes,liveFrame=false){
     checkpoint:()=>{
       if(s.dead)finishLifeActivity('failed','生命耗盡');
       else if(riskEncounter){parkPlayerRoad('途中遭遇匪徒');startBattle(false,a.risk.district,a.risk.danger);}
+      else if(playerRoadContacts().length){if(a.kind==='travel')parkPlayerRoad('道路相遇');else finishLifeActivity(s.worldMinute>=a.startMinute+a.duration?'stopped':'interrupted','道路相遇');}
       else if(reason)finishLifeActivity('stopped',reason);
       else if(a.kind==='hunt'&&s.towns[a.loc].danger===0)finishLifeActivity('stopped','當地匪患已被其他人物清除');
       else if(lifeGoalMet(a))finishLifeActivity('completed');
@@ -337,7 +340,7 @@ function advanceLifeActivity(minutes,liveFrame=false){
         finishLifeActivity(a.stop.mode==='time'?'completed':'stopped',a.stop.mode==='time'?'':'已達時間上限');
         if(adventure)settleAdventureActivity(a);
       }
-      reconcileLifeProgress();save();
+      reconcileLifeProgress();pruneRoadContacts();save();
       return !!s.playerActivity;
     }
   });

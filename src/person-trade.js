@@ -1,8 +1,8 @@
 // v0.3-A first delivery. Demand and quotes are read-only until a successful settlement.
 function personPair(a,b){
-  return !!(CONFIG.personTrade.enabled&&s&&!s.dead&&a&&b&&a!==b&&sameTownPosition(s,a,b)&&
+  return !!(CONFIG.personTrade.enabled&&s&&!s.dead&&a&&b&&a!==b&&(sameTownPosition(s,a,b)||openRoadPair(a,b))&&
     (a===s.player||s.npcs.includes(a))&&(b===s.player||s.npcs.includes(b))&&
-    (!(a===s.player||b===s.player)||(!s.battle&&!s.playerActivity)));
+    (!(a===s.player||b===s.player)||(!s.battle&&(!s.playerActivity||roadOfferProbe))));
 }
 function personNpcCanAct(n){
   return s.npcs.includes(n)&&!npcInTransit(n)&&(minuteNpcEnabled()||!isVisitor(n)||s.day>n.visitorUntil-CONFIG.visitor.stayDays);
@@ -11,7 +11,7 @@ function personPartners(n){
   return s.npcs.filter(p=>personPair(n,p)&&personNpcCanAct(p)).sort((a,b)=>a.id-b.id);
 }
 function personReserve(n,food=minuteNpcEnabled()?3:CONFIG.personTrade.reserveFood){
-  return Math.max(0,food-personalFood(n))*price(n.loc,0);
+  return Math.max(0,food-personalFood(n))*price(roadQuoteTown(n),0);
 }
 function personHerbNeed(n){
   return Number.isSafeInteger(n.herbNeedDay)&&n.herbNeedDay<=s.day&&(minuteNpcEnabled()||s.day-n.herbNeedDay<=CONFIG.personTrade.herbNeedDays);
@@ -38,11 +38,11 @@ function personGoodSources(n,g){
   return (n===s.player?['personal']:g===0?['food','cargo']:['cargo']).filter(k=>personGoodCount(n,g,k)>0);
 }
 function personGoodAsk(n,g,source){
-  const b=personGoodBand(n.loc,g);
+  const b=personGoodBand(roadQuoteTown(n),g);
   return personGoodCount(n,g,source)>CONFIG.personTrade.surplusFood?b.lower:b.upper;
 }
 function personGoodBid(n,g,purpose){
-  const b=personGoodBand(n.loc,g);
+  const b=personGoodBand(roadQuoteTown(n),g);
   return (purpose==='food'&&personalFood(n)<CONFIG.survival.dailyFood||purpose==='herb')?b.lower:Math.max(1,b.lower-1);
 }
 function personMerchantPlan(n,g,cost){
@@ -60,6 +60,7 @@ function personGoodNeed(n,g,purpose,cost){
   if(purpose==='herb'&&g===1&&CONFIG.life.enabled&&personHerbNeed(n))
     return {qty:1,reserve:personReserve(n,minuteNpcEnabled()?3:CONFIG.survival.dailyFood)};
   if(purpose==='cargo'){
+    if(npcInTransit(n))return null;
     const route=personMerchantPlan(n,g,cost);
     if(route)return {qty:CONFIG.npc.tradeQty-n.cargo[g],reserve:CONFIG.life.enabled?personReserve(n):0,route};
   }
@@ -175,7 +176,7 @@ function personTradeAction(id,side,kind,item,source,purpose){
   if(side==='sell'&&kind==='gear'&&personGearQuote(seller,buyer,item,quoteSide)&&!confirmEquippedTransfer(p,item,'出售'))return false;
   const ok=kind==='good'?settlePersonGood(seller,buyer,item,source,purpose,quoteSide):
     kind==='gear'?settlePersonGear(seller,buyer,item,quoteSide):false;
-  if(ok){refreshPersonContracts();expireVisitors();commit()}return ok;
+  if(ok){refreshRoadEta(n);refreshRoadEta(p);refreshPersonContracts();expireVisitors();commit()}return ok;
 }
 // Minimal persisted state. A pending herb use is not an inventory item; a commercial
 // purchase carries its existing cargo to the adjacent intended market on a later action.
