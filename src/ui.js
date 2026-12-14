@@ -181,7 +181,7 @@ function personGearRow(i,n,action,slot=''){
 }
 function stackRow(g,qty,n,context,pc){
   const purpose=pc?'':'<small class="inventory-purpose">'+(context==='cargo'?'商貨':'自用口糧')+'</small>';
-  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,g===0?'飽食+40%':'生命 +'+CONFIG.survival.herbRecovery,'×'+qty,'—');
+  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,g===0?'<span title="飽食 +40 個百分點" aria-label="飽食 +40 個百分點">+40%</span>':'生命 +'+CONFIG.survival.herbRecovery,'×'+qty,'—');
 }
 function filterItems(value){
   const panel=document.getElementById('person-items');if(!panel)return;
@@ -304,7 +304,7 @@ function openItemDetail(kind,id,owner,context){
   if(!s||s.battle||!CONFIG.equipment.enabled)return;
   const d=document.getElementById('person-dialog'),html=itemDetailMarkup(kind,id,owner,context);
   if(!d||!html||d.querySelector('.item-detail-view'))return;
-  const nested=d.open,focus=document.activeElement,scroll=d.scrollTop,list=d.querySelector('#person-items .gear-list'),listScroll=list?.scrollTop??0;
+  const nested=d.open,focus=document.activeElement,scroll=d.scrollTop,list=focus?.closest?.('.gear-list,.person-trade-list,.inventory-list')||d.querySelector('#person-items .gear-list'),listScroll=list?.scrollTop??0;
   if(!nested)d.innerHTML='';
   const previous=[...d.children].map(el=>[el,el.hidden]);
   previous.forEach(([el])=>el.hidden=true);
@@ -322,14 +322,14 @@ function backItemDetail(){
   if(r.focus?.isConnected)r.focus.focus({preventScroll:true});
   if(r.nested){d.scrollTop=r.scroll;if(r.list?.isConnected)r.list.scrollTop=r.listScroll}
 }
-function personCancel(e){if(e.currentTarget._tradeReturn){e.preventDefault();backPersonTrade()}else if(e.currentTarget._itemReturn){e.preventDefault();backItemDetail()}else if(closeGearPicker()){e.preventDefault()}}
+function personCancel(e){if(e.currentTarget._itemReturn){e.preventDefault();backItemDetail()}else if(e.currentTarget._tradeReturn){e.preventDefault();backPersonTrade()}else if(closeGearPicker()){e.preventDefault()}}
 
 // Explicit personal trading view; browsing offers never changes the journey.
 function personTradeRow(n,side,kind,id,source,purpose,name,sub,amount,cost,disabled){
   const action="runPersonTrade("+n.id+",'"+side+"','"+kind+"',"+id+",'"+source+"','"+purpose+"')";
   return '<div class="person-trade-row" data-trade-side="'+side+'" data-trade-kind="'+kind+'" data-trade-id="'+id+'" data-trade-source="'+source+'" data-trade-purpose="'+purpose+'"><span class="trade-name">'+esc(name)+(sub?'<small>'+esc(sub)+'</small>':'')+'</span><span class="trade-amount">'+esc(amount)+'</span><span class="trade-price">'+moneyText(cost)+'</span><span class="trade-action">'+btn(side==='buy'?'購買':'出售',action,disabled)+'</span></div>';
 }
-function personTradeMarkup(n){
+function personTradeMarkup(n,direct=false){
   if(!personPair(n,s.player))return '';
   const p=s.player,sale=[],wanted=[],potential=[],v=gearActorView(n),pv=gearActorView(p);
   for(let g=0;g<goods.length;g++){
@@ -365,7 +365,7 @@ function personTradeMarkup(n){
   }
   const head='<div class="person-trade-row person-trade-head"><span>名稱／用途</span><span class="trade-amount">量／耐久</span><span class="trade-price">單價</span><span class="trade-action">操作</span></div>';
   const group=(title,rows,empty)=>'<section class="person-trade-group"><h3>'+title+'</h3>'+(rows.length?head+rows.join(''):'<small class="trade-empty">'+empty+'</small>')+'</section>';
-  return '<div class="person-modal-heading"><div><h2 id="trade-title">'+esc(n.name)+'｜交易</h2><small>'+esc(n.role)+' · '+towns[n.loc].n+'</small></div><button type="button" class="alt trade-back" onclick="backPersonTrade()">返回</button></div>'+
+  return '<div class="person-modal-heading"><div><h2 id="trade-title">'+esc(n.name)+'｜交易</h2><small>'+esc(n.role)+' · '+towns[n.loc].n+'</small></div><button type="button" class="alt trade-back" onclick="backPersonTrade()">'+(direct?'關閉':'返回')+'</button></div>'+
     '<div class="person-trade-summary"><span>我的財產 '+p.gold+' G</span><span>對方財產 '+n.gold+' G</span><span>我的糧食 '+p.food+'</span><span>我的藥草 '+p.herb+'</span></div>'+
     '<div class="person-trade-list">'+group('對方願意出售',sale,'目前沒有可出售物品。')+group('對方願意購買',wanted,'目前沒有可直接成交的需求。')+
     (potential.length?'<p class="muted trade-potential">其他需求：'+esc(potential.join('、'))+'</p>':'')+'</div><small>逐件／逐份成交，不推進時間。買賣條件隨實際需求及持有量改變。</small>';
@@ -386,6 +386,7 @@ function openPersonTrade(id){
 function backPersonTrade(){
   const d=document.getElementById('person-dialog'),r=d?._tradeReturn;if(!r)return;
   d.querySelector('.person-trade-view')?.remove();delete d._tradeReturn;
+  if(r.direct){d.close();if(r.focus?.isConnected)r.focus.focus({preventScroll:true});return;}
   r.previous.forEach(([el,hidden])=>el.hidden=hidden);d.setAttribute('aria-labelledby','person-title');
   if(r.focus?.isConnected)r.focus.focus({preventScroll:true});
   d.scrollTop=r.scroll;if(r.list?.isConnected)r.list.scrollTop=r.listScroll;
@@ -398,14 +399,13 @@ function runPersonTrade(id,side,kind,item,source,purpose){
   if(!row||row.querySelector('button')?.disabled)return false;
   if(!personTradeAction(id,side,kind,item,source,purpose)){
     const n=s.npcs.find(n=>n.id===id),panel=d.querySelector('.person-trade-view');
-    if(n&&panel){const focused=row.querySelector('button')===document.activeElement,key=row.querySelector('button')?.getAttribute('onclick');panel.innerHTML=personTradeMarkup(n);const list=panel.querySelector('.person-trade-list');if(list)list.scrollTop=listScroll;const next=[...panel.querySelectorAll('button')].find(b=>b.getAttribute('onclick')===key&&!b.disabled);if(focused&&next)next.focus({preventScroll:true})}return false;
+    if(n&&panel){const focused=row.querySelector('button')===document.activeElement,key=row.querySelector('button')?.getAttribute('onclick');panel.innerHTML=personTradeMarkup(n,!!r.direct);const list=panel.querySelector('.person-trade-list');if(list)list.scrollTop=listScroll;const next=[...panel.querySelectorAll('button')].find(b=>b.getAttribute('onclick')===key&&!b.disabled);if(focused&&next)next.focus({preventScroll:true})}return false;
   }
-  openPerson(id);personTab(Math.max(0,r.selected));
+  if(r.direct)openLocalTrade(id);else{openPerson(id);personTab(Math.max(0,r.selected));}
   const fresh=document.getElementById('person-dialog');
   if(r.filter){const select=fresh?.querySelector('#person-items select');if(select){select.value=r.filter;filterItems(r.filter)}}
   const list=fresh?.querySelector('#person-items .gear-list');if(list)list.scrollTop=r.listScroll;
-  if(fresh)fresh.scrollTop=r.scroll;
-  openPersonTrade(id);
+  if(!r.direct){if(fresh)fresh.scrollTop=r.scroll;openPersonTrade(id);}
   const replacement=fresh?.querySelector('.person-trade-list');if(replacement)replacement.scrollTop=listScroll;
   const next=fresh?.querySelector('.person-trade-row[data-trade-side="'+side+'"][data-trade-kind="'+kind+'"][data-trade-id="'+item+'"][data-trade-source="'+source+'"][data-trade-purpose="'+purpose+'"] button:not(:disabled)');
   if(next)next.focus({preventScroll:true});
@@ -451,7 +451,7 @@ function openPerson(id){
   if(!n||!d||d.open)return;
   delete d._itemReturn;delete d._tradeReturn;d.setAttribute('aria-labelledby','person-title');d.innerHTML=personInfoMarkup(n);d.showModal();
 }
-function closePerson(){const d=document.getElementById('person-dialog');if(d?.open){if(d._tradeReturn)backPersonTrade();else if(d._itemReturn)backItemDetail();else if(!closeGearPicker())d.close()}}
+function closePerson(){const d=document.getElementById('person-dialog');if(d?.open){if(d._itemReturn)backItemDetail();else if(d._tradeReturn)backPersonTrade();else if(!closeGearPicker())d.close()}}
 function personBackdrop(e){if(e.target!==e.currentTarget)return;const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePerson()}
 function personTab(i){
   const d=document.getElementById('person-dialog');if(!d?.open)return;
@@ -467,7 +467,17 @@ function roster(){
   const rows=active.map(n=>'<div class="row person-row"><div class="person-info"><strong>'+personName(n)+'</strong> <span class="tag">#'+n.id+' · '+n.role+'</span><div class="muted">活動中 · '+towns[n.loc].n+' · 自用糧食 '+personalFood(n)+' · ' +esc(n.action)+(isVisitor(n)?' · '+visitorDateHint(n,'roster'):'')+'</div></div>'+followButton(n)+'</div>').concat(sleeping.map(n=>'<div class="row person-row"><div class="person-info"><strong>'+personName(n)+'</strong> <span class="tag">訪客 #'+n.id+' · '+n.role+'</span><div class="muted">已離開 · 第 '+n.visitorUntil+' 日 · 最後已知：'+towns[n.loc].n+' · 自用糧食 '+personalFood(n)+' · ' +esc(n.action)+'</div></div>'+followButton(n)+'</div>'));
   return '<div class="panel"><h2>人物名冊</h2><small>保留訪客 '+retainedCount()+'/'+CONFIG.visitor.maxRetained+' 名（常駐人物不占名額）</small><p class="muted">關注不影響人物行程。重逢並非必然。'+(retainedCount()>=CONFIG.visitor.maxRetained?' 名額已滿，請解除不再保留的訪客關注。':'')+'</p>'+(rows.join('')||'<small>尚未關注人物。</small>')+'</div>';
 }
-function openLocalTrade(id){if(blocked())return;openPerson(id);openPersonTrade(id);}
+function openLocalTrade(id){
+  if(blocked())return false;
+  const n=s?.npcs.find(n=>n.id===id),d=document.getElementById('person-dialog');
+  if(!n||!d||d.open)return false;
+  const html=personTradeMarkup(n,true);if(!html)return false;
+  const focus=document.querySelector('#local-people button[onclick="openLocalTrade('+id+')"]')||document.activeElement;
+  delete d._itemReturn;delete d._tradeReturn;d.innerHTML='';
+  const panel=document.createElement('section');panel.className='person-trade-view';panel.innerHTML=html;d.append(panel);
+  d._tradeReturn={id,direct:true,focus};d.setAttribute('aria-labelledby','trade-title');d.showModal();d.scrollTop=0;panel.querySelector('.trade-back').focus();
+  return true;
+}
 function npcRow(n,local=false){return `<div class="row person-row"><div class="person-info"><strong>${personName(n)}</strong> <span class="tag">${n.role}${isVisitor(n)?' · 訪客 #'+n.id:''}</span><div class="muted">${towns[n.loc].n} · ${esc(n.action)}${isVisitor(n)?' · '+visitorDateHint(n,'local'):''}</div><small class="person-assets">${n.gold} G · 自用糧食 ${personalFood(n)}</small></div>${local?'<div class="local-person-actions">'+btn('交易','openLocalTrade('+n.id+')',blocked()||!personPair(n,s.player),'alt')+'<button type="button" class="alt" disabled title="簡易傳聞尚未提供">交談</button>'+'<small title="簡易傳聞尚未提供">交談尚未開放</small>'+(s.playerActivity?actionReasons(['活動進行中，僅可查看']):'')+followButton(n)+'</div>':followButton(n)}</div>`}
 let localPeopleExpanded=true;
 function toggleLocalPeople(){localPeopleExpanded=!localPeopleExpanded;render();}
@@ -522,11 +532,33 @@ function restoreMainUI(v){
   window.scrollTo(v.x,v.y);
 }
 let lifeAdjust=null;
+const LIFE_ADJUST_PREF_KEY='wanderer_life_adjust_v1';
+let lifeAdjustPrefs={};
+function adjustmentDefaults(kind){return {kind,mode:'time',minutes:String(lifeConfig.duration[kind]),target:'1',condition:'both',limit:'',error:''};}
+function readLifeAdjustment(kind){
+  let prefs=lifeAdjustPrefs;
+  try{const stored=JSON.parse(localStorage.getItem(LIFE_ADJUST_PREF_KEY));if(stored&&typeof stored==='object'&&!Array.isArray(stored))prefs=stored;}catch(e){}
+  const d=adjustmentDefaults(kind),p=prefs[kind];if(!p||typeof p!=='object')return d;
+  const positive=v=>typeof v==='string'&&/^\d+$/.test(v)&&Number.isSafeInteger(Number(v))&&Number(v)>0;
+  if(positive(p.minutes))d.minutes=p.minutes;
+  if(positive(p.target))d.target=p.target;
+  if(positive(p.limit))d.limit=p.limit;
+  if(['hp','stamina','both'].includes(p.condition))d.condition=p.condition;
+  if(p.mode==='time'||(p.mode==='amount'&&LIFE_PRODUCTION.includes(kind))||(p.mode==='condition'&&kind==='rest'))d.mode=p.mode;
+  return d;
+}
+function rememberLifeAdjustment(a){
+  let prefs={...lifeAdjustPrefs};
+  try{const stored=JSON.parse(localStorage.getItem(LIFE_ADJUST_PREF_KEY));if(stored&&typeof stored==='object'&&!Array.isArray(stored))prefs={...stored};}catch(e){}
+  const {mode,minutes,target,condition,limit}=a;prefs[a.kind]={mode,minutes,target,condition,limit};lifeAdjustPrefs=prefs;
+  try{localStorage.setItem(LIFE_ADJUST_PREF_KEY,JSON.stringify(prefs));}catch(e){}
+}
 function measureJourneyStatus(){const e=document.getElementById('journey-status');if(e?.getBoundingClientRect&&document.documentElement)document.documentElement.style.setProperty('--journey-status-height',Math.ceil(e.getBoundingClientRect().height+10)+'px');}
 if(typeof window!=='undefined')window.addEventListener('resize',measureJourneyStatus);
 function render(){const v=captureMainUI();if(renderedJourney!==s){localPeopleExpanded=true;lifeAdjust=null;}else if(s?.playerActivity)lifeAdjust=null;renderPage();renderedJourney=s;measureJourneyStatus();restoreMainUI(v);const lines=document.querySelector?.('.encounter-popup .battle-lines');if(lines)lines.scrollTop=lines.scrollHeight}
 
 const lifeNames={travel:'旅行',wait:'等待',rest:'一般休息',inn:'旅館休息',food:'採集糧食',herb:'採集藥草',work:'城鎮工作',hunt:'討伐匪徒',heal:'使用藥草'};
+const activityDisplayName=kind=>kind==='hunt'?'討伐準備':lifeNames[kind];
 const lifeConditions={hp:'生命回滿',stamina:'體力回滿',both:'生命與體力皆回滿'};
 function activityGoal(a){
   if(a.kind==='travel')return towns[a.loc].n+' → '+towns[a.to].n;
@@ -549,9 +581,9 @@ function activityPanel(){
   const a=s.playerActivity,r=s.activityResult;
   if(a){
     const elapsed=s.worldMinute-a.startMinute,goal=activityGoal(a);
-    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+lifeNames[a.kind]+'</strong><small>'+elapsed+' / '+a.duration+' 分鐘'+(goal?' · '+goal:'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+elapsed/a.duration*100+'%"></i></div><small>'+activitySummary(a)+'</small></div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):btn('略過進度','skipLifePlayback()',false,'alt'))+(a.kind==='travel'?'<small>途中不可自由結束</small>':btn('結束活動','endWaitActivity()',false,'alt'))+'</div></div>';
+    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+activityDisplayName(a.kind)+'</strong><small>'+elapsed+' / '+a.duration+' 分鐘'+(goal?' · '+goal:'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+elapsed/a.duration*100+'%"></i></div><small>'+activitySummary(a)+'</small></div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):btn('略過進度','skipLifePlayback()',false,'alt'))+(a.kind==='travel'?'<small>途中不可自由結束</small>':btn('結束活動','endWaitActivity()',false,'alt'))+'</div></div>';
   }
-  if(r)return '<div class="activity-panel" aria-label="活動結果"><div class="activity-main"><strong>'+lifeNames[r.kind]+({completed:'完成',interrupted:'中斷',failed:'失敗',stopped:'停止'}[r.outcome])+'</strong><small>經過 '+(r.endMinute-r.startMinute)+' 分鐘 · '+activitySummary(r)+'</small>'+(r.reason?'<small class="alert">'+esc(r.reason)+'</small>':'')+'</div><div class="activity-controls">'+btn('收起結果','dismissActivityResult()',false,'alt')+'</div></div>';
+  if(r)return '<div class="activity-panel" aria-label="活動結果"><div class="activity-main"><strong>'+activityDisplayName(r.kind)+({completed:'完成',interrupted:'中斷',failed:'失敗',stopped:'停止'}[r.outcome])+'</strong><small>經過 '+(r.endMinute-r.startMinute)+' 分鐘 · '+activitySummary(r)+'</small>'+(r.kind==='hunt'&&r.outcome==='completed'&&s.battle?'<small>已找到敵人，尚未取得戰果。</small>':'')+(r.reason?'<small class="alert">'+esc(r.reason)+'</small>':'')+'</div><div class="activity-controls">'+btn('收起結果','dismissActivityResult()',false,'alt')+'</div></div>';
   return '';
 }
 function lifeActionReason(kind){
@@ -567,7 +599,7 @@ function lifeActionReason(kind){
 function lifeAdjustable(kind){return ['food','herb','work','rest','wait'].includes(kind);}
 function toggleLifeAdjust(kind){
   if(!lifeAdjustable(kind)||lifeActionReason(kind))return;
-  lifeAdjust=lifeAdjust?.kind===kind?null:{kind,mode:'time',minutes:String(lifeConfig.duration[kind]),target:'1',condition:'both',limit:'',error:''};
+  lifeAdjust=lifeAdjust?.kind===kind?null:readLifeAdjustment(kind);
   render();
 }
 function setLifeAdjustMode(value){if(lifeAdjust){lifeAdjust.mode=value;lifeAdjust.error='';render();}}
@@ -577,7 +609,7 @@ function submitLifeAdjust(event){
   const a=lifeAdjust;if(!a)return false;
   const stop=a.mode==='amount'?{mode:'amount',target:Number(a.target)}:a.mode==='condition'?{mode:'condition',condition:a.condition}:{mode:'time'};
   const duration=a.mode==='time'?Number(a.minutes):a.limit===''?null:Number(a.limit);
-  if(startLifeActivity(a.kind,duration,stop)){lifeAdjust=null;playLifeActivity();}
+  if(startLifeActivity(a.kind,duration,stop)){rememberLifeAdjustment(a);lifeAdjust=null;playLifeActivity();}
   else{a.error='目前無法開始：請確認正整數時長、成果目標及角色狀態。';render();}
   return false;
 }
@@ -608,7 +640,7 @@ function lifeActionsPanel(){
     ['food','採集糧食','2 小時','gather(0)'],
     ['herb','採集藥草','4 小時','gather(1)'],
     ['work','城鎮工作','2 小時 · '+workWage(s.player.loc)+' G／有效成果','townWork()'],
-    ['hunt','討伐匪徒',minuteNpcEnabled()?'6 小時':'暫耗 1 日','hunt()'],
+    ['hunt','討伐匪徒',minuteNpcEnabled()?'準備 6 小時':'暫耗 1 日','hunt()'],
     ['rest','一般休息','2 小時 · 免費','freeRest()'],
     ['inn','旅館休息 · '+CONFIG.survival.innCost+' G','12 小時 · '+CONFIG.survival.innCost+' G','rest()'],
     ['wait','等待一小時','1 小時','waitHour()'],
@@ -620,7 +652,8 @@ function lifeActionsPanel(){
       (adjust?'<button class="alt life-adjust-button" type="button" aria-label="調整'+lifeNames[kind]+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(reason?'disabled':'')+'>調整</button>':'')+'</div>';
   }).join('')+'</div>'+lifeAdjustmentForm()+'<small>採集及勞作按有效時間累積，體力低時效率下降；旅館固定時長，一次付費。</small></div>';
 }
-function journeyStatusMarkup(){const b=s.battle;return `<div id="journey-status"><div class="stats player-hud" id="player-hud"><div class="hud-primary"><span class="hud-clock" aria-label="${worldTimeLabel(s.worldMinute)}">${worldTimeLabel(s.worldMinute).replace('第 ','').replace(' 日','日')}</span>${stat('生命',s.player.hp+'/'+s.player.maxhp,`<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div>`)}${stat('飽食',lifePercent(s.player.satiety))}${stat('體力',lifePercent(s.player.stamina))}${s.player.foodShortage?'<small class="alert hud-food-warning">糧食不足</small>':''}</div><div class="hud-secondary">${CONFIG.ability.enabled?btn('人物能力','openPerson('+s.player.id+')',!!b,'player-ability-button'):''}${stat('財產',moneyText(s.player.gold))}${stat('糧食',s.player.food)}${stat('藥草',s.player.herb)}${CONFIG.ability.enabled?stat('聲望',s.player.rep):stat('等級 / 聲望',s.player.level+' / '+s.player.rep,`<small>經驗 ${s.player.xp}/${s.player.level*CONFIG.growth.xpPerLevel}</small>`)}</div></div>${activityPanel()}</div>`;}
+function hudLocation(){const a=s.playerActivity;return a?.kind==='travel'?towns[a.loc].n+' → '+towns[a.to].n+'（途中）':towns[s.player.loc].n;}
+function journeyStatusMarkup(){const b=s.battle;return `<div id="journey-status"><div class="stats player-hud" id="player-hud"><div class="hud-primary"><span class="hud-clock" aria-label="${esc(hudLocation())} · ${worldTimeLabel(s.worldMinute)}"><span class="hud-location">${esc(hudLocation())}</span><span class="hud-time">${worldTimeLabel(s.worldMinute).replace('第 ','').replace(' 日','日')}</span></span>${stat('生命',s.player.hp+'/'+s.player.maxhp,`<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div>`)}${stat('飽食',lifePercent(s.player.satiety))}${stat('體力',lifePercent(s.player.stamina))}${s.player.foodShortage?'<small class="alert hud-food-warning">糧食不足</small>':''}</div><div class="hud-secondary">${CONFIG.ability.enabled?btn('人物能力','openPerson('+s.player.id+')',!!b,'player-ability-button'):''}${stat('財產',moneyText(s.player.gold))}${stat('糧食',s.player.food)}${stat('藥草',s.player.herb)}${CONFIG.ability.enabled?stat('聲望',s.player.rep):stat('等級 / 聲望',s.player.level+' / '+s.player.rep,`<small>經驗 ${s.player.xp}/${s.player.level*CONFIG.growth.xpPerLevel}</small>`)}</div></div>${activityPanel()}</div>`;}
 function renderLifeFrame(){
   // Retain live controls and their focus while the real clock advances.
   const root=document.getElementById('journey-status');

@@ -194,8 +194,14 @@ def personal_trade_checks(p):
         raw=state(page)
         nid=raw["npcs"][0]["id"]
         local_panel=assert_local_people(page,raw)
-        local_panel.locator(f'button[onclick="openPerson({nid})"]').click()
         d=page.locator("#person-dialog")
+        local_panel.locator(f'button[onclick="openLocalTrade({nid})"]').click()
+        expect(d.get_by_role("button",name="關閉",exact=True)).to_be_visible()
+        expect(d.get_by_role("tab")).to_have_count(0)
+        assert state(page)==storage(page)==raw
+        d.get_by_role("button",name="關閉",exact=True).click()
+        expect(d).to_be_hidden()
+        local_panel.locator(f'button[onclick="openPerson({nid})"]').click()
         d.get_by_role("button",name="交易",exact=True).click()
         expect(d.get_by_role("heading",name="對方願意出售")).to_be_visible()
         expect(d.get_by_role("heading",name="對方願意購買")).to_be_visible()
@@ -243,6 +249,11 @@ def personal_trade_checks(p):
         expect(d.get_by_role("tab",name="物品")).to_have_attribute("aria-selected","true")
         expect(d.locator("#person-items select")).to_have_value("good")
         d.get_by_role("button",name="關閉人物資訊").click()
+        page.locator(f'#local-people button[onclick="openLocalTrade({nid})"]').click()
+        d.locator('[data-trade-side="buy"][data-trade-id="1"][data-trade-source="cargo"] button').click()
+        expect(d.get_by_role("button",name="關閉",exact=True)).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(d).to_be_hidden()
         page.evaluate("""() => {
             const n=s.npcs[0]; n.loc=s.player.loc; n.cargo=[0,0]; n.food=3;
             n.role='傭兵'; delete n.herbNeedDay; commit();
@@ -718,8 +729,19 @@ def minute_life_ui_checks(p):
         assert limited["activityResult"]["reason"]=="已達時間上限"
         assert limited["player"]["lifeProgress"]["food"]==3000
         assert state(page)==storage(page)
+        button(page,"調整採集糧食").click()
+        expect(page.get_by_role("combobox",name="停止方式")).to_have_value("amount")
+        expect(page.locator('#life-adjust input[name="limit"]')).to_have_value("60")
+        button(page,"調整採集糧食").click()
+        page.reload()
+        button(page,"調整採集糧食").click()
+        expect(page.get_by_role("combobox",name="停止方式")).to_have_value("amount")
+        expect(page.locator('#life-adjust input[name="target"]')).to_have_value("1")
+        expect(page.locator('#life-adjust input[name="limit"]')).to_have_value("60")
+        button(page,"調整採集糧食").click()
         page.evaluate("s.player.hp=29;s.player.stamina=5900;commit()")
         button(page,"調整一般休息").click()
+        expect(page.get_by_role("combobox",name="停止方式")).to_have_value("time")
         page.get_by_role("combobox",name="停止方式").select_option("condition")
         page.get_by_role("combobox",name="恢復條件").select_option("both")
         for width in (1280,390,320):
@@ -738,7 +760,8 @@ def minute_life_ui_checks(p):
             page.evaluate("window.scrollTo(0,Math.min(700,document.documentElement.scrollHeight-innerHeight))")
             sticky=page.locator("#journey-status")
             assert sticky.evaluate("e=>{const r=e.getBoundingClientRect();return Math.abs(r.top)<=1&&r.right<=innerWidth&&r.height<190}")
-            assert page.locator("#player-hud").evaluate("e=>e.getBoundingClientRect().height<75")
+            assert page.locator("#player-hud").evaluate("e=>e.getBoundingClientRect().height<100")
+            expect(page.locator(".hud-location")).to_have_text("青石鎮")
             sticky.screenshot(path=OUT/f"life-result-{width}.png")
         page.reload()
         assert state(page)==storage(page)==done
@@ -795,6 +818,7 @@ def npc_life_ui_checks(p):
         button(page,"前往白河港").click()
         expect(page.get_by_label("目前活動")).to_be_visible()
         assert state(page)["player"]["loc"]==0
+        expect(page.locator(".hud-location")).to_have_text("青石鎮 → 白河港（途中）")
         expect(button(page,"結束活動")).to_have_count(0)
         expect(page.get_by_text("途中不可自由結束")).to_be_visible()
         page.wait_for_function("s.worldMinute>540")
@@ -811,6 +835,7 @@ def npc_life_ui_checks(p):
         arrived=state(page)
         assert arrived["worldMinute"]==1020 and arrived["player"]["loc"]==1
         assert arrived["activityResult"]["kind"]=="travel"
+        expect(page.locator(".hud-location")).to_have_text("白河港")
         assert page.evaluate("valid(s)") and arrived==storage(page)
         assert_local_people(page,arrived)
         header=page.locator("#local-people-title button")

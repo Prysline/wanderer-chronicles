@@ -201,3 +201,11 @@ html{scroll-padding-top:var(--journey-status-height,98px)}
 #person-dialog #equipment-market .gear-price{margin-left:auto}
 #person-dialog #equipment-market .gear-row>.actions{margin-left:auto}
 #person-dialog #equipment-market .gear-list{max-height:220px}
+
+/* Keep modal titles and navigation visible while their contents scroll. */
+#person-dialog .person-modal-heading{position:sticky;top:0;z-index:3;flex-shrink:0;background:#222720;padding:4px 0 6px;border-bottom:1px solid #3b4235}
+#person-dialog .item-detail-view{flex-shrink:0}
+#person-dialog #equipment-market{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;padding-right:4px}
+.encounter-popup>h2{position:sticky;top:0;z-index:2;background:#222720;padding:4px 0}
+.hud-clock{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px 7px;white-space:normal;max-width:100%}.hud-location,.hud-time{white-space:nowrap}.hud-location{color:#e5ddc9;font-weight:600}
+@media(max-width:420px){.hud-clock{gap:2px 5px}.hud-location{white-space:normal}}
