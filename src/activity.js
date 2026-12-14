@@ -175,9 +175,10 @@ function validPlayerActivity(w){
   const a=w.playerActivity,r=w.activityResult,whole=n=>Number.isSafeInteger(n)&&n>=0;
   const base=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.hasOwn(lifeConfig.duration,x.kind)&&
     whole(x.startMinute)&&whole(x.duration)&&x.duration>0&&Number.isSafeInteger(x.startMinute+x.duration)&&
-    (x.kind!=='inn'||x.duration===lifeConfig.duration.inn)&&Number.isSafeInteger(x.loc)&&x.loc>=0&&x.loc<towns.length&&
+    (!['inn','travel','hunt'].includes(x.kind)||x.duration===lifeConfig.duration[x.kind])&&Number.isSafeInteger(x.loc)&&x.loc>=0&&x.loc<towns.length&&
     x.cost===(x.kind==='inn'?CONFIG.survival.innCost:0)&&validLifeStop(x.kind,x.stop)&&['food','herb','wage','healed','produced','foodUsed'].every(k=>whole(x[k]))&&
-    Number.isSafeInteger(x.staminaChange)&&Math.abs(x.staminaChange)<=lifeConfig.scale;
+    Number.isSafeInteger(x.staminaChange)&&Math.abs(x.staminaChange)<=lifeConfig.scale&&
+    (x.kind==='travel'?adj(x.loc).includes(x.to):!Object.hasOwn(x,'to'));
   if(Object.hasOwn(w,'playerActivity')){
     if(!base(a)||w.dead||w.battle||a.loc!==w.player.loc||!['running','paused'].includes(a.state)||
       a.startMinute>w.worldMinute||w.worldMinute-a.startMinute>=a.duration||Object.hasOwn(w,'activityResult'))return false;
@@ -197,12 +198,14 @@ function hydrateJourney(w){
   if(w.playerActivity)w.playerActivity.state='paused';
   return w;
 }
-function startLifeActivity(kind,duration=null,stop={mode:'time'}){
+function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null){
   if(!s||blocked()||!Object.hasOwn(lifeConfig.duration,kind)||!validLifeStop(kind,stop))return false;
   if(duration===null)duration=defaultActivityLimit(kind,stop);
   if(!Number.isSafeInteger(duration)||duration<1||!Number.isSafeInteger(s.worldMinute+duration))return false;
   if(stop.mode==='condition'&&lifeGoalMet({stop}))return false;
   if(kind==='inn'&&(duration!==lifeConfig.duration.inn||s.player.gold<CONFIG.survival.innCost))return false;
+  if(kind==='travel'&&(duration!==lifeConfig.roadMinutes||!adj(s.player.loc).includes(to)))return false;
+  if(kind==='hunt'&&(duration!==lifeConfig.huntMinutes||s.towns[s.player.loc].danger===0))return false;
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return false;
   if(kind==='work'&&!playerWorkAvailable(s.player.loc))return false;
   reconcileLifeProgress();
@@ -210,7 +213,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'}){
   const cost=kind==='inn'?CONFIG.survival.innCost:0;
   s.player.gold-=cost;
   delete s.activityResult;
-  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,cost,food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
+  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(kind==='travel'?{to}:{}),cost,food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
@@ -218,6 +221,15 @@ function finishLifeActivity(outcome,reason=''){
   const {state,...a}=s.playerActivity;
   s.activityResult={...a,endMinute:s.worldMinute,outcome,reason};
   delete s.playerActivity;
+}
+function settleAdventureActivity(a){
+  if(a.kind==='travel'){
+    s.player.loc=a.to;reconcileLifeProgress();log('抵達'+towns[a.to].n+'。');
+    if(rng()<s.towns[a.to].danger*CONFIG.world.travelEncounterPerDanger)startBattle(false);
+  }else if(a.kind==='hunt'){
+    if(s.towns[a.loc].danger>0)startBattle(true);
+    else log('當地匪患已被其他冒險者清除，未找到敵人。');
+  }
 }
 function advanceLifeActivity(minutes){
   const a=s?.playerActivity;
@@ -239,7 +251,11 @@ function advanceLifeActivity(minutes){
       else if(lifeGoalMet(a))finishLifeActivity('completed');
       else if(a.kind==='work'&&!playerWorkAvailable(a.loc)){s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end&&a.stop.mode==='time'?'completed':'stopped',s.worldMinute===end&&a.stop.mode==='time'?'':'工作需求已滿足');}
       else if(a.stop.mode==='condition'&&a.stop.condition!=='stamina'&&s.player.hp<s.player.maxhp&&s.player.satiety===0&&s.player.food===0)finishLifeActivity('stopped','飢餓，無法恢復生命');
-      else if(s.worldMinute===end)finishLifeActivity(a.stop.mode==='time'?'completed':'stopped',a.stop.mode==='time'?'':'已達時間上限');
+      else if(s.worldMinute===end){
+        const adventure=['travel','hunt'].includes(a.kind);
+        finishLifeActivity(a.stop.mode==='time'?'completed':'stopped',a.stop.mode==='time'?'':'已達時間上限');
+        if(adventure)settleAdventureActivity(a);
+      }
       reconcileLifeProgress();save();
       return !!s.playerActivity;
     }
@@ -257,7 +273,7 @@ function resumeWaitActivity(){
   a.state='running';commit();return advanceLifeActivity(a.startMinute+a.duration-s.worldMinute);
 }
 function endWaitActivity(){
-  if(!s?.playerActivity||!confirm('結束目前活動？已經過的時間及消耗不會退回。'))return false;
+  if(!s?.playerActivity||s.playerActivity.kind==='travel'||!confirm('結束目前活動？已經過的時間及消耗不會退回。'))return false;
   finishLifeActivity('interrupted');commit();return true;
 }
 function dismissActivityResult(){

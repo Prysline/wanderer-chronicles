@@ -31,7 +31,7 @@ function run(seed,mode,days,checkpoints){
   function invariant(){
     for(const n of [s.player.gold,s.player.food,s.player.herb,s.player.hp,s.player.maxhp,s.day,s.player.rep,s.r,s.player.xp,s.player.level,...s.npcs.map(n=>n.gold)])assert(Number.isFinite(n),`Nonfinite at ${seed}/${mode}/${s.day}`);
     assert(s.player.gold>=0&&s.player.food>=0&&s.player.herb>=0&&s.player.hp>=0&&s.player.hp<=s.player.maxhp);
-    for(const t of s.towns){assert(t.stock.every(n=>Number.isInteger(n)&&n>=0&&n<=c.market.stockCap));assert(Number.isInteger(t.danger)&&t.danger>=0&&t.danger<=c.world.dangerMax);}
+    for(const t of s.towns){assert(t.stock.every((n,g)=>Number.isInteger(n)&&n>=0&&n<=ctx.marketCap(g)));assert(Number.isInteger(t.danger)&&t.danger>=0&&t.danger<=c.world.dangerMax);}
     for(const n of s.npcs)assert(n.gold>=0&&Number.isInteger(n.loc)&&n.loc>=0&&n.loc<data.towns.length&&n.cargo.every(x=>Number.isInteger(x)&&x>=0));
     assert(ctx.valid(s),`Invalid state at ${seed}/${mode}/${s.day}`);
     assert.equal(new Set(s.quests.map(q=>q.id)).size,s.quests.length);assert(s.quests.filter(q=>q.status==='active').length<=c.quest.activeMax);
@@ -57,7 +57,7 @@ function run(seed,mode,days,checkpoints){
   function sample(previous){
     for(let i=0;i<s.towns.length;i++)for(let g=0;g<data.goods.length;g++){
       const x=s.towns[i].stock[g],p=ctx.price(i,g),m=markets[i][g];m.stockMin=Math.min(m.stockMin,x);m.stockMax=Math.max(m.stockMax,x);m.buyMin=Math.min(m.buyMin,p);m.buyMax=Math.max(m.buyMax,p);
-      if(previous){m.emptyDays+=Number(x===0);m.fullDays+=Number(x===c.market.stockCap);const d=x-previous[i][g];m.netRise+=Math.max(d,0);m.netFall+=Math.max(-d,0);}
+      if(previous){m.emptyDays+=Number(x===0);m.fullDays+=Number(x===ctx.marketCap(g));const d=x-previous[i][g];m.netRise+=Math.max(d,0);m.netFall+=Math.max(-d,0);}
     }
     if(previous)for(const n of s.npcs)counts.npcActions[n.role+':'+n.action]=(counts.npcActions[n.role+':'+n.action]||0)+1;
   }
@@ -75,6 +75,7 @@ function run(seed,mode,days,checkpoints){
     // All strategies purchase food, rest when weak, and use actual travel/combat rules.
     buy(0,Math.max(0,4-s.player.food),'food');
     if(s.player.hp<=14&&s.player.gold>=c.survival.innCost){action('rest');return;}
+    if(s.player.stamina<1800){action('freeRest');return;}
     // Sell cargo at its destination before doing a new job. Sale price may have changed in transit.
     if(cargo){cargo.qty=Math.min(cargo.qty,s.player.herb);if(cargo.qty===0)cargo=null;else if(s.player.loc!==cargo.to){move(cargo.to);return;}else{
       while(cargo.qty>0&&s.towns[s.player.loc].stock[1]<c.market.stockCap){action('trade',[1,false],'trade');cargo.qty--;}
@@ -94,7 +95,7 @@ function run(seed,mode,days,checkpoints){
     const neighbors=ctx.adj(s.player.loc);move(neighbors[(s.day-start)%neighbors.length]);
   }
   invariant();sample(null);snapshots.push(snapshot(0));
-  for(let i=1;s.day-start<days&&i<=days*3;i++){
+  for(let i=1;s.day-start<days&&i<=days*12;i++){
     const previous=s.towns.map(t=>[...t.stock]),before=s.day,beforeMinute=s.worldMinute;
     if(mode==='world')action('advanceWorldDay');else {playerDay();resolveCombat();}
     if(s.day>before)sample(previous);

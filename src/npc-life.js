@@ -99,7 +99,8 @@ function nextNpcLifeNode(){
   for(const n of s.npcs){
     const a=n.npcActivity;if(!a)continue;
     const rate=lifeConfig.staminaRate[a.kind]??0;
-    if(n.satiety>lifeConfig.mealAt)next=Math.min(next,Math.ceil((n.satiety-lifeConfig.mealAt)/lifeConfig.hungerPerMinute));
+    if(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0)next=Math.min(next,1);
+    else if(n.satiety>lifeConfig.mealAt)next=Math.min(next,Math.ceil((n.satiety-lifeConfig.mealAt)/lifeConfig.hungerPerMinute));
     else if(n.satiety>0)next=Math.min(next,Math.ceil(n.satiety/lifeConfig.hungerPerMinute));
     if(LIFE_PRODUCTION.includes(a.kind)){
       next=Math.min(next,npcProductionNode(n,a.kind));

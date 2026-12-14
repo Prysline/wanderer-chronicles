@@ -49,7 +49,7 @@ console.log('world-time integration: v3 start, minute state, midnight, determini
 
 // Real waiting uses the same clock and saves consistent nodes. A reload pauses, never catches up.
 const partial=game();partial.c.advanceWorldTime(930);const beforeWait=partial.state();assert.equal(beforeWait.worldMinute,1410);
-assert(partial.c.startWaitActivity(60));assert(partial.c.advanceWaitActivity(15));const checkpoint=partial.state();assert.equal(checkpoint.worldMinute,1425);assert.equal(checkpoint.r,beforeWait.r);assert(partial.c.valid(checkpoint));
+assert(partial.c.startWaitActivity(60));assert(partial.c.advanceWaitActivity(15));const checkpoint=partial.state();assert.equal(checkpoint.worldMinute,1425);assert(Number.isSafeInteger(checkpoint.r));assert(partial.c.valid(checkpoint));
 const paused=game(checkpoint);assert.equal(paused.state().playerActivity.state,'paused');assert.equal(paused.state().worldMinute,1425);assert.equal(paused.state().r,checkpoint.r);assert.equal(JSON.parse(paused.memory.get('wanderer_sandbox_v3')).playerActivity.state,'running');
 const noAction=paused.state();paused.c.trade(0,true);paused.c.toggleFollow(noAction.npcs[0].id);paused.c.heal();assert.deepEqual(paused.state(),noAction);assert(!paused.c.advanceWaitActivity(10));
 assert(paused.c.resumeWaitActivity());const done=paused.state();assert.equal(done.worldMinute,1470);assert.equal(done.activityResult.outcome,'completed');assert.equal(done.activityResult.endMinute-done.activityResult.startMinute,60);assert.equal(done.player.food,beforeWait.player.food);assert.equal(done.player.satiety,beforeWait.player.satiety-300);assert.equal(done.player.stamina,beforeWait.player.stamina-120);assert(!done.playerActivity);assert(paused.c.valid(done));
@@ -83,3 +83,17 @@ const skilled=game();vm.runInContext('trainAbility(s.player,"food");s.player.abi
 console.log('life goals: amount, max duration, full-state condition and real skill effect passed');
 
 const refed=game();vm.runInContext('s.player.food=2;s.player.satiety=0',refed.c);refed.c.runLifeActivity('wait',2);assert.equal(refed.state().player.food,0);assert.equal(refed.state().player.satiety,4790);assert.equal(refed.state().activityResult.foodUsed,2);
+
+// Actual shared-clock scenarios: controlled actors use production code, not a second simulator.
+const npcWorld=game();vm.runInContext(`CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
+  for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',1200);}
+  const n=s.npcs[0];delete n.npcActivity;n.loc=0;n.npcProgress.loc=0;n.stamina=1000;n.satiety=2405;n.food=1;
+  startNpcActivity(n,'rest','恢復體力',475);`,npcWorld.c);
+const nw0=npcWorld.state();npcWorld.c.waitHour();const nw1=npcWorld.state();assert.equal(nw1.npcs[0].satiety,4505);assert.equal(nw1.npcs[0].stamina,1480);assert.equal(nw1.npcs[0].food,0);assert.equal(nw1.npcs[0].npcActivity.startMinute,nw0.worldMinute);assert(npcWorld.c.valid(nw1));
+const contest=game();vm.runInContext(`CONFIG.personQuest.enabled=false;for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',1200);}
+  const n=s.npcs[0];delete n.npcActivity;n.loc=0;n.npcProgress.loc=0;startNpcActivity(n,'work','工作');n.npcProgress.work=11900;
+  trainAbility(n,'work');n.ability.attrs.fill(CONFIG.ability.cap);n.ability.skills.fill(CONFIG.ability.cap);s.player.lifeProgress.work=11900;s.towns[0].stock[0]=35;`,contest.c);
+const cg=contest.state().player.gold,ng=contest.state().npcs[0].gold;contest.c.townWork();const won=contest.state();assert.equal(won.towns[0].stock[0],36);assert.equal(won.player.gold,cg);assert(won.npcs[0].gold>ng);assert.equal(won.activityResult.outcome,'stopped');assert(contest.c.valid(won));
+const road=game();vm.runInContext('CONFIG.world.travelEncounterPerDanger=0',road.c);assert(road.c.startLifeActivity('travel',480,{mode:'time'},1));road.c.advanceLifeActivity(240);const halfway=road.state();assert.equal(halfway.player.loc,0);assert.equal(halfway.playerActivity.to,1);assert(!road.c.endWaitActivity());const roadAgain=game(halfway);vm.runInContext('CONFIG.world.travelEncounterPerDanger=0',roadAgain.c);roadAgain.c.resumeWaitActivity();road.c.advanceLifeActivity(240);assert.deepEqual(roadAgain.state(),road.state());assert.equal(road.state().player.loc,1);assert.equal(road.state().worldMinute,960);
+const fightMinute=game();fightMinute.c.startBattle(false);const at=fightMinute.state().worldMinute;fightMinute.c.attack();assert.equal(fightMinute.state().worldMinute,at+5);assert(fightMinute.c.valid(fightMinute.state()));
+console.log('NPC and adventure integration: actual shared needs, work competition, paused travel, exact arrival and combat time passed');

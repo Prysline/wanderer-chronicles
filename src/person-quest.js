@@ -140,12 +140,13 @@ function playerContractAction(id,action){
     action==='abandon'&&q.carrier===p.id?closeContract(q,'承接人放棄',true):false;
   if(ok){refreshPersonContracts();expireVisitors();commit()}return !!ok;
 }
+function contractRoadBudget(q){return minuteNpcEnabled()?Math.max(0,Math.floor((q.until*MINUTES_PER_DAY-1-s.worldMinute)/lifeConfig.roadMinutes)):q.until-s.day;}
 function contractNpcCanTry(q,n){
   if(n.personTradeRoute||!canAcceptContract(q,n)||q.created>=s.day)return false;
   const issuer=contractActor(q.issuer),need=contractNeed(q,issuer);
   if(q.kind!=='gear')return !!contractSource(q,n)||personalFood(n)>=CONFIG.survival.dailyFood||n.gold>=personReserve(n)+price(n.loc,0);
   if(contractGearItem(q,n,need))return true;
-  return (s.equipment?.markets||[]).some((m,i)=>roadDistance(n.loc,i)+roadDistance(i,issuer.loc)<=q.until-s.day&&m.some(item=>item.type===q.type&&item.durability>need.min&&Equipment.buyPrice(item)<q.reward&&n.gold-Equipment.buyPrice(item)>=personReserve(n)));
+  return (s.equipment?.markets||[]).some((m,i)=>roadDistance(n.loc,i)+roadDistance(i,issuer.loc)<=contractRoadBudget(q)&&m.some(item=>item.type===q.type&&item.durability>need.min&&Equipment.buyPrice(item)<q.reward&&n.gold-Equipment.buyPrice(item)>=personReserve(n)));
 }
 function contractMove(n,to,q){
   if(n.loc===to)return false;

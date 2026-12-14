@@ -13,19 +13,20 @@ function run(seed){
   // Quote through actual price functions; restore the hypothetical stocks before acting.
   function quote(from,to,g,maxQty,available){
     const a=s.towns[from],b=s.towns[to],startA=a.stock[g],startB=b.stock[g];let cost=0,rev=0,best=null;
-    try{for(let q=1;q<=Math.min(maxQty,startA,c.market.stockCap-startB);q++){
+    try{for(let q=1;q<=Math.min(maxQty,startA,(ctx.marketCap?ctx.marketCap(g):c.market.stockCap)-startB);q++){
       cost+=ctx.price(from,g);if(cost>available)break;a.stock[g]--;rev+=sale(to,g);b.stock[g]++;
       const profit=rev-cost-ctx.price(from,0);if(profit>0&&(!best||profit>best.profit))best={to,g,q,profit};
     }}finally{a.stock[g]=startA;b.stock[g]=startB;}return best;
   }
   function plans(from,available){return ctx.adj(from).flatMap(to=>[0,1].map(g=>quote(from,to,g,12,available))).filter(Boolean).sort((a,b)=>b.profit-a.profit||a.to-b.to||a.g-b.g);}
   function resolve(){for(let i=0;s.battle&&i<40;i++){if(player.hp<=14&&player.herb>0)act('heal');else act('flee');}assert(!s.battle);}
-  function sellSurplus(g){let reserve=g===0?3:1,k=ctx.inventory(g);while(player[k]>reserve&&s.towns[player.loc].stock[g]<c.market.stockCap){const price=sale(player.loc,g);act('trade',g,false);m.tradeSell+=price;}}
-  for(let i=0;i<270&&s.day<91&&!s.dead;i++){
+  function sellSurplus(g){let reserve=g===0?3:1,k=ctx.inventory(g);while(player[k]>reserve&&s.towns[player.loc].stock[g]<(ctx.marketCap?ctx.marketCap(g):c.market.stockCap)){const price=sale(player.loc,g);act('trade',g,false);m.tradeSell+=price;}}
+  for(let i=0;i<1080&&s.day<91&&!s.dead;i++){
     const day=s.day,minute=s.worldMinute;resolve();if(s.dead)break;
     // Buy enough food for a route, only carry surplus for resale. Avoid selling the last healing herb.
     buy(0,Math.max(0,3-player.food),'foodBuy');
     if(player.hp<=14&&player.gold>=c.survival.innCost){act('rest');m.inn+=c.survival.innCost;}
+    else if(player.stamina!==undefined&&player.stamina<1800)act('freeRest');
     else{
       sellSurplus(0);sellSurplus(1);
       const plan=plans(player.loc,Math.max(0,player.gold-5))[0];
