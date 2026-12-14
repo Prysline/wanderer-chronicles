@@ -195,7 +195,7 @@ function npcPersonalMerchant(n){
   const i=n.loc,t=s.towns[i],g=n.cargo[0]>0?0:n.cargo[1]>0?1:-1;
   if(n.personTradeRoute){
     const route=n.personTradeRoute;delete n.personTradeRoute;
-    if(minuteNpcEnabled()){startNpcTravel(n,route.to,'商貨運輸');return;}
+    if(minuteNpcEnabled()){const profit=Math.max(0,(salePriceFor(n,route.to,route.g)-price(i,route.g))*n.cargo[route.g]);startNpcTravel(n,route.to,'商貨運輸',{profit});return;}
     n.loc=route.to;n.action='運送'+goods[route.g]+'前往'+towns[route.to].n;
     logPeople([n,'帶著'+goods[route.g]+'離開'+towns[i].n+'。']);return;
   }
@@ -233,7 +233,7 @@ function npcPersonalMerchant(n){
         for(let k=1;k<CONFIG.npc.tradeQty;k++)if(!npcBuyPersonalGood(n,o.g,'cargo',price(i,o.g)))break;
         delete n.personTradeRoute;
       }
-      if(minuteNpcEnabled()){startNpcTravel(n,o.to,'商貨運輸');return;}
+      if(minuteNpcEnabled()){startNpcTravel(n,o.to,'商貨運輸',{profit:Math.max(0,o.profit*n.cargo[o.g])});return;}
       n.loc=o.to;n.action='運送'+goods[o.g]+'前往'+towns[o.to].n;
       logPeople([n,'帶著'+goods[o.g]+'離開'+towns[i].n+'。']);return;
     }

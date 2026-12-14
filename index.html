@@ -435,8 +435,7 @@ function roadEstimate(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG.ab
   }
   throw Error('道路估算未收斂');
 }
-// Save actual road state with each active trip. NPC scheduling retains the
-// previous fixed-duration rate until the shared movement integration is complete.
+// Save actual road state with each active trip (PC and NPC share the same kernel).
 function validTripRoad(p,from,to,stamina,complete=false){
   if(!validRoadPosition(p)||!roadBoundedInt(stamina,0,6000)||stamina===6000&&p.staminaRemainder!==0)return false;
   const r=roadBetween(from,to);
@@ -845,10 +844,10 @@ function validNpcLife(w){
       if(LIFE_PRODUCTION.includes(a.kind)){if(Object.hasOwn(a,'endMinute')||Object.hasOwn(a,'to'))return false;}
       else if(!Number.isSafeInteger(a.endMinute)||a.endMinute<=w.worldMinute||a.endMinute<=a.startMinute)return false;
       if(a.kind==='travel'){
-        if(!adj(n.loc).includes(a.to)||a.endMinute-a.startMinute!==lifeConfig.roadMinutes||!validTripRoad(a.road,a.loc,a.to,n.stamina)||a.road.mode!=='steady'||a.road.resting||a.road.staminaRemainder!==0)return false;
-        const r=roadById(a.road.roadId),elapsed=w.worldMinute-a.startMinute,progress=elapsed*ROAD_UNIT;
-        if(a.road.distance!==(a.loc===r.a?progress:r.length-progress))return false;
-      }else if(Object.hasOwn(a,'to')||Object.hasOwn(a,'road'))return false;
+        if(!adj(n.loc).includes(a.to)||!validTripRoad(a.road,a.loc,a.to,n.stamina))return false;
+        if(a.endMinute!==w.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStatsForSave(w,n)).minutes)return false;
+        if(a.road.mode==='carriage'?a.carriagePaid!==roadFare(roadById(a.road.roadId).length):Object.hasOwn(a,'carriagePaid'))return false;
+      }else if(Object.hasOwn(a,'to')||Object.hasOwn(a,'road')||Object.hasOwn(a,'carriagePaid'))return false;
     }
   }
   return true;
@@ -872,9 +871,76 @@ function startNpcActivity(n,kind,goal,minutes=null){
   const labels={food:goal==='contract'?'採集委託糧食':'採集自用糧食',herb:goal==='contract'?'採集委託藥草':'採集藥草',work:'城鎮工作並補給',rest:'休息恢復體力',hunt:'準備清剿匪徒',wait:'等待／尋找機會',travel:'旅行途中'};
   n.action=labels[kind];return true;
 }
-function startNpcTravel(n,to,goal){
-  if(!adj(n.loc).includes(to)||!startNpcActivity(n,'travel',goal,lifeConfig.roadMinutes))return false;
-  n.npcActivity.to=to;n.npcActivity.road=roadDeparture(n.loc,to);n.action='前往'+towns[to].n+'途中（'+goal+'）';return true;
+// The same estimator used for the PC; no random choice or mutations while evaluating.
+// Provision cost is evaluated against actual destination prices and predicted meals.
+function roadMeals(satiety,minutes){
+  return Math.max(0,1+Math.floor((lifeConfig.mealAt-satiety+minutes*lifeConfig.hungerPerMinute)/lifeConfig.mealGain));
+}
+function npcTravelOptions(n,to,{profit=Infinity}={}){
+  const r=roadBetween(n.loc,to);if(!r)return [];
+  const stats=actorRoadStats(n),food=personalFood(n);
+  return ROAD_MODES.filter(mode=>mode!=='carriage'||r.carriage).map(mode=>{
+    const road=roadDeparture(n.loc,to,mode),estimate=roadEstimate(road,n.stamina,...stats);
+    const fare=mode==='carriage'?roadFare(r.length):0,meals=roadMeals(n.satiety,estimate.minutes);
+    const reserve=Math.max(0,lifeConfig.npcBuyBelow-(food-meals))*price(to,0);
+    return {mode,road,...estimate,fare,meals,reserve};
+  }).filter(x=>x.meals<=food&&(!x.fare||x.fare<=profit&&n.gold-x.fare>=x.reserve));
+}
+// Bounded route estimate: retain real remaining distance for actors already in transit,
+// and explore the small existing graph with the same affordable movement alternatives.
+// This is a forecast, not a guarantee of future market prices or NPC decisions.
+function roadActorEta(n,to,via=null){
+  let from=n.loc,minutes=0,stamina=n.stamina,satiety=n.satiety,food=personalFood(n),gold=n.gold;
+  const active=n===s.player?s.playerActivity:n.npcActivity;
+  if(active?.kind==='travel'){
+    const x=roadEstimate(active.road,stamina,...actorRoadStats(n)),meals=roadMeals(satiety,x.minutes);
+    from=roadDestination(active.road);minutes=x.minutes;stamina=x.stamina;food=Math.max(0,food-meals);
+    satiety=clamp(satiety-x.minutes*lifeConfig.hungerPerMinute+Math.min(personalFood(n),meals)*lifeConfig.mealGain,0,6000);
+  }
+  let best=Infinity;
+  function visit(loc,st,sa,f,g,elapsed,seen,passed){
+    passed=passed||via===null||loc===via;
+    if(loc===to&&passed){best=Math.min(best,elapsed);return;}
+    if(elapsed>=best)return;
+    for(const next of adj(loc)){
+      const key=next+':'+Number(passed||next===via);if(seen.has(key))continue;
+      const actor={...n,loc,stamina:st,satiety:sa,food:f,gold:g};
+      for(const x of npcTravelOptions(actor,next)){
+        const remaining=new Set(seen);remaining.add(key);
+        visit(next,x.stamina,clamp(sa-x.minutes*lifeConfig.hungerPerMinute+x.meals*lifeConfig.mealGain,0,6000),f-x.meals,g-x.fare,elapsed+x.minutes,remaining,passed);
+      }
+    }
+  }
+  const passed=via===null||from===via;
+  visit(from,stamina,satiety,food,gold,minutes,new Set([from+':'+Number(passed)]),passed);
+  return best;
+}
+function npcTravelChoice(n,to,goal,context={}){
+  const options=npcTravelOptions(n,to,context);if(!options.length)return null;
+  // Convert costs to existing recovery/work minutes instead of a profession-specific mode.
+  const wage=Math.max(1,workWage(n.loc,n)),deadline=context.deadline??Infinity,target=context.target??to;
+  for(const x of options){
+    let onward=0;
+    if(target!==to){
+      const projected={...n,loc:to,stamina:x.stamina,satiety:clamp(n.satiety-x.minutes*lifeConfig.hungerPerMinute+x.meals*lifeConfig.mealGain,0,6000),food:personalFood(n)-x.meals,gold:n.gold-x.fare};
+      onward=roadActorEta(projected,target);
+    }
+    x.late=s.worldMinute+x.minutes+onward>deadline;
+    x.score=x.minutes+Math.max(0,n.stamina-x.stamina)/lifeConfig.staminaRate.rest+x.fare*lifeConfig.duration.work/wage;
+  }
+  return options.sort((a,b)=>Number(a.late)-Number(b.late)||a.score-b.score||a.fare-b.fare||ROAD_MODES.indexOf(a.mode)-ROAD_MODES.indexOf(b.mode))[0];
+}
+function startNpcTravel(n,to,goal,context={}){
+  if(n.npcActivity||!adj(n.loc).includes(to))return false;
+  const choice=npcTravelChoice(n,to,goal,context);
+  if(!choice){
+    // No feasible food budget: earn/gather provisions before attempting the road.
+    return startNpcActivity(n,'food','補給');
+  }
+  if(!startNpcActivity(n,'travel',goal,choice.minutes))return false;
+  const a=n.npcActivity;a.to=to;a.road=choice.road;
+  if(choice.fare){n.gold-=choice.fare;a.carriagePaid=choice.fare;}
+  n.action='前往'+towns[to].n+'途中（'+goal+'）';return true;
 }
 function npcSellHerbs(n){
   const t=s.towns[n.loc];let sold=0;
@@ -945,7 +1011,8 @@ function nextNpcLifeNode(){
         else if(st>=1500)next=Math.min(next,Math.floor((st-1500)/loss)+1);
         else if(st>0)next=Math.min(next,Math.ceil(st/loss));
       }
-    }else next=Math.min(next,a.endMinute-s.worldMinute);
+    }else if(a.kind==='travel')next=Math.min(next,roadNextSegment(a.road,n.stamina,...actorRoadStats(n)).minutes);
+    else next=Math.min(next,a.endMinute-s.worldMinute);
   }
   return next;
 }
@@ -953,8 +1020,11 @@ function advanceNpcNeeds(step){
   return s.npcs.slice().sort((a,b)=>a.id-b.id).filter(n=>n.npcActivity).map(n=>{
     const a=n.npcActivity,e=lifeEfficiency(n.stamina);
     n.satiety=Math.max(0,n.satiety-step*lifeConfig.hungerPerMinute);
-    n.stamina=clamp(n.stamina+(lifeConfig.staminaRate[a.kind]??0)*step,0,6000);
-    if(a.kind==='travel')a.road.distance+=a.road.direction*Math.min(roadRemaining(a.road),step*ROAD_UNIT);
+    if(a.kind==='travel'){
+      const x=roadNextSegment(a.road,n.stamina,...actorRoadStats(n),step);
+      if(x.minutes!==step)throw Error('NPC 道路節點不一致');
+      a.road=x.position;n.stamina=x.stamina;
+    }else n.stamina=clamp(n.stamina+(lifeConfig.staminaRate[a.kind]??0)*step,0,6000);
     npcMeal(n);return {n,a,units:step*e};
   });
 }
@@ -1017,7 +1087,7 @@ function settleNpcActivities(steps,work){
     if(!s.npcs.includes(n)||n.npcActivity!==a)continue;
     let complete=false;
     if(LIFE_PRODUCTION.includes(a.kind))complete=npcProduce(n,a,units,work);
-    else if(s.worldMinute>=a.endMinute){
+    else if(a.kind==='travel'?roadRemaining(a.road)===0:s.worldMinute>=a.endMinute){
       complete=true;
       if(a.kind==='travel'){
         const from=n.loc;n.loc=a.to;n.npcProgress={...n.npcProgress,loc:n.loc,food:0,herb:0,work:0};n.action='抵達'+towns[n.loc].n;
@@ -1702,7 +1772,7 @@ function npcPersonalMerchant(n){
   const i=n.loc,t=s.towns[i],g=n.cargo[0]>0?0:n.cargo[1]>0?1:-1;
   if(n.personTradeRoute){
     const route=n.personTradeRoute;delete n.personTradeRoute;
-    if(minuteNpcEnabled()){startNpcTravel(n,route.to,'商貨運輸');return;}
+    if(minuteNpcEnabled()){const profit=Math.max(0,(salePriceFor(n,route.to,route.g)-price(i,route.g))*n.cargo[route.g]);startNpcTravel(n,route.to,'商貨運輸',{profit});return;}
     n.loc=route.to;n.action='運送'+goods[route.g]+'前往'+towns[route.to].n;
     logPeople([n,'帶著'+goods[route.g]+'離開'+towns[i].n+'。']);return;
   }
@@ -1740,7 +1810,7 @@ function npcPersonalMerchant(n){
         for(let k=1;k<CONFIG.npc.tradeQty;k++)if(!npcBuyPersonalGood(n,o.g,'cargo',price(i,o.g)))break;
         delete n.personTradeRoute;
       }
-      if(minuteNpcEnabled()){startNpcTravel(n,o.to,'商貨運輸');return;}
+      if(minuteNpcEnabled()){startNpcTravel(n,o.to,'商貨運輸',{profit:Math.max(0,o.profit*n.cargo[o.g])});return;}
       n.loc=o.to;n.action='運送'+goods[o.g]+'前往'+towns[o.to].n;
       logPeople([n,'帶著'+goods[o.g]+'離開'+towns[i].n+'。']);return;
     }
@@ -1899,9 +1969,10 @@ function contractIssuerMoved(n,from){
   if(!CONFIG.personQuest.enabled||from===n.loc)return;
   for(const q of personalQuests().slice()){
     if(q.issuer!==n.id||q.carrier===null)continue;
-    const carrier=contractActor(q.carrier),remaining=minuteNpcEnabled()?Math.floor(((q.until*MINUTES_PER_DAY)-1-s.worldMinute)/lifeConfig.roadMinutes):q.until-s.day+Number(carrier!==s.player&&s.npcs.indexOf(carrier)>s.npcs.indexOf(n));
-    if(carrier&&roadDistance(carrier.loc,from)<=remaining&&roadDistance(carrier.loc,n.loc)>remaining)
-      closeContract(q,'委託人移動造成無法按期交付，無責取消');
+    const carrier=contractActor(q.carrier);if(!carrier)continue;
+    const remaining=minuteNpcEnabled()?q.until*MINUTES_PER_DAY-1-s.worldMinute:q.until-s.day+Number(carrier!==s.player&&s.npcs.indexOf(carrier)>s.npcs.indexOf(n));
+    const eta=to=>minuteNpcEnabled()?roadActorEta(carrier,to):roadDistance(carrier.loc,to);
+    if(eta(from)<=remaining&&eta(n.loc)>remaining)closeContract(q,'委託人移動造成無法按期交付，無責取消');
   }
 }
 function playerContractAction(id,action){
@@ -1912,19 +1983,21 @@ function playerContractAction(id,action){
     action==='abandon'&&q.carrier===p.id?closeContract(q,'承接人放棄',true):false;
   if(ok){refreshPersonContracts();expireVisitors();commit()}return !!ok;
 }
-function contractRoadBudget(q){return minuteNpcEnabled()?Math.max(0,Math.floor((q.until*MINUTES_PER_DAY-1-s.worldMinute)/lifeConfig.roadMinutes)):q.until-s.day;}
+function contractRouteFits(q,n,via,to){
+  return minuteNpcEnabled()?roadActorEta(n,to,via)<=q.until*MINUTES_PER_DAY-1-s.worldMinute:roadDistance(n.loc,via)+roadDistance(via,to)<=q.until-s.day;
+}
 function contractNpcCanTry(q,n){
   if(n.personTradeRoute||!canAcceptContract(q,n)||(!minuteNpcEnabled()&&q.created>=s.day))return false;
   const issuer=contractActor(q.issuer),need=contractNeed(q,issuer);
   if(q.kind!=='gear')return !!contractSource(q,n)||personalFood(n)>=CONFIG.survival.dailyFood||n.gold>=personReserve(n)+price(n.loc,0);
   if(contractGearItem(q,n,need))return true;
-  return (s.equipment?.markets||[]).some((m,i)=>roadDistance(n.loc,i)+roadDistance(i,issuer.loc)<=contractRoadBudget(q)&&m.some(item=>item.type===q.type&&item.durability>need.min&&Equipment.buyPrice(item)<q.reward&&n.gold-Equipment.buyPrice(item)>=personReserve(n)));
+  return (s.equipment?.markets||[]).some((m,i)=>contractRouteFits(q,n,i,issuer.loc)&&m.some(item=>item.type===q.type&&item.durability>need.min&&Equipment.buyPrice(item)<q.reward&&n.gold-Equipment.buyPrice(item)>=personReserve(n)));
 }
 function contractMove(n,to,q){
   if(n.loc===to)return false;
   const next=adj(n.loc).slice().sort((a,b)=>roadDistance(a,to)-roadDistance(b,to)||a-b)[0];
   if(next===undefined||roadDistance(next,to)>=roadDistance(n.loc,to))return false;
-  delete n.personTradeRoute;if(minuteNpcEnabled()){startNpcTravel(n,next,'履行個人委託');return true;}n.loc=next;n.action='前往'+towns[next].n+'履行個人委託';if(q)finishContract(q,n);return true;
+  delete n.personTradeRoute;if(minuteNpcEnabled()){const contract=q??personalQuests().find(x=>x.carrier===n.id);return startNpcTravel(n,next,'履行個人委託',contract?{deadline:contract.until*MINUTES_PER_DAY-1,target:to}:{});}n.loc=next;n.action='前往'+towns[next].n+'履行個人委託';if(q)finishContract(q,n);return true;
 }
 function contractBuyGear(q,n,need){
   const market=s.equipment.markets[n.loc],options=[];
@@ -1960,7 +2033,7 @@ function npcContractStep(n){
     if(!contractGearItem(q,n,need))contractBuyGear(q,n,need);
     if(finishContract(q,n)){n.action='完成個人委託';return false}
     if(contractGearItem(q,n,need))return contractMove(n,issuer.loc,q);
-    const market=(s.equipment?.markets||[]).map((m,i)=>({i,m})).filter(o=>o.i!==n.loc&&roadDistance(n.loc,o.i)+roadDistance(o.i,issuer.loc)<=contractRoadBudget(q)&&o.m.some(i=>i.type===q.type&&i.durability>need.min&&Equipment.buyPrice(i)<q.reward&&n.gold-Equipment.buyPrice(i)>=personReserve(n))).sort((a,b)=>roadDistance(n.loc,a.i)-roadDistance(n.loc,b.i)||a.i-b.i)[0];
+    const market=(s.equipment?.markets||[]).map((m,i)=>({i,m})).filter(o=>o.i!==n.loc&&contractRouteFits(q,n,o.i,issuer.loc)&&o.m.some(i=>i.type===q.type&&i.durability>need.min&&Equipment.buyPrice(i)<q.reward&&n.gold-Equipment.buyPrice(i)>=personReserve(n))).sort((a,b)=>roadDistance(n.loc,a.i)-roadDistance(n.loc,b.i)||a.i-b.i)[0];
     return !!market&&contractMove(n,market.i);
   }
   if(contractSource(q,n))return contractMove(n,issuer.loc,q);

@@ -57,3 +57,30 @@ function fresh(mode,stamina){ctx.newGame('道路整合','42');run('CONFIG.world.
 fresh('carriage',0);equal(run('s.player.gold'),52);equal(run('s.playerActivity.duration'),267);ctx.advanceLifeActivity(100);equal(run('actorPosition(s,s.player).distance'),180000000);equal(run('s.player.stamina'),0);assert(run('valid(JSON.parse(JSON.stringify(s)))'));assert(!run('(()=>{const x=JSON.parse(JSON.stringify(s));delete x.playerActivity.road;return valid(x)})()'));ctx.advanceLifeActivity(167);equal(run('s.player.loc'),1);equal(run('s.player.gold'),52);equal(run('s.worldMinute'),747);
 fresh('stopgo',600);ctx.advanceLifeActivity(60);equal(run('s.playerActivity.road.distance'),0);equal(run('s.player.stamina'),1080);ctx.advanceLifeActivity(90);equal(run('s.playerActivity.road.distance'),0);equal(run('s.player.stamina'),1800);ctx.advanceLifeActivity(10);assert(run('s.playerActivity.road.distance')>0);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
 console.log('PASS: road topology, fixed-point movement, fatigue/rest, fare, attributes, 84 segment-equivalence cases, crossings and current-game position adapter');
+
+// NPC autonomous selection and movement use the exact same kernel as the player.
+ctx.newGame('NPC道路整合','42');
+run(`CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
+  for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+  const traveler=s.npcs[0];delete traveler.npcActivity;traveler.loc=0;traveler.npcProgress.loc=0;
+  traveler.stamina=0;traveler.food=6;traveler.gold=100;
+  if(traveler.ability)traveler.ability.attrs.fill(200);`);
+equal(run("npcTravelChoice(traveler,1,'巡邏',{deadline:s.worldMinute+267}).mode"),'carriage');
+assert(run("!npcTravelOptions(traveler,1,{profit:0}).some(x=>x.mode==='carriage')"));
+assert(run("startNpcTravel(traveler,1,'巡邏',{deadline:s.worldMinute+267})"));
+equal(run('traveler.gold'),92);equal(run('traveler.npcActivity.carriagePaid'),8);
+ctx.runLifeActivity('wait',100);
+equal(run('traveler.npcActivity.road.distance'),180000000);equal(run('traveler.stamina'),0);
+assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+assert(!run('(()=>{const w=JSON.parse(JSON.stringify(s));delete w.npcs[0].npcActivity.carriagePaid;return valid(w)})()'));
+const npcCheckpoint=run('JSON.stringify(s)');
+ctx.runLifeActivity('wait',166);
+assert(run('traveler.npcActivity.kind==="travel"'));
+ctx.runLifeActivity('wait',1);
+equal(run('traveler.loc'),1);equal(run('traveler.gold'),92);
+assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+ctx.installJourney(JSON.parse(npcCheckpoint));
+run("globalThis.reloadedTraveler=s.npcs[0]");
+ctx.runLifeActivity('wait',167);
+equal(run('reloadedTraveler.loc'),1);equal(run('reloadedTraveler.gold'),92);
+console.log('PASS: NPC road estimator, autonomous deadline/fare choice, reserve, zero-stamina carriage, exact arrival and persisted fare');

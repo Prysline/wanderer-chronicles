@@ -93,8 +93,7 @@ function roadEstimate(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG.ab
   }
   throw Error('道路估算未收斂');
 }
-// Save actual road state with each active trip. NPC scheduling retains the
-// previous fixed-duration rate until the shared movement integration is complete.
+// Save actual road state with each active trip (PC and NPC share the same kernel).
 function validTripRoad(p,from,to,stamina,complete=false){
   if(!validRoadPosition(p)||!roadBoundedInt(stamina,0,6000)||stamina===6000&&p.staminaRemainder!==0)return false;
   const r=roadBetween(from,to);
