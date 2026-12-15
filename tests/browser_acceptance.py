@@ -1071,7 +1071,8 @@ def npc_life_ui_checks(p):
         # A six-hour hunt preparation is not a battle victory.
         page.evaluate("""() => {
             CONFIG.world.dangerRiseChance=0;
-            for(const n of s.npcs){delete n.npcActivity;n.food=6;startNpcActivity(n,'wait','測試隔離',1200)}
+            // Isolate this battle fixture from already running wild excursions.
+            for(const n of s.npcs){delete n.npcActivity;delete n.npcLocal;resetNpcLocationProduction(n);n.food=6;startNpcActivity(n,'wait','測試隔離',1200)}
             s.towns[s.player.loc].danger=2;commit();
         }""")
         button(page,"討伐匪徒").click()

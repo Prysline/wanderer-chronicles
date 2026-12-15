@@ -1163,6 +1163,7 @@ function validPlaceState(world){
     }
     for(const [id,r] of Object.entries(k.resources)){
       if(!resourceExists(world,id)||!obj(r)||Object.keys(r).length!==2||!moment(r.observedAt)||
+        (resourceById(id).type!=='ordinary'&&(r.observedAt===null||!k.places[resourceById(id).scope]?.visited))||
         (r.observedAt===null?r.condition!==null:!['depleted','scarce','available'].includes(r.condition)))return false;
     }
     for(const [key,limit,validId] of [['active',c.activeMinutes,area],['passive',c.passiveMinutes,area],['travel',c.travelUnits*ROAD_UNIT,route]]){
