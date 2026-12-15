@@ -37,6 +37,25 @@ const CONFIG = {
 const DATA = {
   towns: [{n:'青石鎮',x:92,y:108,food:5,herb:12},{n:'白河港',x:280,y:57,food:8,herb:7},{n:'赤松村',x:280,y:174,food:4,herb:5},{n:'灰岩城',x:470,y:110,food:10,herb:15},{n:'北境要塞',x:465,y:25,food:12,herb:12}],
   roads: [[0,1],[0,2],[1,2],[1,3],[2,3],[3,4],[1,4]],
+  // v0.4-C 初始場所配置；距離以遊戲單位表示，非地圖像素。
+  placeSites:[
+    {id:'woodland',name:'林地',parent:null},
+    {id:'stream',name:'溪流',parent:null},
+    {id:'riverbank',name:'河岸',parent:null},
+    {id:'cave',name:'洞穴',parent:null},
+    {id:'cave-inner',name:'洞穴深處',parent:'cave'},
+    {id:'abandoned-mine',name:'廢棄礦坑',parent:null}
+  ],
+  // 通路與地理包含分開；中間入口不改動既有道路長度。
+  placeLinks:[
+    {id:'path-woodland-entry',a:{road:'road-0-1',at:240},b:{place:'woodland'},length:40},
+    {id:'path-woodland-stream',a:{place:'woodland'},b:{place:'stream'},length:60},
+    {id:'path-stream-village',a:{place:'stream'},b:{place:'town-2'},length:100},
+    {id:'path-woodland-cave',a:{place:'woodland'},b:{place:'cave'},length:60},
+    {id:'path-cave-inner',a:{place:'cave'},b:{place:'cave-inner'},length:15},
+    {id:'path-riverbank-entry',a:{road:'road-1-3',at:240},b:{place:'riverbank'},length:30},
+    {id:'path-mine-entry',a:{road:'road-3-4',at:240},b:{place:'abandoned-mine'},length:60}
+  ],
   goods: ['糧食','藥草'],
   roles: ['商人','獵人','傭兵'],
   names: ['伊蓮','羅恩','米拉','格雷','菲恩','莉塔','賽恩','諾拉','卡洛','艾達'],

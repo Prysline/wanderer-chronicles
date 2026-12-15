@@ -266,6 +266,25 @@ const CONFIG = {
 const DATA = {
   towns: [{n:'青石鎮',x:92,y:108,food:5,herb:12},{n:'白河港',x:280,y:57,food:8,herb:7},{n:'赤松村',x:280,y:174,food:4,herb:5},{n:'灰岩城',x:470,y:110,food:10,herb:15},{n:'北境要塞',x:465,y:25,food:12,herb:12}],
   roads: [[0,1],[0,2],[1,2],[1,3],[2,3],[3,4],[1,4]],
+  // v0.4-C 初始場所配置；距離以遊戲單位表示，非地圖像素。
+  placeSites:[
+    {id:'woodland',name:'林地',parent:null},
+    {id:'stream',name:'溪流',parent:null},
+    {id:'riverbank',name:'河岸',parent:null},
+    {id:'cave',name:'洞穴',parent:null},
+    {id:'cave-inner',name:'洞穴深處',parent:'cave'},
+    {id:'abandoned-mine',name:'廢棄礦坑',parent:null}
+  ],
+  // 通路與地理包含分開；中間入口不改動既有道路長度。
+  placeLinks:[
+    {id:'path-woodland-entry',a:{road:'road-0-1',at:240},b:{place:'woodland'},length:40},
+    {id:'path-woodland-stream',a:{place:'woodland'},b:{place:'stream'},length:60},
+    {id:'path-stream-village',a:{place:'stream'},b:{place:'town-2'},length:100},
+    {id:'path-woodland-cave',a:{place:'woodland'},b:{place:'cave'},length:60},
+    {id:'path-cave-inner',a:{place:'cave'},b:{place:'cave-inner'},length:15},
+    {id:'path-riverbank-entry',a:{road:'road-1-3',at:240},b:{place:'riverbank'},length:30},
+    {id:'path-mine-entry',a:{road:'road-3-4',at:240},b:{place:'abandoned-mine'},length:60}
+  ],
   goods: ['糧食','藥草'],
   roles: ['商人','獵人','傭兵'],
   names: ['伊蓮','羅恩','米拉','格雷','菲恩','莉塔','賽恩','諾拉','卡洛','艾達'],
@@ -371,16 +390,16 @@ function roadById(id){return roadProfiles.find(r=>r.id===id)||null;}
 function roadBetween(a,b){return roadProfiles.find(r=>r.a===a&&r.b===b||r.a===b&&r.b===a)||null;}
 function roadNeighbors(town){return roadProfiles.filter(r=>r.a===town||r.b===town).map(r=>r.a===town?r.b:r.a);}
 function roadBoundedInt(n,min,max){return Number.isSafeInteger(n)&&n>=min&&n<=max;}
-function roadRemaining(p){const r=roadById(p.roadId);if(!r)throw RangeError('未知道路');return p.direction===1?r.length-p.distance:p.distance;}
+function roadRemaining(p,r=roadById(p.roadId)){if(!r)throw RangeError('未知道路');return p.direction===1?r.length-p.distance:p.distance;}
 function roadDestination(p){const r=roadById(p.roadId);if(!r)throw RangeError('未知道路');return p.direction===1?r.b:r.a;}
 function roadDeparture(from,to,mode='steady'){
   const r=roadBetween(from,to);if(!r||!ROAD_MODES.includes(mode)||mode==='carriage'&&!r.carriage)throw RangeError('無效道路或移動方式');
   return {roadId:r.id,distance:from===r.a?0:r.length,direction:from===r.a?1:-1,mode,resting:false,staminaRemainder:0};
 }
-function validRoadPosition(p){
+function validRoadPosition(p){return validTravelPosition(p,p&&roadById(p.roadId));}
+function validTravelPosition(p,r){
   if(!p||typeof p!=='object'||Array.isArray(p))return false;
-  const r=roadById(p.roadId);
-  return !!r&&roadBoundedInt(p.distance,0,r.length)&&[1,-1].includes(p.direction)&&ROAD_MODES.includes(p.mode)&&
+  return !!r&&p.roadId===r.id&&roadBoundedInt(p.distance,0,r.length)&&[1,-1].includes(p.direction)&&ROAD_MODES.includes(p.mode)&&
     (p.mode!=='carriage'||r.carriage)&&typeof p.resting==='boolean'&&(!p.resting||p.mode==='stopgo')&&
     roadBoundedInt(p.staminaRemainder,0,ROAD_STAMINA_UNIT-1);
 }
@@ -405,8 +424,8 @@ function roadResolveRest(p,staminaMilli){
   if(p.mode==='stopgo')return {...p,resting:p.resting?staminaMilli<1800*ROAD_STAMINA_UNIT:staminaMilli<=600*ROAD_STAMINA_UNIT};
   return {...p,resting:false};
 }
-function roadRates(p,staminaMilli,agility=CONFIG.ability.start,endurance=CONFIG.ability.start){
-  const r=roadById(p.roadId),q=roadResolveRest(p,staminaMilli);
+function roadRates(p,staminaMilli,agility=CONFIG.ability.start,endurance=CONFIG.ability.start,r=roadById(p.roadId)){
+  const q=roadResolveRest(p,staminaMilli);
   if(q.resting)return {position:q,speed:0,stamina:8*r.restRate};
   const carriage=q.mode==='carriage',ability=carriage?2000:roadAttributeMultiplier(agility);
   const fatigue=carriage?1000:roadFatigueSpeed(staminaMilli),terrain=carriage?r.carriageSpeed:r.footSpeed;
@@ -415,14 +434,14 @@ function roadRates(p,staminaMilli,agility=CONFIG.ability.start,endurance=CONFIG.
   return {position:q,speed,stamina};
 }
 // Stop at the next arrival/fatigue/recovery node; callers can impose an earlier world node.
-function roadNextSegment(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG.ability.start,maxMinutes=Number.MAX_SAFE_INTEGER){
-  if(!validRoadPosition(p)||!roadBoundedInt(stamina,0,6000)||!roadBoundedInt(maxMinutes,1,Number.MAX_SAFE_INTEGER))throw RangeError('無效道路結算');
+function roadNextSegment(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG.ability.start,maxMinutes=Number.MAX_SAFE_INTEGER,r=roadById(p?.roadId)){
+  if(!validTravelPosition(p,r)||!roadBoundedInt(stamina,0,6000)||!roadBoundedInt(maxMinutes,1,Number.MAX_SAFE_INTEGER))throw RangeError('無效道路結算');
   const total=stamina*ROAD_STAMINA_UNIT+p.staminaRemainder;
   if(total>6000*ROAD_STAMINA_UNIT)throw RangeError('體力超出上限');
-  const rates=roadRates(p,total,agility,endurance),q=rates.position;
-  if(roadRemaining(q)===0)return {position:q,stamina,minutes:0,distance:0,walkingMinutes:0,arrived:true};
+  const rates=roadRates(p,total,agility,endurance,r),q=rates.position;
+  if(roadRemaining(q,r)===0)return {position:q,stamina,minutes:0,distance:0,walkingMinutes:0,arrived:true};
   let minutes=maxMinutes;
-  if(rates.speed>0)minutes=Math.min(minutes,Math.ceil(roadRemaining(q)/rates.speed));
+  if(rates.speed>0)minutes=Math.min(minutes,Math.ceil(roadRemaining(q,r)/rates.speed));
   if(q.resting)minutes=Math.min(minutes,Math.ceil((1800*ROAD_STAMINA_UNIT-total)/rates.stamina));
   else if(q.mode!=='carriage'&&rates.stamina<0){
     const loss=-rates.stamina;
@@ -432,11 +451,11 @@ function roadNextSegment(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG
     else if(total>0)minutes=Math.min(minutes,Math.ceil(total/loss));
   }
   if(!roadBoundedInt(minutes,1,Number.MAX_SAFE_INTEGER))throw Error('無效道路節點');
-  const distance=Math.min(roadRemaining(q),rates.speed*minutes);
+  const distance=Math.min(roadRemaining(q,r),rates.speed*minutes);
   const nextStamina=Math.max(0,Math.min(6000*ROAD_STAMINA_UNIT,total+rates.stamina*minutes));
   const pos=roadResolveRest({...q,distance:q.distance+q.direction*distance,staminaRemainder:nextStamina%ROAD_STAMINA_UNIT},nextStamina);
   return {position:pos,stamina:Math.floor(nextStamina/ROAD_STAMINA_UNIT),minutes,distance,
-    walkingMinutes:distance>0&&q.mode!=='carriage'?minutes:0,arrived:roadRemaining(pos)===0};
+    walkingMinutes:distance>0&&q.mode!=='carriage'?minutes:0,arrived:roadRemaining(pos,r)===0};
 }
 function roadEstimate(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG.ability.start){
   let position={...p},minutes=0,walkingMinutes=0,restMinutes=0;
@@ -557,8 +576,8 @@ function actorPosition(world,actor){
   return {kind:'road',roadId:p.roadId,distance:p.distance,direction:p.direction};
 }
 function sameTownPosition(world,a,b){
-  const x=actorPosition(world,a),y=actorPosition(world,b);
-  return x.kind==='town'&&y.kind==='town'&&x.town===y.town;
+  const x=actorPlacePosition(world,a),y=actorPlacePosition(world,b);
+  return x.kind==='place'&&y.kind==='place'&&placeById(x.placeId)?.kind==='town'&&samePlacePosition(x,y);
 }
 // Intersection fraction within a shared linear time slice; null means no crossing.
 function roadCrossing(a0,a1,b0,b1){
@@ -680,6 +699,70 @@ function settleRoadMeetings(before){
       c.status='passed';
     }
   }
+}
+// v0.4-C: stable place identity and physical local connections.
+// Geographic containment never implies access. The existing road kernel owns
+// fixed-point distance, time and fatigue for both roads and local paths.
+const placeDefinitions=Object.freeze([
+  ...towns.map((t,i)=>Object.freeze({id:'town-'+i,name:t.n,kind:'town',town:i,parent:null})),
+  ...DATA.placeSites.map(p=>Object.freeze({...p,kind:p.parent?'region':'site'}))
+]);
+function placeById(id){return placeDefinitions.find(p=>p.id===id)||null;}
+function placeEndpoint(e){
+  if(Object.hasOwn(e,'place'))return Object.freeze({kind:'place',placeId:e.place});
+  return Object.freeze({kind:'road',roadId:e.road,distance:e.at*ROAD_UNIT});
+}
+const localLinks=Object.freeze(DATA.placeLinks.map(l=>Object.freeze({
+  id:l.id,a:placeEndpoint(l.a),b:placeEndpoint(l.b),length:l.length*ROAD_UNIT,
+  footSpeed:1000,carriageSpeed:1000,staminaCost:1000,restRate:1000,carriage:false
+})));
+function localLinkById(id){return localLinks.find(l=>l.id===id)||null;}
+function validPlacePosition(p){
+  if(!p||typeof p!=='object'||Array.isArray(p))return false;
+  if(p.kind==='place')return !!placeById(p.placeId)&&Object.keys(p).length===2;
+  if(p.kind==='road'){
+    const r=roadById(p.roadId);
+    return !!r&&Object.keys(p).length===3&&roadBoundedInt(p.distance,0,r.length);
+  }
+  return false;
+}
+function samePlacePosition(a,b){
+  return validPlacePosition(a)&&validPlacePosition(b)&&a.kind===b.kind&&
+    (a.kind==='place'?a.placeId===b.placeId:a.roadId===b.roadId&&a.distance===b.distance);
+}
+function actorPlacePosition(world,actor){
+  const p=actorPosition(world,actor);
+  return p.kind==='town'?{kind:'place',placeId:'town-'+p.town}:
+    {kind:'road',roadId:p.roadId,distance:p.distance};
+}
+// Only already-known paths can become movement options. Exact road anchors
+// are necessary: neither discovery nor a nearby position can move an actor.
+function knownLocalConnections(position,knownIds){
+  if(!validPlacePosition(position)||!Array.isArray(knownIds))return [];
+  const known=new Set(knownIds);
+  return localLinks.filter(l=>known.has(l.id)&&(samePlacePosition(position,l.a)||samePlacePosition(position,l.b)))
+    .map(l=>({id:l.id,to:{...(samePlacePosition(position,l.a)?l.b:l.a)},length:l.length}));
+}
+function localDeparture(position,id,knownIds,mode='steady'){
+  const l=localLinkById(id);
+  if(!l||!knownLocalConnections(position,knownIds).some(c=>c.id===id)||!ROAD_MODES.includes(mode)||mode==='carriage')
+    throw RangeError('未知、未抵達或不可搭乘馬車的通路');
+  const forward=samePlacePosition(position,l.a);
+  return {roadId:l.id,distance:forward?0:l.length,direction:forward?1:-1,mode,resting:false,staminaRemainder:0};
+}
+function validLocalTravel(p){return validTravelPosition(p,p&&localLinkById(p.roadId));}
+function localTurn(p){
+  if(!validLocalTravel(p))throw RangeError('無效通路位置');
+  return {...p,direction:-p.direction};
+}
+function localTravelStep(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG.ability.start,maxMinutes=Number.MAX_SAFE_INTEGER){
+  if(!validLocalTravel(p))throw RangeError('無效通路位置');
+  return roadNextSegment(p,stamina,agility,endurance,maxMinutes,localLinkById(p.roadId));
+}
+function localArrival(p){
+  const l=p&&localLinkById(p.roadId);
+  if(!validTravelPosition(p,l)||roadRemaining(p,l)!==0)return null;
+  return {...(p.direction===1?l.b:l.a)};
 }
 // 動態狀態與既有存檔欄位。
 let s=null,storageError=false;const app=document.getElementById('app');
