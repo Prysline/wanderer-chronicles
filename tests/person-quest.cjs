@@ -7,9 +7,9 @@ function runContractTests(src,fixture){
   // Historical exact daily outcomes run in explicit isolation; the multi-seed observations use default rules.
   function engine(seed=12345,initial,liveNpc=false){
     const memory=new Map(initial?[['wanderer_sandbox_v5',JSON.stringify(initial)]]:[]),app={innerHTML:''};
-    const load=new Function('document','localStorage','confirm','alert',src+'\nreturn {newGame,advanceWorldDay,valid,render,personalQuests,contractOffers,publishPersonContracts,acceptContract,finishContract,contractReady,contractById,refreshPersonContracts,contractActorHeld,contractIssuerMoved,canAcceptContract,npcContractStep,playerContractAction,personTradeAction,expireVisitors,spawnVisitor,toggleFollow,contractRow,personInfoMarkup,Equipment,CONFIG,isVisitor,get s(){return s}};');
+    const load=new Function('document','localStorage','confirm','alert',(liveNpc?src:src.replace("try{let x=JSON.parse(localStorage.getItem(KEY));","CONFIG.minuteLife.npcEnabled=false;try{let x=JSON.parse(localStorage.getItem(KEY));"))+'\nreturn {newGame,advanceWorldDay,valid,render,personalQuests,contractOffers,publishPersonContracts,acceptContract,finishContract,contractReady,contractById,refreshPersonContracts,contractActorHeld,contractIssuerMoved,canAcceptContract,npcContractStep,playerContractAction,personTradeAction,expireVisitors,spawnVisitor,toggleFollow,contractRow,personInfoMarkup,Equipment,CONFIG,isVisitor,get s(){return s}};');
     const e=load({getElementById:()=>app},{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},()=>true,()=>{});
-    if(!liveNpc)e.CONFIG.minuteLife.npcEnabled=false;if(!initial)e.newGame('委託測試',String(seed));return e;
+    if(!initial)e.newGame('委託測試',String(seed));return e;
   }
   function prepare(e,n=e.s.npcs[0]){
     const w=e.s,p=w.player;n.loc=p.loc;n.role='傭兵';n.action='巡邏';n.food=1;n.gold=200;p.food=6;
