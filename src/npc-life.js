@@ -3,7 +3,7 @@
 function minuteNpcEnabled(){return CONFIG.minuteLife.enabled&&CONFIG.minuteLife.npcEnabled;}
 function npcFoodReserve(){return minuteNpcEnabled()?lifeConfig.npcReserve:CONFIG.life.npcReserve;}
 function initialNpcLife(loc){return {satiety:6000,stamina:6000,npcGoal:'補給',npcProgress:{loc,food:0,herb:0,work:0,gatherPractice:0,workPractice:0}};}
-function npcInTransit(n){return !!(minuteNpcEnabled()&&n&&actorPosition(s,n).kind==='road');}
+function npcInTransit(n){return !!(minuteNpcEnabled()&&n&&actorPosition(s,n).kind!=='town');}
 function validNpcLife(w){
   if(!minuteNpcEnabled())return true;
   const int=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
@@ -11,14 +11,14 @@ function validNpcLife(w){
     const q=n.npcProgress,a=n.npcActivity;
     if(!int(n.satiety,6000)||!int(n.stamina,6000)||typeof n.npcGoal!=='string'||!q||typeof q!=='object'||Array.isArray(q)||
       !int(q.loc,towns.length-1)||!LIFE_PRODUCTION.every(k=>int(q[k],lifeConfig.duration[k]*100-1))||
-      !int(q.gatherPractice,lifeConfig.practiceUnits-1)||!int(q.workPractice,lifeConfig.practiceUnits-1))return false;
+      !int(q.gatherPractice,lifeConfig.practiceUnits-1)||!int(q.workPractice,lifeConfig.practiceUnits-1)||!validGatherProgress(w,n,q)||!validNpcLocal(w,n))return false;
     if(q.loc!==n.loc&&LIFE_PRODUCTION.some(k=>q[k]!==0))return false;
     if(Object.hasOwn(q,'foodPurpose')&&!['contract','personal'].includes(q.foodPurpose))return false;
     if(Object.hasOwn(q,'herbPurpose')&&!['contract','market'].includes(q.herbPurpose))return false;
     if(Object.hasOwn(q,'herbAbilityDay')&&(!Number.isSafeInteger(q.herbAbilityDay)||q.herbAbilityDay<1||q.herbAbilityDay>w.day))return false;
     if(Object.hasOwn(n,'npcDayKind')&&!['hunt','labor'].includes(n.npcDayKind))return false;
     if(Object.hasOwn(n,'npcActivity')){
-      if(!a||!w.npcs.includes(n)||!['food','herb','work','rest','travel','hunt','wait'].includes(a.kind)||
+      if(!a||!w.npcs.includes(n)||!['food','herb','work','rest','travel','localTravel','explore','hunt','wait'].includes(a.kind)||
         !validGatherTarget(w,n,a)||!int(a.startMinute,w.worldMinute)||!int(a.loc,towns.length-1)||a.loc!==n.loc||typeof a.goal!=='string')return false;
       if(LIFE_PRODUCTION.includes(a.kind)){if(Object.hasOwn(a,'endMinute')||Object.hasOwn(a,'to'))return false;}
       else if(!Number.isSafeInteger(a.endMinute)||a.endMinute<=w.worldMinute||a.endMinute<=a.startMinute)return false;
@@ -35,22 +35,23 @@ function npcTool(n,kind){const i=n.gear?.items.find(i=>i.id===n.gear.slots.tool)
 function npcMeal(n){
   let ate=false;while(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0){n.food--;n.satiety=Math.min(6000,n.satiety+lifeConfig.mealGain);ate=true;}return ate;
 }
-function startNpcActivity(n,kind,goal,minutes=null){
-  if(n.npcActivity)return false;
-  const resourceId=gatherRulesEnabled()&&isGatherKind(kind)?ordinaryGatherPool(s,n,kind):null;
+function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
+  if(n.npcActivity||kind==='localTravel'||n.npcLocal&&!['food','herb','rest','wait','explore'].includes(kind)||kind==='explore'&&!n.npcLocal?.placeId)return false;
+  const resourceId=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,n,kind,targetResource)?.id??null:null;
   if(resourceId)observeKnownResource(s,n,resourceId);
   if(gatherRulesEnabled()&&isGatherKind(kind)&&(!resourceId||!resourceStock(s,resourceId)))return false;
   if(n.npcProgress.loc!==n.loc)n.npcProgress={...n.npcProgress,loc:n.loc,food:0,herb:0,work:0};
   if(kind==='food'||kind==='herb'){
     const purpose=goal==='contract'?'contract':kind==='food'?'personal':'market',key=kind+'Purpose';
-    if(n.npcProgress[key]!==purpose)n.npcProgress[kind]=0;
+    if(n.npcProgress[key]!==purpose||resourceId&&n.npcProgress[kind+'Target']&&n.npcProgress[kind+'Target']!==resourceId)n.npcProgress[kind]=0;
     n.npcProgress[key]=purpose;
+    if(resourceId)n.npcProgress[kind+'Target']=resourceId;
   }
   if(LIFE_PRODUCTION.includes(kind))prepareNpcGear(n,kind);
   n.npcGoal=goal;
   n.npcActivity={kind,goal,loc:n.loc,startMinute:s.worldMinute,...(resourceId?{resourceId}:{})};
   if(!LIFE_PRODUCTION.includes(kind))n.npcActivity.endMinute=s.worldMinute+(minutes??lifeConfig.duration[kind]);
-  const labels={food:goal==='contract'?'採集委託糧食':'採集自用糧食',herb:goal==='contract'?'採集委託藥草':'採集藥草',work:'城鎮工作並補給',rest:'休息恢復體力',hunt:'準備清剿匪徒',wait:'等待／尋找機會',travel:'旅行途中'};
+  const labels={explore:'探索野外場所',food:goal==='contract'?'採集委託糧食':'採集自用糧食',herb:goal==='contract'?'採集委託藥草':'採集藥草',work:'城鎮工作並補給',rest:'休息恢復體力',hunt:'準備清剿匪徒',wait:'等待／尋找機會',travel:'旅行途中'};
   n.action=labels[kind];return true;
 }
 // The same estimator used for the PC; no random choice or mutations while evaluating.
@@ -72,7 +73,7 @@ function npcTravelOptions(n,to,{profit=Infinity}={}){
 // and explore the small existing graph with the same affordable movement alternatives.
 // This is a forecast, not a guarantee of future market prices or NPC decisions.
 function roadActorEta(n,to,via=null){
-  if(n===s.player&&s.playerLocal)return Infinity;
+  if(n===s.player?s.playerLocal:n.npcLocal)return Infinity;
   let from=n.loc,minutes=0,stamina=n.stamina,satiety=n.satiety,food=personalFood(n),gold=n.gold;
   const active=n===s.player?playerTrip():n.npcActivity?.kind==='travel'?n.npcActivity:null;
   if(active?.road){
@@ -114,7 +115,7 @@ function npcTravelChoice(n,to,goal,context={}){
   return options.sort((a,b)=>Number(a.late)-Number(b.late)||a.score-b.score||a.fare-b.fare||ROAD_MODES.indexOf(a.mode)-ROAD_MODES.indexOf(b.mode))[0];
 }
 function startNpcTravel(n,to,goal,context={}){
-  if(n.npcActivity||!adj(n.loc).includes(to))return false;
+  if(n.npcActivity||n.npcLocal||!adj(n.loc).includes(to))return false;
   const choice=npcTravelChoice(n,to,goal,context);
   if(!choice){
     // No feasible food budget: earn/gather provisions before attempting the road.
@@ -139,17 +140,19 @@ function npcSellHerbs(n){
 function chooseNpcActivity(n){
   if(n.npcActivity)return;
   npcMeal(n);
+  if(n.npcLocal){chooseNpcLocalAction(n);return;}
   if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){buyNpcFood(n);npcMeal(n);}
   if(n.stamina<lifeConfig.npcRestBelow){startNpcActivity(n,'rest','恢復體力',Math.ceil((lifeConfig.npcRestTarget-n.stamina)/lifeConfig.staminaRate.rest));return;}
   if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){
     if((n.satiety<=lifeConfig.mealAt||!playerWorkAvailable(n.loc))&&startNpcActivity(n,'food','補給'))return;
     if(playerWorkAvailable(n.loc)&&startNpcActivity(n,'work','賺取補給費'))return;
-    if(startNpcActivity(n,'food','補給'))return;
+    if(startNpcActivity(n,'food','補給')||startNpcExpedition(n,'food'))return;
     startNpcActivity(n,'wait','等待補給機會',60);return;
   }
   if(CONFIG.life.enabled&&personHerbNeed(n))npcUseHerb(n,false);
   if(CONFIG.equipment.enabled)npcEquipmentDecision(n);
   if(npcContractStep(n)&&n.npcActivity)return;
+  if(!(n.role==='傭兵'&&s.towns[n.loc].danger>0)&&startNpcExpedition(n,'explore'))return;
   if(n.role==='商人'&&CONFIG.personTrade.enabled){
     npcPersonalMerchant(n);
     if(n.npcActivity)return;
@@ -157,7 +160,7 @@ function chooseNpcActivity(n){
     if(playerWorkAvailable(n.loc)&&n.gold<personReserve(n)+price(n.loc,0)*2){startNpcActivity(n,'work','補充旅費');return;}
   }else if(n.role==='獵人'){
     if(n.cargo[1])npcSellHerbs(n);
-    if(!n.cargo[1]&&s.towns[n.loc].stock[1]<marketCap(1)&&startNpcActivity(n,'herb','出售藥草'))return;
+    if(!n.cargo[1]&&s.towns[n.loc].stock[1]<marketCap(1)&&(startNpcActivity(n,'herb','出售藥草')||startNpcExpedition(n,'herb')))return;
     if(n.cargo[1]||s.towns[n.loc].stock[1]>=marketCap(1)||gatherRulesEnabled()){const a=adj(n.loc);startNpcTravel(n,a[rand(0,a.length-1)],'尋找藥草銷路');return;}
   }else if(n.role==='傭兵'){
     if(s.towns[n.loc].danger>0){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend');startNpcActivity(n,'hunt','清剿匪徒',lifeConfig.huntMinutes);return;}
@@ -171,7 +174,7 @@ function prepareNpcActivities(){
     if(n.npcActivity?.kind==='work'&&!playerWorkAvailable(n.loc)){delete n.npcActivity;n.npcProgress.work=0;}
     if(gatherRulesEnabled()&&isGatherKind(n.npcActivity?.kind)&&!resourceStock(s,n.npcActivity.resourceId)){const a=n.npcActivity;observeKnownResource(s,n,a.resourceId);n.npcProgress[a.kind]=0;delete n.npcActivity;}
     if(n.npcActivity?.kind==='hunt'&&s.towns[n.loc].danger===0)delete n.npcActivity;
-    if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel'].includes(n.npcActivity.kind))delete n.npcActivity;
+    if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel','localTravel'].includes(n.npcActivity.kind))delete n.npcActivity;
     if(!n.npcActivity)chooseNpcActivity(n);
   }
   for(const n of s.npcs)npcMeal(n);
@@ -186,7 +189,7 @@ function nextNpcLifeNode(){
   for(const n of s.npcs){
     const a=n.npcActivity;if(!a)continue;
     const rate=lifeConfig.staminaRate[a.kind]??0;
-    next=Math.min(next,a.kind==='travel'?explorationTravelNode(n,a.road):explorationTimeNode(n,a.kind));
+    next=Math.min(next,a.kind==='travel'?explorationTravelNode(n,a.road):a.kind==='localTravel'?explorationTravelNode(n,n.npcLocal.path,localLinkById(n.npcLocal.path.roadId)):explorationTimeNode(n,a.kind));
     if(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0)next=Math.min(next,1);
     else if(n.satiety>lifeConfig.mealAt)next=Math.min(next,Math.ceil((n.satiety-lifeConfig.mealAt)/lifeConfig.hungerPerMinute));
     else if(n.satiety>0)next=Math.min(next,Math.ceil(n.satiety/lifeConfig.hungerPerMinute));
@@ -199,6 +202,7 @@ function nextNpcLifeNode(){
         else if(st>0)next=Math.min(next,Math.ceil(st/loss));
       }
     }else if(a.kind==='travel')next=Math.min(next,roadNextSegment(a.road,n.stamina,...actorRoadStats(n)).minutes,roadPracticeNode(n,a.road));
+    else if(a.kind==='localTravel')next=Math.min(next,localTravelStep(n.npcLocal.path,n.stamina,...actorRoadStats(n)).minutes,roadPracticeNode(n,n.npcLocal.path));
     else next=Math.min(next,a.endMinute-s.worldMinute);
   }
   return next;
@@ -213,8 +217,13 @@ function advanceNpcNeeds(step){
       settleExplorationTravel(n,a.road,x.position,x.distance);
       a.road=x.position;n.stamina=x.stamina;
       if(settleRoadPractice(n,x.walkingMinutes))a.endMinute=s.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStats(n)).minutes;
+    }else if(a.kind==='localTravel'){
+      const p=n.npcLocal.path,x=localTravelStep(p,n.stamina,...actorRoadStats(n),step);
+      if(x.minutes!==step)throw Error('NPC 通路結算節點不一致');
+      settleExplorationTravel(n,p,x.position,x.distance);n.npcLocal.path=x.position;n.stamina=x.stamina;
+      if(settleRoadPractice(n,x.walkingMinutes))a.endMinute=s.worldMinute+localEstimate(x.position,n.stamina,actorRoadStats(n)).minutes;
     }else n.stamina=clamp(n.stamina+(lifeConfig.staminaRate[a.kind]??0)*step,0,6000);
-    if(a.kind!=='travel')settleExplorationTime(n,a.kind,step);
+    if(a.kind!=='travel'&&a.kind!=='localTravel')settleExplorationTime(n,a.kind,step);
     npcMeal(n);return {n,a,units:step*e};
   });
 }
@@ -278,11 +287,15 @@ function settleNpcActivities(steps,work,gather){
     if(!s.npcs.includes(n)||n.npcActivity!==a)continue;
     let complete=false;
     if(LIFE_PRODUCTION.includes(a.kind))complete=npcProduce(n,a,units,work,gather);
-    else if(a.kind==='travel'?roadRemaining(a.road)===0:s.worldMinute>=a.endMinute){
+    else if(a.kind==='travel'?roadRemaining(a.road)===0:a.kind==='localTravel'?localRemaining(n.npcLocal.path)===0:s.worldMinute>=a.endMinute){
       complete=true;
       if(a.kind==='travel'){
-        const from=n.loc;n.loc=a.to;observePlace(s,n,'town-'+a.to);n.npcProgress={...n.npcProgress,loc:n.loc,food:0,herb:0,work:0};n.action='抵達'+towns[n.loc].n;
+        const from=n.loc;n.loc=a.to;observePlace(s,n,'town-'+a.to);resetNpcLocationProduction(n);n.action='抵達'+towns[n.loc].n;
         delete n.npcActivity;contractIssuerMoved(n,from);logPeople([n,'抵達'+towns[n.loc].n+'。']);
+      }else if(a.kind==='localTravel'){
+        settleNpcLocalArrival(n);
+      }else if(a.kind==='explore'){
+        const l=n.npcLocal;if(l&&!l.surveyed.includes(l.placeId))l.surveyed.push(l.placeId);
       }else if(a.kind==='hunt'){
         n.npcDayKind='hunt';
         const t=s.towns[n.loc];

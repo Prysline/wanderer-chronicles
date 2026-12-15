@@ -196,8 +196,9 @@ function roadTripSnapshot(a){
   return {loc:a.loc,to:a.to,road:{...a.road},cost:a.cost,contactMode:a.contactMode,risk:{...a.risk},...(a.carriage?{carriage:{...a.carriage}}:{})};
 }
 function actorPosition(world,actor){
-  if(actor===world.player&&world.playerLocal){
-    const l=world.playerLocal;
+  const local=actor===world.player?world.playerLocal:actor.npcLocal;
+  if(local){
+    const l=local;
     return l.path?{kind:'path',roadId:l.path.roadId,distance:l.path.distance,direction:l.path.direction}:{kind:'place',placeId:l.placeId};
   }
   const a=actor===world.player?playerTrip(world):actor.npcActivity;
@@ -209,6 +210,10 @@ function actorPosition(world,actor){
 function sameTownPosition(world,a,b){
   const x=actorPlacePosition(world,a),y=actorPlacePosition(world,b);
   return x.kind==='place'&&y.kind==='place'&&placeById(x.placeId)?.kind==='town'&&samePlacePosition(x,y);
+}
+function sameSitePosition(world,a,b){
+  const x=actorPlacePosition(world,a),y=actorPlacePosition(world,b);
+  return x.kind==='place'&&y.kind==='place'&&placeById(x.placeId)?.kind!=='town'&&samePlacePosition(x,y);
 }
 // Intersection fraction within a shared linear time slice; null means no crossing.
 function roadCrossing(a0,a1,b0,b1){

@@ -16,7 +16,8 @@ const CONFIG = {
     townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],
     activeMinutes:60,passiveMinutes:120,travelUnits:120,activeChance:.25,passiveChance:.10,
     visibleLinks:['path-woodland-entry','path-woodland-stream','path-stream-village','path-cave-inner','path-riverbank-entry'],
-    hiddenRange:120,perceptionMin:.5,perceptionMax:1.5
+    hiddenRange:120,perceptionMin:.5,perceptionMax:1.5,
+    npcCuriosityScore:70,npcCuriosityFood:4,npcCuriosityStamina:3600
   },
   quest: { activeMax: 3, deliveryQty: 2, deliveryBonus: [9,15], deliveryDays: 7, longDistance: true, extraRoadReward: 5, extraRoadDays: 1, huntMinDanger: 2, huntBaseReward: 15, huntRewardPerDanger: 5, huntDays: 6, completeRep: 2, completeXp: 8, expiryRepLoss: 1, historyDays: 8 },
   combat: { enemyBaseHp: 12, enemyHpPerDanger: 3, enemyBaseAtk: 2, enemyDamageMin: 1, playerDamage: [3,6], loot: [6,14], victoryXp: 10, dangerReduction: 1, fleeChance: .65 },

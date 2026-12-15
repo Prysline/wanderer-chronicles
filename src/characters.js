@@ -50,7 +50,7 @@ function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc
     removeDormant(n.id);
     const returning={...n,loc,visitorUntil:s.day+c.stayDays,action:'再次抵達城鎮'};
     // A past local commercial plan is not a binding obligation; re-evaluate after reunion.
-    delete returning.personTradeRoute;delete returning.npcActivity;if(returning.npcProgress){returning.npcProgress={...returning.npcProgress,loc,food:0,herb:0,work:0};}
+    delete returning.personTradeRoute;delete returning.npcActivity;delete returning.npcLocal;if(returning.npcProgress)resetNpcLocationProduction(returning);
     observePlace(s,returning,'town-'+loc);s.npcs.push(returning);
     logPeople([n,'（訪客 #'+n.id+'）再次抵達'+towns[loc].n+'。']);
     return;
