@@ -2061,11 +2061,25 @@ function npcSellHerbs(n){
   if(sold)logPeople([n,'出售藥草 ×'+sold+'。']);
   return sold;
 }
+// When regular purchases cannot cover basic provisions, use only the
+// actor's uncommitted stock and ordinary sales. Never consume escrow cargo
+// or cancel a commercial delivery merely to obtain food.
+function npcEmergencyProvision(n){
+  if(npcInTransit(n)||contractActorHeld(n.id)||n.personTradeRoute)return false;
+  const qty=Math.min(n.cargo[0],lifeConfig.npcReserve-personalFood(n));
+  if(qty>0){
+    n.cargo[0]-=qty;n.food=personalFood(n)+qty;
+    logPeople([n,'將自有貨物糧食 ×'+qty+'轉為口糧。']);
+  }
+  if(personalFood(n)<lifeConfig.npcBuyBelow&&n.cargo[1]>0)npcSellHerbs(n);
+  buyNpcFood(n);npcMeal(n);
+  return personalFood(n)>=lifeConfig.npcBuyBelow;
+}
 function chooseNpcActivity(n){
   if(n.npcActivity)return;
   npcMeal(n);
   if(n.npcLocal){chooseNpcLocalAction(n);return;}
-  if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){buyNpcFood(n);npcMeal(n);}
+  if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){buyNpcFood(n);npcMeal(n);if(gatherRulesEnabled()&&personalFood(n)<lifeConfig.npcBuyBelow)npcEmergencyProvision(n);}
   if(n.stamina<lifeConfig.npcRestBelow){startNpcActivity(n,'rest','恢復體力',Math.ceil((lifeConfig.npcRestTarget-n.stamina)/lifeConfig.staminaRate.rest));return;}
   if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){
     if((n.satiety<=lifeConfig.mealAt||!playerWorkAvailable(n.loc))&&startNpcActivity(n,'food','補給'))return;
