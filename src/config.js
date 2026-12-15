@@ -10,7 +10,7 @@ const CONFIG = {
   // Minute-life prototype. The disabled mode is only for the immutable original baseline adapter.
   minuteLife: {enabled:true,npcEnabled:true,scale:6000,mealAt:2400,mealGain:2400,hungerPerMinute:5,starvationInterval:360,starvationDamage:1,
     staminaRate:{wait:-2,food:-4,herb:-4,work:-5,travel:-4,hunt:-5,rest:8,inn:12},
-    duration:{wait:60,food:120,herb:240,work:120,rest:120,inn:720,travel:480,hunt:360},practiceUnits:24000,workDemand:36,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
+    duration:{wait:60,food:120,herb:240,work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
   // v0.4-C reversible initial resource / discovery parameters.
   placeExploration: {
     townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],

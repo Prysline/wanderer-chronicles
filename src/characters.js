@@ -43,7 +43,7 @@ function expireVisitors(){
     return false;
   });
 }
-function spawnVisitor(){if(playerOnRoad())return;const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter(isVisitor).length>=c.maxActive||s.npcs.some(n=>isVisitor(n)&&n.loc===loc)||s.nextCharacterId>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(s.day+c.stayDays))return;
+function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter(isVisitor).length>=c.maxActive||s.npcs.some(n=>isVisitor(n)&&n.loc===loc)||s.nextCharacterId>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(s.day+c.stayDays))return;
   const eligible=dormantVisitors().filter(n=>eligibleForReunion(n,loc));
   if(eligible.length&&rng()<c.reunionChance){
     const n=eligible[rand(0,eligible.length-1)];

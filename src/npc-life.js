@@ -69,6 +69,7 @@ function npcTravelOptions(n,to,{profit=Infinity}={}){
 // and explore the small existing graph with the same affordable movement alternatives.
 // This is a forecast, not a guarantee of future market prices or NPC decisions.
 function roadActorEta(n,to,via=null){
+  if(n===s.player&&s.playerLocal)return Infinity;
   let from=n.loc,minutes=0,stamina=n.stamina,satiety=n.satiety,food=personalFood(n),gold=n.gold;
   const active=n===s.player?playerTrip():n.npcActivity?.kind==='travel'?n.npcActivity:null;
   if(active?.road){
