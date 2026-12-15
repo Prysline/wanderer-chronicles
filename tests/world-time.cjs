@@ -186,7 +186,7 @@ assert(!service.c.workAvailable(0));assert(service.c.valid(serviceDone));
 const serviceReload=game(serviceDone);assert(!serviceReload.c.workAvailable(0));assert.deepEqual(serviceReload.state(),serviceDone);
 for(const mutate of [x=>x.towns[0].serviceWork.used=3,x=>x.towns[0].serviceWork.day=x.day+1]){const bad=JSON.parse(JSON.stringify(serviceDone));mutate(bad);assert(!service.c.valid(bad));}
 vm.runInContext('s.worldMinute=nextWorldMidnight(s.worldMinute);',service.c);assert.equal(vm.runInContext('serviceWorkSlots(0)',service.c),2);
-const serviceContest=incomeGame();vm.runInContext(`s.towns[0].stock[0]=60;s.towns[0].serviceWork={day:s.day,used:1};
+const serviceContest=incomeGame();vm.runInContext(`CONFIG.personTrade.enabled=false;CONFIG.equipment.enabled=false;s.towns[0].stock[0]=60;s.towns[0].serviceWork={day:s.day,used:1};
   const n=s.npcs[0];delete n.npcActivity;n.loc=0;resetNpcLocationProduction(n);startNpcActivity(n,'work','工作');n.npcProgress.work=11900;
   trainAbility(n,'work');n.ability.attrs.fill(CONFIG.ability.cap);n.ability.skills.fill(CONFIG.ability.cap);s.player.lifeProgress.work=11900;`,serviceContest.c);
 const sc0=serviceContest.state();serviceContest.c.townWork();const sc1=serviceContest.state();
