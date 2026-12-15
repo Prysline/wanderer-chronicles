@@ -786,6 +786,9 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
     if(minuteNpcEnabled()){settleNpcActivities(npcSteps,work);refreshHuntObjectives();}
     if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();reconcileLifeProgress();}
     if(!s.dead&&minuteNpcEnabled()){settleRoadMeetings(roadBefore);prepareNpcActivities();}
+    // Demand and location progress must be reconciled at every settlement, not
+    // only at UI commits or the world-only adapter's daily endpoint.
+    reconcileLifeProgress();
     if(checkpoint()===false)break;
   }
   return s.worldMinute;

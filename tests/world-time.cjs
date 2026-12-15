@@ -114,3 +114,10 @@ const contractGame=game();vm.runInContext(`CONFIG.visitor.maxActive=0;CONFIG.equ
 const issued=contractGame.state(),q=issued.personalQuests.find(q=>q.carrier===issued.npcs[1].id);assert(q&&q.escrow===q.reward);
 contractGame.c.runLifeActivity('wait',119);assert.equal(contractGame.state().personalQuests.find(x=>x.id===q.id).escrow,q.reward);assert.equal(contractGame.state().npcs[1].cargo[0],0);
 contractGame.c.runLifeActivity('wait',1);const fulfilled=contractGame.state();assert(!fulfilled.personalQuests.some(x=>x.id===q.id));assert(fulfilled.npcs[0].food>issued.npcs[0].food);assert(fulfilled.npcs[1].gold>=issued.npcs[1].gold+q.reward);assert(contractGame.c.valid(fulfilled));
+
+// Demand cleanup is part of shared settlement, even without a UI commit.
+const worldOnly=game(),fedTick=game();
+for(const g of [worldOnly,fedTick]){vm.runInContext("newGame('模擬旅人','42');commit=()=>{}",g.c);}
+vm.runInContext("s.player.food=1000",fedTick.c);
+for(let i=0;i<30;i++){worldOnly.c.advanceWorldDay();fedTick.c.tick();assert.deepEqual(worldOnly.state().npcs,fedTick.state().npcs);}
+console.log('PASS: shared demand reconciliation at all settlement nodes, independent of caller and UI commits');
