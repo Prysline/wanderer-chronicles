@@ -186,6 +186,7 @@ function nextNpcLifeNode(){
   for(const n of s.npcs){
     const a=n.npcActivity;if(!a)continue;
     const rate=lifeConfig.staminaRate[a.kind]??0;
+    next=Math.min(next,a.kind==='travel'?explorationTravelNode(n,a.road):explorationTimeNode(n,a.kind));
     if(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0)next=Math.min(next,1);
     else if(n.satiety>lifeConfig.mealAt)next=Math.min(next,Math.ceil((n.satiety-lifeConfig.mealAt)/lifeConfig.hungerPerMinute));
     else if(n.satiety>0)next=Math.min(next,Math.ceil(n.satiety/lifeConfig.hungerPerMinute));
@@ -209,9 +210,11 @@ function advanceNpcNeeds(step){
     if(a.kind==='travel'){
       const x=roadNextSegment(a.road,n.stamina,...actorRoadStats(n),step);
       if(x.minutes!==step)throw Error('NPC 道路節點不一致');
+      settleExplorationTravel(n,a.road,x.position,x.distance);
       a.road=x.position;n.stamina=x.stamina;
       if(settleRoadPractice(n,x.walkingMinutes))a.endMinute=s.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStats(n)).minutes;
     }else n.stamina=clamp(n.stamina+(lifeConfig.staminaRate[a.kind]??0)*step,0,6000);
+    if(a.kind!=='travel')settleExplorationTime(n,a.kind,step);
     npcMeal(n);return {n,a,units:step*e};
   });
 }

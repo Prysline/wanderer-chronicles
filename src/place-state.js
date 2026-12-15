@@ -59,6 +59,10 @@ function initialPlaceKnowledge(world,loc){
     routes:roadProfiles.map(r=>r.id),resources:{},remainders:{active:{},passive:{},travel:{}}};
   for(const d of resourceDefinitions)if(d.type==='ordinary'&&d.scope===id&&resourceExists(world,d.id))
     k.resources[d.id]={observedAt:world.worldMinute,condition:resourceCondition(world,d.id)};
+  // Initial residence can observe its own obvious outgoing connection without a roll.
+  if(explorationEnabled())for(const l of localLinks)if(explorationVisible(l)&&[l.a,l.b].some(e=>e.kind==='place'&&e.placeId===id)){
+    k.routes.push(l.id);for(const e of [l.a,l.b])if(e.kind==='place'&&!k.places[e.placeId])k.places[e.placeId]={located:true,visited:false,observedAt:null};
+  }
   return k;
 }
 function initializePlaceState(world){
@@ -72,6 +76,7 @@ function observePlace(world,actor,id){
   actor.placeKnowledge.places[id]={located:true,visited:true,observedAt:world.worldMinute};
   for(const d of resourceDefinitions)if(d.scope===id&&d.type==='ordinary'&&resourceExists(world,d.id))
     actor.placeKnowledge.resources[d.id]={observedAt:world.worldMinute,condition:resourceCondition(world,d.id)};
+  visiblePlaceLinks(world,actor,{kind:'place',placeId:id});
   return true;
 }
 function observeKnownResource(world,actor,id){
@@ -176,3 +181,104 @@ function sharedGatherResults(steps,step,playerEfficiency){
   if(!s.dead&&playerEfficiency!==null&&a&&isGatherKind(a.kind))claims.push(gatherClaim(s.player,a,step*playerEfficiency));
   return settleGatherClaims(claims);
 }
+
+// Discoveries are individual knowledge. A route is known only from an actual
+// endpoint observation or an applicable discovery check; no information lookup
+// in the UI mutates world state. Visible links require no random roll.
+function explorationEnabled(){return minuteNpcEnabled();}
+function explorationVisible(link){return CONFIG.placeExploration.visibleLinks.includes(link.id);}
+function discoverLink(world,actor,link){
+  const k=actor.placeKnowledge;
+  if(k.routes.includes(link.id))return false;
+  k.routes.push(link.id);
+  for(const e of [link.a,link.b])if(e.kind==='place'&&!k.places[e.placeId])
+    k.places[e.placeId]={located:true,visited:false,observedAt:null};
+  if(actor===world.player)log('發現通路：'+endpointName(link.a)+' ↔ '+endpointName(link.b)+'。');
+  return true;
+}
+function visiblePlaceLinks(world,actor,position){
+  if(!explorationEnabled()||!validPlacePosition(position))return 0;
+  let count=0;
+  for(const l of localLinks)if(explorationVisible(l)&&[l.a,l.b].some(e=>samePlacePosition(e,position)))
+    count+=Number(discoverLink(world,actor,l));
+  return count;
+}
+function visibleTravelLinks(world,actor,from,to){
+  if(!explorationEnabled())return 0;
+  let count=0;
+  for(const l of localLinks)if(explorationVisible(l)&&[l.a,l.b].some(e=>e.kind==='road'&&e.roadId===from.roadId&&e.distance>=Math.min(from.distance,to.distance)&&e.distance<=Math.max(from.distance,to.distance)))
+    count+=Number(discoverLink(world,actor,l));
+  return count;
+}
+function discoverResource(world,actor,d){
+  const k=actor.placeKnowledge;
+  if(k.resources[d.id])return false;
+  if(d.generated)generateResourcePoint(world,d.id);
+  if(!resourceExists(world,d.id))return false;
+  observeKnownResource(world,actor,d.id);
+  if(actor===world.player)log('發現'+(d.type==='special'?'隱蔽藥草資源點':'殘留物資：'+(d.kind==='food'?'糧食':'藥草'))+'。');
+  return true;
+}
+function explorationEvents(world,actor,position){
+  if(!validPlacePosition(position))return [];
+  const k=actor.placeKnowledge,scope=positionScope(position),range=CONFIG.placeExploration.hiddenRange*ROAD_UNIT;
+  const events=[];
+  for(const l of localLinks)if(!explorationVisible(l)&&!k.routes.includes(l.id)&&[l.a,l.b].some(e=>
+      e.kind==='place'?samePlacePosition(e,position):position.kind==='road'&&e.roadId===position.roadId&&Math.abs(e.distance-position.distance)<=range))
+    events.push({id:l.id,apply:()=>discoverLink(world,actor,l)});
+  for(const d of resourceDefinitions)if(d.scope===scope&&d.type!=='ordinary'&&!k.resources[d.id]&&(d.generated||resourceStock(world,d.id)>0))
+    events.push({id:d.id,apply:()=>discoverResource(world,actor,d)});
+  return events.sort((a,b)=>a.id.localeCompare(b.id));
+}
+function explorationScopeAllowed(p){
+  return validPlacePosition(p)&&(p.kind==='road'||placeById(p.placeId)?.kind!=='town');
+}
+function explorationTimeMode(kind,position){
+  if(!explorationEnabled()||!explorationScopeAllowed(position))return null;
+  if(kind==='explore')return 'active';
+  // Rest and waiting do not constitute an effective search.
+  return ['food','herb','work','hunt'].includes(kind)?'passive':null;
+}
+function explorationRolls(world,actor,position,mode){
+  const c=CONFIG.placeExploration,perception=CONFIG.ability.enabled?abilitiesFor(actor).attrs[4]:CONFIG.ability.start;
+  const chance=(mode==='active'?c.activeChance:c.passiveChance)*clamp(1+(perception-CONFIG.ability.start)/800,c.perceptionMin,c.perceptionMax);
+  let count=0;
+  for(const event of explorationEvents(world,actor,position))if(rng()<chance)count+=Number(event.apply());
+  return count;
+}
+function explorationTimeNode(actor,kind){
+  const position=actorPlacePosition(s,actor),mode=explorationTimeMode(kind,position);
+  if(!mode)return Infinity;
+  const c=CONFIG.placeExploration,limit=mode==='active'?c.activeMinutes:c.passiveMinutes;
+  return limit-(actor.placeKnowledge.remainders[mode][positionScope(position)]??0);
+}
+function settleExplorationTime(actor,kind,minutes){
+  const position=actorPlacePosition(s,actor),mode=explorationTimeMode(kind,position);
+  if(!mode||!minutes)return 0;
+  const key=positionScope(position),c=CONFIG.placeExploration,limit=mode==='active'?c.activeMinutes:c.passiveMinutes,map=actor.placeKnowledge.remainders[mode];
+  let total=(map[key]??0)+minutes,count=visiblePlaceLinks(s,actor,position);
+  while(total>=limit){total-=limit;count+=explorationRolls(s,actor,position,mode);}
+  map[key]=total;return count;
+}
+function explorationTravelNode(actor,path,profile=roadById(path.roadId)){
+  if(!explorationEnabled()||!profile)return Infinity;
+  const speed=roadRates(path,actor.stamina*ROAD_STAMINA_UNIT+path.staminaRemainder,...actorRoadStats(actor),profile).speed;
+  if(!speed)return Infinity;
+  const limit=CONFIG.placeExploration.travelUnits*ROAD_UNIT,map=actor.placeKnowledge.remainders.travel;
+  return Math.max(1,Math.ceil((limit-(map[path.roadId]??0))/speed));
+}
+function settleExplorationTravel(actor,from,to,distance){
+  if(!explorationEnabled()||!distance)return 0;
+  const key=from.roadId,limit=CONFIG.placeExploration.travelUnits*ROAD_UNIT,map=actor.placeKnowledge.remainders.travel;
+  let count=visibleTravelLinks(s,actor,from,to),total=(map[key]??0)+distance;
+  while(total>=limit){
+    total-=limit;
+    if(roadById(key))count+=explorationRolls(s,actor,{kind:'road',roadId:key,distance:to.distance},'travel');
+  }
+  map[key]=total;
+  return count;
+}
+function playerExplorationAvailable(){
+  return !!s&&explorationEnabled()&&explorationScopeAllowed(actorPlacePosition(s,s.player));
+}
+function countActivityDiscoveries(a,count){if(count)a.discoveries=(a.discoveries??0)+count;}

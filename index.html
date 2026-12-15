@@ -238,12 +238,14 @@ const CONFIG = {
   survival: { dailyFood: 1, hungerDamage: 4, innCost: 5, herbCost: 1, herbRecovery: 3 },
   // Minute-life prototype. The disabled mode is only for the immutable original baseline adapter.
   minuteLife: {enabled:true,npcEnabled:true,scale:6000,mealAt:2400,mealGain:2400,hungerPerMinute:5,starvationInterval:360,starvationDamage:1,
-    staminaRate:{wait:-2,food:-4,herb:-4,work:-5,travel:-4,hunt:-5,rest:8,inn:12},
-    duration:{wait:60,food:120,herb:240,work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
+    staminaRate:{wait:-2,explore:-4,food:-4,herb:-4,work:-5,travel:-4,hunt:-5,rest:8,inn:12},
+    duration:{wait:60,explore:120,food:120,herb:240,work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
   // v0.4-C reversible initial resource / discovery parameters.
   placeExploration: {
     townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],
-    activeMinutes:60,passiveMinutes:120,travelUnits:120,activeChance:.25,passiveChance:.10
+    activeMinutes:60,passiveMinutes:120,travelUnits:120,activeChance:.25,passiveChance:.10,
+    visibleLinks:['path-woodland-entry','path-woodland-stream','path-stream-village','path-cave-inner','path-riverbank-entry'],
+    hiddenRange:120,perceptionMin:.5,perceptionMax:1.5
   },
   quest: { activeMax: 3, deliveryQty: 2, deliveryBonus: [9,15], deliveryDays: 7, longDistance: true, extraRoadReward: 5, extraRoadDays: 1, huntMinDanger: 2, huntBaseReward: 15, huntRewardPerDanger: 5, huntDays: 6, completeRep: 2, completeXp: 8, expiryRepLoss: 1, historyDays: 8 },
   combat: { enemyBaseHp: 12, enemyHpPerDanger: 3, enemyBaseAtk: 2, enemyDamageMin: 1, playerDamage: [3,6], loot: [6,14], victoryXp: 10, dangerReduction: 1, fleeChance: .65 },
@@ -579,7 +581,7 @@ function validPlayerRoad(w){
   return true;
 }
 function roadLifeAllowed(t,kind){
-  return ['wait','rest'].includes(kind)||['food','herb'].includes(kind)&&roadById(t.road.roadId)[kind];
+  return ['wait','rest','explore'].includes(kind)||['food','herb'].includes(kind)&&roadById(t.road.roadId)[kind];
 }
 function roadLifeEfficiency(e){return s.playerRoad?Math.floor(e/2):e;}
 function roadTripSnapshot(a){
@@ -802,7 +804,7 @@ function playerLocalLabel(){
   return l.path?localRouteLabel(l.path)+(s.playerActivity?.kind==='localTravel'?'（途中）':'（停留）'):placeById(l.placeId).name;
 }
 function localTravelAllowed(kind){
-  return !s.playerLocal||['wait','rest','heal'].includes(kind)||(!s.playerLocal.path&&isGatherKind(kind)&&!!ordinaryGatherPool(s,s.player,kind));
+  return !s.playerLocal||['wait','rest','heal'].includes(kind)||kind==='explore'&&!s.playerLocal.path&&playerExplorationAvailable()||(!s.playerLocal.path&&isGatherKind(kind)&&!!ordinaryGatherPool(s,s.player,kind));
 }
 function validPlayerLocal(w){
   const l=w.playerLocal,a=w.playerActivity;
@@ -822,7 +824,7 @@ function validPlayerLocal(w){
   }
   if(a?.kind==='localTravel')return !!l.path&&a.localLinkId===l.path.roadId&&a.stop?.mode==='time'&&
     w.worldMinute-a.startMinute+localEstimate(l.path,w.player.stamina,actorRoadStatsForSave(w,w.player)).minutes===a.duration;
-  return !a||['wait','rest'].includes(a.kind)||!l.path&&isGatherKind(a.kind)&&validGatherTarget(w,w.player,a);
+  return !a||['wait','rest'].includes(a.kind)||!l.path&&(a.kind==='explore'||isGatherKind(a.kind)&&validGatherTarget(w,w.player,a));
 }
 function clearLocationProduction(){const q=s.player.lifeProgress;q.food=q.herb=q.work=0;}
 function beginLocalMovement(){
@@ -964,6 +966,10 @@ function initialPlaceKnowledge(world,loc){
     routes:roadProfiles.map(r=>r.id),resources:{},remainders:{active:{},passive:{},travel:{}}};
   for(const d of resourceDefinitions)if(d.type==='ordinary'&&d.scope===id&&resourceExists(world,d.id))
     k.resources[d.id]={observedAt:world.worldMinute,condition:resourceCondition(world,d.id)};
+  // Initial residence can observe its own obvious outgoing connection without a roll.
+  if(explorationEnabled())for(const l of localLinks)if(explorationVisible(l)&&[l.a,l.b].some(e=>e.kind==='place'&&e.placeId===id)){
+    k.routes.push(l.id);for(const e of [l.a,l.b])if(e.kind==='place'&&!k.places[e.placeId])k.places[e.placeId]={located:true,visited:false,observedAt:null};
+  }
   return k;
 }
 function initializePlaceState(world){
@@ -977,6 +983,7 @@ function observePlace(world,actor,id){
   actor.placeKnowledge.places[id]={located:true,visited:true,observedAt:world.worldMinute};
   for(const d of resourceDefinitions)if(d.scope===id&&d.type==='ordinary'&&resourceExists(world,d.id))
     actor.placeKnowledge.resources[d.id]={observedAt:world.worldMinute,condition:resourceCondition(world,d.id)};
+  visiblePlaceLinks(world,actor,{kind:'place',placeId:id});
   return true;
 }
 function observeKnownResource(world,actor,id){
@@ -1081,6 +1088,107 @@ function sharedGatherResults(steps,step,playerEfficiency){
   if(!s.dead&&playerEfficiency!==null&&a&&isGatherKind(a.kind))claims.push(gatherClaim(s.player,a,step*playerEfficiency));
   return settleGatherClaims(claims);
 }
+
+// Discoveries are individual knowledge. A route is known only from an actual
+// endpoint observation or an applicable discovery check; no information lookup
+// in the UI mutates world state. Visible links require no random roll.
+function explorationEnabled(){return minuteNpcEnabled();}
+function explorationVisible(link){return CONFIG.placeExploration.visibleLinks.includes(link.id);}
+function discoverLink(world,actor,link){
+  const k=actor.placeKnowledge;
+  if(k.routes.includes(link.id))return false;
+  k.routes.push(link.id);
+  for(const e of [link.a,link.b])if(e.kind==='place'&&!k.places[e.placeId])
+    k.places[e.placeId]={located:true,visited:false,observedAt:null};
+  if(actor===world.player)log('發現通路：'+endpointName(link.a)+' ↔ '+endpointName(link.b)+'。');
+  return true;
+}
+function visiblePlaceLinks(world,actor,position){
+  if(!explorationEnabled()||!validPlacePosition(position))return 0;
+  let count=0;
+  for(const l of localLinks)if(explorationVisible(l)&&[l.a,l.b].some(e=>samePlacePosition(e,position)))
+    count+=Number(discoverLink(world,actor,l));
+  return count;
+}
+function visibleTravelLinks(world,actor,from,to){
+  if(!explorationEnabled())return 0;
+  let count=0;
+  for(const l of localLinks)if(explorationVisible(l)&&[l.a,l.b].some(e=>e.kind==='road'&&e.roadId===from.roadId&&e.distance>=Math.min(from.distance,to.distance)&&e.distance<=Math.max(from.distance,to.distance)))
+    count+=Number(discoverLink(world,actor,l));
+  return count;
+}
+function discoverResource(world,actor,d){
+  const k=actor.placeKnowledge;
+  if(k.resources[d.id])return false;
+  if(d.generated)generateResourcePoint(world,d.id);
+  if(!resourceExists(world,d.id))return false;
+  observeKnownResource(world,actor,d.id);
+  if(actor===world.player)log('發現'+(d.type==='special'?'隱蔽藥草資源點':'殘留物資：'+(d.kind==='food'?'糧食':'藥草'))+'。');
+  return true;
+}
+function explorationEvents(world,actor,position){
+  if(!validPlacePosition(position))return [];
+  const k=actor.placeKnowledge,scope=positionScope(position),range=CONFIG.placeExploration.hiddenRange*ROAD_UNIT;
+  const events=[];
+  for(const l of localLinks)if(!explorationVisible(l)&&!k.routes.includes(l.id)&&[l.a,l.b].some(e=>
+      e.kind==='place'?samePlacePosition(e,position):position.kind==='road'&&e.roadId===position.roadId&&Math.abs(e.distance-position.distance)<=range))
+    events.push({id:l.id,apply:()=>discoverLink(world,actor,l)});
+  for(const d of resourceDefinitions)if(d.scope===scope&&d.type!=='ordinary'&&!k.resources[d.id]&&(d.generated||resourceStock(world,d.id)>0))
+    events.push({id:d.id,apply:()=>discoverResource(world,actor,d)});
+  return events.sort((a,b)=>a.id.localeCompare(b.id));
+}
+function explorationScopeAllowed(p){
+  return validPlacePosition(p)&&(p.kind==='road'||placeById(p.placeId)?.kind!=='town');
+}
+function explorationTimeMode(kind,position){
+  if(!explorationEnabled()||!explorationScopeAllowed(position))return null;
+  if(kind==='explore')return 'active';
+  // Rest and waiting do not constitute an effective search.
+  return ['food','herb','work','hunt'].includes(kind)?'passive':null;
+}
+function explorationRolls(world,actor,position,mode){
+  const c=CONFIG.placeExploration,perception=CONFIG.ability.enabled?abilitiesFor(actor).attrs[4]:CONFIG.ability.start;
+  const chance=(mode==='active'?c.activeChance:c.passiveChance)*clamp(1+(perception-CONFIG.ability.start)/800,c.perceptionMin,c.perceptionMax);
+  let count=0;
+  for(const event of explorationEvents(world,actor,position))if(rng()<chance)count+=Number(event.apply());
+  return count;
+}
+function explorationTimeNode(actor,kind){
+  const position=actorPlacePosition(s,actor),mode=explorationTimeMode(kind,position);
+  if(!mode)return Infinity;
+  const c=CONFIG.placeExploration,limit=mode==='active'?c.activeMinutes:c.passiveMinutes;
+  return limit-(actor.placeKnowledge.remainders[mode][positionScope(position)]??0);
+}
+function settleExplorationTime(actor,kind,minutes){
+  const position=actorPlacePosition(s,actor),mode=explorationTimeMode(kind,position);
+  if(!mode||!minutes)return 0;
+  const key=positionScope(position),c=CONFIG.placeExploration,limit=mode==='active'?c.activeMinutes:c.passiveMinutes,map=actor.placeKnowledge.remainders[mode];
+  let total=(map[key]??0)+minutes,count=visiblePlaceLinks(s,actor,position);
+  while(total>=limit){total-=limit;count+=explorationRolls(s,actor,position,mode);}
+  map[key]=total;return count;
+}
+function explorationTravelNode(actor,path,profile=roadById(path.roadId)){
+  if(!explorationEnabled()||!profile)return Infinity;
+  const speed=roadRates(path,actor.stamina*ROAD_STAMINA_UNIT+path.staminaRemainder,...actorRoadStats(actor),profile).speed;
+  if(!speed)return Infinity;
+  const limit=CONFIG.placeExploration.travelUnits*ROAD_UNIT,map=actor.placeKnowledge.remainders.travel;
+  return Math.max(1,Math.ceil((limit-(map[path.roadId]??0))/speed));
+}
+function settleExplorationTravel(actor,from,to,distance){
+  if(!explorationEnabled()||!distance)return 0;
+  const key=from.roadId,limit=CONFIG.placeExploration.travelUnits*ROAD_UNIT,map=actor.placeKnowledge.remainders.travel;
+  let count=visibleTravelLinks(s,actor,from,to),total=(map[key]??0)+distance;
+  while(total>=limit){
+    total-=limit;
+    if(roadById(key))count+=explorationRolls(s,actor,{kind:'road',roadId:key,distance:to.distance},'travel');
+  }
+  map[key]=total;
+  return count;
+}
+function playerExplorationAvailable(){
+  return !!s&&explorationEnabled()&&explorationScopeAllowed(actorPlacePosition(s,s.player));
+}
+function countActivityDiscoveries(a,count){if(count)a.discoveries=(a.discoveries??0)+count;}
 // 動態狀態與既有存檔欄位。
 let s=null,storageError=false;const app=document.getElementById('app');
 function esc(x){return String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function rng(){s.r=(Math.imul(s.r,1664525)+1013904223)>>>0;return s.r/4294967296}function rand(a,b){return a+Math.floor(rng()*(b-a+1))}function clamp(v,a,b){return Math.max(a,Math.min(b,v))}function adj(i){return roadNeighbors(i)}function save(){try{localStorage.setItem(KEY,JSON.stringify(s));storageError=false}catch(e){storageError=true}}function commit(){if(s){reconcileLifeProgress();pruneRoadContacts();}save();render()}
@@ -1309,11 +1417,13 @@ function validPlayerActivity(w){
     (x.kind==='travel'?whole(x.cost):x.cost===(x.kind==='inn'?CONFIG.survival.innCost:0))&&validLifeStop(x.kind,x.stop)&&['food','herb','wage','healed','produced','foodUsed'].every(k=>whole(x[k]))&&
     Number.isSafeInteger(x.staminaChange)&&Math.abs(x.staminaChange)<=lifeConfig.scale&&
     (x.kind==='travel'?validPlayerTripFields(x):!Object.hasOwn(x,'to')&&!Object.hasOwn(x,'road')&&!Object.hasOwn(x,'carriage')&&!Object.hasOwn(x,'entryTarget'))&&
-    (x.kind==='localTravel'?!!localLinkById(x.localLinkId):!Object.hasOwn(x,'localLinkId'));
+    (x.kind==='localTravel'?!!localLinkById(x.localLinkId):!Object.hasOwn(x,'localLinkId'))&&
+    (!Object.hasOwn(x,'discoveries')||whole(x.discoveries)&&x.discoveries<=localLinks.length+resourceDefinitions.length);
   if(Object.hasOwn(w,'playerActivity')){
     if(!base(a)||!validGatherTarget(w,w.player,a)||w.dead||w.battle||a.loc!==w.player.loc||!['running','paused'].includes(a.state)||
       a.startMinute>w.worldMinute||w.worldMinute-a.startMinute>=a.duration||Object.hasOwn(w,'activityResult'))return false;
     if(a.stop.mode==='income'&&lifeGoalMet(a,w.player))return false;
+    if(a.kind==='explore'&&(!explorationEnabled()||!explorationScopeAllowed(actorPlacePosition(w,w.player))))return false;
     if(a.kind==='travel'&&(!validRoadEntranceTarget(w,a)||roadRemaining(a.road)===0||w.player.stamina===6000&&a.road.staminaRemainder!==0||w.worldMinute-a.startMinute+roadEstimate(a.road,w.player.stamina,...actorRoadStatsForSave(w,w.player)).minutes!==a.duration))return false;
   }
   if(Object.hasOwn(w,'activityResult')){
@@ -1349,6 +1459,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   if(kind==='hunt'&&(duration!==lifeConfig.huntMinutes||s.towns[s.player.loc].danger===0))return false;
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return false;
   if(kind==='work'&&!playerWorkAvailable(s.player.loc))return false;
+  if(kind==='explore'&&!playerExplorationAvailable())return false;
   const resourceId=gatherRulesEnabled()&&isGatherKind(kind)?ordinaryGatherPool(s,s.player,kind):null;
   if(gatherRulesEnabled()&&isGatherKind(kind)&&(!resourceId||!resourceStock(s,resourceId)))return false;
   if(s.playerRoad?.carriage&&duration>ROAD_SHORT_STOP-s.playerRoad.carriage.shortStopMinutes){
@@ -1439,24 +1550,27 @@ function advanceLifeActivity(minutes,liveFrame=false){
   if(gatherRulesEnabled()&&isGatherKind(a.kind)&&!resourceStock(s,a.resourceId)){observeKnownResource(s,s.player,a.resourceId);finishLifeActivity('stopped','資源已耗盡');commit();return true;}
   let reason=null,riskEncounter=false,reachedEntrance=false,localArrived=false;
   advancePlayerTime(target,a.kind==='travel'?'roadTravel':a.kind,{
-    nextExtra:()=>a.kind==='travel'?Math.min(roadNextSegment(a.road,s.player.stamina,...actorRoadStats(s.player)).minutes,roadPracticeNode(s.player,a.road),roadRiskNode(a),roadEntranceNode(a)):a.kind==='localTravel'?Math.min(localTravelStep(s.playerLocal.path,s.player.stamina,...actorRoadStats(s.player)).minutes,roadPracticeNode(s.player,s.playerLocal.path)):Math.min(productionNode(a.kind),conditionNode(a)),
+    nextExtra:()=>a.kind==='travel'?Math.min(roadNextSegment(a.road,s.player.stamina,...actorRoadStats(s.player)).minutes,roadPracticeNode(s.player,a.road),roadRiskNode(a),roadEntranceNode(a),explorationTravelNode(s.player,a.road)):a.kind==='localTravel'?Math.min(localTravelStep(s.playerLocal.path,s.player.stamina,...actorRoadStats(s.player)).minutes,roadPracticeNode(s.player,s.playerLocal.path),explorationTravelNode(s.player,s.playerLocal.path,localLinkById(s.playerLocal.path.roadId))):Math.min(productionNode(a.kind),conditionNode(a),explorationTimeNode(s.player,a.kind)),
     before:foodUsed=>{a.foodUsed+=foodUsed;},
     after:(step,efficiency,healed,foodUsed,staminaChange,work,gather)=>{
       a.healed+=healed;a.staminaChange+=staminaChange;a.foodUsed+=foodUsed;
       if(a.kind==='travel'){
         const before=s.player.stamina,x=roadNextSegment(a.road,before,...actorRoadStats(s.player),step);
         if(a.entryTarget){const t=knownRoadEntrances(a).find(e=>e.id===a.entryTarget);if(t&&(x.position.distance-t.distance)*a.road.direction>=0){x.distance=Math.abs(t.distance-a.road.distance);x.position.distance=t.distance;reachedEntrance=true;}}
+        if(!s.dead)countActivityDiscoveries(a,settleExplorationTravel(s.player,a.road,x.position,x.distance));
         a.road=x.position;s.player.stamina=x.stamina;a.staminaChange+=x.stamina-before;
         riskEncounter=settleRoadRisk(a,x.distance);
         if(settleRoadPractice(s.player,x.walkingMinutes))a.duration=s.worldMinute-a.startMinute+roadEstimate(a.road,s.player.stamina,...actorRoadStats(s.player)).minutes;
       }
       if(a.kind==='localTravel'){
         const before=s.player.stamina,x=localTravelStep(s.playerLocal.path,before,...actorRoadStats(s.player),step);
+        if(!s.dead)countActivityDiscoveries(a,settleExplorationTravel(s.player,s.playerLocal.path,x.position,x.distance));
         s.playerLocal.path=x.position;s.player.stamina=x.stamina;a.staminaChange+=x.stamina-before;localArrived=x.arrived;
         if(settleRoadPractice(s.player,x.walkingMinutes))a.duration=s.worldMinute-a.startMinute+localEstimate(x.position,s.player.stamina,actorRoadStats(s.player)).minutes;
       }
       if(s.playerRoad?.carriage)s.playerRoad.carriage.shortStopMinutes+=step;
       if(!s.dead&&LIFE_PRODUCTION.includes(a.kind))reason=productionStep(a,step,efficiency,work,gather);
+      if(!s.dead&&a.kind!=='travel'&&a.kind!=='localTravel')countActivityDiscoveries(a,settleExplorationTime(s.player,a.kind,step));
     },
     checkpoint:()=>{
       if(s.dead)finishLifeActivity('failed','生命耗盡');
@@ -1715,6 +1829,7 @@ function nextNpcLifeNode(){
   for(const n of s.npcs){
     const a=n.npcActivity;if(!a)continue;
     const rate=lifeConfig.staminaRate[a.kind]??0;
+    next=Math.min(next,a.kind==='travel'?explorationTravelNode(n,a.road):explorationTimeNode(n,a.kind));
     if(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0)next=Math.min(next,1);
     else if(n.satiety>lifeConfig.mealAt)next=Math.min(next,Math.ceil((n.satiety-lifeConfig.mealAt)/lifeConfig.hungerPerMinute));
     else if(n.satiety>0)next=Math.min(next,Math.ceil(n.satiety/lifeConfig.hungerPerMinute));
@@ -1738,9 +1853,11 @@ function advanceNpcNeeds(step){
     if(a.kind==='travel'){
       const x=roadNextSegment(a.road,n.stamina,...actorRoadStats(n),step);
       if(x.minutes!==step)throw Error('NPC 道路節點不一致');
+      settleExplorationTravel(n,a.road,x.position,x.distance);
       a.road=x.position;n.stamina=x.stamina;
       if(settleRoadPractice(n,x.walkingMinutes))a.endMinute=s.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStats(n)).minutes;
     }else n.stamina=clamp(n.stamina+(lifeConfig.staminaRate[a.kind]??0)*step,0,6000);
+    if(a.kind!=='travel')settleExplorationTime(n,a.kind,step);
     npcMeal(n);return {n,a,units:step*e};
   });
 }
@@ -3104,6 +3221,17 @@ function roadEntranceMarkup(t){
   return localConnectionButtons()+knownRoadEntrances(t).filter(e=>e.distance!==t.road.distance).map(e=>
     '<div class="actions">'+btn('前往'+esc(endpointName(e.to))+'入口',"if(approachRoadEntrance('"+e.id+"'))playLifeActivity()")+'</div>').join('');
 }
+function knownPlacesMarkup(){
+  if(!explorationEnabled())return '';
+  const k=s.player.placeKnowledge,names={available:'充足',scarce:'稀少',depleted:'暫無'},items=Object.entries(k.places).map(([id,p])=>{
+    const place=placeById(id),rs=Object.entries(k.resources).filter(([rid])=>resourceById(rid).scope===id);
+    const resources=rs.map(([rid,r])=>{const d=resourceById(rid),name=(d.kind==='food'?'糧食':'藥草')+(d.type==='special'?'（特殊點）':d.type==='cache'?'（殘留物資）':'');
+      return esc(name)+' · '+(names[r.condition]??'狀況不明')+(r.observedAt===null?'':'（'+worldTimeLabel(r.observedAt)+'）');}).join('；');
+    return '<div class="row"><div><strong>'+esc(place.name)+'</strong><small> · '+(p.visited?'曾造訪':p.located?'位置已知':'僅知存在')+'</small>'+(resources?'<div class="muted">'+resources+'</div>':'')+'</div></div>';
+  });
+  const routes=k.routes.filter(id=>localLinkById(id)).map(id=>{const l=localLinkById(id);return '<div class="muted">'+esc(endpointName(l.a)+' ↔ '+endpointName(l.b))+'</div>';});
+  return '<details id="known-places"><summary>已知場所</summary>'+items.join('')+(routes.length?'<small>已知通路</small>'+routes.join(''):'')+'</details>';
+}
 function roadNavigationMarkup(){
   if(s.playerLocal)return localNavigationMarkup();
   const t=playerTrip();
@@ -3489,7 +3617,7 @@ function journalMarkup(){
 let renderedJourney=null;
 function captureMainUI(){
   if(typeof window==='undefined'||!document.querySelectorAll||renderedJourney!==s||!s)return null;
-  const details=[...document.querySelectorAll('#equipment-market,#recent-battle,#personal-quests .personal-contract details')].filter(e=>e.open).map(e=>e.id?'#'+e.id:'#personal-quests [data-contract-id="'+e.closest('[data-contract-id]').dataset.contractId+'"] details');
+  const details=[...document.querySelectorAll('#equipment-market,#recent-battle,#known-places,#personal-quests .personal-contract details')].filter(e=>e.open).map(e=>e.id?'#'+e.id:'#personal-quests [data-contract-id="'+e.closest('[data-contract-id]').dataset.contractId+'"] details');
   const lists=[...document.querySelectorAll('#journey-journal .log')].map(e=>({scroll:e.scrollTop}));
   const focus=document.activeElement,action=focus?.getAttribute?.('onclick'),scope=focus?.closest?.('#local-people,#equipment-market,#quest-management,#journey-journal,#player-hud,#person-dialog,aside,section');
   let focusKey=null;
@@ -3534,7 +3662,7 @@ function measureJourneyStatus(){const e=document.getElementById('journey-status'
 if(typeof window!=='undefined')window.addEventListener('resize',measureJourneyStatus);
 function render(){const v=captureMainUI();if(renderedJourney!==s){localPeopleExpanded=true;lifeAdjust=null;roadSetup=null;}else if(s?.playerActivity){lifeAdjust=null;roadSetup=null;}renderPage();renderedJourney=s;measureJourneyStatus();restoreMainUI(v);const lines=document.querySelector?.('.encounter-popup .battle-lines');if(lines)lines.scrollTop=lines.scrollHeight}
 
-const lifeNames={localTravel:'移動',travel:'旅行',wait:'等待',rest:'一般休息',inn:'旅館休息',food:'採集糧食',herb:'採集藥草',work:'城鎮工作',hunt:'討伐匪徒',heal:'使用藥草'};
+const lifeNames={explore:'探索',localTravel:'移動',travel:'旅行',wait:'等待',rest:'一般休息',inn:'旅館休息',food:'採集糧食',herb:'採集藥草',work:'城鎮工作',hunt:'討伐匪徒',heal:'使用藥草'};
 const activityDisplayName=kind=>kind==='hunt'?'討伐準備':lifeNames[kind];
 const lifeConditions={hp:'生命回滿',stamina:'體力回滿',both:'生命與體力皆回滿'};
 function activityGoal(a){
@@ -3547,6 +3675,7 @@ function activityGoal(a){
 }
 function activitySummary(x){
   const parts=[];
+  if(x.discoveries)parts.push('新發現 '+x.discoveries+' 項');
   if(x.kind==='food')parts.push('糧食 +'+x.food);
   if(x.kind==='herb')parts.push('藥草 +'+x.herb);
   if(x.kind==='work')parts.push('工作 '+x.produced+' 次','市集糧食 +'+x.produced+' 份','報酬 '+x.wage+' G'+(x.stop.mode==='income'&&x.endMinute!==undefined?'（目標至少 '+x.stop.target+' G）':''));
@@ -3567,6 +3696,7 @@ function activityPanel(){
 }
 function lifeActionReason(kind){
   if(blocked())return blockedReason();
+  if(kind==='explore'&&!playerExplorationAvailable())return '此處無探索活動';
   if(s.playerLocal&&!localTravelAllowed(kind))return '此處無此活動';
   if(gatherRulesEnabled()&&isGatherKind(kind)){const id=ordinaryGatherPool(s,s.player,kind);if(!id)return '此處無此資源';if(!resourceStock(s,id))return '資源暫無';}
   if(s.playerRoad&&kind!=='heal'&&!roadLifeAllowed(s.playerRoad,kind))return '道路上無此活動';
@@ -3578,7 +3708,7 @@ function lifeActionReason(kind){
   if(kind==='heal'&&s.player.hp===s.player.maxhp)return '生命已滿';
   return '';
 }
-function lifeAdjustable(kind){return ['food','herb','work','rest','wait'].includes(kind);}
+function lifeAdjustable(kind){return ['explore','food','herb','work','rest','wait'].includes(kind);}
 function toggleLifeAdjust(kind){
   if(!lifeAdjustable(kind)||lifeActionReason(kind))return;
   lifeAdjust=lifeAdjust?.kind===kind?null:readLifeAdjustment(kind);
@@ -3705,6 +3835,7 @@ function lifeAdjustmentForm(){
 }
 function lifeActionsPanel(){
   const specs=[
+    ...(playerExplorationAvailable()?[['explore','探索',durationText(lifeConfig.duration.explore),"runRememberedLifeAdjustment('explore')"]]:[]),
     ['food','採集糧食',durationText(lifeConfig.duration.food),'gather(0)'],
     ['herb','採集藥草',durationText(lifeConfig.duration.herb),'gather(1)'],
     ['work','城鎮工作',durationText(lifeConfig.duration.work)+' · '+workWage(s.player.loc)+' G／次','townWork()'],
@@ -3783,7 +3914,7 @@ function renderLifeFrame(){
   measureJourneyStatus();
 }
 function journeyHeading(){return worldTimeLabel(s.worldMinute)+' · '+hudLocation()+' · 世界種子 '+s.seed;}
-function renderPage(){if(!s){app.innerHTML=`<div class="intro panel"><div class="tag">離線沙盒 RPG · 0.4-B 開發版</div><h1>旅人紀事</h1><p>沒有預言，沒有指定的英雄。你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label><label>世界種子（留空則隨機）<input id="seed" type="number" placeholder="例如 12345"></label><div class="actions">${btn('踏上旅途',"newGame(document.getElementById('name').value,document.getElementById('seed').value)")}${btn('匯入存檔','importSave()')}</div><small>生活活動、旅行與討伐準備均推進世界分鐘時鐘。世界會同步演變。</small><p class="muted">本開發版使用獨立 v:5 存檔；不讀取或遷移 v:1／v:2／v:3／v:4，原儲存鍵不變。</p></div>`;return}let t=s.towns[s.player.loc],b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'&&q.until>=s.day),active=s.quests.filter(q=>q.status==='active');app.innerHTML=`<header><div><div class="tag">旅人紀事 · 沙盒原型</div><div class="player-heading"><h1>${personName(s.player)}的旅程</h1></div><small id="journey-clock">${journeyHeading()}</small></div><div class="actions">${btn('匯出存檔','exportSave()')}${btn('匯入','importSave()')}${btn('新旅程','resetGame()',false,'alt')}</div></header>${s.dead?'<div class="panel alert">旅程已結束。你可以匯出紀錄或建立新旅程。</div>':''}${storageError?'<div class="panel alert">瀏覽器無法自動儲存，請使用匯出存檔。</div>':''}${journeyStatusMarkup()}<div class="layout"><section>${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人生命 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的生命 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div>${battleLines(s.battleRecord)}<div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。${minuteNpcEnabled()?'每次戰鬥操作耗時 5 分鐘。':''}</small></div>`:''}<div class="panel" id="road-navigation"><h2>世界地圖</h2>${map()}${roadNavigationMarkup()}</div>${lifeActionsPanel()}${localPeople()}${playerOutsideTown()?roadQuestPanel(active):`<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><h3>市集 <small>· 財產 ${moneyText(s.player.gold)}</small></h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'} <small>持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i))}</div></div>`).join('')}${equipmentMarket()}${questManagement(open,active)}</div>`}</section><aside><div class="panel" id="world-people"><h2>世界中的人物</h2><small>全世界常駐 NPC 的動向。人物與旅人共享時鐘，依飽食、體力、補給與目標安排活動；城鎮同地或道路實際相遇才可交易。</small>${s.npcs.filter(n=>!isVisitor(n)).map(npcRow).join('')}</div>${roster()}${journalMarkup()}</aside></div><div class="bottom">本機自動存檔 · 無 API、無伺服器 · 數值與內容均為原型測試用<br>不支援降版續玩；使用舊版前請先匯出目前存檔備份。</div>${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}<dialog id="life-warning-dialog" aria-labelledby="life-warning-title" aria-describedby="life-warning-estimate" onclick="lifeWarningBackdrop(event)" oncancel="event.preventDefault();closeLifeWarning()"></dialog>`}
+function renderPage(){if(!s){app.innerHTML=`<div class="intro panel"><div class="tag">離線沙盒 RPG · 0.4-B 開發版</div><h1>旅人紀事</h1><p>沒有預言，沒有指定的英雄。你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label><label>世界種子（留空則隨機）<input id="seed" type="number" placeholder="例如 12345"></label><div class="actions">${btn('踏上旅途',"newGame(document.getElementById('name').value,document.getElementById('seed').value)")}${btn('匯入存檔','importSave()')}</div><small>生活活動、旅行與討伐準備均推進世界分鐘時鐘。世界會同步演變。</small><p class="muted">本開發版使用獨立 v:5 存檔；不讀取或遷移 v:1／v:2／v:3／v:4，原儲存鍵不變。</p></div>`;return}let t=s.towns[s.player.loc],b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'&&q.until>=s.day),active=s.quests.filter(q=>q.status==='active');app.innerHTML=`<header><div><div class="tag">旅人紀事 · 沙盒原型</div><div class="player-heading"><h1>${personName(s.player)}的旅程</h1></div><small id="journey-clock">${journeyHeading()}</small></div><div class="actions">${btn('匯出存檔','exportSave()')}${btn('匯入','importSave()')}${btn('新旅程','resetGame()',false,'alt')}</div></header>${s.dead?'<div class="panel alert">旅程已結束。你可以匯出紀錄或建立新旅程。</div>':''}${storageError?'<div class="panel alert">瀏覽器無法自動儲存，請使用匯出存檔。</div>':''}${journeyStatusMarkup()}<div class="layout"><section>${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人生命 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的生命 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div>${battleLines(s.battleRecord)}<div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。${minuteNpcEnabled()?'每次戰鬥操作耗時 5 分鐘。':''}</small></div>`:''}<div class="panel" id="road-navigation"><h2>世界地圖</h2>${map()}${knownPlacesMarkup()}${roadNavigationMarkup()}</div>${lifeActionsPanel()}${localPeople()}${playerOutsideTown()?roadQuestPanel(active):`<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><h3>市集 <small>· 財產 ${moneyText(s.player.gold)}</small></h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'} <small>持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i))}</div></div>`).join('')}${equipmentMarket()}${questManagement(open,active)}</div>`}</section><aside><div class="panel" id="world-people"><h2>世界中的人物</h2><small>全世界常駐 NPC 的動向。人物與旅人共享時鐘，依飽食、體力、補給與目標安排活動；城鎮同地或道路實際相遇才可交易。</small>${s.npcs.filter(n=>!isVisitor(n)).map(npcRow).join('')}</div>${roster()}${journalMarkup()}</aside></div><div class="bottom">本機自動存檔 · 無 API、無伺服器 · 數值與內容均為原型測試用<br>不支援降版續玩；使用舊版前請先匯出目前存檔備份。</div>${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}<dialog id="life-warning-dialog" aria-labelledby="life-warning-title" aria-describedby="life-warning-estimate" onclick="lifeWarningBackdrop(event)" oncancel="event.preventDefault();closeLifeWarning()"></dialog>`}
 function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// v:5 uses its own storage key; old formats are never migrated or removed.
 function valid(x){
   const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
