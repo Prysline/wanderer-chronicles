@@ -1,6 +1,6 @@
 
 'use strict';
-const KEY='wanderer_sandbox_v4';
+const KEY='wanderer_sandbox_v5';
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {
   start: { day: 1, loc: 0, hp: 30, gold: 60, food: 6, herb: 1, xp: 0, level: 1, rep: 0 },
@@ -11,6 +11,11 @@ const CONFIG = {
   minuteLife: {enabled:true,npcEnabled:true,scale:6000,mealAt:2400,mealGain:2400,hungerPerMinute:5,starvationInterval:360,starvationDamage:1,
     staminaRate:{wait:-2,food:-4,herb:-4,work:-5,travel:-4,hunt:-5,rest:8,inn:12},
     duration:{wait:60,food:120,herb:240,work:120,rest:120,inn:720,travel:480,hunt:360},practiceUnits:24000,workDemand:36,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
+  // v0.4-C reversible initial resource / discovery parameters.
+  placeExploration: {
+    townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],
+    activeMinutes:60,passiveMinutes:120,travelUnits:120,activeChance:.25,passiveChance:.10
+  },
   quest: { activeMax: 3, deliveryQty: 2, deliveryBonus: [9,15], deliveryDays: 7, longDistance: true, extraRoadReward: 5, extraRoadDays: 1, huntMinDanger: 2, huntBaseReward: 15, huntRewardPerDanger: 5, huntDays: 6, completeRep: 2, completeXp: 8, expiryRepLoss: 1, historyDays: 8 },
   combat: { enemyBaseHp: 12, enemyHpPerDanger: 3, enemyBaseAtk: 2, enemyDamageMin: 1, playerDamage: [3,6], loot: [6,14], victoryXp: 10, dangerReduction: 1, fleeChance: .65 },
   growth: { xpPerLevel: 20, hpPerLevel: 5 },
@@ -55,6 +60,17 @@ const DATA = {
     {id:'path-cave-inner',a:{place:'cave'},b:{place:'cave-inner'},length:15},
     {id:'path-riverbank-entry',a:{road:'road-1-3',at:240},b:{place:'riverbank'},length:30},
     {id:'path-mine-entry',a:{road:'road-3-4',at:240},b:{place:'abandoned-mine'},length:60}
+  ],
+  // Natural resources are separate from city market production.
+  townGather:[['food'],['food'],['food','herb'],[],[]],
+  roadGather:{
+    'road-0-1':['food','herb'],'road-0-2':['food','herb'],'road-1-2':['food'],
+    'road-1-3':['food'],'road-2-3':['herb'],'road-3-4':[],'road-1-4':['herb']
+  },
+  siteGather:{woodland:['food','herb'],stream:['food'],riverbank:['food']},
+  finiteCaches:[
+    {id:'cache-cave-inner',placeId:'cave-inner',kind:'herb',capacity:1},
+    {id:'cache-mine',placeId:'abandoned-mine',kind:'food',capacity:2}
   ],
   goods: ['糧食','藥草'],
   roles: ['商人','獵人','傭兵'],

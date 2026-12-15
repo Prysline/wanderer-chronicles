@@ -233,3 +233,26 @@ run('CONFIG.world.travelEncounterPerDanger=0;startLifeActivity("travel",480,{mod
 ctx.advanceLifeActivity(240);
 assert(run('samePlacePosition(actorPlacePosition(s,s.player),'+anchor+')'));
 console.log('PASS: stable place identity, independent containment, known exact anchors, common fixed-point local travel, reversal, no carriage, and actual actor position adapter');
+
+ctx.newGame('場所存檔測試','12345');
+equal(run('s.v'),5);
+assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+equal(run('resourceStock(s,"town-0:food")'),8);
+equal(run('resourceStock(s,"town-0:herb")'),0);
+equal(run('resourceStock(s,"town-2:herb")'),4);
+equal(run('resourceExists(s,"point-woodland-herb")'),false);
+assert(run('generateResourcePoint(s,"point-woodland-herb")'));
+assert(!run('generateResourcePoint(s,"point-woodland-herb")'));
+equal(run('takeResourceStock(s,"town-0:food",7)'),7);
+equal(run('resourceEfficiency(s,"town-0:food")'),25);
+equal(run('takeResourceStock(s,"town-0:food",5)'),1);
+equal(run('resourceStock(s,"town-0:food")'),0);
+equal(run('s.player.placeKnowledge.resources["town-0:food"].condition'),'available');
+run('observeKnownResource(s,s.player,"town-0:food");takeResourceStock(s,"cache-mine",2)');
+equal(run('s.player.placeKnowledge.resources["town-0:food"].condition'),'depleted');
+assert(run('!s.npcs.some(n=>n.placeKnowledge.resources["point-woodland-herb"])'));
+ctx.advanceWorldDay();
+equal(run('resourceStock(s,"town-0:food")'),2);
+equal(run('resourceStock(s,"cache-mine")'),0);
+assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+console.log('PASS: v5 independent resources, bounded depletion, scarcity, actual midnight recovery, finite caches, one-time generated point and stale individual observation');

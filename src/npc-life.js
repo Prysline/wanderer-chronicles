@@ -270,7 +270,7 @@ function settleNpcActivities(steps,work){
     else if(a.kind==='travel'?roadRemaining(a.road)===0:s.worldMinute>=a.endMinute){
       complete=true;
       if(a.kind==='travel'){
-        const from=n.loc;n.loc=a.to;n.npcProgress={...n.npcProgress,loc:n.loc,food:0,herb:0,work:0};n.action='抵達'+towns[n.loc].n;
+        const from=n.loc;n.loc=a.to;observePlace(s,n,'town-'+a.to);n.npcProgress={...n.npcProgress,loc:n.loc,food:0,herb:0,work:0};n.action='抵達'+towns[n.loc].n;
         delete n.npcActivity;contractIssuerMoved(n,from);logPeople([n,'抵達'+towns[n.loc].n+'。']);
       }else if(a.kind==='hunt'){
         n.npcDayKind='hunt';

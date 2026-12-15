@@ -295,7 +295,7 @@ function startRoadContinuation(){
   const t=s.playerRoad;if(!t||blocked())return false;
   releaseRoadContacts();delete s.activityResult;
   if(roadRemaining(t.road)===0){
-    s.player.loc=t.to;delete s.playerRoad;reconcileLifeProgress();log('抵達'+towns[t.to].n+'。');commit();return true;
+    s.player.loc=t.to;observePlace(s,s.player,'town-'+t.to);delete s.playerRoad;reconcileLifeProgress();log('抵達'+towns[t.to].n+'。');commit();return true;
   }
   const duration=roadEstimate(t.road,s.player.stamina,...actorRoadStats(s.player)).minutes;
   s.playerActivity={kind:'travel',state:'running',startMinute:s.worldMinute,duration,stop:{mode:'time'},...roadTripSnapshot(t),food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
@@ -304,7 +304,7 @@ function startRoadContinuation(){
 function continueRoadTrip(){if(startRoadContinuation()&&s.playerActivity)playLifeActivity();}
 function settleAdventureActivity(a){
   if(a.kind==='travel'){
-    s.player.loc=a.to;reconcileLifeProgress();log('抵達'+towns[a.to].n+'。');
+    s.player.loc=a.to;observePlace(s,s.player,'town-'+a.to);reconcileLifeProgress();log('抵達'+towns[a.to].n+'。');
     // Distance-based risk was already settled on the road; no arrival reroll.
   }else if(a.kind==='hunt'){
     if(s.towns[a.loc].danger>0)startBattle(true);

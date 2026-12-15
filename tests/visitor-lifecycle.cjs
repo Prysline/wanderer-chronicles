@@ -6,7 +6,7 @@ const copy=x=>JSON.parse(JSON.stringify(x));
 // Exact historical visitor lifecycle fixtures are isolated; long runs use current NPC scheduling.
 function engine(initial,liveNpc=false){
   const memory=new Map(),app={innerHTML:''};
-  if(initial)memory.set('wanderer_sandbox_v4',JSON.stringify(initial));
+  if(initial)memory.set('wanderer_sandbox_v5',JSON.stringify(initial));
   const ctx=vm.createContext({document:{getElementById:()=>app},localStorage:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},confirm:()=>true});
   vm.runInContext(source,ctx);if(!liveNpc)vm.runInContext('CONFIG.minuteLife.npcEnabled=false',ctx);
   return {ctx,app,memory,state:()=>copy(vm.runInContext('s',ctx)),raw:()=>vm.runInContext('s',ctx)};

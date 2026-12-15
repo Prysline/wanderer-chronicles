@@ -7,7 +7,7 @@ function runTradeTests(src,fixture){
   const copy=x=>JSON.parse(JSON.stringify(x));
   // Historical exact daily outcomes run in explicit isolation; the multi-seed observations use default rules.
   function engine(seed=12345,initial,liveNpc=false){
-    const memory=new Map(initial?[['wanderer_sandbox_v4',JSON.stringify(initial)]]:[]),app={innerHTML:''};
+    const memory=new Map(initial?[['wanderer_sandbox_v5',JSON.stringify(initial)]]:[]),app={innerHTML:''};
     const load=new Function('document','localStorage','confirm','alert',src+'\nreturn {newGame,valid,render,advanceWorldDay,personTradeMarkup,personTradeAction,personGoodQuote,personGoodCount,personGoodBand,personGearQuote,personHerbNeed,npcBuyPersonalGood,npcUseHerb,npcPersonalMerchant,price,salePriceFor,trade,startBattle,Equipment,CONFIG,gearWorldView,spawnVisitor,expireVisitors,personPair,isVisitor,get s(){return s}};');
     const e=load({getElementById:()=>app},{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},()=>true,()=>{});
     if(!liveNpc)e.CONFIG.minuteLife.npcEnabled=false;if(!initial)e.newGame('交易測試',String(seed));return e;
