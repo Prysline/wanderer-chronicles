@@ -65,7 +65,7 @@ function publishPersonContracts(){
   }
 }
 function canAcceptContract(q,n){
-  if(!CONFIG.personQuest.enabled||!q||!personalQuests().includes(q)||q.carrier!==null||!n||!contractOpenActor(n)||s.day>q.until)return false;
+  if(!CONFIG.personQuest.enabled||!q||!personalQuests().includes(q)||q.carrier!==null||q.escrow!==0||!n||!contractOpenActor(n)||s.day>q.until)return false;
   const issuer=contractActor(q.issuer);
   if(!contractOpenActor(issuer)||!personPair(n,issuer)||!contractNeed(q,issuer)||issuer.gold-q.reward<personReserve(issuer))return false;
   const count=personalQuests().filter(x=>x.carrier===n.id).length;
@@ -81,6 +81,7 @@ function acceptContract(q,n){
 }
 function removeContract(q){s.personalQuests=personalQuests().filter(x=>x!==q)}
 function closeContract(q,reason,penalty=false){
+  if(!q||!personalQuests().includes(q))return false;
   const issuer=contractActor(q.issuer),carrier=contractActor(q.carrier);
   if(q.escrow){
     if(!issuer||!settleAssetMoves([{from:goldCell(q,'escrow',q.reward),to:goldCell(issuer),amount:q.escrow}]))return false;
@@ -90,7 +91,7 @@ function closeContract(q,reason,penalty=false){
   removeContract(q);return true;
 }
 function contractReady(q,n){
-  if(!q||q.carrier!==n?.id||!n||s.day>q.until)return null;
+  if(!q||!personalQuests().includes(q)||q.carrier!==n?.id||!n||s.day>q.until)return null;
   const issuer=contractActor(q.issuer),need=contractNeed(q,issuer);
   if(!need||!personPair(n,issuer)||!Number.isSafeInteger(n.gold+q.escrow)||q.escrow!==q.reward)return null;
   if(q.kind==='gear'){const item=contractGearItem(q,n,need);return item?{issuer,need,item}:null}
@@ -100,12 +101,12 @@ function finishContract(q,n){
   const ready=contractReady(q,n);if(!ready)return false;
   const {issuer,need,item,source}=ready;
   if(item){
-    if(!ensureEquipment()||!Equipment.transfer(s,n,issuer,item.id,q.escrow,0,true))return false;
+    if(!ensureEquipment()||!Equipment.transfer(s,n,issuer,item.id,q.escrow,0,q))return false;
     Equipment.equip(s,issuer,item.id);
   }else{
     if(!movePersonGood(n,issuer,q.g,source,need.purpose,need.route,[{from:goldCell(q,'escrow',q.reward),to:goldCell(n),amount:q.escrow}]))return false;
   }
-  q.escrow=0;trainAbility(n,'trade');trainAbility(issuer,'trade');
+  trainAbility(n,'trade');trainAbility(issuer,'trade');
   if(n===s.player)s.player.rep+=CONFIG.quest.completeRep;
   logPeople([n,'完成',issuer,'的個人委託：'+contractLabel(q)+'，+'+q.reward+' G。']);
   removeContract(q);return true;

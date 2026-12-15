@@ -46,3 +46,39 @@ function settleAssetMoves(moves){
   for(const x of rows)x.holder[x.key]=x.start-x.outgoing+x.incoming;
   return true;
 }
+
+// Five distinct market/background wallets. No default funding, implicit creation,
+// migration or global state lookup. Caller supplies the opening balances explicitly.
+function validTownAccounts(accounts){
+  return Array.isArray(accounts)&&accounts.length===towns.length&&
+    new Set(accounts).size===accounts.length&&accounts.every(a=>a&&typeof a==='object'&&!Array.isArray(a)&&
+      Object.keys(a).length===2&&['marketGold','backgroundGold'].every(k=>{
+        const d=Object.getOwnPropertyDescriptor(a,k);return !!d&&Object.hasOwn(d,'value')&&d.writable&&Number.isSafeInteger(d.value)&&d.value>=0;
+      }));
+}
+function createTownAccounts(opening){
+  if(!validTownAccounts(opening))return null;
+  return opening.map(a=>({marketGold:a.marketGold,backgroundGold:a.backgroundGold}));
+}
+function townGoldCell(accounts,i,kind){
+  if(!validTownAccounts(accounts)||!Number.isSafeInteger(i)||i<0||i>=accounts.length||
+    !['market','background'].includes(kind))return null;
+  return goldCell(accounts[i],kind+'Gold');
+}
+// The caller determines physical eligibility, price, demand and quantity.
+// This exact-quantity primitive neither chooses a partial fill nor creates stock,
+// credit or funds. The currently live game does not yet call it.
+function settleTownGoodTrade(world,accounts,i,actor,g,holding,buy,qty,unitPrice,capacity,reserve=0){
+  const integer=v=>Number.isSafeInteger(v)&&v>=0;
+  const t=world?.towns?.[i],wallet=townGoldCell(accounts,i,'market');
+  if(!t||!wallet||!actor||!(actor===world.player||world.npcs?.includes(actor))||
+    ![0,1].includes(g)||!holding||holding.unit!==(g===0?'food':'herb')||
+    !(holding.holder===actor||Array.isArray(actor.cargo)&&holding.holder===actor.cargo)||
+    typeof buy!=='boolean'||!integer(qty)||!qty||!integer(unitPrice)||!unitPrice||
+    !integer(capacity)||!integer(reserve)||!integer(qty*unitPrice))return false;
+  const amount=qty*unitPrice,person=goldCell(actor),stock=goodCell(t.stock,g,g,capacity);
+  if(buy&&(!integer(actor.gold)||actor.gold-amount<reserve))return false;
+  return settleAssetMoves(buy?
+    [{from:person,to:wallet,amount},{from:stock,to:holding,amount:qty}]:
+    [{from:wallet,to:person,amount},{from:holding,to:stock,amount:qty}]);
+}

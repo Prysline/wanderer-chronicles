@@ -43,6 +43,36 @@ function exercise(assert){
   assert.equal(p.herb,0);assert.equal(n.herbNeedDay,undefined);assert.equal(n.herb,undefined);
   assert.equal(s.worldMinute,oldMinute);assert.equal(s.r,oldR);assert(valid(s));
   const before=JSON.stringify(s);assert.equal(settlePersonGood(p,n,1,'personal','herb','bid'),false);assert.equal(JSON.stringify(s),before);
+  // Account-only candidate: explicit opening values are fixture data, not gameplay parameters.
+  const opening=towns.map((_,i)=>({marketGold:10+i,backgroundGold:20+i})),accounts=createTownAccounts(opening);
+  assert(accounts&&validTownAccounts(accounts));assert(accounts.every((a,i)=>a!==opening[i]));
+  assert.equal(createTownAccounts(opening.slice(1)),null);
+  const alias=opening.map(()=>opening[0]);assert.equal(createTownAccounts(alias),null);
+  assert.equal(createTownAccounts(opening.map((a,i)=>i===1?{...a,marketGold:-1}:a)),null);
+  assert.equal(createTownAccounts(opening.map((a,i)=>i===1?{...a,backgroundGold:0.5}:a)),null);
+  assert.equal(townGoldCell(accounts,5,'market'),null);
+  assert.equal(townGoldCell(accounts,0,'tax'),null);
+  const assetTotal=()=>accounts.reduce((a,x)=>a+x.marketGold+x.backgroundGold,0)+p.gold+n.gold;
+  const total=assetTotal(),snapshot=()=>JSON.stringify({s,accounts});
+  const marketTrade=(i,who,buy,qty,price,cap,reserve=0)=>settleTownGoodTrade(s,accounts,i,who,0,goodCell(who,'food',0,Number.MAX_SAFE_INTEGER,true),buy,qty,price,cap,reserve);
+  p.food=8;t.stock[0]=marketCap(0)-1;
+  let prior=snapshot();
+  assert.equal(marketTrade(0,p,false,2,3,marketCap(0)),false);assert.equal(snapshot(),prior);
+  assert(marketTrade(0,p,false,1,3,marketCap(0)));assert.equal(accounts[0].marketGold,7);
+  assert.equal(accounts[0].backgroundGold,20);assert.equal(accounts[1].marketGold,11);assert.equal(p.food,7);
+  prior=snapshot();assert.equal(marketTrade(0,p,true,1,p.gold+1,marketCap(0)),false);assert.equal(snapshot(),prior);
+  assert.equal(marketTrade(0,p,true,1,1,marketCap(0),p.gold),false);assert.equal(snapshot(),prior);
+  assert(marketTrade(0,p,true,1,4,marketCap(0)));assert.equal(accounts[0].marketGold,11);assert.equal(p.food,8);
+  assert.equal(assetTotal(),total);
+  // Pay a real service, then circulate between the two accounts: no money is created.
+  assert(settleAssetMoves([{from:goldCell(p),to:townGoldCell(accounts,0,'background'),amount:2}]));
+  assert(settleAssetMoves([{from:townGoldCell(accounts,0,'background'),to:townGoldCell(accounts,0,'market'),amount:2}]));
+  assert.equal(assetTotal(),total);assert.equal(accounts[0].backgroundGold,20);
+  prior=snapshot();assert.equal(settleAssetMoves([{from:townGoldCell(accounts,0,'background'),to:goldCell(n),amount:21}]),false);assert.equal(snapshot(),prior);
+  assert(settleAssetMoves([{from:townGoldCell(accounts,0,'background'),to:goldCell(n),amount:5}]));
+  assert.equal(assetTotal(),total);assert.equal(accounts[0].backgroundGold,15);
+  // No fields were added to the world/save. Reloading these explicit accounts alone is exact.
+  assert(valid(s));assert.equal(JSON.stringify(createTownAccounts(JSON.parse(JSON.stringify(accounts)))),JSON.stringify(accounts));
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');

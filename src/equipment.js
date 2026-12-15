@@ -106,13 +106,19 @@ const Equipment = (function equipmentCore(){
     detach(n,item);market.push(item);n.gold+=amount;return true;
   }
   // Direct ownership transfer; validate all conditions before touching either actor.
-  function transfer(w,seller,buyer,id,cost,reserve=0,escrow=false){
+  function transfer(w,seller,buyer,id,cost,reserve=0,escrow=null){
     if(seller===buyer||!manage(w,seller)||!manage(w,buyer)||seller.loc!==buyer.loc||!seller.gear||!buyer.gear||
-       !int(cost,1)||!int(reserve)||(!escrow&&buyer.gold-cost<reserve)||!int(seller.gold+cost))return false;
+       !int(cost,1)||!int(reserve)||!int(seller.gold+cost))return false;
     const item=find(seller,id);
     if(!item||!sellPrice(item)||find(buyer,id))return false;
-    detach(seller,item);buyer.gear.items.push(item);
-    seller.gold+=cost;if(!escrow)buyer.gold-=cost;return true;
+    // Escrow is a specific live funded obligation, not permission to mint money.
+    if(escrow!==null&&(!Array.isArray(w.personalQuests)||!w.personalQuests.includes(escrow)||
+       escrow.kind!=='gear'||escrow.type!==item.type||escrow.issuer!==buyer.id||escrow.carrier!==seller.id||
+       escrow.reward!==cost||escrow.escrow!==cost||!int(escrow.until,w.day)))return false;
+    if(escrow===null&&buyer.gold-cost<reserve)return false;
+    const payer=escrow===null?goldCell(buyer):goldCell(escrow,'escrow',cost);
+    if(!settleAssetMoves([{from:payer,to:goldCell(seller),amount:cost}]))return false;
+    detach(seller,item);buyer.gear.items.push(item);return true;
   }
   function repair(w,n,id,reserve=0){
     if(!manage(w,n)||!int(reserve))return false;
