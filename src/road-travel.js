@@ -10,7 +10,7 @@ const ROAD_LENGTH=480*ROAD_UNIT;
 const roadProfiles=Object.freeze(roads.map(([a,b])=>Object.freeze({
   id:'road-'+Math.min(a,b)+'-'+Math.max(a,b),a:Math.min(a,b),b:Math.max(a,b),
   length:ROAD_LENGTH,footSpeed:1000,carriageSpeed:1000,staminaCost:1000,restRate:1000,
-  carriage:true,food:true,herb:true
+  carriage:true,food:DATA.roadGather['road-'+Math.min(a,b)+'-'+Math.max(a,b)]?.includes('food')??false,herb:DATA.roadGather['road-'+Math.min(a,b)+'-'+Math.max(a,b)]?.includes('herb')??false
 })));
 function roadById(id){return roadProfiles.find(r=>r.id===id)||null;}
 function roadBetween(a,b){return roadProfiles.find(r=>r.a===a&&r.b===b||r.a===b&&r.b===a)||null;}

@@ -202,7 +202,7 @@ function npcContractStep(n){
   }
   // Gathering consumes the one existing major action, and uses normal yield/wear.
   if(n.personTradeRoute)return false;
-  const action=g===0?'food':'herb';if(minuteNpcEnabled()){startNpcActivity(n,action,'contract');return true;}prepareNpcGear(n,action);
+  const action=g===0?'food':'herb';if(minuteNpcEnabled())return startNpcActivity(n,action,'contract');prepareNpcGear(n,action);
   const qty=gatherYield(g,n);if(!Number.isSafeInteger(n.cargo[g]+qty))return false;
   n.cargo[g]+=qty;trainAbility(n,action);gearWear(n,action);n.action=g===0?'採集委託糧食':'採集委託藥草';
   logPeople([n,'採集'+goods[g]+' ×'+qty+'以履行個人委託。']);finishContract(q,n);return true;

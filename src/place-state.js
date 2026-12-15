@@ -108,3 +108,71 @@ function validPlaceState(world){
   }
   return true;
 }
+
+// Historical isolated daily regression retains its old production rules.
+function gatherRulesEnabled(){return minuteNpcEnabled();}
+function isGatherKind(k){return k==='food'||k==='herb';}
+function ordinaryGatherPool(world,actor,kind){
+  const id=positionScope(actorPlacePosition(world,actor))+':'+kind;
+  return isGatherKind(kind)&&resourceExists(world,id)?id:null;
+}
+function activeGatherPool(world,actor,a){return a?.resourceId??ordinaryGatherPool(world,actor,a?.kind);}
+function validGatherTarget(world,actor,a,active=true){
+  if(!isGatherKind(a.kind))return !Object.hasOwn(a,'resourceId');
+  if(!gatherRulesEnabled()&&!Object.hasOwn(a,'resourceId'))return true;
+  const id=a.resourceId,d=resourceById(id);
+  return !!d&&d.type==='ordinary'&&d.kind===a.kind&&resourceExists(world,id)&&(!active||id===ordinaryGatherPool(world,actor,a.kind));
+}
+function gatherRate(world,actor,kind,base,a){
+  return gatherRulesEnabled()&&isGatherKind(kind)?resourceEfficiency(world,activeGatherPool(world,actor,a??{kind}),base):base;
+}
+function gatherAbilityExtra(actor,kind,q){
+  const c=CONFIG.ability;
+  return kind==='food'?abilityBonus(actor,'food',c.gatherStep,c.gatherMax):
+    Number(c.enabled&&abilityScore(actor,'herb')>=c.start+c.herbBonusStep&&
+      (s.day%c.herbBonusPeriod+actor.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);
+}
+function gatherClaim(actor,a,units){
+  const pc=actor===s.player,k=a.kind,q=pc?actor.lifeProgress:actor.npcProgress,
+    prod=pc?(s.playerRoad?.production??q):q,tool=pc?activityTool(k):npcTool(actor,k),id=activeGatherPool(s,actor,a);
+  const held=pc?actor[k]:k==='food'&&a.goal!=='contract'?personalFood(actor):actor.cargo[k==='food'?0:1];
+  let space=Number.MAX_SAFE_INTEGER-held;
+  const base=prod[k]+units>=lifeConfig.duration[k]*100?Math.min(space,1+gatherAbilityExtra(actor,k,q)):0;
+  space-=base;
+  const bonus=tool&&(tool.lifeWearUnits??0)+units>=lifeConfig.practiceUnits?Math.min(space,DATA.equipmentTypes[tool.type].bonus):0;
+  return {actor,id,units,base,bonus,requested:base+bonus,baseGranted:0,toolGranted:0,tied:false};
+}
+// Same effective-time settlement for PC and NPC. No pre-reservation or PC priority.
+function settleGatherClaims(claims){
+  for(const id of new Set(claims.map(c=>c.id).filter(Boolean))){
+    const group=claims.filter(c=>c.id===id&&c.requested>0).sort((a,b)=>a.actor.id-b.actor.id);
+    const grant=(c,n)=>{const got=takeResourceStock(s,id,n);c.baseGranted=Math.min(got,c.base);c.toolGranted=got-c.baseGranted;};
+    if(group.reduce((v,c)=>v+c.requested,0)<=resourceStock(s,id)){for(const c of group)grant(c,c.requested);continue;}
+    const ranked=group.map(c=>({c,score:abilityScore(c.actor,resourceById(id).kind)})).sort((a,b)=>b.score-a.score||a.c.actor.id-b.c.actor.id);
+    while(ranked.length&&resourceStock(s,id)>0){
+      const peers=ranked.filter(x=>x.score===ranked[0].score);ranked.splice(0,peers.length);
+      if(peers.reduce((v,x)=>v+x.c.requested,0)<=resourceStock(s,id)){for(const x of peers)grant(x.c,x.c.requested);continue;}
+      if(peers.length===1){grant(peers[0].c,peers[0].c.requested);continue;}
+      const rolled=peers.map(x=>({...x,roll:rand(1,100)})).sort((a,b)=>b.roll-a.roll||a.c.actor.id-b.c.actor.id);
+      let disputed=false;
+      while(rolled.length&&resourceStock(s,id)>0){
+        const top=rolled.filter(x=>x.roll===rolled[0].roll);rolled.splice(0,top.length);
+        if(top.length>1&&top.reduce((v,x)=>v+x.c.requested,0)>resourceStock(s,id)){
+          for(const x of top)x.c.tied=true;
+          log('同時採集競爭平手，爭議資源未分配。',top.some(x=>x.c.actor===s.player)?'player':'world');disputed=true;break;
+        }
+        for(const x of top)grant(x.c,x.c.requested);
+      }
+      if(disputed)break;
+    }
+  }
+  for(const c of claims)if(c.id&&(c.requested||resourceStock(s,c.id)===0))observeKnownResource(s,c.actor,c.id);
+  return new Map(claims.map(c=>[c.actor.id,c]));
+}
+function sharedGatherResults(steps,step,playerEfficiency){
+  if(!gatherRulesEnabled())return null;
+  const claims=steps.filter(({a})=>isGatherKind(a.kind)).map(({n,a,units})=>gatherClaim(n,a,units));
+  const a=s.playerActivity;
+  if(!s.dead&&playerEfficiency!==null&&a&&isGatherKind(a.kind))claims.push(gatherClaim(s.player,a,step*playerEfficiency));
+  return settleGatherClaims(claims);
+}

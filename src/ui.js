@@ -694,6 +694,7 @@ function activityPanel(){
 function lifeActionReason(kind){
   if(blocked())return blockedReason();
   if(s.playerLocal&&!localTravelAllowed(kind))return '此處無此活動';
+  if(gatherRulesEnabled()&&isGatherKind(kind)){const id=ordinaryGatherPool(s,s.player,kind);if(!id)return '此處無此資源';if(!resourceStock(s,id))return '資源暫無';}
   if(s.playerRoad&&kind!=='heal'&&!roadLifeAllowed(s.playerRoad,kind))return '道路上無此活動';
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return '生活活動未啟用';
   if(kind==='work'&&!workAvailable(s.player.loc))return '糧食供應充足';
@@ -731,7 +732,7 @@ function lifeAdjustmentEstimate(a){
   const {stop,limit}=plan;
   let expected=limit,result='',zero=false,short='',notice='',count=0,pay=0,available=null,target=Infinity;
   if(LIFE_PRODUCTION.includes(a.kind)){
-    const q=s.playerRoad?.production??s.player.lifeProgress,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina)),per=lifeConfig.duration[a.kind]*100;
+    const q=s.playerRoad?.production??s.player.lifeProgress,condition=gatherRulesEnabled()&&isGatherKind(a.kind)?resourceCondition(s,ordinaryGatherPool(s,s.player,a.kind)):null,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina))*(condition==='scarce'?.5:condition==='depleted'?0:1),per=lifeConfig.duration[a.kind]*100;
     const remainder=q.loc!==undefined&&q.loc!==s.player.loc?0:q[a.kind];
     available=a.kind==='work'?Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[s.player.loc].stock[0]):Infinity;
     const wage=a.kind==='work'?workWage(s.player.loc):0;
@@ -747,6 +748,7 @@ function lifeAdjustmentEstimate(a){
     }else{
       result='採集'+lifeAmountNames[a.kind].noun+' '+count+' 份';
       short='預估 '+lifeAmountNames[a.kind].noun+' '+count+' 份';
+      if(condition==='scarce')notice='資源稀少，實際耗時及成果可能改變。';
     }
   }else if(stop.mode==='condition')expected=Math.min(limit,defaultActivityLimit(a.kind,stop));
   const lead='預估 '+durationText(expected),detail=worldTimeLabel(s.worldMinute+expected)+' 結束'+(a.kind==='work'?'，剩餘工作需求 '+available+' 次':'')+'。';
@@ -838,7 +840,7 @@ function lifeActionsPanel(){
     ['wait','等待',durationText(lifeConfig.duration.wait),'waitHour()'],
     ['heal','使用藥草','即時 · 生命 +'+CONFIG.survival.herbRecovery,'heal()']
   ];
-  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">生活行動 <small>'+dateHint('說明','採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.map(([kind,label,sub,action])=>{
+  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">生活行動 <small>'+dateHint('說明','採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>!gatherRulesEnabled()||(!isGatherKind(kind)||!!ordinaryGatherPool(s,s.player,kind))&&(!s.playerLocal||localTravelAllowed(kind))).map(([kind,label,sub,action])=>{
     const reason=lifeActionReason(kind),adjust=lifeAdjustable(kind);
     let mainReason=reason,warning='';
     if(adjust&&CONFIG.minuteLife.enabled){
