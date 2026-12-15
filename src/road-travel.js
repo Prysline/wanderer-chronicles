@@ -201,8 +201,8 @@ function actorPosition(world,actor){
     const l=local;
     return l.path?{kind:'path',roadId:l.path.roadId,distance:l.path.distance,direction:l.path.direction}:{kind:'place',placeId:l.placeId};
   }
-  const a=actor===world.player?playerTrip(world):actor.npcActivity;
-  if(!a||actor!==world.player&&a.kind!=='travel')return {kind:'town',town:actor.loc};
+  const activity=actor.npcActivity,a=actor===world.player?playerTrip(world):activity?.roadStop??(activity?.kind==='travel'?activity:null);
+  if(!a)return {kind:'town',town:actor.loc};
   const p=a.road;
   if(!validRoadPosition(p))throw RangeError('旅行缺少有效道路位置');
   return {kind:'road',roadId:p.roadId,distance:p.distance,direction:p.direction};

@@ -90,6 +90,7 @@ function contractDistance(n){
   if(!minuteNpcEnabled())return deliveryDistance(n.loc);
   if(sameTownPosition(s,s.player,n)||sameSitePosition(s,s.player,n)||openRoadPair(s.player,n))return '已與委託人相遇';
   if(n.npcLocal)return '委託人在野外，須實際相遇';
+  if(n.npcActivity?.roadStop)return '委託人在道路停留，須實際相遇';
   const trip=n.npcActivity?.kind==='travel'?n.npcActivity:null;
   if(!trip)return deliveryDistance(n.loc);
   const eta=roadActorEta(s.player,trip.to);
@@ -98,7 +99,7 @@ function contractDistance(n){
 function contractPlace(n){
   const l=n.npcLocal,k=s.player.placeKnowledge;
   if(l)return l.path?k.routes.includes(l.path.roadId)?localRouteLabel(l.path)+'（途中）':'野外（位置未明）':k.places[l.placeId]?.located?placeById(l.placeId).name:'野外（位置未明）';
-  return npcInTransit(n)?roadRouteLabel(n.npcActivity)+'（途中）':towns[n.loc].n;
+  return npcInTransit(n)?roadRouteLabel(n.npcActivity.roadStop??n.npcActivity)+(n.npcActivity.roadStop?'（停留採集）':'（途中）'):towns[n.loc].n;
 }
 function deliveryEtaMarkup(to){return '<span data-delivery-town="'+to+'">'+esc(deliveryDistance(to))+'</span>';}
 function contractEtaMarkup(n){return '<span data-delivery-person="'+n.id+'">'+esc(contractDistance(n))+'</span>';}

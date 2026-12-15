@@ -39,7 +39,7 @@ function expireVisitors(){
     withdrawIssuerContracts(n);
     logPeople([n,'（訪客 #'+n.id+'）帶著 '+n.gold+' G、糧食 '+n.cargo[0]+'、藥草 '+n.cargo[1]+(CONFIG.life.enabled?'、自用糧食 '+personalFood(n):'')+' 離開地區。']);
     // 在休眠池中，visitorUntil 記錄原活動結束日（即離開日）。
-    if(n.followed===true){const frozen={...n,visitorUntil:s.day};delete frozen.npcActivity;(s.dormantVisitors??=[]).push(frozen);logPeople([n,'（訪客 #'+n.id+'）的資料已保留於人物名冊。'])}
+    if(n.followed===true){const frozen={...n,visitorUntil:s.day};if(frozen.npcActivity?.roadStop){frozen.npcProgress={...frozen.npcProgress};resetNpcLocationProduction(frozen);}delete frozen.npcActivity;(s.dormantVisitors??=[]).push(frozen);logPeople([n,'（訪客 #'+n.id+'）的資料已保留於人物名冊。'])}
     return false;
   });
 }
