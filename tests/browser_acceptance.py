@@ -797,13 +797,36 @@ def life_preference_ui_checks(p):
         help_tip=page.locator("#date-tip-life-actions")
         expect(help_tip).to_be_hidden()
         expect(page.locator("#life-actions")).not_to_contain_text("體力低時效率下降；旅館固定時長")
-        help_button.click()
-        expect(help_tip).to_be_visible()
-        expect(help_tip).to_contain_text("收入超額全付")
+        # Reflow/resize events are asynchronous. Verify the existing open hint
+        # settles to a legal position (or closes) before opening it afresh at
+        # each width; a hidden zero-sized rectangle must never pass the actual
+        # visible-layout screenshot check.
+        bounds = """() => {
+            const t=document.getElementById('date-tip-life-actions'),r=t.getBoundingClientRect();
+            return !t.hidden && r.width>0 && r.height>0 &&
+                   r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;
+        }"""
+        settled = """() => {
+            const t=document.getElementById('date-tip-life-actions'),
+                  b=document.querySelector('#life-actions .date-hint-trigger'),
+                  r=t.getBoundingClientRect();
+            return t.hidden ? b.getAttribute('aria-expanded')==='false' :
+                r.width>0 && r.height>0 && r.left>=0 && r.right<=innerWidth &&
+                r.top>=0 && r.bottom<=innerHeight;
+        }"""
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
-            assert help_tip.evaluate("e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight}")
+            page.wait_for_function(settled)
+            if help_tip.is_visible():
+                page.keyboard.press("Escape")
+                expect(help_tip).to_be_hidden()
+            help_button.scroll_into_view_if_needed()
+            help_button.click()
+            expect(help_tip).to_be_visible()
+            expect(help_tip).to_contain_text("收入超額全付")
+            page.wait_for_function(bounds)
             page.screenshot(path=OUT/f"life-help-{width}.png")
+            assert page.evaluate(bounds)
         page.keyboard.press("Escape")
         expect(help_tip).to_be_hidden()
         assert state(page)==storage(page)==before
