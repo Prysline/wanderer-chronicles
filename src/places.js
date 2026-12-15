@@ -391,6 +391,11 @@ function chooseNpcLocalAction(n){
     return startNpcActivity(n,'wait',n.npcGoal,60);
   };
   if(n.stamina<lifeConfig.npcRestBelow){startNpcActivity(n,'rest',n.npcGoal,Math.ceil((lifeConfig.npcRestTarget-n.stamina)/lifeConfig.staminaRate.rest));return;}
+  // Seek actual local surplus before spending time gathering or returning.
+  if(personalFood(n)<lifeConfig.npcBuyBelow){
+    while(personalFood(n)<lifeConfig.npcReserve&&npcBuyPersonalGood(n,0,'food',price(n.loc,0))){}
+    npcMeal(n);
+  }
   if(personalFood(n)<lifeConfig.npcBuyBelow){
     if(npcGatherLocal(n,'food',n.npcGoal))return;
     if(l.purpose==='food'&&!l.returning){

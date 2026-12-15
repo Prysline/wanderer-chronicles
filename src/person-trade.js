@@ -7,8 +7,10 @@ function personPair(a,b){
 function personNpcCanAct(n){
   return s.npcs.includes(n)&&!npcInTransit(n)&&(minuteNpcEnabled()||!isVisitor(n)||s.day>n.visitorUntil-CONFIG.visitor.stayDays);
 }
+// Site provisioning may use a physically present NPC without granting town-only actions.
+function personNpcCanTrade(n){return personNpcCanAct(n)||minuteNpcEnabled()&&s.npcs.includes(n)&&!!n.npcLocal?.placeId;}
 function personPartners(n){
-  return s.npcs.filter(p=>personPair(n,p)&&personNpcCanAct(p)).sort((a,b)=>a.id-b.id);
+  return s.npcs.filter(p=>personPair(n,p)&&personNpcCanTrade(p)).sort((a,b)=>a.id-b.id);
 }
 function personReserve(n,food=minuteNpcEnabled()?3:CONFIG.personTrade.reserveFood){
   return Math.max(0,food-personalFood(n))*price(roadQuoteTown(n),0);
@@ -101,7 +103,7 @@ function settlePersonGood(seller,buyer,g,source,purpose,side){
 // Autonomous routines never include the PC as a counterparty. They select finite
 // offers at existing provisioning, occupation and equipment decision opportunities.
 function npcBuyPersonalGood(n,g,purpose,maxPrice){
-  if(!CONFIG.personTrade.enabled||!personNpcCanAct(n))return false;
+  if(!CONFIG.personTrade.enabled||!personNpcCanTrade(n))return false;
   const offers=[];
   for(const p of personPartners(n))for(const source of personGoodSources(p,g)){
     const q=personGoodQuote(p,n,g,source,purpose,'ask');

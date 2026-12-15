@@ -146,6 +146,7 @@ jobs:
         if: needs.candidate-gate.outputs.scope == 'full'
         run: |
           node tests/simulate.cjs acceptance-results/visitor-simulation.json
+          node tests/exploration-policy.cjs acceptance-results/exploration-policy.json
           git show babb4fe17eb96fa59150b8338a3427c5fc2eaffe:index.html > "$RUNNER_TEMP/v2-a-reference.html"
           node tests/trade-observation.cjs "$RUNNER_TEMP/v2-a-reference.html" > acceptance-results/trade-a.json
           node tests/trade-observation.cjs > acceptance-results/trade-b.json
