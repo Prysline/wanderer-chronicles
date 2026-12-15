@@ -127,9 +127,10 @@ function contractIssuerMoved(n,from){
   if(!CONFIG.personQuest.enabled||from===n.loc)return;
   for(const q of personalQuests().slice()){
     if(q.issuer!==n.id||q.carrier===null)continue;
-    const carrier=contractActor(q.carrier),remaining=minuteNpcEnabled()?Math.floor(((q.until*MINUTES_PER_DAY)-1-s.worldMinute)/lifeConfig.roadMinutes):q.until-s.day+Number(carrier!==s.player&&s.npcs.indexOf(carrier)>s.npcs.indexOf(n));
-    if(carrier&&roadDistance(carrier.loc,from)<=remaining&&roadDistance(carrier.loc,n.loc)>remaining)
-      closeContract(q,'委託人移動造成無法按期交付，無責取消');
+    const carrier=contractActor(q.carrier);if(!carrier)continue;
+    const remaining=minuteNpcEnabled()?q.until*MINUTES_PER_DAY-1-s.worldMinute:q.until-s.day+Number(carrier!==s.player&&s.npcs.indexOf(carrier)>s.npcs.indexOf(n));
+    const eta=to=>minuteNpcEnabled()?roadActorEta(carrier,to):roadDistance(carrier.loc,to);
+    if(eta(from)<=remaining&&eta(n.loc)>remaining)closeContract(q,'委託人移動造成無法按期交付，無責取消');
   }
 }
 function playerContractAction(id,action){
@@ -140,19 +141,21 @@ function playerContractAction(id,action){
     action==='abandon'&&q.carrier===p.id?closeContract(q,'承接人放棄',true):false;
   if(ok){refreshPersonContracts();expireVisitors();commit()}return !!ok;
 }
-function contractRoadBudget(q){return minuteNpcEnabled()?Math.max(0,Math.floor((q.until*MINUTES_PER_DAY-1-s.worldMinute)/lifeConfig.roadMinutes)):q.until-s.day;}
+function contractRouteFits(q,n,via,to){
+  return minuteNpcEnabled()?roadActorEta(n,to,via)<=q.until*MINUTES_PER_DAY-1-s.worldMinute:roadDistance(n.loc,via)+roadDistance(via,to)<=q.until-s.day;
+}
 function contractNpcCanTry(q,n){
   if(n.personTradeRoute||!canAcceptContract(q,n)||(!minuteNpcEnabled()&&q.created>=s.day))return false;
   const issuer=contractActor(q.issuer),need=contractNeed(q,issuer);
   if(q.kind!=='gear')return !!contractSource(q,n)||personalFood(n)>=CONFIG.survival.dailyFood||n.gold>=personReserve(n)+price(n.loc,0);
   if(contractGearItem(q,n,need))return true;
-  return (s.equipment?.markets||[]).some((m,i)=>roadDistance(n.loc,i)+roadDistance(i,issuer.loc)<=contractRoadBudget(q)&&m.some(item=>item.type===q.type&&item.durability>need.min&&Equipment.buyPrice(item)<q.reward&&n.gold-Equipment.buyPrice(item)>=personReserve(n)));
+  return (s.equipment?.markets||[]).some((m,i)=>contractRouteFits(q,n,i,issuer.loc)&&m.some(item=>item.type===q.type&&item.durability>need.min&&Equipment.buyPrice(item)<q.reward&&n.gold-Equipment.buyPrice(item)>=personReserve(n)));
 }
 function contractMove(n,to,q){
   if(n.loc===to)return false;
   const next=adj(n.loc).slice().sort((a,b)=>roadDistance(a,to)-roadDistance(b,to)||a-b)[0];
   if(next===undefined||roadDistance(next,to)>=roadDistance(n.loc,to))return false;
-  delete n.personTradeRoute;if(minuteNpcEnabled()){startNpcTravel(n,next,'履行個人委託');return true;}n.loc=next;n.action='前往'+towns[next].n+'履行個人委託';if(q)finishContract(q,n);return true;
+  delete n.personTradeRoute;if(minuteNpcEnabled()){const contract=q??personalQuests().find(x=>x.carrier===n.id);return startNpcTravel(n,next,'履行個人委託',contract?{deadline:contract.until*MINUTES_PER_DAY-1,target:to}:{});}n.loc=next;n.action='前往'+towns[next].n+'履行個人委託';if(q)finishContract(q,n);return true;
 }
 function contractBuyGear(q,n,need){
   const market=s.equipment.markets[n.loc],options=[];
@@ -188,7 +191,7 @@ function npcContractStep(n){
     if(!contractGearItem(q,n,need))contractBuyGear(q,n,need);
     if(finishContract(q,n)){n.action='完成個人委託';return false}
     if(contractGearItem(q,n,need))return contractMove(n,issuer.loc,q);
-    const market=(s.equipment?.markets||[]).map((m,i)=>({i,m})).filter(o=>o.i!==n.loc&&roadDistance(n.loc,o.i)+roadDistance(o.i,issuer.loc)<=contractRoadBudget(q)&&o.m.some(i=>i.type===q.type&&i.durability>need.min&&Equipment.buyPrice(i)<q.reward&&n.gold-Equipment.buyPrice(i)>=personReserve(n))).sort((a,b)=>roadDistance(n.loc,a.i)-roadDistance(n.loc,b.i)||a.i-b.i)[0];
+    const market=(s.equipment?.markets||[]).map((m,i)=>({i,m})).filter(o=>o.i!==n.loc&&contractRouteFits(q,n,o.i,issuer.loc)&&o.m.some(i=>i.type===q.type&&i.durability>need.min&&Equipment.buyPrice(i)<q.reward&&n.gold-Equipment.buyPrice(i)>=personReserve(n))).sort((a,b)=>roadDistance(n.loc,a.i)-roadDistance(n.loc,b.i)||a.i-b.i)[0];
     return !!market&&contractMove(n,market.i);
   }
   if(contractSource(q,n))return contractMove(n,issuer.loc,q);

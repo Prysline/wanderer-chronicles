@@ -23,6 +23,8 @@ function run(seed){
   function sellSurplus(g){let reserve=g===0?3:1,k=ctx.inventory(g);while(player[k]>reserve&&s.towns[player.loc].stock[g]<(ctx.marketCap?ctx.marketCap(g):c.market.stockCap)){const price=sale(player.loc,g);act('trade',g,false);m.tradeSell+=price;}}
   for(let i=0;i<1080&&s.day<91&&!s.dead;i++){
     const day=s.day,minute=s.worldMinute;resolve();if(s.dead)break;
+    if(s.playerRoad){act('continueRoadTrip');if(s.battle){m.encounters++;resolve();}
+      if(s.worldMinute>minute||s.dead){assert(ctx.valid(s),'Produced invalid roadside save');m.days=s.day-1;continue;}}
     // Buy enough food for a route, only carry surplus for resale. Avoid selling the last healing herb.
     buy(0,Math.max(0,3-player.food),'foodBuy');
     if(player.hp<=14&&player.gold>=c.survival.innCost){act('rest');m.inn+=c.survival.innCost;}

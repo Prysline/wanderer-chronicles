@@ -72,6 +72,7 @@ function run(seed,mode,days,checkpoints){
   }assert(!s.battle,'Combat decision cap reached');}
   function playerDay(){
     if(s.dead)return;resolveCombat();if(s.dead)return;
+    if(s.playerRoad){const at=s.worldMinute;action('continueRoadTrip');if(s.worldMinute>at||s.dead||s.battle||s.playerRoad)return;}
     // All strategies purchase food, rest when weak, and use actual travel/combat rules.
     buy(0,Math.max(0,4-s.player.food),'food');
     if(s.player.hp<=14&&s.player.gold>=c.survival.innCost){action('rest');return;}

@@ -3,7 +3,7 @@
 function minuteNpcEnabled(){return CONFIG.minuteLife.enabled&&CONFIG.minuteLife.npcEnabled;}
 function npcFoodReserve(){return minuteNpcEnabled()?lifeConfig.npcReserve:CONFIG.life.npcReserve;}
 function initialNpcLife(loc){return {satiety:6000,stamina:6000,npcGoal:'補給',npcProgress:{loc,food:0,herb:0,work:0,gatherPractice:0,workPractice:0}};}
-function npcInTransit(n){return minuteNpcEnabled()&&n?.npcActivity?.kind==='travel';}
+function npcInTransit(n){return !!(minuteNpcEnabled()&&n&&actorPosition(s,n).kind==='road');}
 function validNpcLife(w){
   if(!minuteNpcEnabled())return true;
   const int=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
@@ -22,8 +22,11 @@ function validNpcLife(w){
         !int(a.startMinute,w.worldMinute)||!int(a.loc,towns.length-1)||a.loc!==n.loc||typeof a.goal!=='string')return false;
       if(LIFE_PRODUCTION.includes(a.kind)){if(Object.hasOwn(a,'endMinute')||Object.hasOwn(a,'to'))return false;}
       else if(!Number.isSafeInteger(a.endMinute)||a.endMinute<=w.worldMinute||a.endMinute<=a.startMinute)return false;
-      if(a.kind==='travel'){if(!adj(n.loc).includes(a.to)||a.endMinute-a.startMinute!==lifeConfig.roadMinutes)return false;}
-      else if(Object.hasOwn(a,'to'))return false;
+      if(a.kind==='travel'){
+        if(!adj(n.loc).includes(a.to)||!validTripRoad(a.road,a.loc,a.to,n.stamina))return false;
+        if(a.endMinute!==w.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStatsForSave(w,n)).minutes)return false;
+        if(a.road.mode==='carriage'?a.carriagePaid!==roadFare(roadById(a.road.roadId).length):Object.hasOwn(a,'carriagePaid'))return false;
+      }else if(Object.hasOwn(a,'to')||Object.hasOwn(a,'road')||Object.hasOwn(a,'carriagePaid'))return false;
     }
   }
   return true;
@@ -47,9 +50,76 @@ function startNpcActivity(n,kind,goal,minutes=null){
   const labels={food:goal==='contract'?'採集委託糧食':'採集自用糧食',herb:goal==='contract'?'採集委託藥草':'採集藥草',work:'城鎮工作並補給',rest:'休息恢復體力',hunt:'準備清剿匪徒',wait:'等待／尋找機會',travel:'旅行途中'};
   n.action=labels[kind];return true;
 }
-function startNpcTravel(n,to,goal){
-  if(!adj(n.loc).includes(to)||!startNpcActivity(n,'travel',goal,lifeConfig.roadMinutes))return false;
-  n.npcActivity.to=to;n.action='前往'+towns[to].n+'途中（'+goal+'）';return true;
+// The same estimator used for the PC; no random choice or mutations while evaluating.
+// Provision cost is evaluated against actual destination prices and predicted meals.
+function roadMeals(satiety,minutes){
+  return Math.max(0,1+Math.floor((lifeConfig.mealAt-satiety+minutes*lifeConfig.hungerPerMinute)/lifeConfig.mealGain));
+}
+function npcTravelOptions(n,to,{profit=Infinity}={}){
+  const r=roadBetween(n.loc,to);if(!r)return [];
+  const stats=actorRoadStats(n),food=personalFood(n);
+  return ROAD_MODES.filter(mode=>mode!=='carriage'||r.carriage).map(mode=>{
+    const road=roadDeparture(n.loc,to,mode),estimate=roadEstimate(road,n.stamina,...stats);
+    const fare=mode==='carriage'?roadFare(r.length):0,meals=roadMeals(n.satiety,estimate.minutes);
+    const reserve=Math.max(0,lifeConfig.npcBuyBelow-(food-meals))*price(to,0);
+    return {mode,road,...estimate,fare,meals,reserve};
+  }).filter(x=>x.meals<=food&&(!x.fare||x.fare<=profit&&n.gold-x.fare>=x.reserve));
+}
+// Bounded route estimate: retain real remaining distance for actors already in transit,
+// and explore the small existing graph with the same affordable movement alternatives.
+// This is a forecast, not a guarantee of future market prices or NPC decisions.
+function roadActorEta(n,to,via=null){
+  let from=n.loc,minutes=0,stamina=n.stamina,satiety=n.satiety,food=personalFood(n),gold=n.gold;
+  const active=n===s.player?playerTrip():n.npcActivity?.kind==='travel'?n.npcActivity:null;
+  if(active?.road){
+    const x=roadEstimate(active.road,stamina,...actorRoadStats(n)),meals=roadMeals(satiety,x.minutes);
+    from=roadDestination(active.road);minutes=x.minutes;stamina=x.stamina;food=Math.max(0,food-meals);
+    satiety=clamp(satiety-x.minutes*lifeConfig.hungerPerMinute+Math.min(personalFood(n),meals)*lifeConfig.mealGain,0,6000);
+  }
+  let best=Infinity;
+  function visit(loc,st,sa,f,g,elapsed,seen,passed){
+    passed=passed||via===null||loc===via;
+    if(loc===to&&passed){best=Math.min(best,elapsed);return;}
+    if(elapsed>=best)return;
+    for(const next of adj(loc)){
+      const key=next+':'+Number(passed||next===via);if(seen.has(key))continue;
+      const actor={...n,loc,stamina:st,satiety:sa,food:f,gold:g};
+      for(const x of npcTravelOptions(actor,next)){
+        const remaining=new Set(seen);remaining.add(key);
+        visit(next,x.stamina,clamp(sa-x.minutes*lifeConfig.hungerPerMinute+x.meals*lifeConfig.mealGain,0,6000),f-x.meals,g-x.fare,elapsed+x.minutes,remaining,passed);
+      }
+    }
+  }
+  const passed=via===null||from===via;
+  visit(from,stamina,satiety,food,gold,minutes,new Set([from+':'+Number(passed)]),passed);
+  return best;
+}
+function npcTravelChoice(n,to,goal,context={}){
+  const options=npcTravelOptions(n,to,context);if(!options.length)return null;
+  // Convert costs to existing recovery/work minutes instead of a profession-specific mode.
+  const wage=Math.max(1,workWage(n.loc,n)),deadline=context.deadline??Infinity,target=context.target??to;
+  for(const x of options){
+    let onward=0;
+    if(target!==to){
+      const projected={...n,loc:to,stamina:x.stamina,satiety:clamp(n.satiety-x.minutes*lifeConfig.hungerPerMinute+x.meals*lifeConfig.mealGain,0,6000),food:personalFood(n)-x.meals,gold:n.gold-x.fare};
+      onward=roadActorEta(projected,target);
+    }
+    x.late=s.worldMinute+x.minutes+onward>deadline;
+    x.score=x.minutes+Math.max(0,n.stamina-x.stamina)/lifeConfig.staminaRate.rest+x.fare*lifeConfig.duration.work/wage;
+  }
+  return options.sort((a,b)=>Number(a.late)-Number(b.late)||a.score-b.score||a.fare-b.fare||ROAD_MODES.indexOf(a.mode)-ROAD_MODES.indexOf(b.mode))[0];
+}
+function startNpcTravel(n,to,goal,context={}){
+  if(n.npcActivity||!adj(n.loc).includes(to))return false;
+  const choice=npcTravelChoice(n,to,goal,context);
+  if(!choice){
+    // No feasible food budget: earn/gather provisions before attempting the road.
+    return startNpcActivity(n,'food','補給');
+  }
+  if(!startNpcActivity(n,'travel',goal,choice.minutes))return false;
+  const a=n.npcActivity;a.to=to;a.road=choice.road;
+  if(choice.fare){n.gold-=choice.fare;a.carriagePaid=choice.fare;}
+  n.action='前往'+towns[to].n+'途中（'+goal+'）';return true;
 }
 function npcSellHerbs(n){
   const t=s.towns[n.loc];let sold=0;
@@ -120,7 +190,8 @@ function nextNpcLifeNode(){
         else if(st>=1500)next=Math.min(next,Math.floor((st-1500)/loss)+1);
         else if(st>0)next=Math.min(next,Math.ceil(st/loss));
       }
-    }else next=Math.min(next,a.endMinute-s.worldMinute);
+    }else if(a.kind==='travel')next=Math.min(next,roadNextSegment(a.road,n.stamina,...actorRoadStats(n)).minutes,roadPracticeNode(n,a.road));
+    else next=Math.min(next,a.endMinute-s.worldMinute);
   }
   return next;
 }
@@ -128,7 +199,12 @@ function advanceNpcNeeds(step){
   return s.npcs.slice().sort((a,b)=>a.id-b.id).filter(n=>n.npcActivity).map(n=>{
     const a=n.npcActivity,e=lifeEfficiency(n.stamina);
     n.satiety=Math.max(0,n.satiety-step*lifeConfig.hungerPerMinute);
-    n.stamina=clamp(n.stamina+(lifeConfig.staminaRate[a.kind]??0)*step,0,6000);
+    if(a.kind==='travel'){
+      const x=roadNextSegment(a.road,n.stamina,...actorRoadStats(n),step);
+      if(x.minutes!==step)throw Error('NPC 道路節點不一致');
+      a.road=x.position;n.stamina=x.stamina;
+      if(settleRoadPractice(n,x.walkingMinutes))a.endMinute=s.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStats(n)).minutes;
+    }else n.stamina=clamp(n.stamina+(lifeConfig.staminaRate[a.kind]??0)*step,0,6000);
     npcMeal(n);return {n,a,units:step*e};
   });
 }
@@ -191,7 +267,7 @@ function settleNpcActivities(steps,work){
     if(!s.npcs.includes(n)||n.npcActivity!==a)continue;
     let complete=false;
     if(LIFE_PRODUCTION.includes(a.kind))complete=npcProduce(n,a,units,work);
-    else if(s.worldMinute>=a.endMinute){
+    else if(a.kind==='travel'?roadRemaining(a.road)===0:s.worldMinute>=a.endMinute){
       complete=true;
       if(a.kind==='travel'){
         const from=n.loc;n.loc=a.to;n.npcProgress={...n.npcProgress,loc:n.loc,food:0,herb:0,work:0};n.action='抵達'+towns[n.loc].n;

@@ -1,0 +1,193 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+const memory=new Map(),ctx=vm.createContext({document:{getElementById:()=>({innerHTML:''})},localStorage:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},confirm:()=>true});
+vm.runInContext(source,ctx);
+const run=x=>vm.runInContext(x,ctx);
+const equal=(a,b)=>assert.equal(a,b);
+equal(run('roadProfiles.length'),7);
+equal(run('new Set(roadProfiles.map(r=>r.id)).size'),7);
+equal(run("roadBetween(1,0).id"),'road-0-1');
+equal(run("roadRemaining(roadDeparture(0,1))"),480000000);
+equal(run("roadDestination(roadTurn(roadDeparture(0,1)))"),0);
+equal(run("roadFare(ROAD_LENGTH)"),8);
+equal(run("roadFare(ROAD_LENGTH/2,false)"),3);
+equal(run("roadFare(1,false)"),1);
+equal(run("roadEstimate(roadDeparture(0,1,'carriage'),0).minutes"),267);
+equal(run("roadEstimate(roadDeparture(0,1,'carriage'),6000,1000,0).minutes"),267);
+equal(run("roadEstimate(roadDeparture(0,1,'steady'),6000).minutes"),480);
+equal(run("roadEstimate(roadDeparture(0,1,'rush'),6000).minutes"),324);
+equal(run("roadNextSegment(roadDeparture(0,1,'stopgo'),600,200,200,60).distance"),0);
+equal(run("roadNextSegment(roadDeparture(0,1,'stopgo'),600,200,200,60).stamina"),1080);
+equal(run("roadNextSegment(roadDeparture(0,1,'rush'),0,200,200,60).position.mode"),'stopgo');
+assert(run("roadEstimate(roadDeparture(0,1,'stopgo'),0).restMinutes")>0);
+equal(run("roadAttributeMultiplier(300)"),2100);
+equal(run("roadAttributeMultiplier(100)"),1900);
+equal(run("roadAttributeMultiplier(1000)"),2800);
+equal(run("roadAttributeMultiplier(300,-1)"),1900);
+equal(run("validRoadPosition({...roadDeparture(0,1),distance:-1})"),false);
+equal(run("validRoadPosition({...roadDeparture(0,1),direction:0})"),false);
+equal(run("validRoadPosition({...roadDeparture(0,1),roadId:'no'})"),false);
+equal(run("validRoadPosition({...roadDeparture(0,1),resting:true})"),false);
+function travel(mode,stamina,agility,endurance,chunk){
+  return run(`(()=>{let p=roadDeparture(0,1,'${mode}'),st=${stamina},minutes=0,walking=0;
+    for(let i=0;i<10000;i++){const x=roadNextSegment(p,st,${agility},${endurance},${chunk});p=x.position;st=x.stamina;minutes+=x.minutes;walking+=x.walkingMinutes;if(x.arrived)return JSON.stringify({p,st,minutes,walking});}
+    throw Error('not arrived');})()`);
+}
+for(const mode of ['rush','steady','stopgo','carriage'])for(const st of [0,600,1799,1800,3599,3600,6000])for(const [a,e] of [[200,200],[123,317],[1000,0]]){
+  equal(travel(mode,st,a,e,1),travel(mode,st,a,e,10000));
+}
+equal(run(`(()=>{const p=d=>({kind:'road',roadId:'road-0-1',distance:d});return roadCrossing(p(10),p(20),p(20),p(10));})()`),0.5);
+equal(run(`(()=>{const p=d=>({kind:'road',roadId:'road-0-1',distance:d});return roadCrossing(p(10),p(30),p(20),p(20));})()`),0.5);
+equal(run(`(()=>{const p=d=>({kind:'road',roadId:'road-0-1',distance:d});return roadCrossing(p(10),p(20),p(30),p(40));})()`),null);
+ctx.newGame('道路測試','12345');
+run('CONFIG.world.travelEncounterPerDanger=0');
+assert(run("startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid')"));
+ctx.advanceLifeActivity(240);
+equal(run('actorPosition(s,s.player).distance'),240000000);
+equal(run('actorPosition(s,s.player).kind'),'road');
+equal(run('sameTownPosition(s,s.player,{loc:0})'),false);
+assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+ctx.advanceLifeActivity(240);
+equal(run('actorPosition(s,s.player).town'),1);
+assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+
+// Real game movement and new-format save validation, not a parallel simulator.
+function fresh(mode,stamina){ctx.newGame('道路整合','42');run('CONFIG.world.travelEncounterPerDanger=0;s.player.stamina='+stamina);assert(run("startLifeActivity('travel',480,{mode:'time'},1,'"+mode+"','avoid')"));}
+fresh('carriage',0);equal(run('s.player.gold'),52);equal(run('s.playerActivity.duration'),267);ctx.advanceLifeActivity(100);equal(run('actorPosition(s,s.player).distance'),180000000);equal(run('s.player.stamina'),0);assert(run('valid(JSON.parse(JSON.stringify(s)))'));assert(!run('(()=>{const x=JSON.parse(JSON.stringify(s));delete x.playerActivity.road;return valid(x)})()'));ctx.advanceLifeActivity(167);equal(run('s.player.loc'),1);equal(run('s.player.gold'),52);equal(run('s.worldMinute'),747);
+fresh('stopgo',600);ctx.advanceLifeActivity(60);equal(run('s.playerActivity.road.distance'),0);equal(run('s.player.stamina'),1080);ctx.advanceLifeActivity(90);equal(run('s.playerActivity.road.distance'),0);equal(run('s.player.stamina'),1800);ctx.advanceLifeActivity(10);assert(run('s.playerActivity.road.distance')>0);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+console.log('PASS: road topology, fixed-point movement, fatigue/rest, fare, attributes, 84 segment-equivalence cases, crossings and current-game position adapter');
+
+// NPC autonomous selection and movement use the exact same kernel as the player.
+ctx.newGame('NPC道路整合','42');
+run(`CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
+  for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+  const traveler=s.npcs[0];delete traveler.npcActivity;traveler.loc=0;traveler.npcProgress.loc=0;
+  traveler.stamina=0;traveler.food=6;traveler.gold=100;
+  if(traveler.ability)traveler.ability.attrs.fill(200);`);
+equal(run("npcTravelChoice(traveler,1,'巡邏',{deadline:s.worldMinute+267}).mode"),'carriage');
+assert(run("!npcTravelOptions(traveler,1,{profit:0}).some(x=>x.mode==='carriage')"));
+assert(run("startNpcTravel(traveler,1,'巡邏',{deadline:s.worldMinute+267})"));
+equal(run('traveler.gold'),92);equal(run('traveler.npcActivity.carriagePaid'),8);
+ctx.runLifeActivity('wait',100);
+equal(run('traveler.npcActivity.road.distance'),180000000);equal(run('traveler.stamina'),0);
+assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+assert(!run('(()=>{const w=JSON.parse(JSON.stringify(s));delete w.npcs[0].npcActivity.carriagePaid;return valid(w)})()'));
+const npcCheckpoint=run('JSON.stringify(s)');
+ctx.runLifeActivity('wait',166);
+assert(run('traveler.npcActivity.kind==="travel"'));
+ctx.runLifeActivity('wait',1);
+equal(run('traveler.loc'),1);equal(run('traveler.gold'),92);
+assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+ctx.installJourney(JSON.parse(npcCheckpoint));
+run("globalThis.reloadedTraveler=s.npcs[0]");
+ctx.runLifeActivity('wait',167);
+equal(run('reloadedTraveler.loc'),1);equal(run('reloadedTraveler.gold'),92);
+console.log('PASS: NPC road estimator, autonomous deadline/fare choice, reserve, zero-stamina carriage, exact arrival and persisted fare');
+
+// Growth is driven by actual walking nodes, independent of professional skill quotas.
+fresh('steady',6000);ctx.advanceLifeActivity(239);
+equal(run('s.player.roadPractice'),239);equal(run('s.player.ability?.roadUses??0'),0);
+ctx.advanceLifeActivity(1);
+equal(run('s.player.ability.attrs[2]'),204);equal(run('s.player.ability.attrs[1]'),202);
+equal(run('s.player.ability.roadUses'),1);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+ctx.advanceLifeActivity(240);equal(run('s.player.ability.roadUses'),2);
+equal(run('s.player.roadPractice'),0);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+fresh('carriage',0);ctx.advanceLifeActivity(267);equal(run('s.player.roadPractice??0'),0);equal(run('s.player.ability?.roadUses??0'),0);
+fresh('stopgo',600);ctx.advanceLifeActivity(150);equal(run('s.player.roadPractice??0'),0);
+ctx.advanceLifeActivity(10);equal(run('s.player.roadPractice'),10);
+console.log('PASS: travel practice counts only actual walking; independent attribute growth, persisted remainder and daily quota');
+
+// Road stop is a real location; time at the stop is not movement or town access.
+fresh('carriage',6000);ctx.advanceLifeActivity(60);
+const atStop=run('s.playerActivity.road.distance');
+assert(run('stopRoadTravel()'));equal(run('actorPosition(s,s.player).kind'),'road');
+equal(run('s.playerRoad.road.distance'),atStop);
+assert(!run("startLifeActivity('work',120)"));assert(!run("startLifeActivity('inn',720)"));
+const stopGold=run('s.player.gold');ctx.trade(0,true);equal(run('s.player.gold'),stopGold);
+ctx.runLifeActivity('wait',20);equal(run('s.playerRoad.carriage.shortStopMinutes'),20);
+equal(run('s.playerRoad.road.distance'),atStop);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+assert(run('turnRoadTrip()'));equal(run('s.playerRoad.road.distance'),atStop);equal(run('s.playerRoad.to'),0);
+equal(run('s.player.gold'),stopGold-run('roadFare(s.playerRoad.road.distance,false)'));
+const paid=run('s.player.gold');assert(run('startRoadContinuation()'));ctx.advanceLifeActivity(60);
+equal(run('s.player.loc'),0);equal(run('s.player.gold'),paid);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+fresh('steady',6000);ctx.advanceLifeActivity(60);assert(run('stopRoadTravel()'));
+const beforeFood=run('s.player.food');ctx.runLifeActivity('food',120);
+equal(run('s.playerRoad.production.food'),6000);equal(run('s.player.food'),beforeFood);
+ctx.runLifeActivity('food',120);equal(run('s.playerRoad.production.food'),0);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+fresh('carriage',6000);ctx.advanceLifeActivity(10);assert(run('stopRoadTravel()'));
+ctx.runLifeActivity('rest',31);assert(run('!s.playerRoad.carriage&&s.playerRoad.road.mode==="steady"'));
+equal(run('s.player.gold'),52);assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+console.log('PASS: persistent road stop, no remote town actions, half-rate road gathering, short stop, fare and return');
+
+function riskTrip(){
+  ctx.newGame('道路遇襲','42');
+  run(`CONFIG.world.travelEncounterPerDanger=.08;CONFIG.world.dangerRiseChance=0;CONFIG.visitor.maxActive=0;
+    CONFIG.combat.fleeChance=1;s.towns[1].danger=3;
+    for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}`);
+  assert(run("startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid')"));
+  run('s.playerActivity.risk.threshold=roadRiskRate(s.playerActivity)*120*ROAD_UNIT');
+}
+riskTrip();ctx.advanceLifeActivity(120);
+assert(run('s.battle.district===1&&s.playerRoad.road.distance===120*ROAD_UNIT&&s.player.loc===0'));
+assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+const riskSaved=run('JSON.stringify(s)');ctx.flee();
+equal(run('s.playerRoad.road.distance'),120000000);equal(run('s.worldMinute'),605);
+assert(run('!s.battle&&s.playerRoad.risk.triggered'));
+ctx.continueRoadTrip();equal(run('s.player.loc'),1);assert(run('!s.battle&&!s.playerRoad&&valid(JSON.parse(JSON.stringify(s)))'));
+const afterRisk=run('JSON.stringify(s)');ctx.installJourney(JSON.parse(riskSaved));ctx.flee();ctx.continueRoadTrip();equal(run('JSON.stringify(s)'),afterRisk);
+riskTrip();ctx.advanceLifeActivity(29);ctx.advanceLifeActivity(91);equal(run('JSON.stringify(s)'),riskSaved);
+console.log('PASS: distance hazard triggers at saved road position; split, reload and escape preserve encounter and continuation');
+
+function contactTrip(mode){
+  ctx.newGame('相遇整合','123');
+  run(`CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
+    for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+    {const n=s.npcs[0];delete n.npcActivity;n.loc=1;n.npcProgress.loc=1;n.food=6;
+    startNpcTravel(n,0,'巡邏',{deadline:s.worldMinute+2000});}`);
+  assert(run("startLifeActivity('travel',480,{mode:'time'},1,'steady','"+mode+"')"));
+}
+contactTrip('active');ctx.advanceLifeActivity(480);
+assert(run('s.playerRoad&&playerRoadContacts().length===1&&personPair(s.player,s.npcs[0])'));
+assert(run('valid(JSON.parse(JSON.stringify(s)))'));
+const contactSave=run('JSON.stringify(s)'),contactAt=run('s.worldMinute');
+ctx.installJourney(JSON.parse(contactSave));equal(run('s.worldMinute'),contactAt);
+assert(run('personPair(s.player,s.npcs[0])'));
+assert(run('declineRoadContact(s.npcs[0].id)'));assert(run('!personPair(s.player,s.npcs[0])'));
+ctx.continueRoadTrip();assert(run('s.player.loc===1&&!playerOnRoad()'));
+contactTrip('avoid');ctx.advanceLifeActivity(480);assert(run('s.player.loc===1&&!playerOnRoad()'));
+console.log('PASS: actual crossing, saved contact, refusal, continuation and avoid mode');
+
+contactTrip('active');ctx.advanceLifeActivity(480);
+equal(run("roadActorEta(s.player,playerTrip().to)"),run("roadEstimate(playerTrip().road,s.player.stamina,...actorRoadStats(s.player)).minutes"));
+console.log('PASS: parked road ETA uses actual remaining distance');
+
+fresh('steady',6000);ctx.advanceLifeActivity(60);
+assert(run("!deliveryDistance(0).includes('已抵達')"));
+assert(run("deliveryDistance(1).includes('7 小時')"));
+assert(run('stopRoadTravel()'));assert(run("!deliveryDistance(0).includes('已抵達')"));
+assert(run('turnRoadTrip()'));assert(run("deliveryDistance(0).includes('1 小時')"));
+ctx.continueRoadTrip();equal(run('deliveryDistance(0)'),'已抵達交付地');
+contactTrip('active');ctx.advanceLifeActivity(480);
+equal(run('contractDistance(s.npcs[0])'),'已與委託人相遇');
+const uiReadState=run('JSON.stringify(s)');
+run("deliveryDistance(1);contractDistance(s.npcs[0]);questManagement([],[])");
+equal(run('JSON.stringify(s)'),uiReadState);
+console.log('PASS: town/contract ETA reflects actual road position, reversal and contact without mutating state');
+
+// Every live actor surface identifies the actual road rather than the departure town.
+assert(run("personTradeMarkup(s.npcs[0],true).includes('白河港 → 青石鎮（途中）')"));
+assert(run("personInfoMarkup(s.npcs[0]).includes('活動中 · 白河港 → 青石鎮（途中）')"));
+assert(run("personInfoMarkup(s.player).includes('玩家角色 · 青石鎮 → 白河港（停留）')"));
+run('s.npcs[0].followed=true');
+assert(run("roster().includes('活動中 · 白河港 → 青石鎮（途中）')"));
+run('delete s.npcs[0].followed');
+console.log('PASS: road contact trade, actor detail and followed roster use actual route');
+
+// Duration labels are presentation only and never change world-minute values.
+equal(run('durationText(0)'),'0 分鐘');
+equal(run('durationText(59)'),'59 分鐘');
+equal(run('durationText(60)'),'1 小時');
+equal(run('durationText(61)'),'1 小時 1 分鐘');
+equal(run('durationText(1501)'),'1 天 1 小時 1 分鐘');
+console.log('PASS: common readable elapsed duration');
