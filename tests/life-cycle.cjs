@@ -26,7 +26,7 @@ const {c:w,s:ws}=engine(12345);const town=ws.towns[0],gold=ws.player.gold,stock=
 assert(w.workAvailable(0));w.townWork();assert.equal(ws.player.gold,gold+wage);assert.equal(town.stock[0],stock+1);assert.equal(ws.worldMinute,at+120);assert(w.workAvailable(0));
 const frozen=copy(ws);w.render();w.save();assert.deepEqual(copy(ws),frozen);const reload=engine(0,frozen);assert.deepEqual(copy(reload.s),frozen);
 w.advanceWorldDay();assert(w.valid(ws));
-const priorStock=town.stock[0];town.stock[0]=config.market.stockCap;const noJob=copy(ws);assert(!w.workAvailable(0));w.townWork();assert.deepEqual(copy(ws),noJob);town.stock[0]=priorStock;
+const priorStock=town.stock[0];town.stock[0]=config.market.stockCap;town.serviceWork={day:ws.day,used:config.minuteLife.serviceJobs};const noJob=copy(ws);assert(!w.workAvailable(0));w.townWork();assert.deepEqual(copy(ws),noJob);town.stock[0]=priorStock;
 const {c:nc,s:ns}=engine();const n=ns.npcs[0];n.loc=0;n.food=0;n.gold=100;ns.towns[0].stock[0]=10;const cargo=copy(n.cargo),money=n.gold;assert(nc.npcProvision(n));assert.equal(n.food,config.life.npcReserve-1);assert.equal(ns.towns[0].stock[0],10-config.life.npcReserve);assert(n.gold<money);assert.deepEqual(copy(n.cargo),cargo);assert(!nc.npcProvision(n));assert.equal(n.food,1);
 n.food=0;n.gold=0;ns.towns[0].stock[0]=10;delete ns.towns[0].workDay;assert(nc.npcProvision(n));assert.equal(n.action,'城鎮工作並補給');assert.equal(ns.towns[0].workDay,ns.day);assert(n.gold>=0);
 n.food=0;n.gold=0;ns.towns[0].stock[0]=0;assert(nc.npcProvision(n));assert.equal(n.action,'採集自用糧食');assert.equal(n.food,1);

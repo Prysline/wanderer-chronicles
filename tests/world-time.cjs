@@ -106,7 +106,7 @@ assert.deepEqual(incomeReload.state(),incomeDone);assert.equal(ir.outcome,'compl
 assert.equal(ir.wage,rate*3);assert.equal(incomeDone.player.gold,initialGold+ir.wage);assert(income.c.valid(incomeDone));assert.deepEqual(game(incomeDone).state(),incomeDone);
 const impossibleResult=JSON.parse(JSON.stringify(incomeDone));impossibleResult.activityResult.stop.target=ir.wage+1;assert(!income.c.valid(impossibleResult));
 const shortIncome=incomeGame();shortIncome.c.runLifeActivity('work',60,{mode:'income',target:goal});assert.equal(shortIncome.state().activityResult.outcome,'stopped');assert.equal(shortIncome.state().activityResult.wage,0);assert.equal(shortIncome.state().activityResult.reason,'已達時間上限');
-const demandIncome=incomeGame();vm.runInContext('s.towns[0].stock[0]=35',demandIncome.c);demandIncome.c.runLifeActivity('work',null,{mode:'income',target:100});assert.equal(demandIncome.state().activityResult.produced,1);assert.equal(demandIncome.state().activityResult.outcome,'stopped');assert.equal(demandIncome.state().activityResult.reason,'工作需求已滿足');
+const demandIncome=incomeGame();vm.runInContext('s.towns[0].stock[0]=35;s.towns[0].serviceWork={day:s.day,used:lifeConfig.serviceJobs}',demandIncome.c);demandIncome.c.runLifeActivity('work',null,{mode:'income',target:100});assert.equal(demandIncome.state().activityResult.produced,1);assert.equal(demandIncome.state().activityResult.outcome,'stopped');assert.equal(demandIncome.state().activityResult.reason,'工作需求已滿足');
 const toolIncome=incomeGame();vm.runInContext("const t=Equipment.grant(s,s.player,'workTool');Equipment.equip(s,s.player,t.id);t.lifeWearUnits=23900;s.player.lifeProgress.workPractice=23900;t.durability=8",toolIncome.c);toolIncome.c.runLifeActivity('work',120,{mode:'income',target:2});assert.equal(toolIncome.state().activityResult.produced,0);assert.equal(toolIncome.state().activityResult.wage,2);assert.equal(toolIncome.state().activityResult.outcome,'completed');assert.equal(toolIncome.state().activityResult.reason,'生活工具已失效');assert(toolIncome.c.valid(toolIncome.state()));
 console.log('PASS: income floor, excess full pay, paused reload, target validation, time and demand limits, and actual tool bonus');
 
@@ -121,7 +121,7 @@ const npcWorld=game();vm.runInContext(`CONFIG.visitor.maxActive=0;CONFIG.personQ
 const nw0=npcWorld.state();npcWorld.c.waitHour();const nw1=npcWorld.state();assert.equal(nw1.npcs[0].satiety,4505);assert.equal(nw1.npcs[0].stamina,1480);assert.equal(nw1.npcs[0].food,0);assert.equal(nw1.npcs[0].npcActivity.startMinute,nw0.worldMinute);assert(npcWorld.c.valid(nw1));
 const contest=game();vm.runInContext(`CONFIG.personQuest.enabled=false;CONFIG.equipment.enabled=false;CONFIG.personTrade.enabled=false;for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',1200);}
   const n=s.npcs[0];delete n.npcActivity;n.loc=0;n.npcProgress.loc=0;startNpcActivity(n,'work','工作');n.npcProgress.work=11900;
-  trainAbility(n,'work');n.ability.attrs.fill(CONFIG.ability.cap);n.ability.skills.fill(CONFIG.ability.cap);s.player.lifeProgress.work=11900;s.player.lifeProgress.workPractice=23900;s.towns[0].stock[0]=35;`,contest.c);
+  trainAbility(n,'work');n.ability.attrs.fill(CONFIG.ability.cap);n.ability.skills.fill(CONFIG.ability.cap);s.player.lifeProgress.work=11900;s.player.lifeProgress.workPractice=23900;s.towns[0].stock[0]=35;s.towns[0].serviceWork={day:s.day,used:lifeConfig.serviceJobs};`,contest.c);
 const cg=contest.state().player.gold,ng=contest.state().npcs[0].gold;contest.c.townWork();const won=contest.state();assert.equal(won.towns[0].stock[0],36);assert.equal(won.player.gold,cg);assert(won.npcs[0].gold>ng);assert.equal(won.activityResult.outcome,'stopped');assert.equal(won.player.lifeProgress.workPractice,0);assert(contest.c.valid(won));
 const road=game();vm.runInContext('CONFIG.world.travelEncounterPerDanger=0',road.c);assert(road.c.startLifeActivity('travel',480,{mode:'time'},1));road.c.advanceLifeActivity(240);const halfway=road.state();assert.equal(halfway.player.loc,0);assert.equal(halfway.playerActivity.to,1);assert(!road.c.endWaitActivity());const roadAgain=game(halfway);vm.runInContext('CONFIG.world.travelEncounterPerDanger=0',roadAgain.c);roadAgain.c.resumeWaitActivity();road.c.advanceLifeActivity(240);assert.deepEqual(roadAgain.state(),road.state());assert.equal(road.state().player.loc,1);assert.equal(road.state().worldMinute,960);
 const fightMinute=game();fightMinute.c.startBattle(false);const at=fightMinute.state().worldMinute;fightMinute.c.attack();assert.equal(fightMinute.state().worldMinute,at+5);assert(fightMinute.c.valid(fightMinute.state()));
@@ -154,7 +154,7 @@ console.log('PASS: shared demand reconciliation at all settlement nodes, indepen
 // A starving supply wait is not cancelled by unrelated checkpoints. The NPC
 // crosses its own strict rest threshold at minute 39, regardless of caller.
 const supplyWait=game();vm.runInContext(`for(const n of s.npcs){delete n.npcActivity;n.food=6;n.stamina=6000;startNpcActivity(n,'rest','測試隔離',1200);}
-  const n=s.npcs[0];delete n.npcActivity;n.loc=3;observePlace(s,n,'town-3');resetNpcLocationProduction(n);n.food=0;n.gold=0;n.cargo=[0,0];n.satiety=0;n.stamina=1877;s.towns[3].stock[0]=37;startNpcActivity(n,'wait','等待補給機會',60);`,supplyWait.c);
+  const n=s.npcs[0];delete n.npcActivity;n.loc=3;observePlace(s,n,'town-3');resetNpcLocationProduction(n);n.food=0;n.gold=0;n.cargo=[0,0];n.satiety=0;n.stamina=1877;s.towns[3].stock[0]=37;s.towns[3].serviceWork={day:s.day,used:lifeConfig.serviceJobs};startNpcActivity(n,'wait','等待補給機會',60);`,supplyWait.c);
 const waitStart=supplyWait.state(),waitAt=waitStart.worldMinute;
 const splitSupply=game(waitStart);
 for(const step of [7,11,20])vm.runInContext("advancePlayerTime("+step+",'wait',{playerNeeds:false})",splitSupply.c);
@@ -174,3 +174,22 @@ assert.equal(workAppears.state().npcs[0].npcActivity.kind,'work');
 assert.equal(workAppears.state().npcs[0].npcActivity.startMinute,waitAt+10);
 assert.equal(workAppears.state().npcs[0].gold,0);assert(workAppears.c.valid(workAppears.state()));
 console.log('PASS: supply wait persists, rest threshold is independent of checkpoints and reload, actual work opportunity resumes action');
+
+// Service work is a shared, daily limited opportunity, not food production.
+const service=incomeGame();vm.runInContext('s.towns[0].stock[0]=60',service.c);
+const serviceBefore=service.state(),serviceWage=service.c.workWage(0);
+service.c.runLifeActivity('work',240,{mode:'amount',target:2});
+const serviceDone=service.state();
+assert.equal(serviceDone.activityResult.produced,2);assert.equal(serviceDone.player.gold,serviceBefore.player.gold+serviceWage*2);
+assert.equal(serviceDone.towns[0].stock[0],60);assert.equal(serviceDone.towns[0].serviceWork.used,2);
+assert(!service.c.workAvailable(0));assert(service.c.valid(serviceDone));
+const serviceReload=game(serviceDone);assert(!serviceReload.c.workAvailable(0));assert.deepEqual(serviceReload.state(),serviceDone);
+for(const mutate of [x=>x.towns[0].serviceWork.used=3,x=>x.towns[0].serviceWork.day=x.day+1]){const bad=JSON.parse(JSON.stringify(serviceDone));mutate(bad);assert(!service.c.valid(bad));}
+vm.runInContext('s.worldMinute=nextWorldMidnight(s.worldMinute);',service.c);assert.equal(vm.runInContext('serviceWorkSlots(0)',service.c),2);
+const serviceContest=incomeGame();vm.runInContext(`s.towns[0].stock[0]=60;s.towns[0].serviceWork={day:s.day,used:1};
+  const n=s.npcs[0];delete n.npcActivity;n.loc=0;resetNpcLocationProduction(n);startNpcActivity(n,'work','工作');n.npcProgress.work=11900;
+  trainAbility(n,'work');n.ability.attrs.fill(CONFIG.ability.cap);n.ability.skills.fill(CONFIG.ability.cap);s.player.lifeProgress.work=11900;`,serviceContest.c);
+const sc0=serviceContest.state();serviceContest.c.townWork();const sc1=serviceContest.state();
+assert.equal(sc1.towns[0].stock[0],60);assert.equal(sc1.towns[0].serviceWork.used,2);
+assert.equal(sc1.player.gold,sc0.player.gold);assert(sc1.npcs[0].gold>sc0.npcs[0].gold);assert(serviceContest.c.valid(sc1));
+console.log('PASS: service work shared capacity, no food creation, wage, competition, reload and daily renewal');

@@ -22,9 +22,20 @@ function reconcileLifeProgress(){
   if(CONFIG.minuteLife.enabled&&!playerWorkAvailable(s.player.loc))q.work=0;
   if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;v.food=v.herb=v.work=0;}if(v&&!playerWorkAvailable(n.loc))v.work=0;}
 }
-function playerWorkAvailable(i){
-  const stock=s.towns[i].stock[0];
-  return CONFIG.life.enabled&&stock<lifeConfig.workDemand&&stock<marketCap(0);
+function productionWorkSlots(i){return Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[i].stock[0]);}
+function serviceWorkSlots(i){
+  if(!minuteNpcEnabled())return 0;
+  const q=s.towns[i].serviceWork;
+  return Math.max(0,lifeConfig.serviceJobs-(q?.day===s.day?q.used:0));
+}
+function townWorkSlots(i){return CONFIG.life.enabled?productionWorkSlots(i)+serviceWorkSlots(i):0;}
+function playerWorkAvailable(i){return townWorkSlots(i)>0;}
+// Production demand is filled first. Service work pays the same wage but creates no goods.
+function consumeTownWorkSlot(i){
+  if(!playerWorkAvailable(i))return null;
+  const t=s.towns[i];
+  if(productionWorkSlots(i)>0){t.stock[0]++;return 'production';}
+  t.serviceWork={day:s.day,used:lifeConfig.serviceJobs-serviceWorkSlots(i)+1};return 'service';
 }
 function lifeEfficiency(stamina){return stamina>=3000?100:stamina>=1500?80:stamina>0?60:50;}
 function lifePercent(value){return (Math.floor(value/60*10)/10).toFixed(1).replace(/\.0$/,'')+'%';}
@@ -130,8 +141,10 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
       else{
         const wage=work?.get(p.id)??workWage(p.loc,p);
         if(!Number.isSafeInteger(p.gold+wage)){q.work=0;denied='財產已達上限';}
-        else{s.towns[p.loc].stock[0]++;p.gold+=wage;a.wage+=wage;a.produced++;
-          log('完成城鎮工作，+'+wage+' G；市集糧食 +1。');}
+        else{const type=consumeTownWorkSlot(p.loc);
+          if(!type){q.work=0;denied='工作需求已滿足';}
+          else{p.gold+=wage;a.wage+=wage;a.produced++;
+            log('完成'+(type==='service'?'基礎服務':'城鎮工作')+'，+'+wage+' G'+(type==='production'?'；市集糧食 +1。':'。'));}}
       }
     }else{
       const c=CONFIG.ability;

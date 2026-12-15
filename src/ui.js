@@ -716,7 +716,7 @@ function lifeActionReason(kind,resourceId=null){
   if(gatherRulesEnabled()&&isGatherKind(kind)){const d=gatherSelection(s,s.player,kind,resourceId);if(!d)return '此處無此資源';if(!resourceStock(s,d.id))return d.type==='cache'?'殘留物資已取完':'資源暫無';}
   if(s.playerRoad&&kind!=='heal'&&!roadLifeAllowed(s.playerRoad,kind))return '道路上無此活動';
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return '生活活動未啟用';
-  if(kind==='work'&&!workAvailable(s.player.loc))return '糧食供應充足';
+  if(kind==='work'&&!workAvailable(s.player.loc))return '工作名額已滿';
   if(kind==='hunt'&&s.towns[s.player.loc].danger===0)return '當地無討伐目標';
   if(kind==='inn'&&s.player.gold<CONFIG.survival.innCost)return '資金不足';
   if(kind==='heal'&&!s.player.herb)return '缺少藥草';
@@ -753,7 +753,7 @@ function lifeAdjustmentEstimate(a){
   if(LIFE_PRODUCTION.includes(a.kind)){
     const q=s.playerRoad?.production??s.player.lifeProgress,d=gatherRulesEnabled()&&isGatherKind(a.kind)?gatherSelection(s,s.player,a.kind,a.resourceId):null,condition=d?resourceCondition(s,d.id):null,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina))*(condition==='scarce'&&d.type!=='cache'?.5:condition==='depleted'?0:1),per=lifeConfig.duration[a.kind]*100;
     const remainder=d?playerGatherProgress(a.kind,d.id):q.loc!==undefined&&q.loc!==s.player.loc?0:q[a.kind];
-    available=a.kind==='work'?Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[s.player.loc].stock[0]):Infinity;
+    available=a.kind==='work'?townWorkSlots(s.player.loc):Infinity;
     const wage=a.kind==='work'?workWage(s.player.loc):0;
     target=stop.mode==='income'?Math.ceil(stop.target/Math.max(1,wage)):stop.mode==='amount'?stop.target:Infinity;
     const need=Math.min(target,available);

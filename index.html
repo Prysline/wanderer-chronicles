@@ -239,7 +239,7 @@ const CONFIG = {
   // Minute-life prototype. The disabled mode is only for the immutable original baseline adapter.
   minuteLife: {enabled:true,npcEnabled:true,scale:6000,mealAt:2400,mealGain:2400,hungerPerMinute:5,starvationInterval:360,starvationDamage:1,
     staminaRate:{wait:-2,explore:-4,food:-4,herb:-4,work:-5,travel:-4,hunt:-5,rest:8,inn:12},
-    duration:{wait:60,explore:120,food:120,herb:240,work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
+    duration:{wait:60,explore:120,food:120,herb:240,work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,serviceJobs:2,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
   // v0.4-C reversible initial resource / discovery parameters.
   placeExploration: {
     townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],
@@ -1503,9 +1503,20 @@ function reconcileLifeProgress(){
   if(CONFIG.minuteLife.enabled&&!playerWorkAvailable(s.player.loc))q.work=0;
   if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;v.food=v.herb=v.work=0;}if(v&&!playerWorkAvailable(n.loc))v.work=0;}
 }
-function playerWorkAvailable(i){
-  const stock=s.towns[i].stock[0];
-  return CONFIG.life.enabled&&stock<lifeConfig.workDemand&&stock<marketCap(0);
+function productionWorkSlots(i){return Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[i].stock[0]);}
+function serviceWorkSlots(i){
+  if(!minuteNpcEnabled())return 0;
+  const q=s.towns[i].serviceWork;
+  return Math.max(0,lifeConfig.serviceJobs-(q?.day===s.day?q.used:0));
+}
+function townWorkSlots(i){return CONFIG.life.enabled?productionWorkSlots(i)+serviceWorkSlots(i):0;}
+function playerWorkAvailable(i){return townWorkSlots(i)>0;}
+// Production demand is filled first. Service work pays the same wage but creates no goods.
+function consumeTownWorkSlot(i){
+  if(!playerWorkAvailable(i))return null;
+  const t=s.towns[i];
+  if(productionWorkSlots(i)>0){t.stock[0]++;return 'production';}
+  t.serviceWork={day:s.day,used:lifeConfig.serviceJobs-serviceWorkSlots(i)+1};return 'service';
 }
 function lifeEfficiency(stamina){return stamina>=3000?100:stamina>=1500?80:stamina>0?60:50;}
 function lifePercent(value){return (Math.floor(value/60*10)/10).toFixed(1).replace(/\.0$/,'')+'%';}
@@ -1611,8 +1622,10 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
       else{
         const wage=work?.get(p.id)??workWage(p.loc,p);
         if(!Number.isSafeInteger(p.gold+wage)){q.work=0;denied='財產已達上限';}
-        else{s.towns[p.loc].stock[0]++;p.gold+=wage;a.wage+=wage;a.produced++;
-          log('完成城鎮工作，+'+wage+' G；市集糧食 +1。');}
+        else{const type=consumeTownWorkSlot(p.loc);
+          if(!type){q.work=0;denied='工作需求已滿足';}
+          else{p.gold+=wage;a.wage+=wage;a.produced++;
+            log('完成'+(type==='service'?'基礎服務':'城鎮工作')+'，+'+wage+' G'+(type==='production'?'；市集糧食 +1。':'。'));}}
       }
     }else{
       const c=CONFIG.ability;
@@ -2196,7 +2209,7 @@ function sharedWorkResults(steps,step,playerEfficiency){
   if(!s.dead&&s.playerActivity?.kind==='work'&&s.player.lifeProgress.work+step*playerEfficiency>=lifeConfig.duration.work*100)contenders.push(s.player);
   const result=new Map();
   for(const loc of new Set(contenders.map(n=>n.loc))){
-    const group=contenders.filter(n=>n.loc===loc).sort((a,b)=>a.id-b.id),slots=Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[loc].stock[0]);
+    const group=contenders.filter(n=>n.loc===loc).sort((a,b)=>a.id-b.id),slots=townWorkSlots(loc);
     if(group.length<=slots){for(const n of group)result.set(n.id,workWage(loc,n));continue;}
     const ranked=group.map(n=>({n,score:abilityScore(n,'work'),roll:0}));
     for(const a of ranked)if(ranked.filter(b=>b.score===a.score).length>1)a.roll=rand(1,100);
@@ -2224,7 +2237,8 @@ function npcProduce(n,a,units,work,gather){
     q[k]-=limit;completed=true;
     if(k==='work'){
       const wage=work?.get(n.id)??workWage(n.loc,n);
-      if(!denied&&playerWorkAvailable(n.loc)&&Number.isSafeInteger(n.gold+wage)){s.towns[n.loc].stock[0]++;n.gold+=wage;logPeople([n,'完成城鎮工作，+'+wage+' G。']);}
+      const type=!denied&&Number.isSafeInteger(n.gold+wage)?consumeTownWorkSlot(n.loc):null;
+      if(type){n.gold+=wage;logPeople([n,'完成'+(type==='service'?'基礎服務':'城鎮工作')+'，+'+wage+' G。']);}
       else q.work=0;
     }else{
       const c=CONFIG.ability,bonus=k==='food'?abilityBonus(n,'food',c.gatherStep,c.gatherMax):Number(c.enabled&&abilityScore(n,'herb')>=c.start+c.herbBonusStep&&(s.day%c.herbBonusPeriod+n.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);const qty=claim?claim.baseGranted:1+bonus;if(k==='herb'&&bonus&&qty>1)q.herbAbilityDay=s.day;if(qty){give(qty);logPeople([n,'採集'+(k==='food'?'糧食':'藥草')+' ×'+qty+'。']);}
@@ -4040,7 +4054,7 @@ function lifeActionReason(kind,resourceId=null){
   if(gatherRulesEnabled()&&isGatherKind(kind)){const d=gatherSelection(s,s.player,kind,resourceId);if(!d)return '此處無此資源';if(!resourceStock(s,d.id))return d.type==='cache'?'殘留物資已取完':'資源暫無';}
   if(s.playerRoad&&kind!=='heal'&&!roadLifeAllowed(s.playerRoad,kind))return '道路上無此活動';
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return '生活活動未啟用';
-  if(kind==='work'&&!workAvailable(s.player.loc))return '糧食供應充足';
+  if(kind==='work'&&!workAvailable(s.player.loc))return '工作名額已滿';
   if(kind==='hunt'&&s.towns[s.player.loc].danger===0)return '當地無討伐目標';
   if(kind==='inn'&&s.player.gold<CONFIG.survival.innCost)return '資金不足';
   if(kind==='heal'&&!s.player.herb)return '缺少藥草';
@@ -4077,7 +4091,7 @@ function lifeAdjustmentEstimate(a){
   if(LIFE_PRODUCTION.includes(a.kind)){
     const q=s.playerRoad?.production??s.player.lifeProgress,d=gatherRulesEnabled()&&isGatherKind(a.kind)?gatherSelection(s,s.player,a.kind,a.resourceId):null,condition=d?resourceCondition(s,d.id):null,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina))*(condition==='scarce'&&d.type!=='cache'?.5:condition==='depleted'?0:1),per=lifeConfig.duration[a.kind]*100;
     const remainder=d?playerGatherProgress(a.kind,d.id):q.loc!==undefined&&q.loc!==s.player.loc?0:q[a.kind];
-    available=a.kind==='work'?Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[s.player.loc].stock[0]):Infinity;
+    available=a.kind==='work'?townWorkSlots(s.player.loc):Infinity;
     const wage=a.kind==='work'?workWage(s.player.loc):0;
     target=stop.mode==='income'?Math.ceil(stop.target/Math.max(1,wage)):stop.mode==='amount'?stop.target:Infinity;
     const need=Math.min(target,available);
@@ -4281,7 +4295,7 @@ function valid(x){
   const p=x.player;
   if(![p,...x.npcs,...dormant].every(n=>validAbility(n,x)&&validRoadPractice(n))||!dormant.every(n=>!n.ability||n.ability.day<=n.visitorUntil))return false;
   if(!text(p.name)||!town(p.loc)||!integer(x.day,1)||!uint(x.seed)||!uint(x.r)||!integer(p.maxhp,1)||!integer(p.hp,0,p.maxhp)||!integer(p.level,1)||!integer(p.xp)||!Number.isSafeInteger(p.rep)||!integer(x.qid)||!['gold','food','herb'].every(k=>integer(p[k]))||typeof x.dead!=='boolean'||x.dead!==(p.hp===0))return false;
-  if(!Array.isArray(x.towns)||x.towns.length!==towns.length||!x.towns.every(t=>obj(t)&&Array.isArray(t.stock)&&t.stock.length===goods.length&&t.stock.every((v,g)=>integer(v,0,marketCap(g)))&&integer(t.danger,0,CONFIG.world.dangerMax)&&(!Object.hasOwn(t,'workDay')||integer(t.workDay,1,x.day))))return false;
+  if(!Array.isArray(x.towns)||x.towns.length!==towns.length||!x.towns.every(t=>obj(t)&&Array.isArray(t.stock)&&t.stock.length===goods.length&&t.stock.every((v,g)=>integer(v,0,marketCap(g)))&&integer(t.danger,0,CONFIG.world.dangerMax)&&(!Object.hasOwn(t,'workDay')||integer(t.workDay,1,x.day))&&(!Object.hasOwn(t,'serviceWork')||obj(t.serviceWork)&&Object.keys(t.serviceWork).length===2&&integer(t.serviceWork.day,1,x.day)&&integer(t.serviceWork.used,1,lifeConfig.serviceJobs))))return false;
   const npc=n=>obj(n)&&text(n.name)&&roles.includes(n.role)&&town(n.loc)&&integer(n.gold)&&integer(n.bold,0,100)&&Array.isArray(n.cargo)&&n.cargo.length===goods.length&&n.cargo.every(v=>integer(v))&&integer(n.wins)&&text(n.action)&&(!Object.hasOwn(n,'followed')||n.followed===true)&&(!Object.hasOwn(n,'food')||integer(n.food));
   if(x.npcs.filter(n=>!isVisitor(n)).length!==names.length||x.npcs.filter(isVisitor).length>CONFIG.visitor.maxActive||!x.npcs.every(n=>npc(n)&&(!isVisitor(n)||integer(n.visitorUntil,contractHeldIn(x,n.id)?1:x.day+(x.dead?0:1),x.day+CONFIG.visitor.stayDays))))return false;
   if(!dormant.every(n=>npc(n)&&n.followed===true&&isVisitor(n)&&integer(n.visitorUntil,1,x.day))||retainedCount(x)>CONFIG.visitor.maxRetained)return false;

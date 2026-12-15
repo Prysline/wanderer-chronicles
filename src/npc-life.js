@@ -273,7 +273,7 @@ function sharedWorkResults(steps,step,playerEfficiency){
   if(!s.dead&&s.playerActivity?.kind==='work'&&s.player.lifeProgress.work+step*playerEfficiency>=lifeConfig.duration.work*100)contenders.push(s.player);
   const result=new Map();
   for(const loc of new Set(contenders.map(n=>n.loc))){
-    const group=contenders.filter(n=>n.loc===loc).sort((a,b)=>a.id-b.id),slots=Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[loc].stock[0]);
+    const group=contenders.filter(n=>n.loc===loc).sort((a,b)=>a.id-b.id),slots=townWorkSlots(loc);
     if(group.length<=slots){for(const n of group)result.set(n.id,workWage(loc,n));continue;}
     const ranked=group.map(n=>({n,score:abilityScore(n,'work'),roll:0}));
     for(const a of ranked)if(ranked.filter(b=>b.score===a.score).length>1)a.roll=rand(1,100);
@@ -301,7 +301,8 @@ function npcProduce(n,a,units,work,gather){
     q[k]-=limit;completed=true;
     if(k==='work'){
       const wage=work?.get(n.id)??workWage(n.loc,n);
-      if(!denied&&playerWorkAvailable(n.loc)&&Number.isSafeInteger(n.gold+wage)){s.towns[n.loc].stock[0]++;n.gold+=wage;logPeople([n,'完成城鎮工作，+'+wage+' G。']);}
+      const type=!denied&&Number.isSafeInteger(n.gold+wage)?consumeTownWorkSlot(n.loc):null;
+      if(type){n.gold+=wage;logPeople([n,'完成'+(type==='service'?'基礎服務':'城鎮工作')+'，+'+wage+' G。']);}
       else q.work=0;
     }else{
       const c=CONFIG.ability,bonus=k==='food'?abilityBonus(n,'food',c.gatherStep,c.gatherMax):Number(c.enabled&&abilityScore(n,'herb')>=c.start+c.herbBonusStep&&(s.day%c.herbBonusPeriod+n.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);const qty=claim?claim.baseGranted:1+bonus;if(k==='herb'&&bonus&&qty>1)q.herbAbilityDay=s.day;if(qty){give(qty);logPeople([n,'採集'+(k==='food'?'糧食':'藥草')+' ×'+qty+'。']);}
