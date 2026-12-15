@@ -181,9 +181,8 @@ function validRoadEntranceTarget(w,a){
   return !!p&&w.player.placeKnowledge.routes.includes(l.id)&&(p.distance-a.road.distance)*a.road.direction>0;
 }
 
-// NPC local expeditions use only the actor's known place-to-place links. The
-// first version starts from physically accessible town entrances; roadside
-// detours can use the same movement kernel once their continuation is wired.
+// NPC expeditions follow personal route knowledge. Roadside excursions
+// preserve the original road position, direction and purpose.
 function npcKnownPlaceRoute(n,from,to){
   const queue=[{id:from,links:[],length:0}],seen=new Set([from]);
   while(queue.length){
@@ -207,6 +206,60 @@ function npcLocalRouteEstimate(n,from,links,stamina=n.stamina){
   }
   return {minutes,stamina,at};
 }
+function npcLocalHome(n){const r=n.npcLocal?.returnRoad;return r?npcRoadDetourEndpoint(r.linkId).site.placeId:'town-'+n.loc;}
+function npcRoadDetourEndpoint(id){
+  const l=localLinkById(id),ends=l&&[l.a,l.b],anchor=ends?.find(p=>p.kind==='road'),site=ends?.find(p=>p.kind==='place');
+  return anchor&&site?{anchor,site}:null;
+}
+function npcRoadDetourEligible(n,a){
+  if(!explorationEnabled()||a?.kind!=='travel'||a.road.mode==='carriage'||n.npcLocal||n.personTradeRoute||contractActorHeld(n.id)||
+    personalQuests().some(q=>q.issuer===n.id||q.carrier===n.id))return false;
+  const c=CONFIG.placeExploration,perception=CONFIG.ability.enabled?abilitiesFor(n).attrs[4]:CONFIG.ability.start;
+  return n.bold+(perception-CONFIG.ability.start)/10>=c.npcCuriosityScore&&personalFood(n)>=c.npcCuriosityFood&&n.stamina>=c.npcCuriosityStamina;
+}
+function npcRoadDetourLinks(n,a){
+  if(!npcRoadDetourEligible(n,a))return [];
+  return localLinks.flatMap(l=>{
+    const e=npcRoadDetourEndpoint(l.id);
+    if(!e||e.anchor.roadId!==a.road.roadId||n.placeKnowledge.places[e.site.placeId]?.visited||
+      !(n.placeKnowledge.routes.includes(l.id)||explorationVisible(l)))return [];
+    return [{id:l.id,...e}];
+  });
+}
+function npcRoadEntranceNode(n,a){
+  const p=a.road,speed=roadRates(p,n.stamina*ROAD_STAMINA_UNIT+p.staminaRemainder,...actorRoadStats(n)).speed;
+  if(!speed)return Infinity;
+  return Math.min(Infinity,...npcRoadDetourLinks(n,a).map(e=>(e.anchor.distance-p.distance)*p.direction).filter(d=>d>0).map(d=>Math.max(1,Math.ceil(d/speed))));
+}
+function npcReachedRoadEntrance(n,a,next){
+  const p=a.road;
+  return npcRoadDetourLinks(n,a).filter(e=>(e.anchor.distance-p.distance)*p.direction>0&&
+    (next.distance-e.anchor.distance)*p.direction>=0).sort((x,y)=>Math.abs(x.anchor.distance-p.distance)-Math.abs(y.anchor.distance-p.distance))[0]??null;
+}
+function npcDetourReturnEstimate(n,stamina){
+  const r=n.npcLocal?.returnRoad;if(!r)return {minutes:0,stamina};
+  const e=npcRoadDetourEndpoint(r.linkId),p=localDeparture(e.site,r.linkId,n.placeKnowledge.routes);
+  const x=localEstimate(p,stamina,actorRoadStats(n)),road=roadEstimate({...r.road,staminaRemainder:0},x.stamina,...actorRoadStats(n));
+  return {minutes:x.minutes+road.minutes,stamina:road.stamina};
+}
+function startNpcRoadDetour(n){
+  const a=n.npcActivity;if(!npcRoadDetourEligible(n,a)||playerRoadContacts().some(c=>c.a===n.id||c.b===n.id))return false;
+  const position=actorPlacePosition(s,n);
+  const e=npcRoadDetourLinks(n,a).find(x=>n.placeKnowledge.routes.includes(x.id)&&samePlacePosition(position,x.anchor));
+  if(!e)return false;
+  const path=localDeparture(position,e.id,n.placeKnowledge.routes),out=localEstimate(path,n.stamina,actorRoadStats(n));
+  const work=lifeConfig.duration.explore,stamina=Math.max(0,out.stamina+lifeConfig.staminaRate.explore*work);
+  const back=localEstimate(localDeparture(e.site,e.id,n.placeKnowledge.routes),stamina,actorRoadStats(n));
+  const onward=roadEstimate({...a.road,staminaRemainder:0},back.stamina,...actorRoadStats(n));
+  const minutes=out.minutes+work+back.minutes+onward.minutes;
+  if(roadMeals(n.satiety,minutes)>personalFood(n)-1||isVisitor(n)&&s.worldMinute+minutes>=n.visitorUntil*MINUTES_PER_DAY)return false;
+  const returnRoad={loc:n.loc,to:a.to,road:{...a.road},goal:a.goal,linkId:e.id};
+  const oldGoal=n.npcGoal;n.npcGoal='探索陌生場所';
+  if(startNpcLocalTravel(n,e.id,{home:n.loc,purpose:'explore',returning:false,visited:[],surveyed:[],returnRoad},a)){
+    logPeople([n,'在途中轉往野外探索。']);return true;
+  }
+  n.npcGoal=oldGoal;return false;
+}
 function npcLocalBudget(n,from,route,home,purpose){
   const out=npcLocalRouteEstimate(n,from,route.links);
   const back=npcKnownPlaceRoute(n,out.at,home);
@@ -214,7 +267,7 @@ function npcLocalBudget(n,from,route,home,purpose){
   const work=purpose==='explore'?lifeConfig.duration.explore:lifeConfig.duration[purpose]*2;
   const stamina=Math.max(0,out.stamina-(lifeConfig.staminaRate[purpose]===undefined?4:-lifeConfig.staminaRate[purpose])*work);
   const ret=npcLocalRouteEstimate(n,out.at,back.links,stamina);
-  const minutes=out.minutes+work+ret.minutes;
+  const minutes=out.minutes+work+ret.minutes+npcDetourReturnEstimate(n,ret.stamina).minutes;
   return roadMeals(n.satiety,minutes)<=personalFood(n)&&(!isVisitor(n)||s.worldMinute+minutes<n.visitorUntil*MINUTES_PER_DAY);
 }
 function npcObservedOpportunity(n,id,kind){
@@ -224,7 +277,7 @@ function npcObservedOpportunity(n,id,kind){
   });
 }
 function npcLocalCandidates(n,from,purpose,visited=[]){
-  const home='town-'+n.loc;
+  const home=npcLocalHome(n);
   return Object.entries(n.placeKnowledge.places).filter(([id,p])=>id!==from&&placeById(id).kind!=='town'&&p.located&&!visited.includes(id)&&
     (purpose==='explore'?!p.visited:!p.visited||npcObservedOpportunity(n,id,purpose)))
     .map(([id,p])=>({id,known:purpose!=='explore'&&npcObservedOpportunity(n,id,purpose),route:npcKnownPlaceRoute(n,from,id)}))
@@ -234,31 +287,43 @@ function npcLocalCandidates(n,from,purpose,visited=[]){
 function validNpcLocal(w,n){
   if(!Object.hasOwn(n,'npcLocal'))return n.npcActivity?.kind!=='localTravel';
   const l=n.npcLocal,a=n.npcActivity,active=w.npcs.includes(n);
-  if(!l||typeof l!=='object'||Array.isArray(l)||Object.keys(l).length!==6||
+  if(!l||typeof l!=='object'||Array.isArray(l)||Object.keys(l).length!==(Object.hasOwn(l,'returnRoad')?7:6)||
     l.home!==n.loc||!['food','herb','explore'].includes(l.purpose)||typeof l.returning!=='boolean'||
     !Array.isArray(l.visited)||!Array.isArray(l.surveyed)||new Set(l.visited).size!==l.visited.length||new Set(l.surveyed).size!==l.surveyed.length||
     !l.visited.every(id=>placeById(id)?.kind!=='town'&&!!n.placeKnowledge.places[id]?.visited)||
     !l.surveyed.every(id=>l.visited.includes(id))||Object.hasOwn(l,'path')===Object.hasOwn(l,'placeId'))return false;
+  const r=l.returnRoad,e=r&&npcRoadDetourEndpoint(r.linkId);
+  if(Object.hasOwn(l,'returnRoad')&&(!r||Object.keys(r).length!==5||r.loc!==n.loc||typeof r.goal!=='string'||
+    !adj(r.loc).includes(r.to)||!validTripRoad(r.road,r.loc,r.to,0)||r.road.mode==='carriage'||!e||
+    !samePlacePosition(e.anchor,{kind:'road',roadId:r.road.roadId,distance:r.road.distance})||!n.placeKnowledge.routes.includes(r.linkId)))return false;
+  const home=r?e.site.placeId:'town-'+l.home;
   if(l.path){
     const p=l.path,link=localLinkById(p.roadId);
     if(!validLocalTravel(p)||localRemaining(p)===0||n.stamina===6000&&p.staminaRemainder!==0||
-      link.a.kind!=='place'||link.b.kind!=='place'||!n.placeKnowledge.routes.includes(p.roadId))return false;
-    if(!npcKnownPlaceRoute(n,(p.direction===1?link.b:link.a).placeId,'town-'+l.home))return false;
+      !n.placeKnowledge.routes.includes(p.roadId))return false;
+    const end=p.direction===1?link.b:link.a;
+    if(link.a.kind==='road'||link.b.kind==='road'){
+      if(!r||r.linkId!==p.roadId||l.returning!==(end.kind==='road'))return false;
+    }else if(!npcKnownPlaceRoute(n,end.placeId,home))return false;
     return !active?!a:a?.kind==='localTravel'&&a.endMinute===w.worldMinute+localEstimate(p,n.stamina,actorRoadStatsForSave(w,n)).minutes;
   }
-  if(!l.visited.includes(l.placeId)||!npcKnownPlaceRoute(n,l.placeId,'town-'+l.home))return false;
+  if(!l.visited.includes(l.placeId)||!npcKnownPlaceRoute(n,l.placeId,home))return false;
   return !active?!a:!!a&&['food','herb','explore','wait','rest'].includes(a.kind);
 }
 function resetNpcLocationProduction(n){
   const q=n.npcProgress;q.loc=n.loc;q.food=q.herb=q.work=0;delete q.foodTarget;delete q.herbTarget;
 }
-function startNpcLocalTravel(n,id,expedition=null){
-  if(n.npcActivity||!explorationEnabled()||n.npcLocal?.path)return false;
-  const position=actorPlacePosition(s,n),l=localLinkById(id);
-  if(position.kind!=='place'||!l||l.a.kind!=='place'||l.b.kind!=='place'||!knownLocalConnections(position,n.placeKnowledge.routes).some(x=>x.id===id))return false;
-  const previous=n.npcLocal??expedition;
-  if(!previous)return false;
-  const path=localDeparture(position,id,n.placeKnowledge.routes),duration=localEstimate(path,n.stamina,actorRoadStats(n)).minutes;
+function startNpcLocalTravel(n,id,expedition=null,roadTrip=null){
+  if(n.npcActivity&&n.npcActivity!==roadTrip||!explorationEnabled()||n.npcLocal?.path)return false;
+  const position=actorPlacePosition(s,n),l=localLinkById(id),previous=n.npcLocal??expedition;
+  if(!previous||!l||!knownLocalConnections(position,n.placeKnowledge.routes).some(x=>x.id===id))return false;
+  if(l.a.kind==='road'||l.b.kind==='road'){
+    if(previous.returnRoad?.linkId!==id||position.kind==='road'&&(!roadTrip||roadTrip.road.mode==='carriage')||
+      position.kind==='place'&&!previous.returning)return false;
+  }
+  const path=localDeparture(position,id,n.placeKnowledge.routes);
+  if(roadTrip)path.staminaRemainder=roadTrip.road.staminaRemainder;
+  const duration=localEstimate(path,n.stamina,actorRoadStats(n)).minutes;
   if(!Number.isSafeInteger(s.worldMinute+duration)||duration<1)return false;
   const {placeId,...state}=previous;
   n.npcLocal={...state,path};resetNpcLocationProduction(n);
@@ -285,7 +350,15 @@ function startNpcExpedition(n,purpose){
 }
 function settleNpcLocalArrival(n){
   const l=n.npcLocal,p=l.path,arrival=localArrival(p);
-  if(!arrival||arrival.kind!=='place')throw Error('NPC 通路尚未抵達合法場所');
+  if(!arrival)throw Error('NPC 通路尚未抵達合法場所');
+  if(arrival.kind==='road'){
+    const r=l.returnRoad,e=r&&npcRoadDetourEndpoint(r.linkId);
+    if(!r||!l.returning||!samePlacePosition(arrival,e.anchor))throw Error('NPC 道路返回位置不一致');
+    const road={...r.road,staminaRemainder:p.staminaRemainder};
+    delete n.npcLocal;resetNpcLocationProduction(n);n.npcGoal=r.goal;
+    n.npcActivity={kind:'travel',goal:r.goal,loc:r.loc,to:r.to,road,startMinute:s.worldMinute,endMinute:s.worldMinute+roadEstimate(road,n.stamina,...actorRoadStats(n)).minutes};
+    n.action='繼續原本旅程';logPeople([n,'回到原道路入口，繼續旅行。']);return;
+  }
   const place=placeById(arrival.placeId);observePlace(s,n,place.id);resetNpcLocationProduction(n);
   if(place.kind==='town'){
     n.loc=place.town;delete n.npcLocal;n.npcProgress.loc=n.loc;n.action='返回城鎮';logPeople([n,'返回'+place.name+'。']);
@@ -303,10 +376,11 @@ function npcGatherLocal(n,kind,goal){
   return false;
 }
 function chooseNpcLocalAction(n){
-  const l=n.npcLocal,id=l.placeId,home='town-'+l.home;
+  const l=n.npcLocal,id=l.placeId,home=npcLocalHome(n);
   if(!id)throw Error('NPC 野外移動缺少活動');
   const returning=()=>{
     l.returning=true;
+    if(l.returnRoad&&id===home&&startNpcLocalTravel(n,l.returnRoad.linkId))return true;
     const route=npcKnownPlaceRoute(n,id,home);
     if(route?.links.length&&startNpcLocalTravel(n,route.links[0]))return true;
     return startNpcActivity(n,'wait',n.npcGoal,60);

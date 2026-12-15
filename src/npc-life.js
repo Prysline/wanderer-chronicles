@@ -176,6 +176,7 @@ function prepareNpcActivities(){
     if(gatherRulesEnabled()&&isGatherKind(n.npcActivity?.kind)&&!resourceStock(s,n.npcActivity.resourceId)){const a=n.npcActivity;observeKnownResource(s,n,a.resourceId);n.npcProgress[a.kind]=0;delete n.npcActivity;}
     if(n.npcActivity?.kind==='hunt'&&s.towns[n.loc].danger===0)delete n.npcActivity;
     if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel','localTravel'].includes(n.npcActivity.kind))delete n.npcActivity;
+    if(n.npcActivity?.kind==='travel')startNpcRoadDetour(n);
     if(!n.npcActivity)chooseNpcActivity(n);
   }
   for(const n of s.npcs)npcMeal(n);
@@ -202,7 +203,7 @@ function nextNpcLifeNode(){
         else if(st>=1500)next=Math.min(next,Math.floor((st-1500)/loss)+1);
         else if(st>0)next=Math.min(next,Math.ceil(st/loss));
       }
-    }else if(a.kind==='travel')next=Math.min(next,roadNextSegment(a.road,n.stamina,...actorRoadStats(n)).minutes,roadPracticeNode(n,a.road));
+    }else if(a.kind==='travel')next=Math.min(next,roadNextSegment(a.road,n.stamina,...actorRoadStats(n)).minutes,roadPracticeNode(n,a.road),npcRoadEntranceNode(n,a));
     else if(a.kind==='localTravel')next=Math.min(next,localTravelStep(n.npcLocal.path,n.stamina,...actorRoadStats(n)).minutes,roadPracticeNode(n,n.npcLocal.path));
     else next=Math.min(next,a.endMinute-s.worldMinute);
   }
@@ -215,9 +216,12 @@ function advanceNpcNeeds(step){
     if(a.kind==='travel'){
       const x=roadNextSegment(a.road,n.stamina,...actorRoadStats(n),step);
       if(x.minutes!==step)throw Error('NPC 道路節點不一致');
+      const entry=npcReachedRoadEntrance(n,a,x.position);
+      if(entry){x.distance=Math.abs(entry.anchor.distance-a.road.distance);x.position.distance=entry.anchor.distance;}
       settleExplorationTravel(n,a.road,x.position,x.distance);
       a.road=x.position;n.stamina=x.stamina;
-      if(settleRoadPractice(n,x.walkingMinutes))a.endMinute=s.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStats(n)).minutes;
+      const grew=settleRoadPractice(n,x.walkingMinutes);
+      if(grew||entry)a.endMinute=s.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStats(n)).minutes;
     }else if(a.kind==='localTravel'){
       const p=n.npcLocal.path,x=localTravelStep(p,n.stamina,...actorRoadStats(n),step);
       if(x.minutes!==step)throw Error('NPC 通路結算節點不一致');
@@ -303,7 +307,7 @@ function settleNpcActivities(steps,work,gather){
         if(t.danger>0&&rng()<mercChance(n)&&Number.isSafeInteger(n.gold+CONFIG.npc.mercIncome)){t.danger--;n.gold+=CONFIG.npc.mercIncome;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
       }
     }
-    if(complete){delete n.npcActivity;npcMeal(n);if(a.goal==='contract'||a.goal==='履行個人委託'){const q=personalQuests().find(q=>q.carrier===n.id);if(q)finishContract(q,n);}}
+    if(complete){if(n.npcActivity===a)delete n.npcActivity;npcMeal(n);if(a.goal==='contract'||a.goal==='履行個人委託'){const q=personalQuests().find(q=>q.carrier===n.id);if(q)finishContract(q,n);}}
   }
   refreshPersonContracts();
 }
