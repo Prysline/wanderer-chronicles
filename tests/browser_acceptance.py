@@ -1182,6 +1182,119 @@ def road_mode_ui_checks(p):
     finally:
         browser.close()
 
+
+def place_exploration_ui_checks(p):
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":760},accept_downloads=True)
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page,12345)
+        page.evaluate("""() => {
+            CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;CONFIG.personTrade.enabled=false;
+            for(const n of s.npcs){n.food=8;startNpcActivity(n,'wait','測試隔離',5000);}
+            playLifeActivity=()=>true;commit();
+        }""")
+        nav=page.locator("#road-navigation")
+        known=nav.locator("#known-places")
+        known.locator("summary").click()
+        expect(known).not_to_contain_text("林地")
+        expect(button(page,"採集藥草")).to_have_count(0)
+        expect(button(page,"探索")).to_have_count(0)
+        button(page,"前往白河港").click()
+        page.get_by_label("移動方式",exact=True).select_option("steady")
+        page.get_by_label("接觸意願",exact=True).select_option("avoid")
+        button(page,"開始旅行").click()
+        page.evaluate("advanceLifeActivity(240)")
+        button(page,"途中停留").click()
+        expect(button(page,"前往林地")).to_be_visible()
+        expect(known).to_contain_text("林地")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            nav.screenshot(path=OUT/f"place-entry-{width}.png")
+        button(page,"前往林地").click()
+        page.evaluate("advanceLifeActivity(20)")
+        partial=state(page)
+        assert partial["playerLocal"]["path"]["distance"]>0
+        assert page.evaluate("valid(s)")
+        page.reload()
+        assert state(page)["playerActivity"]["state"]=="paused"
+        page.evaluate("playLifeActivity=()=>true")
+        button(page,"續行活動").click()
+        button(page,"略過進度").click()
+        expect(page.locator(".hud-location")).to_have_text("林地")
+        expect(button(page,"探索")).to_be_visible()
+        expect(button(page,"城鎮工作")).to_have_count(0)
+        expect(button(page,"前往洞穴")).to_have_count(0)
+        expect(page.locator(".goods-market-row")).to_have_count(0)
+        page.evaluate("CONFIG.placeExploration.activeChance=1")
+        button(page,"探索").click()
+        assert state(page)["playerActivity"]["kind"]=="explore"
+        page.evaluate("advanceLifeActivity(60)")
+        expect(page.get_by_label("目前活動")).to_contain_text("發現")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.locator("#journey-status").screenshot(path=OUT/f"place-exploring-{width}.png")
+        button(page,"略過進度").click()
+        expect(button(page,"前往洞穴")).to_be_visible()
+        if known.get_attribute("open") is None:
+            known.locator("summary").click()
+        expect(known).to_contain_text("特殊點")
+        expect(known).to_contain_text("曾造訪")
+        button(page,"調整採集藥草").click()
+        page.get_by_label("採集目標",exact=True).select_option("point-woodland-herb")
+        form=page.locator("#life-adjust")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            nav.screenshot(path=OUT/f"place-known-{width}.png")
+            page.locator("#life-actions").screenshot(path=OUT/f"place-target-{width}.png")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        form.get_by_role("button",name="開始活動",exact=True).click()
+        assert state(page)["playerActivity"]["resourceId"]=="point-woodland-herb"
+        before=page.evaluate("resourceStock(s,'point-woodland-herb')")
+        button(page,"略過進度").click()
+        assert page.evaluate("resourceStock(s,'point-woodland-herb')")<before
+        assert page.evaluate("resourceStock(s,'woodland:herb')===12")
+        assert page.evaluate("valid(s)") and state(page)==storage(page)
+        start(page,12345)
+        page.evaluate("""() => {
+            CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;CONFIG.personTrade.enabled=false;CONFIG.equipment.enabled=false;
+            for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+            const n=s.npcs[0];delete n.npcActivity;n.loc=0;n.npcProgress.loc=0;n.stamina=6000;
+            trainAbility(n,'food');trainAbility(s.player,'food');
+            n.ability.attrs.fill(200);n.ability.skills.fill(200);s.player.ability.attrs.fill(200);s.player.ability.skills.fill(200);
+            s.placeState.stocks['town-0:food']=1;
+            startLifeActivity('food',120);startNpcActivity(n,'food','補給');
+            s.player.lifeProgress.food=n.npcProgress.food=11975;
+            const original=rand,rolls=[50,50];rand=(a,b)=>a===1&&b===100&&rolls.length?rolls.shift():original(a,b);
+            advanceLifeActivity(120);rand=original;
+        }""")
+        pending=state(page)
+        assert pending["gatherDecision"]["kind"]=="gatherTie"
+        dialog=page.locator("#life-warning-dialog")
+        expect(dialog).to_be_visible()
+        expect(dialog).to_contain_text("爭議資源尚未分配")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":600})
+            dialog.screenshot(path=OUT/f"place-tie-{width}.png")
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_visible()
+        assert state(page)==pending
+        page.evaluate("CONFIG.equipment.enabled=true")
+        page.reload()
+        expect(dialog).to_be_visible()
+        assert state(page)==pending
+        button(page,"結束採集").click()
+        expect(dialog).to_be_hidden()
+        assert state(page)["worldMinute"]==pending["worldMinute"]
+        assert state(page)["r"]==pending["r"]
+        assert page.evaluate("resourceStock(s,'town-0:food')===1&&valid(s)")
+        assert not errors,errors
+        passed("v0.4-C actual entry, unknown route hidden, local reload, exploration, known-place list, special resource choice, shared tie modal and three-width screenshots")
+    finally:
+        browser.close()
+
 def offline_checks(p):
     errors = []
     dialogs = {"accept": True, "messages": []}
@@ -2071,6 +2184,7 @@ if __name__ == "__main__":
                 life_preference_ui_checks(p)
                 npc_life_ui_checks(p)
                 road_mode_ui_checks(p)
+                place_exploration_ui_checks(p)
                 offline_checks(p)
             else:
                 pages_checks(p)

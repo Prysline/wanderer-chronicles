@@ -306,3 +306,20 @@ function playerExplorationAvailable(){
   return !!s&&explorationEnabled()&&explorationScopeAllowed(actorPlacePosition(s,s.player));
 }
 function countActivityDiscoveries(a,count){if(count)a.discoveries=(a.discoveries??0)+count;}
+
+// Tied acquisition settles once before a decision. Disputed stock stays in
+// the world; continuing requires new effective time, not a free reroll.
+function validGatherDecision(w){
+  if(!Object.hasOwn(w,'gatherDecision'))return true;
+  const e=w.gatherDecision,a=w.playerActivity;
+  return !!e&&typeof e==='object'&&!Array.isArray(e)&&Object.keys(e).length===3&&e.kind==='gatherTie'&&
+    e.at===w.worldMinute&&!w.dead&&!w.battle&&a?.state==='paused'&&isGatherKind(a.kind)&&
+    a.resourceId===e.resourceId&&validGatherTarget(w,w.player,a)&&resourceStock(w,e.resourceId)>0&&
+    w.worldMinute>a.startMinute&&w.worldMinute<a.startMinute+a.duration;
+}
+function resolveGatherDecision(choice){
+  if(!s?.gatherDecision||!validGatherDecision(s)||!['continue','stop'].includes(choice))return false;
+  delete s.gatherDecision;
+  if(choice==='stop'){finishLifeActivity('interrupted','採集競爭平手，選擇結束');commit();return true;}
+  s.playerActivity.state='running';commit();playLifeActivity();return true;
+}
