@@ -92,7 +92,7 @@ const income=incomeGame(),iv=code=>vm.runInContext(code,income.c),rate=iv('workW
 assert(rate>1);assert(iv('validLifeStop("work",{mode:"income",target:1})'));
 for(const [kind,target] of [['food',1],['work',0],['work',-1],['work',1.5],['work',Number.MAX_SAFE_INTEGER+1]])assert(!income.c.startLifeActivity(kind,120,{mode:'income',target}));
 const estimate=iv('lifeAdjustmentEstimate({...adjustmentDefaults("work"),mode:"income",income:"'+goal+'"})');
-assert.equal(estimate.expected,360);assert(estimate.text.includes('工作約 3 次'));assert(estimate.text.includes('預估超出目標 '+(rate-1)+' G'));
+assert.equal(estimate.expected,360);assert.equal(estimate.count,3);assert.equal(estimate.pay,rate*3);assert(estimate.text.includes('完成工作 3 次'));assert(estimate.text.includes('收入 '+rate*3+' G'));assert.equal(estimate.notice,'');
 assert.equal(iv('defaultActivityLimit("work",{mode:"income",target:'+goal+'})'),720);
 assert(income.c.startLifeActivity('work',null,{mode:'income',target:goal}));
 income.c.advanceLifeActivity(120);const incomeMid=income.state();

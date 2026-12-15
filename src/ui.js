@@ -710,46 +710,48 @@ function lifeAdjustmentEstimate(a){
   if(!plan)return {text:'請輸入有效的正整數時間、數量或收入目標。',zero:false,invalid:true};
   if(plan.met)return {text:'已達恢復條件，無需開始活動。',zero:false,met:true};
   const {stop,limit}=plan;
-  let expected=limit,extra='',zero=false,short='';
+  let expected=limit,result='',zero=false,short='',notice='',count=0,pay=0,available=null,target=Infinity;
   if(LIFE_PRODUCTION.includes(a.kind)){
     const q=s.playerRoad?.production??s.player.lifeProgress,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina)),per=lifeConfig.duration[a.kind]*100;
     const remainder=q.loc!==undefined&&q.loc!==s.player.loc?0:q[a.kind];
-    const available=a.kind==='work'?Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[s.player.loc].stock[0]):Infinity;
+    available=a.kind==='work'?Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[s.player.loc].stock[0]):Infinity;
     const wage=a.kind==='work'?workWage(s.player.loc):0;
-    const target=stop.mode==='income'?Math.ceil(stop.target/Math.max(1,wage)):stop.mode==='amount'?stop.target:Infinity;
+    target=stop.mode==='income'?Math.ceil(stop.target/Math.max(1,wage)):stop.mode==='amount'?stop.target:Infinity;
     const need=Math.min(target,available);
     if(Number.isFinite(need)&&need>0)expected=Math.min(limit,Math.max(1,Math.ceil((need*per-remainder)/e)));
-    const count=Math.max(0,Math.min(available,Math.floor((remainder+expected*e)/per)));
-    const name=lifeAmountNames[a.kind];
+    count=Math.max(0,Math.min(available,Math.floor((remainder+expected*e)/per)));
     zero=count===0;
     if(a.kind==='work'){
-      const pay=count*wage;
+      pay=count*wage;result='完成工作 '+count+' 次，收入 '+pay+' G';
       short='預估工作 '+count+' 次 · '+pay+' G';
-      extra='；以目前效率及需求估計完成工作 '+count+' 次（市集糧食 +'+count+' 份，基本報酬約 '+pay+' G）。';
-      if(stop.mode==='income'){
-        extra+='目標至少 '+stop.target+' G；按目前 '+wage+' G／次需工作約 '+target+' 次。';
-        extra+=pay<stop.target?'按目前估算可能不足 '+(stop.target-pay)+' G。':pay>stop.target?'預估超出目標 '+(pay-stop.target)+' G，報酬全額取得。':'預估剛好達到目標。';
-      }
-      extra+='目前尚有 '+available+' 次工作需求，需求滿足時會提前停止；未計工具額外報酬。';
+      if(stop.mode==='income'&&pay<stop.target)notice='預估低於目標 '+(stop.target-pay)+' G。';
     }else{
-      short='預估 '+name.noun+' '+count+' 份';
-      extra='；以目前效率估計採集'+name.noun+' '+count+' 份（未計技能及工具加成）。';
+      result='採集'+lifeAmountNames[a.kind].noun+' '+count+' 份';
+      short='預估 '+lifeAmountNames[a.kind].noun+' '+count+' 份';
     }
   }else if(stop.mode==='condition')expected=Math.min(limit,defaultActivityLimit(a.kind,stop));
-  return {text:'估計 '+durationText(expected)+'，至 '+worldTimeLabel(s.worldMinute+expected)+extra+(extra?'':'。')+'體力、供需與事件會改變實際結果。',zero,short,expected,plan};
+  const lead='預估 '+durationText(expected),detail=worldTimeLabel(s.worldMinute+expected)+' 結束'+(a.kind==='work'?'，剩餘工作需求 '+available+' 次':'')+'。';
+  const text=lead+(result?'，'+result:'')+'。 '+detail+(notice?' '+notice:'');
+  const warningLead='預估'+(a.kind==='work'?'工作':'耗時')+' '+durationText(expected)+'，';
+  const warningResult=a.kind==='work'?'收入 '+pay+' G':result;
+  return {text,lead,result,detail,notice,zero,short,expected,plan,count,pay,target,warningLead,warningResult};
 }
 function estimateLifeAdjustment(a){return lifeAdjustmentEstimate(a).text;}
+function lifeEstimateMarkup(est){
+  if(est.invalid||est.met)return '<span'+(est.invalid?' class="alert"':'')+'>'+esc(est.text)+'</span>';
+  return '<span>'+esc(est.lead)+(est.result?'，<span'+(est.zero?' class="alert"':'')+'>'+esc(est.result)+'</span>':'')+'。</span><span class="life-estimate-detail">'+esc(est.detail)+'</span>'+(est.notice?'<span class="alert life-estimate-notice">'+esc(est.notice)+'</span>':'');
+}
 function updateLifeAdjust(key,value){
   if(!lifeAdjust)return;
   lifeAdjust[key]=value;
   const e=document.getElementById('life-estimate'),est=lifeAdjustmentEstimate(lifeAdjust);
-  if(e){e.textContent=est.text;e.classList?.toggle('alert',est.zero||est.invalid||est.met);}
+  if(e)e.innerHTML=lifeEstimateMarkup(est);
 }
 function openLifeWarning(a,est){
   const d=document.getElementById('life-warning-dialog');
   if(!d?.showModal||d.open)return false;
   d._pending={adjustment:{...a},journey:s,minute:s.worldMinute};
-  d.innerHTML='<div class="person-modal-heading"><div><h2 id="life-warning-title">活動產出提醒</h2><small>'+esc(lifeNames[a.kind])+'</small></div>'+btn('關閉','closeLifeWarning()',false,'alt')+'</div><div class="life-warning-content"><p id="life-warning-estimate" class="alert">'+esc(est.text)+'</p><p>目前預估沒有基本產出，仍可能保留有效進度或取得額外加成。確定仍要開始？</p></div><div class="actions life-warning-actions">'+btn('取消','closeLifeWarning()',false,'alt')+btn('仍要開始','confirmLifeWarning()')+'</div>';
+  d.innerHTML='<div class="person-modal-heading"><div><h2 id="life-warning-title">活動產出提醒</h2><small>'+esc(lifeNames[a.kind])+'</small></div>'+btn('關閉','closeLifeWarning()',false,'alt')+'</div><div class="life-warning-content"><p id="life-warning-estimate">'+esc(est.warningLead)+'<span class="alert">'+esc(est.warningResult)+'</span>。</p><p>未完成的有效進度可保留，是否繼續？</p></div><div class="actions life-warning-actions">'+btn('取消','closeLifeWarning()',false,'alt')+btn('仍要開始','confirmLifeWarning()')+'</div>';
   d.showModal();d.querySelector('.life-warning-actions button')?.focus();return true;
 }
 function closeLifeWarning(){
@@ -804,7 +806,7 @@ function lifeAdjustmentForm(){
   return '<form id="life-adjust" class="life-adjust" onsubmit="return submitLifeAdjust(event)"><strong>'+lifeNames[a.kind]+'調整</strong><label>停止方式<select aria-label="停止方式" onchange="setLifeAdjustMode(this.value)">'+modes.map(([v,label])=>'<option value="'+v+'" '+(a.mode===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
     (a.mode==='time'?field('minutes','分鐘',a.minutes):a.mode==='amount'?field('target',names.field,a.target):a.mode==='income'?field('income','目標收入（G）',a.income):'<label>恢復條件<select aria-label="恢復條件" onchange="updateLifeAdjust(\'condition\',this.value)">'+Object.entries(lifeConditions).map(([v,label])=>'<option value="'+v+'" '+(a.condition===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>')+
     (a.mode==='time'?'':field('limit','時間上限（分鐘，可留空）',a.limit,false))+
-    '<button type="submit">開始活動</button><button type="button" class="alt" onclick="resetLifeAdjustment()">恢復預設</button><small id="life-estimate" class="'+(est.zero||est.invalid||est.met?'alert':'')+'">'+esc(est.text)+'</small>'+(a.error?'<small class="alert">'+esc(a.error)+'</small>':'')+'</form>';
+    '<button type="submit">開始活動</button><button type="button" class="alt" onclick="resetLifeAdjustment()">恢復預設</button><small id="life-estimate">'+lifeEstimateMarkup(est)+'</small>'+(a.error?'<small class="alert">'+esc(a.error)+'</small>':'')+'</form>';
 }
 function lifeActionsPanel(){
   const specs=[
@@ -817,7 +819,7 @@ function lifeActionsPanel(){
     ['wait','等待',durationText(lifeConfig.duration.wait),'waitHour()'],
     ['heal','使用藥草','即時 · 生命 +'+CONFIG.survival.herbRecovery,'heal()']
   ];
-  return '<div class="panel" id="life-actions"><h2>生活行動</h2><div class="life-actions-grid">'+specs.map(([kind,label,sub,action])=>{
+  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">生活行動 <small>'+dateHint('說明','採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.map(([kind,label,sub,action])=>{
     const reason=lifeActionReason(kind),adjust=lifeAdjustable(kind);
     let mainReason=reason,warning='';
     if(adjust&&CONFIG.minuteLife.enabled){
@@ -832,7 +834,7 @@ function lifeActionsPanel(){
     }
     return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(mainReason?'disabled':'')+'><strong>'+esc(lifeNames[kind])+'</strong><small>'+esc(sub)+'</small>'+(mainReason?'<small class="alert">'+esc(mainReason)+'</small>':warning?'<small class="alert">'+esc(warning)+'</small>':'')+'</button>'+
       (adjust?'<button class="alt life-adjust-button" type="button" aria-label="調整'+lifeNames[kind]+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(reason?'disabled':'')+'>調整</button>':'')+'</div>';
-  }).join('')+'</div>'+lifeAdjustmentForm()+'<small>採集及勞作按有效時間累積，體力低時效率下降；旅館固定時長，一次付費。</small></div>';
+  }).join('')+'</div>'+lifeAdjustmentForm()+'</div>';
 }
 function hudLocation(){const a=playerTrip();return a?roadRouteLabel(a)+(s.playerRoad?'（停留）':'（途中）'):towns[s.player.loc].n;}
 function journeyStatusMarkup(){const b=s.battle;return `<div id="journey-status"><div class="stats player-hud" id="player-hud"><div class="hud-primary"><span class="hud-clock" aria-label="${esc(hudLocation())} · ${worldTimeLabel(s.worldMinute)}"><span class="hud-location">${esc(hudLocation())}</span><span class="hud-time">${worldTimeLabel(s.worldMinute).replace('第 ','').replace(' 日','日')}</span></span>${stat('生命',s.player.hp+'/'+s.player.maxhp,`<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div>`)}${stat('飽食',lifePercent(s.player.satiety))}${stat('體力',lifePercent(s.player.stamina))}${s.player.foodShortage?'<small class="alert hud-food-warning">糧食不足</small>':''}</div><div class="hud-secondary">${CONFIG.ability.enabled?btn('人物能力','openPerson('+s.player.id+')',!!b,'player-ability-button'):''}${stat('財產',moneyText(s.player.gold))}${stat('糧食',s.player.food)}${stat('藥草',s.player.herb)}${CONFIG.ability.enabled?stat('聲望',s.player.rep):stat('等級 / 聲望',s.player.level+' / '+s.player.rep,`<small>經驗 ${s.player.xp}/${s.player.level*CONFIG.growth.xpPerLevel}</small>`)}</div></div>${activityPanel()}</div>`;}

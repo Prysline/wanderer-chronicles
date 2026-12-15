@@ -223,3 +223,7 @@ html{scroll-padding-top:var(--journey-status-height,98px)}
 .life-warning-content{overflow:auto;min-height:0;overflow-wrap:anywhere}
 .life-warning-content p{margin:0 0 8px}
 .life-warning-actions{justify-content:flex-end;margin:0}
+
+.life-actions-heading small{font-family:system-ui,sans-serif;font-size:12px;font-weight:400;letter-spacing:normal;margin-left:4px}
+#date-tip-life-actions{max-width:min(320px,calc(100vw - 8px));font-family:system-ui,sans-serif;font-weight:400;letter-spacing:normal}
+#life-estimate>span{display:block}
