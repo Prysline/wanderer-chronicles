@@ -904,6 +904,80 @@ def npc_life_ui_checks(p):
     finally:
         browser.close()
 
+
+def road_mode_ui_checks(p):
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":760})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page,42)
+        # Manual core checkpoints remove the wall-clock animation race; all
+        # mode/route/contact controls and trade actions use the actual UI.
+        page.evaluate("""() => {
+            CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
+            for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+            s.player.stamina=600;playLifeActivity=()=>true;commit();
+        }""")
+        button(page,"前往白河港").click()
+        page.get_by_label("移動方式",exact=True).select_option("rush")
+        page.get_by_label("接觸意願",exact=True).select_option("avoid")
+        button(page,"開始旅行").click()
+        assert state(page)["playerActivity"]["road"]["mode"]=="rush"
+        page.get_by_label("移動方式",exact=True).select_option("stopgo")
+        page.evaluate("advanceLifeActivity(30)")
+        stopped=state(page)
+        assert stopped["playerActivity"]["road"]["resting"] and stopped["playerActivity"]["road"]["distance"]==0
+        expect(page.get_by_label("目前活動")).to_contain_text("正在恢復體力")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":600})
+            page.locator("#journey-status").screenshot(path=OUT/f"travel-short-rest-{width}.png")
+        page.evaluate("advanceLifeActivity(121)")
+        assert state(page)["playerActivity"]["road"]["distance"]>0
+        assert page.evaluate("valid(s)")
+        start(page,123)
+        page.evaluate("""() => {
+            CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
+            for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+            const n=s.npcs[0];delete n.npcActivity;n.loc=1;n.npcProgress.loc=1;n.food=6;n.cargo=[0,2];n.gold=100;
+            startNpcTravel(n,0,'巡邏',{deadline:s.worldMinute+2000});
+            playLifeActivity=()=>true;commit();
+        }""")
+        button(page,"前往白河港").click()
+        page.get_by_label("接觸意願",exact=True).select_option("active")
+        button(page,"開始旅行").click()
+        button(page,"略過進度").click()
+        raw=state(page)
+        assert raw.get("playerRoad") and len(page.evaluate("playerRoadContacts()"))==1
+        nid=raw["npcs"][0]["id"]
+        panel=page.locator("#local-people")
+        expect(panel).to_contain_text("途中相遇（1）")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":600})
+            panel.screenshot(path=OUT/f"travel-contact-{width}.png")
+        page.reload()
+        assert state(page)==raw==storage(page)
+        panel.locator(f'button[onclick="openLocalTrade({nid})"]').click()
+        d=page.locator("#person-dialog")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":600})
+            d.screenshot(path=OUT/f"travel-trade-{width}.png")
+        d.locator('[data-trade-side="buy"][data-trade-id="1"][data-trade-source="cargo"] button').click()
+        after=state(page)
+        assert after["worldMinute"]==raw["worldMinute"] and after["r"]==raw["r"]
+        assert after["player"]["herb"]==raw["player"]["herb"]+1
+        assert after["npcs"][0]["cargo"][1]==raw["npcs"][0]["cargo"][1]-1
+        assert after["player"]["gold"]+after["npcs"][0]["gold"]==raw["player"]["gold"]+raw["npcs"][0]["gold"]
+        assert page.evaluate("valid(s)") and after==storage(page)
+        d.get_by_role("button",name="關閉",exact=True).click()
+        button(page,"結束接觸").click()
+        expect(panel).to_contain_text("途中相遇（0）")
+        assert not errors,errors
+        passed("road UI: rush, stopgo recovery, actual contact reload, physical trade conservation, refusal and compact screenshots")
+    finally:
+        browser.close()
+
 def offline_checks(p):
     errors = []
     dialogs = {"accept": True, "messages": []}
@@ -1785,6 +1859,7 @@ if __name__ == "__main__":
                 interaction_refinement_checks(p)
                 minute_life_ui_checks(p)
                 npc_life_ui_checks(p)
+                road_mode_ui_checks(p)
                 offline_checks(p)
             else:
                 pages_checks(p)

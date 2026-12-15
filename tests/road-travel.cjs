@@ -161,3 +161,16 @@ console.log('PASS: actual crossing, saved contact, refusal, continuation and avo
 contactTrip('active');ctx.advanceLifeActivity(480);
 equal(run("roadActorEta(s.player,playerTrip().to)"),run("roadEstimate(playerTrip().road,s.player.stamina,...actorRoadStats(s.player)).minutes"));
 console.log('PASS: parked road ETA uses actual remaining distance');
+
+fresh('steady',6000);ctx.advanceLifeActivity(60);
+assert(run("!deliveryDistance(0).includes('已抵達')"));
+assert(run("deliveryDistance(1).includes('420 分鐘')"));
+assert(run('stopRoadTravel()'));assert(run("!deliveryDistance(0).includes('已抵達')"));
+assert(run('turnRoadTrip()'));assert(run("deliveryDistance(0).includes('60 分鐘')"));
+ctx.continueRoadTrip();equal(run('deliveryDistance(0)'),'已抵達交付地');
+contactTrip('active');ctx.advanceLifeActivity(480);
+equal(run('contractDistance(s.npcs[0])'),'已與委託人相遇');
+const uiReadState=run('JSON.stringify(s)');
+run("deliveryDistance(1);contractDistance(s.npcs[0]);questManagement([],[])");
+equal(run('JSON.stringify(s)'),uiReadState);
+console.log('PASS: town/contract ETA reflects actual road position, reversal and contact without mutating state');
