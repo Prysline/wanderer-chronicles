@@ -164,9 +164,9 @@ console.log('PASS: parked road ETA uses actual remaining distance');
 
 fresh('steady',6000);ctx.advanceLifeActivity(60);
 assert(run("!deliveryDistance(0).includes('已抵達')"));
-assert(run("deliveryDistance(1).includes('420 分鐘')"));
+assert(run("deliveryDistance(1).includes('7 小時')"));
 assert(run('stopRoadTravel()'));assert(run("!deliveryDistance(0).includes('已抵達')"));
-assert(run('turnRoadTrip()'));assert(run("deliveryDistance(0).includes('60 分鐘')"));
+assert(run('turnRoadTrip()'));assert(run("deliveryDistance(0).includes('1 小時')"));
 ctx.continueRoadTrip();equal(run('deliveryDistance(0)'),'已抵達交付地');
 contactTrip('active');ctx.advanceLifeActivity(480);
 equal(run('contractDistance(s.npcs[0])'),'已與委託人相遇');
@@ -183,3 +183,11 @@ run('s.npcs[0].followed=true');
 assert(run("roster().includes('活動中 · 白河港 → 青石鎮（途中）')"));
 run('delete s.npcs[0].followed');
 console.log('PASS: road contact trade, actor detail and followed roster use actual route');
+
+// Duration labels are presentation only and never change world-minute values.
+equal(run('durationText(0)'),'0 分鐘');
+equal(run('durationText(59)'),'59 分鐘');
+equal(run('durationText(60)'),'1 小時');
+equal(run('durationText(61)'),'1 小時 1 分鐘');
+equal(run('durationText(1501)'),'1 天 1 小時 1 分鐘');
+console.log('PASS: common readable elapsed duration');

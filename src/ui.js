@@ -72,13 +72,19 @@ function runContractUI(id,action,issuer){
   if(issuer&&contractActor(issuer)){openPerson(issuer);restorePersonUI(view)}
   return true;
 }
-function roadTimeText(roads){return minuteNpcEnabled()?roads*lifeConfig.roadMinutes/60+' 小時':roads+' 日'}
+// Shared presentation-only elapsed time. Input and simulation stay in integer minutes.
+function durationText(minutes){
+  if(!Number.isSafeInteger(minutes)||minutes<0)return '無法估算';
+  const days=Math.floor(minutes/MINUTES_PER_DAY),hours=Math.floor(minutes%MINUTES_PER_DAY/60),rest=minutes%60;
+  return [days?days+' 天':'',hours?hours+' 小時':'',rest||!days&&!hours?rest+' 分鐘':''].filter(Boolean).join(' ');
+}
+function roadTimeText(roads){return minuteNpcEnabled()?durationText(roads*lifeConfig.roadMinutes):roads+' 日'}
 function deliveryDistance(to){
   if(!minuteNpcEnabled()){const days=roadDistance(s.player.loc,to);return days===0?'已抵達交付地':'距交付地 '+roadTimeText(days);}
   const pos=actorPosition(s,s.player);
   if(pos.kind==='town'&&pos.town===to)return '已抵達交付地';
   const eta=roadActorEta(s.player,to);
-  return Number.isFinite(eta)?'距交付地約 '+eta+' 分鐘（依目前方向及可行交通預估）':'目前補給下無可行的連續旅行估算';
+  return Number.isFinite(eta)?'距交付地約 '+durationText(eta)+'（依目前方向及可行交通預估）':'目前補給下無可行的連續旅行估算';
 }
 function contractDistance(n){
   if(!minuteNpcEnabled())return deliveryDistance(n.loc);
@@ -86,7 +92,7 @@ function contractDistance(n){
   const trip=n.npcActivity?.kind==='travel'?n.npcActivity:null;
   if(!trip)return deliveryDistance(n.loc);
   const eta=roadActorEta(s.player,trip.to);
-  return Number.isFinite(eta)?'至委託人目前目的地約 '+eta+' 分鐘（不保證相遇）':'目前補給下無可行的連續旅行估算';
+  return Number.isFinite(eta)?'至委託人目前目的地約 '+durationText(eta)+'（不保證相遇）':'目前補給下無可行的連續旅行估算';
 }
 function contractPlace(n){return npcInTransit(n)?roadRouteLabel(n.npcActivity)+'（途中）':towns[n.loc].n;}
 function deliveryEtaMarkup(to){return '<span data-delivery-town="'+to+'">'+esc(deliveryDistance(to))+'</span>';}
@@ -167,33 +173,53 @@ const roadContactNames={passive:'被動接觸',active:'主動接觸',avoid:'避�
 function roadRouteLabel(t){const r=roadById(t.road.roadId);return towns[t.to===r.a?r.b:r.a].n+' → '+towns[t.to].n;}
 function roadPositionSummary(t){
   const p=t.road,r=roadById(p.roadId),remaining=roadRemaining(p),eta=roadEstimate(p,s.player.stamina,...actorRoadStats(s.player)).minutes;
-  return roadModeNames[p.mode]+(p.resting?' · 正在恢復體力':'')+' · 距目的地 '+(remaining/ROAD_UNIT).toFixed(1)+' / '+r.length/ROAD_UNIT+' 路程 · 約 '+eta+' 分鐘 · 預計抵達 '+worldTimeLabel(s.worldMinute+eta);
+  return roadModeNames[p.mode]+(p.resting?' · 正在恢復體力':'')+' · 距目的地 '+(remaining/ROAD_UNIT).toFixed(1)+' / '+r.length/ROAD_UNIT+' 路程 · 約 '+durationText(eta)+' · 預計抵達 '+worldTimeLabel(s.worldMinute+eta);
 }
 function roadSelect(label,values,selected,names,action,disabled=false){return '<label>'+label+'<select aria-label="'+label+'" onchange="if('+action+'(this.value)===false)render()" '+(disabled?'disabled':'')+'>'+values.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+names[v]+'</option>').join('')+'</select></label>';}
+const ROAD_PREF_KEY='wanderer_road_pref_v1';
+let roadPrefCache={mode:'steady',contact:'passive'};
+function readRoadPreference(){
+  let p=roadPrefCache;
+  try{const saved=JSON.parse(localStorage.getItem(ROAD_PREF_KEY));if(saved&&typeof saved==='object'&&!Array.isArray(saved))p=saved;}catch(e){}
+  return {mode:ROAD_MODES.includes(p.mode)?p.mode:'steady',contact:ROAD_CONTACT_MODES.includes(p.contact)?p.contact:'passive'};
+}
+function rememberRoadPreference(patch){
+  roadPrefCache={...readRoadPreference(),...patch};
+  try{localStorage.setItem(ROAD_PREF_KEY,JSON.stringify(roadPrefCache));}catch(e){}
+}
+function chooseRoadMode(v){
+  if(!changeRoadMode(v))return false;
+  rememberRoadPreference({mode:v});return true;
+}
+function chooseRoadContact(v){
+  if(!setRoadContactMode(v))return false;
+  rememberRoadPreference({contact:v});return true;
+}
 function openRoadDeparture(i){
   if(townBlocked()||!adj(s.player.loc).includes(i))return false;
   if(!minuteNpcEnabled()){travel(i);return true;}
-  roadSetup={to:i,mode:'steady',contact:'passive'};render();return true;
+  const prefs=readRoadPreference(),r=roadBetween(s.player.loc,i),fallback=prefs.mode==='carriage'&&!r.carriage;
+  roadSetup={to:i,mode:fallback?'steady':prefs.mode,contact:prefs.contact,fallback};render();return true;
 }
-function roadSetupMode(v){if(roadSetup&&ROAD_MODES.includes(v)){roadSetup.mode=v;render();}}
+function roadSetupMode(v){if(roadSetup&&ROAD_MODES.includes(v)){roadSetup.mode=v;roadSetup.fallback=false;render();}}
 function roadSetupContact(v){if(roadSetup&&ROAD_CONTACT_MODES.includes(v)){roadSetup.contact=v;render();}}
 function cancelRoadSetup(){roadSetup=null;render();}
 function confirmRoadDeparture(){
   const t=roadSetup;if(!t)return false;
-  if(startLifeActivity('travel',lifeConfig.roadMinutes,{mode:'time'},t.to,t.mode,t.contact)){roadSetup=null;playLifeActivity();return true;}
+  if(startLifeActivity('travel',lifeConfig.roadMinutes,{mode:'time'},t.to,t.mode,t.contact)){rememberRoadPreference({mode:t.mode,contact:t.contact});roadSetup=null;playLifeActivity();return true;}
   return false;
 }
 function roadSetupMarkup(){
   const t=roadSetup;if(!t||townBlocked()||!adj(s.player.loc).includes(t.to))return '';
   const r=roadBetween(s.player.loc,t.to),p=roadDeparture(s.player.loc,t.to,t.mode),eta=roadEstimate(p,s.player.stamina,...actorRoadStats(s.player)),fee=t.mode==='carriage'?roadFare(r.length):0;
-  return '<div class="road-setup" aria-label="旅行設定"><strong>前往 '+esc(towns[t.to].n)+'</strong><div class="road-fields">'+roadSelect('移動方式',ROAD_MODES.filter(v=>v!=='carriage'||r.carriage),t.mode,roadModeNames,'roadSetupMode')+roadSelect('接觸意願',ROAD_CONTACT_MODES,t.contact,roadContactNames,'roadSetupContact')+'</div><small>路程 '+r.length/ROAD_UNIT+' · 約 '+eta.minutes+' 分鐘 · 預估抵達 '+worldTimeLabel(s.worldMinute+eta.minutes)+' · 車資 '+moneyText(fee)+'</small><small>疲勞、停留與遭遇可能改變抵達時間。避開接觸不能免除匪徒風險。</small>'+actionReasons(fee>s.player.gold?['車資不足']:[])+'<div class="actions">'+btn('開始旅行','confirmRoadDeparture()',fee>s.player.gold)+btn('取消','cancelRoadSetup()',false,'alt')+'</div></div>';
+  return '<div class="road-setup" aria-label="旅行設定"><strong>前往 '+esc(towns[t.to].n)+'</strong><div class="road-fields">'+roadSelect('移動方式',ROAD_MODES.filter(v=>v!=='carriage'||r.carriage),t.mode,roadModeNames,'roadSetupMode')+roadSelect('接觸意願',ROAD_CONTACT_MODES,t.contact,roadContactNames,'roadSetupContact')+'</div><small>路程 '+r.length/ROAD_UNIT+' · 約 '+durationText(eta.minutes)+' · 預估抵達 '+worldTimeLabel(s.worldMinute+eta.minutes)+' · 車資 '+moneyText(fee)+'</small><small>疲勞、停留與遭遇可能改變抵達時間。避開接觸不能免除匪徒風險。</small>'+actionReasons([...(t.fallback?['記憶的馬車方式不適用此路段，已暫選穩定步行']:[]),...(fee>s.player.gold?['車資不足，請選擇徒步方式或補足車資']:[])])+'<div class="actions">'+btn('開始旅行','confirmRoadDeparture()',fee>s.player.gold)+btn('取消','cancelRoadSetup()',false,'alt')+'</div></div>';
 }
 function roadNavigationMarkup(){
   const t=playerTrip();
   if(!t)return '<div class="actions">'+adj(s.player.loc).map(i=>btn('前往'+towns[i].n,(minuteNpcEnabled()?'openRoadDeparture(':'travel(')+i+')',townBlocked())).join('')+'</div>'+roadSetupMarkup()+'<small>'+ (minuteNpcEnabled()?'先選道路、移動方式及接觸意願。':'移動暫耗 1 日。')+'</small>';
   const parked=!!s.playerRoad,disabled=s.dead||!!s.battle||!!s.playerActivity&&s.playerActivity.kind!=='travel',modes=ROAD_MODES.filter(v=>v!=='carriage'||t.road.mode==='carriage');
-  return '<div class="road-setup" aria-label="道路狀態"><strong>'+esc(roadRouteLabel(t))+' · '+(parked?'道路停留':'旅行中')+'</strong><small id="road-position-summary">'+roadPositionSummary(t)+'</small><div class="road-fields">'+roadSelect('移動方式',modes,t.road.mode,roadModeNames,'changeRoadMode',disabled)+roadSelect('接觸意願',ROAD_CONTACT_MODES,t.contactMode,roadContactNames,'setRoadContactMode',disabled)+'</div>'+
-    (t.carriage?'<small>車資已支付 '+moneyText(t.cost)+' · 自主短停剩餘 '+(ROAD_SHORT_STOP-t.carriage.shortStopMinutes)+' 分鐘</small>':'')+
+  return '<div class="road-setup" aria-label="道路狀態"><strong>'+esc(roadRouteLabel(t))+' · '+(parked?'道路停留':'旅行中')+'</strong><small id="road-position-summary">'+roadPositionSummary(t)+'</small><div class="road-fields">'+roadSelect('移動方式',modes,t.road.mode,roadModeNames,'chooseRoadMode',disabled)+roadSelect('接觸意願',ROAD_CONTACT_MODES,t.contactMode,roadContactNames,'chooseRoadContact',disabled)+'</div>'+
+    (t.carriage?'<small>車資已支付 '+moneyText(t.cost)+' · 自主短停剩餘 '+durationText(ROAD_SHORT_STOP-t.carriage.shortStopMinutes)+'</small>':'')+
     (parked?'<div class="actions">'+btn('繼續旅行','continueRoadTrip()',blocked())+btn('原路折返','turnRoadTrip()',blocked(),'alt')+'</div>':'')+'<small>途中停留不等於抵達城鎮。徒步可改變移動方式；馬車提前下車不退款。</small></div>';
 }
 function roadQuestPanel(active){return '<div class="panel"><h2>道路活動</h2><small>尚未抵達城鎮，市集、旅館、城鎮工作與城鎮委託交付暫不可用。個人委託須實際相遇且符合交付條件。</small>'+questManagement([],active)+'</div>';}
@@ -622,7 +648,7 @@ const lifeConditions={hp:'生命回滿',stamina:'體力回滿',both:'生命與�
 function activityGoal(a){
   if(a.kind==='travel')return roadRouteLabel(a);
   if(a.stop.mode==='condition')return lifeConditions[a.stop.condition];
-  if(a.stop.mode==='amount')return '成果 '+a.produced+'/'+a.stop.target;
+  if(a.stop.mode==='amount')return a.kind==='work'?'工作 '+a.produced+'/'+a.stop.target+' 次':(a.kind==='food'?'糧食':'藥草')+' '+a.produced+'/'+a.stop.target+' 份';
   return '';
 }
 function activitySummary(x){
@@ -640,9 +666,9 @@ function activityPanel(){
   const a=s.playerActivity,r=s.activityResult;
   if(a){
     const elapsed=s.worldMinute-a.startMinute,goal=activityGoal(a),progress=a.kind==='travel'?100*(1-roadRemaining(a.road)/roadById(a.road.roadId).length):elapsed/a.duration*100;
-    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+activityDisplayName(a.kind)+'</strong><small>'+elapsed+' / '+a.duration+' 分鐘'+(goal?' · '+goal:'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+progress+'%"></i></div><small>'+activitySummary(a)+'</small>'+(a.kind==='travel'?'<small>'+roadPositionSummary(a)+'</small>':'')+'</div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):btn('略過進度','skipLifePlayback()',false,'alt'))+(a.kind==='travel'?btn('途中停留','stopRoadTravel()',false,'alt'):btn('結束活動','endWaitActivity()',false,'alt'))+'</div></div>';
+    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+activityDisplayName(a.kind)+'</strong><small>'+durationText(elapsed)+' / '+durationText(a.duration)+(goal?' · '+goal:'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+progress+'%"></i></div><small>'+activitySummary(a)+'</small>'+(a.kind==='travel'?'<small>'+roadPositionSummary(a)+'</small>':'')+'</div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):btn('略過進度','skipLifePlayback()',false,'alt'))+(a.kind==='travel'?btn('途中停留','stopRoadTravel()',false,'alt'):btn('結束活動','endWaitActivity()',false,'alt'))+'</div></div>';
   }
-  if(r)return '<div class="activity-panel" aria-label="活動結果"><div class="activity-main"><strong>'+activityDisplayName(r.kind)+({completed:'完成',interrupted:'中斷',failed:'失敗',stopped:'停止'}[r.outcome])+'</strong><small>經過 '+(r.endMinute-r.startMinute)+' 分鐘 · '+activitySummary(r)+'</small>'+(r.kind==='hunt'&&r.outcome==='completed'&&s.battle?'<small>已找到敵人，尚未取得戰果。</small>':'')+(r.reason?'<small class="alert">'+esc(r.reason)+'</small>':'')+'</div><div class="activity-controls">'+btn('收起結果','dismissActivityResult()',false,'alt')+'</div></div>';
+  if(r)return '<div class="activity-panel" aria-label="活動結果"><div class="activity-main"><strong>'+activityDisplayName(r.kind)+({completed:'完成',interrupted:'中斷',failed:'失敗',stopped:'停止'}[r.outcome])+'</strong><small>經過 '+durationText(r.endMinute-r.startMinute)+' · '+activitySummary(r)+'</small>'+(r.kind==='hunt'&&r.outcome==='completed'&&s.battle?'<small>已找到敵人，尚未取得戰果。</small>':'')+(r.reason?'<small class="alert">'+esc(r.reason)+'</small>':'')+'</div><div class="activity-controls">'+btn('收起結果','dismissActivityResult()',false,'alt')+'</div></div>';
   return '';
 }
 function lifeActionReason(kind){
@@ -663,52 +689,116 @@ function toggleLifeAdjust(kind){
   render();
 }
 function setLifeAdjustMode(value){if(lifeAdjust){lifeAdjust.mode=value;lifeAdjust.error='';render();}}
-function updateLifeAdjust(key,value){if(lifeAdjust){lifeAdjust[key]=value;const e=document.getElementById('life-estimate');if(e)e.textContent=estimateLifeAdjustment(lifeAdjust);}}
+const lifeAmountNames={
+  food:{mode:'指定糧食數量',field:'糧食數量（份）',noun:'糧食',unit:'份'},
+  herb:{mode:'指定藥草數量',field:'藥草數量（份）',noun:'藥草',unit:'份'},
+  work:{mode:'指定工作次數',field:'工作次數（次）',noun:'工作',unit:'次'}
+};
+function lifeAdjustmentPlan(a){
+  const stop=a.mode==='amount'?{mode:'amount',target:Number(a.target)}:a.mode==='condition'?{mode:'condition',condition:a.condition}:{mode:'time'};
+  if(!validLifeStop(a.kind,stop))return null;
+  const duration=a.mode==='time'?Number(a.minutes):a.limit===''?null:Number(a.limit);
+  const limit=duration===null?defaultActivityLimit(a.kind,stop):duration;
+  if(stop.mode==='condition'&&lifeGoalMet({stop}))return {stop,duration,limit:0,met:true};
+  if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(s.worldMinute+limit))return null;
+  return {stop,duration,limit,met:false};
+}
+function lifeAdjustmentEstimate(a){
+  const plan=lifeAdjustmentPlan(a);
+  if(!plan)return {text:'請輸入有效的正整數時間及目標數量。',zero:false,invalid:true};
+  if(plan.met)return {text:'已達恢復條件，無需開始活動。',zero:false,met:true};
+  const {stop,limit}=plan;
+  let expected=limit,extra='',zero=false,short='';
+  if(LIFE_PRODUCTION.includes(a.kind)){
+    const q=s.playerRoad?.production??s.player.lifeProgress,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina)),per=lifeConfig.duration[a.kind]*100;
+    const remainder=q.loc!==undefined&&q.loc!==s.player.loc?0:q[a.kind];
+    const available=a.kind==='work'?Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[s.player.loc].stock[0]):Infinity;
+    const target=stop.mode==='amount'?stop.target:Infinity;
+    const need=Math.min(target,available);
+    if(Number.isFinite(need)&&need>0)expected=Math.min(limit,Math.max(1,Math.ceil((need*per-remainder)/e)));
+    const count=Math.max(0,Math.min(available,Math.floor((remainder+expected*e)/per)));
+    const name=lifeAmountNames[a.kind];
+    zero=count===0;
+    if(a.kind==='work'){
+      short='預估工作 '+count+' 次 · '+count*workWage(s.player.loc)+' G';
+      extra='；以目前效率及需求估計完成工作 '+count+' 次（市集糧食 +'+count+' 份，基本報酬約 '+count*workWage(s.player.loc)+' G），目前尚有 '+available+' 次工作需求，需求滿足時會提前停止；未計工具額外報酬。';
+    }else{
+      short='預估 '+name.noun+' '+count+' 份';
+      extra='；以目前效率估計採集'+name.noun+' '+count+' 份（未計技能及工具加成）。';
+    }
+  }else if(stop.mode==='condition')expected=Math.min(limit,defaultActivityLimit(a.kind,stop));
+  return {text:'估計 '+durationText(expected)+'，至 '+worldTimeLabel(s.worldMinute+expected)+extra+(extra?'':'。')+'體力、供需與事件會改變實際結果。',zero,short,expected,plan};
+}
+function estimateLifeAdjustment(a){return lifeAdjustmentEstimate(a).text;}
+function updateLifeAdjust(key,value){
+  if(!lifeAdjust)return;
+  lifeAdjust[key]=value;
+  const e=document.getElementById('life-estimate'),est=lifeAdjustmentEstimate(lifeAdjust);
+  if(e){e.textContent=est.text;e.classList?.toggle('alert',est.zero||est.invalid||est.met);}
+}
+function startRememberedAdjustment(a){
+  if(lifeActionReason(a.kind))return false;
+  const est=lifeAdjustmentEstimate(a),plan=est.plan;
+  if(!plan||plan.met)return false;
+  if(est.zero&&!confirm(est.text+'\n目前預估沒有基本產出，仍可能保留有效進度或取得額外加成。確定仍要開始？'))return false;
+  if(!startLifeActivity(a.kind,plan.duration,plan.stop))return false;
+  rememberLifeAdjustment(a);lifeAdjust=null;render();playLifeActivity();return true;
+}
+function runRememberedLifeAdjustment(kind){return startRememberedAdjustment(readLifeAdjustment(kind));}
 function submitLifeAdjust(event){
   event?.preventDefault();
   const a=lifeAdjust;if(!a)return false;
-  const stop=a.mode==='amount'?{mode:'amount',target:Number(a.target)}:a.mode==='condition'?{mode:'condition',condition:a.condition}:{mode:'time'};
-  const duration=a.mode==='time'?Number(a.minutes):a.limit===''?null:Number(a.limit);
-  if(startLifeActivity(a.kind,duration,stop)){rememberLifeAdjustment(a);lifeAdjust=null;playLifeActivity();}
-  else{a.error='目前無法開始：請確認正整數時長、成果目標及角色狀態。';render();}
+  const est=lifeAdjustmentEstimate(a);
+  if(est.invalid||est.met){a.error=est.text;render();return false;}
+  startRememberedAdjustment(a);
   return false;
 }
-function estimateLifeAdjustment(a){
-  const stop=a.mode==='amount'?{mode:'amount',target:Number(a.target)}:a.mode==='condition'?{mode:'condition',condition:a.condition}:{mode:'time'};
-  const limit=a.mode==='time'?Number(a.minutes):a.limit===''?defaultActivityLimit(a.kind,stop):Number(a.limit);
-  if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(s.worldMinute+limit))return '請輸入有效的正整數時間及成果目標。';
-  const e=roadLifeEfficiency(lifeEfficiency(s.player.stamina)),q=s.playerRoad?.production??s.player.lifeProgress;
-  let expected=limit,extra='';
-  if(LIFE_PRODUCTION.includes(a.kind)){
-    const per=lifeConfig.duration[a.kind]*100;
-    if(stop.mode==='amount')expected=Math.min(limit,Math.max(1,Math.ceil((stop.target*per-q[a.kind])/e)));
-    else extra='；以目前效率估計 '+Math.floor((q[a.kind]+limit*e)/per)+' 份基礎成果';
-  }else if(stop.mode==='condition')expected=Math.min(limit,defaultActivityLimit(a.kind,stop));
-  return '估計 '+expected+' 分鐘，至 '+worldTimeLabel(s.worldMinute+expected)+extra+'。體力、供需與事件會改變實際結果。';
+function resetLifeAdjustment(){
+  if(!lifeAdjust||blocked())return false;
+  lifeAdjust=adjustmentDefaults(lifeAdjust.kind);
+  rememberLifeAdjustment(lifeAdjust);render();return true;
+}
+function lifeAdjustmentSummary(a){
+  const plan=lifeAdjustmentPlan(a);
+  if(a.mode==='time')return durationText(Number(a.minutes));
+  let text=a.mode==='condition'?lifeConditions[a.condition]:a.kind==='work'?'完成工作 '+a.target+' 次':'採集'+lifeAmountNames[a.kind].noun+' '+a.target+' 份';
+  if(a.mode==='amount'||a.limit!=='')text+=' · 上限 '+(plan&&!plan.met?durationText(plan.limit):'無法估算');
+  return text;
 }
 function lifeAdjustmentForm(){
   if(!lifeAdjust||blocked())return '';
-  const a=lifeAdjust,modes=[['time','指定時間'],...(LIFE_PRODUCTION.includes(a.kind)?[['amount','指定成果量']]:a.kind==='rest'?[['condition','恢復條件']]:[])];
+  const a=lifeAdjust,names=lifeAmountNames[a.kind],modes=[['time','指定時間'],...(names?[['amount',names.mode]]:a.kind==='rest'?[['condition','恢復條件']]:[])],est=lifeAdjustmentEstimate(a);
   const field=(key,label,value,required=true)=>'<label>'+label+'<input type="number" name="'+key+'" min="1" step="1" '+(required?'required':'')+' value="'+esc(value)+'" oninput="updateLifeAdjust(\''+key+'\',this.value)"></label>';
   return '<form id="life-adjust" class="life-adjust" onsubmit="return submitLifeAdjust(event)"><strong>'+lifeNames[a.kind]+'調整</strong><label>停止方式<select aria-label="停止方式" onchange="setLifeAdjustMode(this.value)">'+modes.map(([v,label])=>'<option value="'+v+'" '+(a.mode===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
-    (a.mode==='time'?field('minutes','分鐘',a.minutes):a.mode==='amount'?field('target','成果量',a.target):'<label>恢復條件<select aria-label="恢復條件" onchange="updateLifeAdjust(\'condition\',this.value)">'+Object.entries(lifeConditions).map(([v,label])=>'<option value="'+v+'" '+(a.condition===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>')+
+    (a.mode==='time'?field('minutes','分鐘',a.minutes):a.mode==='amount'?field('target',names.field,a.target):'<label>恢復條件<select aria-label="恢復條件" onchange="updateLifeAdjust(\'condition\',this.value)">'+Object.entries(lifeConditions).map(([v,label])=>'<option value="'+v+'" '+(a.condition===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>')+
     (a.mode==='time'?'':field('limit','時間上限（分鐘，可留空）',a.limit,false))+
-    '<button type="submit">開始活動</button><small id="life-estimate">'+esc(estimateLifeAdjustment(a))+'</small>'+(a.error?'<small class="alert">'+esc(a.error)+'</small>':'')+'</form>';
+    '<button type="submit">開始活動</button><button type="button" class="alt" onclick="resetLifeAdjustment()">恢復預設</button><small id="life-estimate" class="'+(est.zero||est.invalid||est.met?'alert':'')+'">'+esc(est.text)+'</small>'+(a.error?'<small class="alert">'+esc(a.error)+'</small>':'')+'</form>';
 }
 function lifeActionsPanel(){
   const specs=[
-    ['food','採集糧食','2 小時','gather(0)'],
-    ['herb','採集藥草','4 小時','gather(1)'],
-    ['work','城鎮工作','2 小時 · '+workWage(s.player.loc)+' G／有效成果','townWork()'],
-    ['hunt','討伐匪徒',minuteNpcEnabled()?'準備 6 小時':'暫耗 1 日','hunt()'],
-    ['rest','一般休息','2 小時 · 免費','freeRest()'],
-    ['inn','旅館休息 · '+CONFIG.survival.innCost+' G','12 小時 · '+CONFIG.survival.innCost+' G','rest()'],
-    ['wait','等待一小時','1 小時','waitHour()'],
+    ['food','採集糧食',durationText(lifeConfig.duration.food),'gather(0)'],
+    ['herb','採集藥草',durationText(lifeConfig.duration.herb),'gather(1)'],
+    ['work','城鎮工作',durationText(lifeConfig.duration.work)+' · '+workWage(s.player.loc)+' G／次','townWork()'],
+    ['hunt','討伐匪徒',minuteNpcEnabled()?'準備 '+durationText(lifeConfig.huntMinutes):'暫耗 1 日','hunt()'],
+    ['rest','一般休息',durationText(lifeConfig.duration.rest)+' · 免費','freeRest()'],
+    ['inn','旅館休息 · '+CONFIG.survival.innCost+' G',durationText(lifeConfig.duration.inn)+' · '+CONFIG.survival.innCost+' G','rest()'],
+    ['wait','等待',durationText(lifeConfig.duration.wait),'waitHour()'],
     ['heal','使用藥草','即時 · 生命 +'+CONFIG.survival.herbRecovery,'heal()']
   ];
   return '<div class="panel" id="life-actions"><h2>生活行動</h2><div class="life-actions-grid">'+specs.map(([kind,label,sub,action])=>{
     const reason=lifeActionReason(kind),adjust=lifeAdjustable(kind);
-    return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(reason?'disabled':'')+'><strong>'+esc(lifeNames[kind])+'</strong><small>'+esc(sub)+'</small>'+(reason?'<small class="alert">'+esc(reason)+'</small>':'')+'</button>'+
+    let mainReason=reason,warning='';
+    if(adjust&&CONFIG.minuteLife.enabled){
+      const a=readLifeAdjustment(kind);
+      sub=lifeAdjustmentSummary(a)+(kind==='work'?' · '+workWage(s.player.loc)+' G／次':kind==='rest'?' · 免費':'');
+      action="runRememberedLifeAdjustment('"+kind+"')";
+      if(!reason){
+        const est=lifeAdjustmentEstimate(a);
+        if(est.met||est.invalid)mainReason=est.text;
+        else if(est.zero)warning=est.short;
+      }
+    }
+    return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(mainReason?'disabled':'')+'><strong>'+esc(lifeNames[kind])+'</strong><small>'+esc(sub)+'</small>'+(mainReason?'<small class="alert">'+esc(mainReason)+'</small>':warning?'<small class="alert">'+esc(warning)+'</small>':'')+'</button>'+
       (adjust?'<button class="alt life-adjust-button" type="button" aria-label="調整'+lifeNames[kind]+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(reason?'disabled':'')+'>調整</button>':'')+'</div>';
   }).join('')+'</div>'+lifeAdjustmentForm()+'<small>採集及勞作按有效時間累積，體力低時效率下降；旅館固定時長，一次付費。</small></div>';
 }
