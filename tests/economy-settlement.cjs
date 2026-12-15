@@ -1,0 +1,50 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+function exercise(assert){
+  commit=()=>{};newGame('資產原子結算','42');
+  const p=s.player,n=s.npcs[0],t=s.towns[0];n.loc=p.loc;p.gold=20;p.food=6;n.gold=10;delete n.food;
+  t.stock[0]=marketCap(0)-1;
+  // Synthetic account objects are not game/save fields; test the future two-account boundary.
+  const market={gold:5},background={gold:9};
+  const food=()=>goodCell(t.stock,0,0,marketCap(0)),wallet=()=>goldCell(p);
+  const snap=()=>JSON.stringify({world:s,market,background});
+  function reject(moves){const before=snap();assert.equal(settleAssetMoves(moves),false);assert.equal(snap(),before);}
+  const sell=qty=>[{from:goodCell(p,'food',0),to:food(),amount:qty},{from:goldCell(market),to:wallet(),amount:qty*3}];
+  reject(sell(2));
+  assert.equal(settleAssetMoves(sell(1)),true);assert.equal(t.stock[0],marketCap(0));assert.equal(p.food,5);assert.equal(p.gold,23);assert.equal(market.gold,2);
+  reject([{from:food(),to:goodCell(n,'food',0,Number.MAX_SAFE_INTEGER,true),amount:1},{from:goldCell(n),to:goldCell(market),amount:11}]);
+  assert.equal(Object.hasOwn(n,'food'),false);
+  assert.equal(settleAssetMoves([{from:food(),to:goodCell(n,'food',0,Number.MAX_SAFE_INTEGER,true),amount:1},{from:goldCell(n),to:goldCell(market),amount:4}]),true);
+  assert.equal(n.food,1);assert.equal(n.gold,6);assert.equal(market.gold,6);
+  reject([{from:goldCell(market),to:goldCell(background),amount:4},{from:goldCell(market),to:goldCell(n),amount:4}]);
+  reject([{from:goldCell(background),to:goldCell(market),amount:9},{from:goldCell(market),to:wallet(),amount:9}]);
+  reject([{from:wallet(),to:wallet(),amount:1}]);
+  reject([{from:wallet(),to:goodCell(n,'food',0),amount:1}]);
+  reject([{from:wallet(),to:null,amount:1,reason:'herb-use'}]);
+  reject([{from:goodCell(p,'food',0),to:null,amount:1,reason:'herb-use'}]);
+  reject([{from:wallet(),to:goldCell(n),amount:0}]);
+  reject([{from:wallet(),to:goldCell(n),amount:0.25}]);
+  const frozen=Object.freeze({gold:1});reject([{from:wallet(),to:goldCell(frozen),amount:1}]);
+  const huge={gold:Number.MAX_SAFE_INTEGER};reject([{from:wallet(),to:goldCell(huge),amount:1}]);
+  assert.equal(huge.gold,Number.MAX_SAFE_INTEGER);
+  const q={escrow:0};
+  assert.equal(settleAssetMoves([{from:goldCell(background),to:goldCell(q,'escrow',4),amount:4}]),true);
+  reject([{from:goldCell(background),to:goldCell(q,'escrow',4),amount:4}]);assert.equal(q.escrow,4);
+  assert.equal(settleAssetMoves([{from:goldCell(q,'escrow',4),to:wallet(),amount:4}]),true);
+  reject([{from:goldCell(q,'escrow',4),to:wallet(),amount:4}]);assert.equal(q.escrow,0);
+  n.loc=p.loc;n.gold=200;delete n.food;p.food=8;
+  const oldGold=p.gold+n.gold,oldMinute=s.worldMinute,oldR=s.r;
+  assert(personGoodQuote(p,n,0,'personal','food','bid'));
+  assert(settlePersonGood(p,n,0,'personal','food','bid'));
+  assert.equal(p.food,7);assert.equal(n.food,1);assert.equal(p.gold+n.gold,oldGold);
+  n.food=6;n.gold=200;n.herbNeedDay=s.day;p.herb=1;
+  assert(settlePersonGood(p,n,1,'personal','herb','bid'));
+  assert.equal(p.herb,0);assert.equal(n.herbNeedDay,undefined);assert.equal(n.herb,undefined);
+  assert.equal(s.worldMinute,oldMinute);assert.equal(s.r,oldR);assert(valid(s));
+  const before=JSON.stringify(s);assert.equal(settlePersonGood(p,n,1,'personal','herb','bid'),false);assert.equal(JSON.stringify(s),before);
+  return true;
+}
+const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
+assert(run({getElementById:()=>({innerHTML:''})},{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},()=>true,()=>{},assert));
+console.log('PASS: integer asset settlement, atomic refusal, capacity, explicit herb use, escrow and existing direct trade');

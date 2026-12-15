@@ -79,23 +79,23 @@ function personGoodQuote(seller,buyer,g,source,purpose,side){
   return {cost,need};
 }
 // Shared physical movement for trade and funded procurement; callers validate price/need.
-function movePersonGood(seller,buyer,g,source,purpose,route){
-  if(!personPair(seller,buyer)||!personGoodCount(seller,g,source))return false;
-  if(buyer===s.player&&!Number.isSafeInteger(buyer[inventory(g)]+1))return false;
-  if(buyer!==s.player&&purpose==='food'&&!Number.isSafeInteger(personalFood(buyer)+1))return false;
-  if(buyer!==s.player&&purpose==='cargo'&&(!Number.isSafeInteger(buyer.cargo[g]+1)||buyer.personTradeRoute&&(!route||buyer.personTradeRoute.g!==route.g)))return false;
-  if(seller===s.player)seller[inventory(g)]--;
-  else if(source==='food')seller.food--;else seller.cargo[g]--;
-  if(buyer===s.player)buyer[inventory(g)]++;
-  else if(purpose==='food')buyer.food=personalFood(buyer)+1;
-  else if(purpose==='herb')delete buyer.herbNeedDay;
-  else{buyer.cargo[g]++;if(route)buyer.personTradeRoute=route;}
+function movePersonGood(seller,buyer,g,source,purpose,route,payments=[]){
+  if(!personPair(seller,buyer)||![0,1].includes(g)||!personGoodCount(seller,g,source))return false;
+  if(buyer!==s.player&&purpose==='cargo'&&buyer.personTradeRoute&&(!route||buyer.personTradeRoute.g!==route.g))return false;
+  const from=seller===s.player?goodCell(seller,inventory(g),g):
+    source==='food'?goodCell(seller,'food',g):goodCell(seller.cargo,g,g);
+  const consumed=buyer!==s.player&&purpose==='herb';
+  const to=buyer===s.player?goodCell(buyer,inventory(g),g):
+    purpose==='food'?goodCell(buyer,'food',g,Number.MAX_SAFE_INTEGER,true):
+    consumed?null:goodCell(buyer.cargo,g,g);
+  if(!settleAssetMoves([{from,to,amount:1,...(consumed?{reason:'herb-use'}:{})},...payments]))return false;
+  if(consumed)delete buyer.herbNeedDay;
+  else if(buyer!==s.player&&purpose==='cargo'&&route)buyer.personTradeRoute=route;
   return true;
 }
 function settlePersonGood(seller,buyer,g,source,purpose,side){
   const q=personGoodQuote(seller,buyer,g,source,purpose,side);if(!q)return false;
-  if(!movePersonGood(seller,buyer,g,source,purpose,q.need.route))return false;
-  seller.gold+=q.cost;buyer.gold-=q.cost;
+  if(!movePersonGood(seller,buyer,g,source,purpose,q.need.route,[{from:goldCell(buyer),to:goldCell(seller),amount:q.cost}]))return false;
   trainAbility(seller,'trade');trainAbility(buyer,'trade');
   logPersonalGoods(seller,buyer,g,source,purpose,q.cost);
   return true;

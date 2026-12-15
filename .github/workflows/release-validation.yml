@@ -133,7 +133,9 @@ jobs:
       - name: Equipment core and integrated lifecycle
         run: node tests/equipment-core.cjs && node tests/equipment-integration.cjs
       - name: Personal trade conservation, demand and autonomous lifecycle
-        run: node tests/person-trade.cjs
+        run: |
+          node tests/economy-settlement.cjs
+          node tests/person-trade.cjs
       - name: Personal procurement contracts, escrow and obligations
         run: node tests/person-quest.cjs
       - name: Journal and interaction polish

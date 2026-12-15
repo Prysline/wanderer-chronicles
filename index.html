@@ -2851,6 +2851,54 @@ function playerGearAction(action,id,tab){
   else if(['buy','sell','repair'].includes(action))document.getElementById('equipment-market')?.setAttribute?.('open','');
   return true;
 }
+// Shared integer asset settlement. Callers own eligibility, quotes and non-asset side effects.
+// No world state, price, account initialization, time or RNG changes here.
+function assetCell(holder,key,unit,capacity=Number.MAX_SAFE_INTEGER,missingZero=false){
+  return {holder,key:String(key),unit,capacity,missingZero};
+}
+function goldCell(holder,key='gold',capacity=Number.MAX_SAFE_INTEGER){
+  return assetCell(holder,key,'gold',capacity);
+}
+function goodCell(holder,key,g,capacity=Number.MAX_SAFE_INTEGER,missingZero=false){
+  return assetCell(holder,key,g===0?'food':g===1?'herb':null,capacity,missingZero);
+}
+// Validate all gross outgoing quantities and final capacities before any write.
+// Incoming funds in this transaction cannot finance another outgoing leg.
+// The only permitted non-transfer here is the existing immediate herb use.
+function settleAssetMoves(moves){
+  if(!Array.isArray(moves)||!moves.length)return false;
+  const integer=v=>Number.isSafeInteger(v)&&v>=0,holders=new Map(),rows=[];
+  function row(c){
+    if(!c||!c.holder||typeof c.holder!=='object'||typeof c.key!=='string'||
+      !['gold','food','herb'].includes(c.unit)||!integer(c.capacity)||typeof c.missingZero!=='boolean')return null;
+    let cells=holders.get(c.holder);
+    if(!cells){cells=new Map();holders.set(c.holder,cells);}
+    const previous=cells.get(c.key);
+    if(previous)return previous.unit===c.unit&&previous.capacity===c.capacity&&previous.missingZero===c.missingZero?previous:null;
+    const d=Object.getOwnPropertyDescriptor(c.holder,c.key);
+    if(d?(!Object.hasOwn(d,'value')||!d.writable):(!c.missingZero||c.key in c.holder||!Object.isExtensible(c.holder)))return null;
+    const start=d?d.value:0;
+    if(!integer(start)||start>c.capacity)return null;
+    const next={...c,start,incoming:0,outgoing:0};cells.set(c.key,next);rows.push(next);return next;
+  }
+  for(const m of moves){
+    if(!m||!integer(m.amount)||m.amount===0)return false;
+    const from=row(m.from);if(!from)return false;
+    if(m.to===null){
+      if(m.reason!=='herb-use'||from.unit!=='herb')return false;
+    }else{
+      const to=row(m.to);
+      if(!to||to===from||from.unit!==to.unit||m.reason!==undefined)return false;
+      to.incoming+=m.amount;if(!integer(to.incoming))return false;
+    }
+    from.outgoing+=m.amount;if(!integer(from.outgoing))return false;
+  }
+  for(const x of rows){
+    if(x.outgoing>x.start||x.incoming>x.capacity-(x.start-x.outgoing))return false;
+  }
+  for(const x of rows)x.holder[x.key]=x.start-x.outgoing+x.incoming;
+  return true;
+}
 // v0.3-A first delivery. Demand and quotes are read-only until a successful settlement.
 function personPair(a,b){
   return !!(CONFIG.personTrade.enabled&&s&&!s.dead&&a&&b&&a!==b&&(sameTownPosition(s,a,b)||sameSitePosition(s,a,b)||openRoadPair(a,b))&&
@@ -2932,23 +2980,23 @@ function personGoodQuote(seller,buyer,g,source,purpose,side){
   return {cost,need};
 }
 // Shared physical movement for trade and funded procurement; callers validate price/need.
-function movePersonGood(seller,buyer,g,source,purpose,route){
-  if(!personPair(seller,buyer)||!personGoodCount(seller,g,source))return false;
-  if(buyer===s.player&&!Number.isSafeInteger(buyer[inventory(g)]+1))return false;
-  if(buyer!==s.player&&purpose==='food'&&!Number.isSafeInteger(personalFood(buyer)+1))return false;
-  if(buyer!==s.player&&purpose==='cargo'&&(!Number.isSafeInteger(buyer.cargo[g]+1)||buyer.personTradeRoute&&(!route||buyer.personTradeRoute.g!==route.g)))return false;
-  if(seller===s.player)seller[inventory(g)]--;
-  else if(source==='food')seller.food--;else seller.cargo[g]--;
-  if(buyer===s.player)buyer[inventory(g)]++;
-  else if(purpose==='food')buyer.food=personalFood(buyer)+1;
-  else if(purpose==='herb')delete buyer.herbNeedDay;
-  else{buyer.cargo[g]++;if(route)buyer.personTradeRoute=route;}
+function movePersonGood(seller,buyer,g,source,purpose,route,payments=[]){
+  if(!personPair(seller,buyer)||![0,1].includes(g)||!personGoodCount(seller,g,source))return false;
+  if(buyer!==s.player&&purpose==='cargo'&&buyer.personTradeRoute&&(!route||buyer.personTradeRoute.g!==route.g))return false;
+  const from=seller===s.player?goodCell(seller,inventory(g),g):
+    source==='food'?goodCell(seller,'food',g):goodCell(seller.cargo,g,g);
+  const consumed=buyer!==s.player&&purpose==='herb';
+  const to=buyer===s.player?goodCell(buyer,inventory(g),g):
+    purpose==='food'?goodCell(buyer,'food',g,Number.MAX_SAFE_INTEGER,true):
+    consumed?null:goodCell(buyer.cargo,g,g);
+  if(!settleAssetMoves([{from,to,amount:1,...(consumed?{reason:'herb-use'}:{})},...payments]))return false;
+  if(consumed)delete buyer.herbNeedDay;
+  else if(buyer!==s.player&&purpose==='cargo'&&route)buyer.personTradeRoute=route;
   return true;
 }
 function settlePersonGood(seller,buyer,g,source,purpose,side){
   const q=personGoodQuote(seller,buyer,g,source,purpose,side);if(!q)return false;
-  if(!movePersonGood(seller,buyer,g,source,purpose,q.need.route))return false;
-  seller.gold+=q.cost;buyer.gold-=q.cost;
+  if(!movePersonGood(seller,buyer,g,source,purpose,q.need.route,[{from:goldCell(buyer),to:goldCell(seller),amount:q.cost}]))return false;
   trainAbility(seller,'trade');trainAbility(buyer,'trade');
   logPersonalGoods(seller,buyer,g,source,purpose,q.cost);
   return true;
@@ -3194,7 +3242,9 @@ function canAcceptContract(q,n){
 }
 function acceptContract(q,n){
   if(!canAcceptContract(q,n))return false;
-  const issuer=contractActor(q.issuer);issuer.gold-=q.reward;q.escrow=q.reward;q.carrier=n.id;
+  const issuer=contractActor(q.issuer);
+  if(!settleAssetMoves([{from:goldCell(issuer),to:goldCell(q,'escrow',q.reward),amount:q.reward}]))return false;
+  q.carrier=n.id;
   logPeople([n,'接受',issuer,'的個人委託：'+contractLabel(q)+'，報酬已預留。']);
   return true;
 }
@@ -3202,8 +3252,7 @@ function removeContract(q){s.personalQuests=personalQuests().filter(x=>x!==q)}
 function closeContract(q,reason,penalty=false){
   const issuer=contractActor(q.issuer),carrier=contractActor(q.carrier);
   if(q.escrow){
-    if(!issuer||!Number.isSafeInteger(issuer.gold+q.escrow))return false;
-    issuer.gold+=q.escrow;q.escrow=0;
+    if(!issuer||!settleAssetMoves([{from:goldCell(q,'escrow',q.reward),to:goldCell(issuer),amount:q.escrow}]))return false;
   }
   if(penalty&&carrier===s.player)s.player.rep-=CONFIG.quest.expiryRepLoss;
   logPeople([issuer||'委託人','的個人委託「'+contractLabel(q)+'」'+reason+(penalty&&carrier===s.player?'，聲望 −'+CONFIG.quest.expiryRepLoss:'')+'。'],carrier===s.player?'player':'world',penalty);
@@ -3223,8 +3272,7 @@ function finishContract(q,n){
     if(!ensureEquipment()||!Equipment.transfer(s,n,issuer,item.id,q.escrow,0,true))return false;
     Equipment.equip(s,issuer,item.id);
   }else{
-    if(!movePersonGood(n,issuer,q.g,source,need.purpose,need.route))return false;
-    n.gold+=q.escrow;
+    if(!movePersonGood(n,issuer,q.g,source,need.purpose,need.route,[{from:goldCell(q,'escrow',q.reward),to:goldCell(n),amount:q.escrow}]))return false;
   }
   q.escrow=0;trainAbility(n,'trade');trainAbility(issuer,'trade');
   if(n===s.player)s.player.rep+=CONFIG.quest.completeRep;
@@ -3297,9 +3345,9 @@ function contractBuyGood(q,n){
     options.push({p,source,cost:personGoodAsk(p,g,source)});
   const o=options.filter(o=>o.cost<q.reward&&n.gold-o.cost>=personReserve(n)&&(!o.p||Number.isSafeInteger(o.p.gold+o.cost))).sort((a,b)=>a.cost-b.cost||(a.p?.id||0)-(b.p?.id||0))[0];
   if(!o||n.personTradeRoute||!Number.isSafeInteger(n.cargo[g]+1))return false;
-  if(o.p){if(!movePersonGood(o.p,n,g,o.source,'cargo'))return false;o.p.gold+=o.cost;trainAbility(o.p,'trade')}
-  else{t.stock[g]--;n.cargo[g]++}
-  n.gold-=o.cost;trainAbility(n,'trade');logPeople([n,'購入委託所需'+goods[g]+'。']);return true;
+  if(o.p){if(!movePersonGood(o.p,n,g,o.source,'cargo',undefined,[{from:goldCell(n),to:goldCell(o.p),amount:o.cost}]))return false;trainAbility(o.p,'trade')}
+  else{t.stock[g]--;n.cargo[g]++;n.gold-=o.cost}
+  trainAbility(n,'trade');logPeople([n,'購入委託所需'+goods[g]+'。']);return true;
 }
 function npcContractStep(n){
   if(!CONFIG.personQuest.enabled)return false;
