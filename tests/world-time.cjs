@@ -150,3 +150,27 @@ for(const g of [worldOnly,fedTick]){vm.runInContext("newGame('模擬旅人','42'
 vm.runInContext("s.player.food=1000",fedTick.c);
 for(let i=0;i<30;i++){worldOnly.c.advanceWorldDay();fedTick.c.tick();assert.deepEqual(worldOnly.state().npcs,fedTick.state().npcs);}
 console.log('PASS: shared demand reconciliation at all settlement nodes, independent of caller and UI commits');
+
+// A starving supply wait is not cancelled by unrelated checkpoints. The NPC
+// crosses its own strict rest threshold at minute 39, regardless of caller.
+const supplyWait=game();vm.runInContext(`for(const n of s.npcs){delete n.npcActivity;n.food=6;n.stamina=6000;startNpcActivity(n,'rest','測試隔離',1200);}
+  const n=s.npcs[0];delete n.npcActivity;n.loc=3;observePlace(s,n,'town-3');resetNpcLocationProduction(n);n.food=0;n.gold=0;n.cargo=[0,0];n.satiety=0;n.stamina=1877;s.towns[3].stock[0]=37;startNpcActivity(n,'wait','等待補給機會',60);`,supplyWait.c);
+const waitStart=supplyWait.state(),waitAt=waitStart.worldMinute;
+const splitSupply=game(waitStart);
+for(const step of [7,11,20])vm.runInContext("advancePlayerTime("+step+",'wait',{playerNeeds:false})",splitSupply.c);
+vm.runInContext("advancePlayerTime(38,'wait',{playerNeeds:false})",supplyWait.c);
+assert.deepEqual(splitSupply.state(),supplyWait.state());
+assert.equal(supplyWait.state().npcs[0].npcActivity.startMinute,waitAt);
+assert.equal(supplyWait.state().npcs[0].npcActivity.endMinute,waitAt+60);
+assert.equal(supplyWait.state().npcs[0].stamina,1801);
+const loadedSupply=game(supplyWait.state());
+for(const g of [supplyWait,splitSupply,loadedSupply])vm.runInContext("advancePlayerTime(1,'wait',{playerNeeds:false})",g.c);
+assert.deepEqual(loadedSupply.state(),supplyWait.state());assert.deepEqual(splitSupply.state(),supplyWait.state());
+assert.equal(supplyWait.state().npcs[0].npcActivity.kind,'rest');
+assert.equal(supplyWait.state().npcs[0].npcActivity.startMinute,waitAt+39);
+assert.equal(supplyWait.state().npcs[0].stamina,1799);assert(supplyWait.c.valid(supplyWait.state()));
+const workAppears=game(waitStart);vm.runInContext("advancePlayerTime(10,'wait',{playerNeeds:false});s.towns[3].stock[0]=35;prepareNpcActivities()",workAppears.c);
+assert.equal(workAppears.state().npcs[0].npcActivity.kind,'work');
+assert.equal(workAppears.state().npcs[0].npcActivity.startMinute,waitAt+10);
+assert.equal(workAppears.state().npcs[0].gold,0);assert(workAppears.c.valid(workAppears.state()));
+console.log('PASS: supply wait persists, rest threshold is independent of checkpoints and reload, actual work opportunity resumes action');

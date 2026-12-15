@@ -2106,13 +2106,29 @@ function chooseNpcActivity(n){
   }
   startNpcActivity(n,'wait','尋找機會',60);
 }
+// Waiting is a real activity: unchanged hunger is not a new interruption.
+function npcWaitNeedsReview(n){
+  const a=n.npcActivity;
+  if(a?.kind!=='wait')return false;
+  if(n.stamina<lifeConfig.npcRestBelow)return true;
+  if(n.npcLocal||!CONFIG.life.enabled)return false;
+  if(a.goal!=='等待補給機會')return n.satiety===0&&!personalFood(n);
+  // A travel-budget wait can also occur with adequate local provisions.
+  // Do not restart it merely because that unchanged balance is above the threshold.
+  if(personalFood(n)>=lifeConfig.npcBuyBelow)return false;
+  if(playerWorkAvailable(n.loc))return true;
+  const target=gatherRulesEnabled()?gatherSelection(s,n,'food'):null;
+  return !gatherRulesEnabled()||!!(target&&resourceStock(s,target.id))||
+    (s.towns[n.loc].stock[0]>0&&n.gold>=price(n.loc,0));
+}
 function prepareNpcActivities(){
   if(!minuteNpcEnabled()||s.dead)return;
   for(const n of s.npcs.slice().sort((a,b)=>a.id-b.id)){
     if(n.npcActivity?.kind==='work'&&!playerWorkAvailable(n.loc)){delete n.npcActivity;n.npcProgress.work=0;}
     if(gatherRulesEnabled()&&isGatherKind(n.npcActivity?.kind)&&!resourceStock(s,n.npcActivity.resourceId)){const a=n.npcActivity;observeKnownResource(s,n,a.resourceId);n.npcProgress[a.kind]=0;delete n.npcActivity;}
     if(n.npcActivity?.kind==='hunt'&&s.towns[n.loc].danger===0)delete n.npcActivity;
-    if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel','localTravel'].includes(n.npcActivity.kind))delete n.npcActivity;
+    if(npcWaitNeedsReview(n))delete n.npcActivity;
+    if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel','localTravel','wait'].includes(n.npcActivity.kind))delete n.npcActivity;
     if(n.npcActivity?.kind==='travel')startNpcRoadDetour(n);
     if(!n.npcActivity)chooseNpcActivity(n);
   }
@@ -2142,7 +2158,12 @@ function nextNpcLifeNode(){
       }
     }else if(a.kind==='travel')next=Math.min(next,roadNextSegment(a.road,n.stamina,...actorRoadStats(n)).minutes,roadPracticeNode(n,a.road),npcRoadEntranceNode(n,a));
     else if(a.kind==='localTravel')next=Math.min(next,localTravelStep(n.npcLocal.path,n.stamina,...actorRoadStats(n)).minutes,roadPracticeNode(n,n.npcLocal.path));
-    else next=Math.min(next,a.endMinute-s.worldMinute);
+    else{
+      next=Math.min(next,a.endMinute-s.worldMinute);
+      // Crossing the strict rest threshold is a shared-clock event in its own right.
+      if(a.kind==='wait'&&rate<0&&n.stamina>=lifeConfig.npcRestBelow)
+        next=Math.min(next,Math.floor((n.stamina-lifeConfig.npcRestBelow)/(-rate))+1);
+    }
   }
   return next;
 }
