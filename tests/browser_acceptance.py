@@ -727,6 +727,7 @@ def minute_life_ui_checks(p):
         page.locator('#life-adjust input[name="limit"]').fill("60")
         page.evaluate("s.player.stamina=0;save()")
         button(page,"開始活動").click()
+        page.get_by_role("dialog",name="活動產出提醒").get_by_role("button",name="仍要開始",exact=True).click()
         button(page,"略過進度").click()
         limited=state(page)
         assert limited["activityResult"]["outcome"]=="stopped"
@@ -791,11 +792,17 @@ def life_preference_ui_checks(p):
             playLifeActivity=()=>true;commit();
         }""")
         before=state(page)
-        dialogs["accept"]=False
+        warning=page.get_by_role("dialog",name="活動產出提醒")
         expect(button(page,"採集糧食").locator("small.alert")).to_contain_text("糧食 0 份")
         button(page,"採集糧食").click()
-        assert "目前預估沒有基本產出" in dialogs["messages"][-1][1]
+        expect(warning).to_be_visible()
+        expect(warning.locator(".alert")).to_contain_text("採集糧食 0 份")
         assert state(page)==storage(page)==before
+        expect(warning.get_by_role("button",name="取消",exact=True)).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(warning).to_have_count(0)
+        assert state(page)==storage(page)==before
+        assert not dialogs["messages"]
         button(page,"調整採集糧食").click()
         page.get_by_label("停止方式").select_option("amount")
         expect(page.get_by_label("停止方式").locator("option:checked")).to_have_text("指定糧食數量")
@@ -804,14 +811,21 @@ def life_preference_ui_checks(p):
         expect(page.locator("#life-estimate.alert")).to_contain_text("採集糧食 0 份")
         expect(page.locator("#life-estimate")).to_contain_text("1 小時")
         button(page,"開始活動").click()
+        expect(warning).to_be_visible()
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert warning.evaluate("e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&e.scrollWidth<=e.clientWidth+1}")
+            warning.screenshot(path=OUT/f"life-warning-{width}.png")
+        warning.get_by_role("button",name="取消",exact=True).click()
+        expect(warning).to_have_count(0)
         assert state(page)==storage(page)==before
         assert page.evaluate("localStorage.getItem(LIFE_ADJUST_PREF_KEY)") is None
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
             assert page.locator("#life-actions").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
             page.locator("#life-actions").screenshot(path=OUT/f"life-zero-{width}.png")
-        dialogs["accept"]=True
         button(page,"開始活動").click()
+        warning.get_by_role("button",name="仍要開始",exact=True).click()
         assert state(page)["playerActivity"]["stop"]=={"mode":"amount","target":2}
         page.evaluate("advanceLifeActivity(60)")
         expect(button(page,"採集糧食")).to_contain_text("採集糧食 2 份 · 上限 1 小時")
@@ -819,6 +833,7 @@ def life_preference_ui_checks(p):
         expect(button(page,"採集糧食")).to_contain_text("採集糧食 2 份 · 上限 1 小時")
         page.evaluate("playLifeActivity=()=>true")
         button(page,"採集糧食").click()
+        warning.get_by_role("button",name="仍要開始",exact=True).click()
         a=state(page)["playerActivity"]
         assert a["stop"]=={"mode":"amount","target":2} and a["duration"]==60
         page.evaluate("advanceLifeActivity(60)")
@@ -841,8 +856,43 @@ def life_preference_ui_checks(p):
             page.set_viewport_size({"width":width,"height":760})
             assert page.locator("#life-actions").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
             page.locator("#life-actions").screenshot(path=OUT/f"life-work-{width}.png")
+        rate=page.evaluate("workWage(s.player.loc)")
+        goal=rate*2+1
+        page.get_by_label("停止方式").select_option("income")
+        expect(page.get_by_label("停止方式").locator("option:checked")).to_have_text("指定收入")
+        page.locator('#life-adjust input[name="income"]').fill(str(goal))
+        page.locator('#life-adjust input[name="limit"]').fill("")
+        expect(page.locator("#life-estimate")).to_contain_text("工作約 3 次")
+        expect(page.locator("#life-estimate")).to_contain_text(f"基本報酬約 {rate*3} G")
+        expect(page.locator("#life-estimate")).to_contain_text(f"預估超出目標 {rate-1} G")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            assert page.locator("#life-actions").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            page.locator("#life-actions").screenshot(path=OUT/f"life-income-{width}.png")
+        gold=state(page)["player"]["gold"]
+        button(page,"開始活動").click()
+        assert state(page)["playerActivity"]["stop"]=={"mode":"income","target":goal}
+        page.evaluate("advanceLifeActivity(120)")
+        expect(page.get_by_label("目前活動")).to_contain_text(f"收入 {rate} / {goal} G")
+        checkpoint=state(page)
+        page.reload()
+        assert state(page)["playerActivity"]["state"]=="paused"
+        page.evaluate("playLifeActivity=()=>true")
+        button(page,"續行活動").click()
+        page.evaluate("advanceLifeActivity(600)")
+        done=state(page)
+        assert done["activityResult"]["outcome"]=="completed"
+        assert done["activityResult"]["produced"]==3 and done["activityResult"]["wage"]==rate*3
+        assert done["player"]["gold"]==gold+rate*3 and page.evaluate("valid(s)")
+        expect(page.get_by_label("活動結果")).to_contain_text(f"報酬 {rate*3} G（目標至少 {goal} G）")
+        expect(button(page,"城鎮工作")).to_contain_text(f"收入至少 {goal} G")
+        page.reload()
+        expect(button(page,"城鎮工作")).to_contain_text(f"收入至少 {goal} G")
         button(page,"調整城鎮工作").click()
-        page.evaluate("s.player.stamina=0;commit()")
+        expect(page.get_by_label("停止方式")).to_have_value("income")
+        expect(page.locator('#life-adjust input[name="income"]')).to_have_value(str(goal))
+        button(page,"調整城鎮工作").click()
+        page.evaluate("s.player.stamina=0;playLifeActivity=()=>true;commit()")
         button(page,"前往白河港").click()
         page.get_by_label("移動方式",exact=True).select_option("rush")
         page.get_by_label("接觸意願",exact=True).select_option("avoid")

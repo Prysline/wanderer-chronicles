@@ -158,10 +158,11 @@ function productionStep(a,minutes,efficiency,work=null){
 function validLifeStop(kind,stop){
   if(!stop||typeof stop!=='object'||Array.isArray(stop))return false;
   if(stop.mode==='time')return Object.keys(stop).length===1;
-  if(stop.mode==='amount')return LIFE_PRODUCTION.includes(kind)&&Object.keys(stop).length===2&&Number.isSafeInteger(stop.target)&&stop.target>0;
+  if(stop.mode==='amount'||stop.mode==='income')return (stop.mode==='income'?kind==='work':LIFE_PRODUCTION.includes(kind))&&Object.keys(stop).length===2&&Number.isSafeInteger(stop.target)&&stop.target>0;
   return stop.mode==='condition'&&kind==='rest'&&Object.keys(stop).length===2&&['hp','stamina','both'].includes(stop.condition);
 }
 function lifeGoalMet(a,p=s.player){
+  if(a.stop.mode==='income')return a.wage>=a.stop.target;
   if(a.stop.mode==='amount')return (a.kind==='work'?a.produced:a[a.kind])>=a.stop.target;
   if(a.stop.mode==='condition'){
     const hp=p.hp===p.maxhp,stamina=p.stamina===lifeConfig.scale;
@@ -180,6 +181,7 @@ function conditionNode(a){
 function defaultActivityLimit(kind,stop){
   if(stop.mode==='time')return lifeConfig.duration[kind];
   if(stop.mode==='amount')return lifeConfig.duration[kind]*stop.target*(s.playerRoad?4:2);
+  if(stop.mode==='income')return lifeConfig.duration.work*Math.ceil(stop.target/Math.max(1,workWage(s.player.loc)))*2;
   const p=s.player,hp=stop.condition==='stamina'?0:(p.maxhp-p.hp)*60,
     stamina=stop.condition==='hp'?0:Math.ceil((lifeConfig.scale-p.stamina)/lifeConfig.staminaRate.rest);
   return Math.max(hp,stamina);
@@ -196,6 +198,7 @@ function validPlayerActivity(w){
   if(Object.hasOwn(w,'playerActivity')){
     if(!base(a)||w.dead||w.battle||a.loc!==w.player.loc||!['running','paused'].includes(a.state)||
       a.startMinute>w.worldMinute||w.worldMinute-a.startMinute>=a.duration||Object.hasOwn(w,'activityResult'))return false;
+    if(a.stop.mode==='income'&&lifeGoalMet(a,w.player))return false;
     if(a.kind==='travel'&&(roadRemaining(a.road)===0||w.player.stamina===6000&&a.road.staminaRemainder!==0||w.worldMinute-a.startMinute+roadEstimate(a.road,w.player.stamina,...actorRoadStatsForSave(w,w.player)).minutes!==a.duration))return false;
   }
   if(Object.hasOwn(w,'activityResult')){
@@ -203,7 +206,7 @@ function validPlayerActivity(w){
       r.endMinute-r.startMinute>r.duration||!['completed','interrupted','failed','stopped'].includes(r.outcome)||typeof r.reason!=='string')return false;
     if(r.outcome==='completed'&&r.stop.mode==='time'&&r.endMinute-r.startMinute!==r.duration)return false;
     if(r.kind==='travel'&&r.outcome==='completed'&&roadRemaining(r.road)!==0)return false;
-    if(r.outcome==='completed'&&r.stop.mode==='amount'&&!lifeGoalMet(r,w.player))return false;
+    if(r.outcome==='completed'&&['amount','income'].includes(r.stop.mode)&&!lifeGoalMet(r,w.player))return false;
     if(r.outcome==='interrupted'&&r.endMinute-r.startMinute>=r.duration)return false;
     if(r.outcome==='failed'&&!w.dead)return false;
   }
@@ -333,6 +336,7 @@ function advanceLifeActivity(minutes,liveFrame=false){
       if(s.dead)finishLifeActivity('failed','生命耗盡');
       else if(riskEncounter){parkPlayerRoad('途中遭遇匪徒');startBattle(false,a.risk.district,a.risk.danger);}
       else if(playerRoadContacts().length){if(a.kind==='travel')parkPlayerRoad('道路相遇');else finishLifeActivity(s.worldMinute>=a.startMinute+a.duration?'stopped':'interrupted','道路相遇');}
+      else if(a.stop.mode==='income'&&lifeGoalMet(a))finishLifeActivity('completed',reason||'');
       else if(reason)finishLifeActivity('stopped',reason);
       else if(a.kind==='hunt'&&s.towns[a.loc].danger===0)finishLifeActivity('stopped','當地匪患已被其他人物清除');
       else if(lifeGoalMet(a))finishLifeActivity('completed');

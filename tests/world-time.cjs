@@ -82,6 +82,35 @@ const noNeed=game();assert(!noNeed.c.startLifeActivity('rest',120,{mode:'conditi
 const skilled=game();vm.runInContext('trainAbility(s.player,"food");s.player.ability.attrs.fill(CONFIG.ability.cap);s.player.ability.skills.fill(CONFIG.ability.cap)',skilled.c);skilled.c.gather(0);assert.equal(skilled.state().activityResult.food,2);
 console.log('life goals: amount, max duration, full-state condition and real skill effect passed');
 
+// Income is a minimum of actual cumulative activity wages, not a pre-paid quota.
+function incomeGame(){
+  const e=game();
+  vm.runInContext("CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}s.towns[0].stock[0]=20;",e.c);
+  return e;
+}
+const income=incomeGame(),iv=code=>vm.runInContext(code,income.c),rate=iv('workWage(0)'),goal=rate*2+1,initialGold=income.state().player.gold;
+assert(rate>1);assert(iv('validLifeStop("work",{mode:"income",target:1})'));
+for(const [kind,target] of [['food',1],['work',0],['work',-1],['work',1.5],['work',Number.MAX_SAFE_INTEGER+1]])assert(!income.c.startLifeActivity(kind,120,{mode:'income',target}));
+const estimate=iv('lifeAdjustmentEstimate({...adjustmentDefaults("work"),mode:"income",income:"'+goal+'"})');
+assert.equal(estimate.expected,360);assert(estimate.text.includes('工作約 3 次'));assert(estimate.text.includes('預估超出目標 '+(rate-1)+' G'));
+assert.equal(iv('defaultActivityLimit("work",{mode:"income",target:'+goal+'})'),720);
+assert(income.c.startLifeActivity('work',null,{mode:'income',target:goal}));
+income.c.advanceLifeActivity(120);const incomeMid=income.state();
+assert.equal(incomeMid.playerActivity.wage,rate);assert.equal(incomeMid.playerActivity.produced,1);
+assert(income.c.valid(incomeMid));
+const impossibleIncome=JSON.parse(JSON.stringify(incomeMid));impossibleIncome.playerActivity.stop.target=1;assert(!income.c.valid(impossibleIncome));
+const incomeReload=game(incomeMid);vm.runInContext('CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false',incomeReload.c);
+assert(incomeReload.c.resumeWaitActivity());income.c.advanceLifeActivity(600);
+const incomeDone=income.state(),ir=incomeDone.activityResult;
+assert.deepEqual(incomeReload.state(),incomeDone);assert.equal(ir.outcome,'completed');assert.equal(ir.produced,3);assert.equal(ir.endMinute-ir.startMinute,360);
+assert.equal(ir.wage,rate*3);assert.equal(incomeDone.player.gold,initialGold+ir.wage);assert(income.c.valid(incomeDone));assert.deepEqual(game(incomeDone).state(),incomeDone);
+const impossibleResult=JSON.parse(JSON.stringify(incomeDone));impossibleResult.activityResult.stop.target=ir.wage+1;assert(!income.c.valid(impossibleResult));
+const shortIncome=incomeGame();shortIncome.c.runLifeActivity('work',60,{mode:'income',target:goal});assert.equal(shortIncome.state().activityResult.outcome,'stopped');assert.equal(shortIncome.state().activityResult.wage,0);assert.equal(shortIncome.state().activityResult.reason,'已達時間上限');
+const demandIncome=incomeGame();vm.runInContext('s.towns[0].stock[0]=35',demandIncome.c);demandIncome.c.runLifeActivity('work',null,{mode:'income',target:100});assert.equal(demandIncome.state().activityResult.produced,1);assert.equal(demandIncome.state().activityResult.outcome,'stopped');assert.equal(demandIncome.state().activityResult.reason,'工作需求已滿足');
+const toolIncome=incomeGame();vm.runInContext("const t=Equipment.grant(s,s.player,'workTool');Equipment.equip(s,s.player,t.id);t.lifeWearUnits=23900;s.player.lifeProgress.workPractice=23900;t.durability=8",toolIncome.c);toolIncome.c.runLifeActivity('work',120,{mode:'income',target:2});assert.equal(toolIncome.state().activityResult.produced,0);assert.equal(toolIncome.state().activityResult.wage,2);assert.equal(toolIncome.state().activityResult.outcome,'completed');assert.equal(toolIncome.state().activityResult.reason,'生活工具已失效');assert(toolIncome.c.valid(toolIncome.state()));
+console.log('PASS: income floor, excess full pay, paused reload, target validation, time and demand limits, and actual tool bonus');
+
+
 const refed=game();vm.runInContext('s.player.food=2;s.player.satiety=0',refed.c);refed.c.runLifeActivity('wait',2);assert.equal(refed.state().player.food,0);assert.equal(refed.state().player.satiety,4790);assert.equal(refed.state().activityResult.foodUsed,2);
 
 // Actual shared-clock scenarios: controlled actors use production code, not a second simulator.
