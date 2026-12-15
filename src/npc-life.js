@@ -122,6 +122,7 @@ function startNpcTravel(n,to,goal,context={}){
     return startNpcActivity(n,'food','補給')||(playerWorkAvailable(n.loc)&&startNpcActivity(n,'work','賺取補給費'))||startNpcActivity(n,'wait','等待補給機會',60);
   }
   if(!startNpcActivity(n,'travel',goal,choice.minutes))return false;
+  resetNpcLocationProduction(n);
   const a=n.npcActivity;a.to=to;a.road=choice.road;
   if(choice.fare){n.gold-=choice.fare;a.carriagePaid=choice.fare;}
   n.action='前往'+towns[to].n+'途中（'+goal+'）';return true;
