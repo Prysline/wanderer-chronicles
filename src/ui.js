@@ -647,12 +647,13 @@ function restoreMainUI(v){
 let lifeAdjust=null,roadSetup=null;
 const LIFE_ADJUST_PREF_KEY='wanderer_life_adjust_v1';
 let lifeAdjustPrefs={};
-function adjustmentDefaults(kind){return {kind,mode:'time',minutes:String(lifeConfig.duration[kind]),target:'1',income:'1',condition:'both',limit:'',error:''};}
+function adjustmentDefaults(kind){return {kind,mode:'time',minutes:String(lifeConfig.duration[kind]),target:'1',income:'1',condition:'both',limit:'',error:'',resourceId:gatherRulesEnabled()?gatherSelection(s,s.player,kind)?.id??'':''};}
 function readLifeAdjustment(kind){
   let prefs=lifeAdjustPrefs;
   try{const stored=JSON.parse(localStorage.getItem(LIFE_ADJUST_PREF_KEY));if(stored&&typeof stored==='object'&&!Array.isArray(stored))prefs=stored;}catch(e){}
   const d=adjustmentDefaults(kind),p=prefs[kind];if(!p||typeof p!=='object')return d;
   const positive=v=>typeof v==='string'&&/^\d+$/.test(v)&&Number.isSafeInteger(Number(v))&&Number(v)>0;
+  if(gatherRulesEnabled()&&isGatherKind(kind)&&gatherSelection(s,s.player,kind,p.resourceId))d.resourceId=p.resourceId||d.resourceId;
   if(positive(p.minutes))d.minutes=p.minutes;
   if(positive(p.target))d.target=p.target;
   if(positive(p.income))d.income=p.income;
@@ -664,7 +665,7 @@ function readLifeAdjustment(kind){
 function rememberLifeAdjustment(a){
   let prefs={...lifeAdjustPrefs};
   try{const stored=JSON.parse(localStorage.getItem(LIFE_ADJUST_PREF_KEY));if(stored&&typeof stored==='object'&&!Array.isArray(stored))prefs={...stored};}catch(e){}
-  const {mode,minutes,target,income,condition,limit}=a;prefs[a.kind]={mode,minutes,target,income,condition,limit};lifeAdjustPrefs=prefs;
+  const {mode,minutes,target,income,condition,limit,resourceId}=a;prefs[a.kind]={mode,minutes,target,income,condition,limit,...(resourceId?{resourceId}:{})};lifeAdjustPrefs=prefs;
   try{localStorage.setItem(LIFE_ADJUST_PREF_KEY,JSON.stringify(prefs));}catch(e){}
 }
 function measureJourneyStatus(){const e=document.getElementById('journey-status');if(e?.getBoundingClientRect&&document.documentElement)document.documentElement.style.setProperty('--journey-status-height',Math.ceil(e.getBoundingClientRect().height+10)+'px');}
@@ -703,11 +704,11 @@ function activityPanel(){
   if(r)return '<div class="activity-panel" aria-label="活動結果"><div class="activity-main"><strong>'+activityDisplayName(r.kind)+({completed:'完成',interrupted:'中斷',failed:'失敗',stopped:'停止'}[r.outcome])+'</strong><small>經過 '+durationText(r.endMinute-r.startMinute)+' · '+activitySummary(r)+'</small>'+(r.kind==='hunt'&&r.outcome==='completed'&&s.battle?'<small>已找到敵人，尚未取得戰果。</small>':'')+(r.reason?'<small class="alert">'+esc(r.reason)+'</small>':'')+'</div><div class="activity-controls">'+btn('收起結果','dismissActivityResult()',false,'alt')+'</div></div>';
   return '';
 }
-function lifeActionReason(kind){
+function lifeActionReason(kind,resourceId=null){
   if(blocked())return blockedReason();
   if(kind==='explore'&&!playerExplorationAvailable())return '此處無探索活動';
   if(s.playerLocal&&!localTravelAllowed(kind))return '此處無此活動';
-  if(gatherRulesEnabled()&&isGatherKind(kind)){const id=ordinaryGatherPool(s,s.player,kind);if(!id)return '此處無此資源';if(!resourceStock(s,id))return '資源暫無';}
+  if(gatherRulesEnabled()&&isGatherKind(kind)){const d=gatherSelection(s,s.player,kind,resourceId);if(!d)return '此處無此資源';if(!resourceStock(s,d.id))return d.type==='cache'?'殘留物資已取完':'資源暫無';}
   if(s.playerRoad&&kind!=='heal'&&!roadLifeAllowed(s.playerRoad,kind))return '道路上無此活動';
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return '生活活動未啟用';
   if(kind==='work'&&!workAvailable(s.player.loc))return '糧食供應充足';
@@ -719,7 +720,7 @@ function lifeActionReason(kind){
 }
 function lifeAdjustable(kind){return ['explore','food','herb','work','rest','wait'].includes(kind);}
 function toggleLifeAdjust(kind){
-  if(!lifeAdjustable(kind)||lifeActionReason(kind))return;
+  if(!lifeAdjustable(kind)||blocked()||lifeActionReason(kind)&&!(isGatherKind(kind)&&gatherRulesEnabled()&&knownGatherTargets(s,s.player,kind).some(d=>resourceStock(s,d.id)>0)))return;
   lifeAdjust=lifeAdjust?.kind===kind?null:readLifeAdjustment(kind);
   render();
 }
@@ -745,8 +746,8 @@ function lifeAdjustmentEstimate(a){
   const {stop,limit}=plan;
   let expected=limit,result='',zero=false,short='',notice='',count=0,pay=0,available=null,target=Infinity;
   if(LIFE_PRODUCTION.includes(a.kind)){
-    const q=s.playerRoad?.production??s.player.lifeProgress,condition=gatherRulesEnabled()&&isGatherKind(a.kind)?resourceCondition(s,ordinaryGatherPool(s,s.player,a.kind)):null,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina))*(condition==='scarce'?.5:condition==='depleted'?0:1),per=lifeConfig.duration[a.kind]*100;
-    const remainder=q.loc!==undefined&&q.loc!==s.player.loc?0:q[a.kind];
+    const q=s.playerRoad?.production??s.player.lifeProgress,d=gatherRulesEnabled()&&isGatherKind(a.kind)?gatherSelection(s,s.player,a.kind,a.resourceId):null,condition=d?resourceCondition(s,d.id):null,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina))*(condition==='scarce'&&d.type!=='cache'?.5:condition==='depleted'?0:1),per=lifeConfig.duration[a.kind]*100;
+    const remainder=d?playerGatherProgress(a.kind,d.id):q.loc!==undefined&&q.loc!==s.player.loc?0:q[a.kind];
     available=a.kind==='work'?Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[s.player.loc].stock[0]):Infinity;
     const wage=a.kind==='work'?workWage(s.player.loc):0;
     target=stop.mode==='income'?Math.ceil(stop.target/Math.max(1,wage)):stop.mode==='amount'?stop.target:Infinity;
@@ -805,11 +806,11 @@ function confirmLifeWarning(){
   return startRememberedAdjustment(p.adjustment,true);
 }
 function startRememberedAdjustment(a,zeroAccepted=false){
-  if(lifeActionReason(a.kind))return false;
+  if(lifeActionReason(a.kind,a.resourceId))return false;
   const est=lifeAdjustmentEstimate(a),plan=est.plan;
   if(!plan||plan.met)return false;
   if(est.zero&&!zeroAccepted){openLifeWarning(a,est);return false;}
-  if(!startLifeActivity(a.kind,plan.duration,plan.stop))return false;
+  if(!startLifeActivity(a.kind,plan.duration,plan.stop,null,'steady','passive',a.resourceId||null))return false;
   rememberLifeAdjustment(a);lifeAdjust=null;render();playLifeActivity();return true;
 }
 function runRememberedLifeAdjustment(kind){return startRememberedAdjustment(readLifeAdjustment(kind));}
@@ -837,7 +838,8 @@ function lifeAdjustmentForm(){
   if(!lifeAdjust||blocked())return '';
   const a=lifeAdjust,names=lifeAmountNames[a.kind],modes=[['time','指定時間'],...(names?[['amount',names.mode]]:a.kind==='rest'?[['condition','恢復條件']]:[]),...(a.kind==='work'?[['income','指定收入']]:[])],est=lifeAdjustmentEstimate(a);
   const field=(key,label,value,required=true)=>'<label>'+label+'<input type="number" name="'+key+'" min="1" step="1" '+(required?'required':'')+' value="'+esc(value)+'" oninput="updateLifeAdjust(\''+key+'\',this.value)"></label>';
-  return '<form id="life-adjust" class="life-adjust" onsubmit="return submitLifeAdjust(event)"><strong>'+lifeNames[a.kind]+'調整</strong><label>停止方式<select aria-label="停止方式" onchange="setLifeAdjustMode(this.value)">'+modes.map(([v,label])=>'<option value="'+v+'" '+(a.mode===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+  const choices=gatherRulesEnabled()?knownGatherTargets(s,s.player,a.kind):[],selection=choices.length>1?'<label>採集目標<select aria-label="採集目標" onchange="updateLifeAdjust(\'resourceId\',this.value)">'+choices.map(d=>'<option value="'+esc(d.id)+'" '+(d.id===a.resourceId?'selected':'')+'>'+esc(gatherTargetName(d))+(resourceStock(s,d.id)===0?'（暫無）':'')+'</option>').join('')+'</select></label>':'';
+  return '<form id="life-adjust" class="life-adjust" onsubmit="return submitLifeAdjust(event)"><strong>'+lifeNames[a.kind]+'調整</strong>'+selection+'<label>停止方式<select aria-label="停止方式" onchange="setLifeAdjustMode(this.value)">'+modes.map(([v,label])=>'<option value="'+v+'" '+(a.mode===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
     (a.mode==='time'?field('minutes','分鐘',a.minutes):a.mode==='amount'?field('target',names.field,a.target):a.mode==='income'?field('income','目標收入（G）',a.income):'<label>恢復條件<select aria-label="恢復條件" onchange="updateLifeAdjust(\'condition\',this.value)">'+Object.entries(lifeConditions).map(([v,label])=>'<option value="'+v+'" '+(a.condition===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>')+
     (a.mode==='time'?'':field('limit','時間上限（分鐘，可留空）',a.limit,false))+
     '<button type="submit">開始活動</button><button type="button" class="alt" onclick="resetLifeAdjustment()">恢復預設</button><small id="life-estimate">'+lifeEstimateMarkup(est)+'</small>'+(a.error?'<small class="alert">'+esc(a.error)+'</small>':'')+'</form>';
@@ -854,12 +856,13 @@ function lifeActionsPanel(){
     ['wait','等待',durationText(lifeConfig.duration.wait),'waitHour()'],
     ['heal','使用藥草','即時 · 生命 +'+CONFIG.survival.herbRecovery,'heal()']
   ];
-  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">生活行動 <small>'+dateHint('說明','採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>!gatherRulesEnabled()||(!isGatherKind(kind)||!!ordinaryGatherPool(s,s.player,kind))&&(!s.playerLocal||localTravelAllowed(kind))).map(([kind,label,sub,action])=>{
-    const reason=lifeActionReason(kind),adjust=lifeAdjustable(kind);
+  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">生活行動 <small>'+dateHint('說明','採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>!gatherRulesEnabled()||(!isGatherKind(kind)||knownGatherTargets(s,s.player,kind).length>0)&&(!s.playerLocal||localTravelAllowed(kind))).map(([kind,label,sub,action])=>{
+    const remembered=lifeAdjustable(kind)?readLifeAdjustment(kind):null,reason=lifeActionReason(kind,remembered?.resourceId),adjust=lifeAdjustable(kind),canAdjust=!reason||!blocked()&&gatherRulesEnabled()&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).some(d=>resourceStock(s,d.id)>0);
     let mainReason=reason,warning='';
     if(adjust&&CONFIG.minuteLife.enabled){
-      const a=readLifeAdjustment(kind);
-      sub=lifeAdjustmentSummary(a)+(kind==='work'?' · '+workWage(s.player.loc)+' G／次':kind==='rest'?' · 免費':'');
+      const a=remembered;
+      const d=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,s.player,kind,a.resourceId):null;
+      sub=lifeAdjustmentSummary(a)+(d&&d.type!=='ordinary'?' · '+gatherTargetName(d):'')+(kind==='work'?' · '+workWage(s.player.loc)+' G／次':kind==='rest'?' · 免費':'');
       action="runRememberedLifeAdjustment('"+kind+"')";
       if(!reason){
         const est=lifeAdjustmentEstimate(a);
@@ -868,7 +871,7 @@ function lifeActionsPanel(){
       }
     }
     return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(mainReason?'disabled':'')+'><strong>'+esc(lifeNames[kind])+'</strong><small>'+esc(sub)+'</small>'+(mainReason?'<small class="alert">'+esc(mainReason)+'</small>':warning?'<small class="alert">'+esc(warning)+'</small>':'')+'</button>'+
-      (adjust?'<button class="alt life-adjust-button" type="button" aria-label="調整'+lifeNames[kind]+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(reason?'disabled':'')+'>調整</button>':'')+'</div>';
+      (adjust?'<button class="alt life-adjust-button" type="button" aria-label="調整'+lifeNames[kind]+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(canAdjust?'':'disabled')+'>調整</button>':'')+'</div>';
   }).join('')+'</div>'+lifeAdjustmentForm()+'</div>';
 }
 function hudLocation(){if(s.playerLocal)return playerLocalLabel();const a=playerTrip();return a?roadRouteLabel(a)+(s.playerRoad?'（停留）':'（途中）'):towns[s.player.loc].n;}

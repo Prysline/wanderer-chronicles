@@ -79,7 +79,7 @@ function playerLocalLabel(){
   return l.path?localRouteLabel(l.path)+(s.playerActivity?.kind==='localTravel'?'（途中）':'（停留）'):placeById(l.placeId).name;
 }
 function localTravelAllowed(kind){
-  return !s.playerLocal||['wait','rest','heal'].includes(kind)||kind==='explore'&&!s.playerLocal.path&&playerExplorationAvailable()||(!s.playerLocal.path&&isGatherKind(kind)&&!!ordinaryGatherPool(s,s.player,kind));
+  return !s.playerLocal||['wait','rest','heal'].includes(kind)||kind==='explore'&&!s.playerLocal.path&&playerExplorationAvailable()||(!s.playerLocal.path&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).length>0);
 }
 function validPlayerLocal(w){
   const l=w.playerLocal,a=w.playerActivity;
@@ -101,7 +101,7 @@ function validPlayerLocal(w){
     w.worldMinute-a.startMinute+localEstimate(l.path,w.player.stamina,actorRoadStatsForSave(w,w.player)).minutes===a.duration;
   return !a||['wait','rest'].includes(a.kind)||!l.path&&(a.kind==='explore'||isGatherKind(a.kind)&&validGatherTarget(w,w.player,a));
 }
-function clearLocationProduction(){const q=s.player.lifeProgress;q.food=q.herb=q.work=0;}
+function clearLocationProduction(){const q=s.player.lifeProgress;q.food=q.herb=q.work=0;delete q.foodTarget;delete q.herbTarget;}
 function beginLocalMovement(){
   const p=s.playerLocal?.path;
   if(!p||localRemaining(p)===0||blocked())return false;

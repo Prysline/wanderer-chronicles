@@ -121,15 +121,37 @@ function ordinaryGatherPool(world,actor,kind){
   const id=positionScope(actorPlacePosition(world,actor))+':'+kind;
   return isGatherKind(kind)&&resourceExists(world,id)?id:null;
 }
-function activeGatherPool(world,actor,a){return a?.resourceId??ordinaryGatherPool(world,actor,a?.kind);}
+function activeGatherPool(world,actor,a){return a?.resourceId??knownGatherTargets(world,actor,a?.kind)[0]?.id??null;}
+function knownGatherTargets(world,actor,kind){
+  if(!isGatherKind(kind))return [];
+  const scope=positionScope(actorPlacePosition(world,actor));
+  return resourceDefinitions.filter(d=>d.scope===scope&&d.kind===kind&&resourceExists(world,d.id)&&
+    (d.type==='ordinary'||!!actor.placeKnowledge.resources[d.id]));
+}
+function gatherTargetName(d){return d.type==='ordinary'?'一般採集':d.type==='special'?'隱蔽藥草點':'殘留物資';}
+function gatherSelection(world,actor,kind,id){const list=knownGatherTargets(world,actor,kind);return id?list.find(d=>d.id===id)??null:list[0]??null;}
+function playerGatherProgress(kind,id){
+  const q=s.playerRoad?.production??s.player.lifeProgress,previous=s.player.lifeProgress[kind+'Target'];
+  return previous===id||!previous&&resourceById(id)?.type==='ordinary'?q[kind]:0;
+}
+function validGatherProgress(world,actor,q){
+  for(const kind of ['food','herb'])if(Object.hasOwn(q,kind+'Target')){
+    const d=resourceById(q[kind+'Target']);
+    if(!d||d.kind!==kind||!resourceExists(world,d.id)||d.type!=='ordinary'&&!actor.placeKnowledge.resources[d.id])return false;
+    if(q[kind]>0&&d.scope!==positionScope(actorPlacePosition(world,actor)))return false;
+  }
+  return true;
+}
 function validGatherTarget(world,actor,a,active=true){
   if(!isGatherKind(a.kind))return !Object.hasOwn(a,'resourceId');
   if(!gatherRulesEnabled()&&!Object.hasOwn(a,'resourceId'))return true;
   const id=a.resourceId,d=resourceById(id);
-  return !!d&&d.type==='ordinary'&&d.kind===a.kind&&resourceExists(world,id)&&(!active||id===ordinaryGatherPool(world,actor,a.kind));
+  return !!d&&d.kind===a.kind&&resourceExists(world,id)&&(d.type==='ordinary'||!!actor.placeKnowledge.resources[id])&&(!active||!!gatherSelection(world,actor,a.kind,id));
 }
 function gatherRate(world,actor,kind,base,a){
-  return gatherRulesEnabled()&&isGatherKind(kind)?resourceEfficiency(world,activeGatherPool(world,actor,a??{kind}),base):base;
+  if(!gatherRulesEnabled()||!isGatherKind(kind))return base;
+  const id=activeGatherPool(world,actor,a??{kind});
+  return resourceById(id)?.type==='cache'?resourceStock(world,id)>0?base:0:resourceEfficiency(world,id,base);
 }
 function gatherAbilityExtra(actor,kind,q){
   const c=CONFIG.ability;
@@ -142,9 +164,10 @@ function gatherClaim(actor,a,units){
     prod=pc?(s.playerRoad?.production??q):q,tool=pc?activityTool(k):npcTool(actor,k),id=activeGatherPool(s,actor,a);
   const held=pc?actor[k]:k==='food'&&a.goal!=='contract'?personalFood(actor):actor.cargo[k==='food'?0:1];
   let space=Number.MAX_SAFE_INTEGER-held;
-  const base=prod[k]+units>=lifeConfig.duration[k]*100?Math.min(space,1+gatherAbilityExtra(actor,k,q)):0;
+  const cache=resourceById(id)?.type==='cache';
+  const base=prod[k]+units>=lifeConfig.duration[k]*100?Math.min(space,cache?1:1+gatherAbilityExtra(actor,k,q)):0;
   space-=base;
-  const bonus=tool&&(tool.lifeWearUnits??0)+units>=lifeConfig.practiceUnits?Math.min(space,DATA.equipmentTypes[tool.type].bonus):0;
+  const bonus=!cache&&tool&&(tool.lifeWearUnits??0)+units>=lifeConfig.practiceUnits?Math.min(space,DATA.equipmentTypes[tool.type].bonus):0;
   return {actor,id,units,base,bonus,requested:base+bonus,baseGranted:0,toolGranted:0,tied:false};
 }
 // Same effective-time settlement for PC and NPC. No pre-reservation or PC priority.
