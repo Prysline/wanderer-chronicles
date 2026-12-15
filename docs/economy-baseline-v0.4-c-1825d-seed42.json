@@ -1,0 +1,1467 @@
+{
+  "referenceCommit": "09d34bd5884bbbd3e6fc9f04320f3e37ffa86d27",
+  "htmlBlob": "27f7bffa13274e7a1b6c2a548ba04913434f5c10",
+  "execution": "isolated V8, five consecutive 365-day segments; cumulative state and report retained",
+  "days": 1825,
+  "runs": [
+    {
+      "seed": 42,
+      "days": 1825,
+      "initial": {
+        "gold": 579,
+        "escrow": 0,
+        "rations": 6,
+        "cargoFood": 0,
+        "cargoHerb": 1,
+        "marketFood": 142,
+        "marketHerb": 48,
+        "naturalFood": 122,
+        "naturalHerb": 41
+      },
+      "events": {
+        "buyNpcFood": {
+          "calls": 135128,
+          "net": {
+            "gold": -369048,
+            "escrow": 0,
+            "rations": 54741,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": -54741,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 54741,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 369048,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 54741,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 369048
+        },
+        "npcEquipmentDecision": {
+          "calls": 56139,
+          "net": {
+            "gold": -12837,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 715,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 13552,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 715,
+          "walletOut": 13552
+        },
+        "npcPersonalMerchant": {
+          "calls": 28611,
+          "net": {
+            "gold": -6622,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 608,
+            "cargoHerb": 2003,
+            "marketFood": -608,
+            "marketHerb": -2003,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 6202,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 762,
+            "cargoHerb": 2788,
+            "marketFood": 154,
+            "marketHerb": 785,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 12824,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 154,
+            "cargoHerb": 785,
+            "marketFood": 762,
+            "marketHerb": 2788,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 6202,
+          "walletOut": 12824
+        },
+        "startNpcTravel": {
+          "calls": 25168,
+          "net": {
+            "gold": -16192,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 16192,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 16192
+        },
+        "prepareNpcActivities": {
+          "calls": 394868,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 0
+        },
+        "settleGatherClaims": {
+          "calls": 393043,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": -13338,
+            "naturalHerb": -5815
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 13338,
+            "naturalHerb": 5815
+          },
+          "walletIn": 0,
+          "walletOut": 0
+        },
+        "npcProduce": {
+          "calls": 1577630,
+          "net": {
+            "gold": 342603,
+            "escrow": 0,
+            "rations": 13336,
+            "cargoFood": 2,
+            "cargoHerb": 5815,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 342603,
+            "escrow": 0,
+            "rations": 13336,
+            "cargoFood": 2,
+            "cargoHerb": 5815,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 342603,
+          "walletOut": 0
+        },
+        "settleNpcActivities": {
+          "calls": 393043,
+          "net": {
+            "gold": 10232,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 10232,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 10232,
+          "walletOut": 0
+        },
+        "consumeTownWorkSlot": {
+          "calls": 52175,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 48297,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 48297,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 0
+        },
+        "npcMeal": {
+          "calls": 66040,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": -66142,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 66142,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 0
+        },
+        "npcSellHerbs": {
+          "calls": 7013,
+          "net": {
+            "gold": 20144,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": -6139,
+            "marketFood": 0,
+            "marketHerb": 6139,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 20144,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 6139,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 6139,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 20144,
+          "walletOut": 0
+        },
+        "recoverResourceStocks": {
+          "calls": 1825,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 13336,
+            "naturalHerb": 5810
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 13336,
+            "naturalHerb": 5810
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 0
+        },
+        "expireVisitors": {
+          "calls": 3650,
+          "net": {
+            "gold": -4124,
+            "escrow": 0,
+            "rations": -2514,
+            "cargoFood": 0,
+            "cargoHerb": -159,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 4124,
+            "escrow": 0,
+            "rations": 2514,
+            "cargoFood": 0,
+            "cargoHerb": 159,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 4124
+        },
+        "npcUseHerb": {
+          "calls": 51680,
+          "net": {
+            "gold": -33634,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": -7180,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 33634,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 7180,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 33634
+        },
+        "publishPersonContracts": {
+          "calls": 1825,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 0
+        },
+        "spawnVisitor": {
+          "calls": 1825,
+          "net": {
+            "gold": 69024,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 69024,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 69024,
+          "walletOut": 0
+        },
+        "updateWorld": {
+          "calls": 1825,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 7036,
+            "marketHerb": 3099,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 7293,
+            "marketHerb": 3339,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 257,
+            "marketHerb": 240,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 0
+        },
+        "npcEmergencyProvision": {
+          "calls": 52296,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 457,
+            "cargoFood": -457,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 457,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 457,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 0
+        },
+        "generateResourcePoint": {
+          "calls": 198,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 8
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 8
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 0
+        },
+        "settlePersonGood": {
+          "calls": 2395,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 152,
+            "cargoFood": -152,
+            "cargoHerb": -1518,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 155,
+            "cargoFood": 3,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 3,
+            "cargoFood": 155,
+            "cargoHerb": 1518,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 6457,
+          "walletOut": 6457
+        },
+        "settlePersonGear": {
+          "calls": 32,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 708,
+          "walletOut": 708
+        },
+        "acceptContract": {
+          "calls": 1,
+          "net": {
+            "gold": -10,
+            "escrow": 10,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 10,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 10,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 10
+        },
+        "finishContract": {
+          "calls": 2,
+          "net": {
+            "gold": 10,
+            "escrow": -10,
+            "rations": 1,
+            "cargoFood": -1,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 10,
+            "escrow": 0,
+            "rations": 1,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 10,
+            "rations": 0,
+            "cargoFood": 1,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 10,
+          "walletOut": 0
+        },
+        "contractBuyGood": {
+          "calls": 1,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 0
+        },
+        "closeContract": {
+          "calls": 1,
+          "net": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "positive": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "negative": {
+            "gold": 0,
+            "escrow": 0,
+            "rations": 0,
+            "cargoFood": 0,
+            "cargoHerb": 0,
+            "marketFood": 0,
+            "marketHerb": 0,
+            "naturalFood": 0,
+            "naturalHerb": 0
+          },
+          "walletIn": 0,
+          "walletOut": 0
+        }
+      },
+      "residentActivity": {
+        "work": 5734921,
+        "travel": 5744763,
+        "hunt": 717779,
+        "localTravel": 712322,
+        "explore": 314520,
+        "herb": 2106365,
+        "rest": 9437176,
+        "wait": 415644,
+        "food": 1096510
+      },
+      "residentGoal": {
+        "補充旅費": 1628060,
+        "尋找藥草銷路": 588985,
+        "清剿匪徒": 717779,
+        "尋找商機": 2492947,
+        "探索陌生場所": 5402,
+        "出售藥草": 1301133,
+        "巡邏": 1693615,
+        "恢復體力": 8164580,
+        "尋找機會": 414948,
+        "賺取補給費": 4106861,
+        "尋找補給": 448634,
+        "尋找野外補給": 1012937,
+        "尋找藥草資源": 3145058,
+        "補給": 37632,
+        "商貨運輸": 520582,
+        "contract": 151,
+        "等待補給機會": 696
+      },
+      "residentRoleActivity": {
+        "商人|work": 2996352,
+        "獵人|travel": 641756,
+        "傭兵|hunt": 717779,
+        "商人|travel": 3218734,
+        "獵人|localTravel": 672823,
+        "獵人|explore": 308760,
+        "獵人|herb": 2106365,
+        "傭兵|travel": 1884273,
+        "商人|rest": 3911654,
+        "獵人|rest": 2637706,
+        "商人|wait": 80175,
+        "傭兵|rest": 2887816,
+        "獵人|work": 975430,
+        "商人|localTravel": 21054,
+        "獵人|food": 541160,
+        "商人|food": 280911,
+        "傭兵|wait": 335469,
+        "傭兵|work": 1763139,
+        "傭兵|localTravel": 18445,
+        "傭兵|explore": 2640,
+        "傭兵|food": 274439,
+        "商人|explore": 3120
+      },
+      "residentDaily": {
+        "2": {
+          "role": "商人",
+          "lowGold": 1236,
+          "lowFood": 838,
+          "zeroSatiety": 1,
+          "activity": {
+            "work": 748585,
+            "wait": 18625,
+            "travel": 809135,
+            "rest": 976979,
+            "localTravel": 5461,
+            "food": 68615,
+            "explore": 600
+          },
+          "cashIn": 45971,
+          "cashOut": 45988,
+          "lastGold": 14,
+          "lastFood": 2,
+          "initialGold": 31
+        },
+        "3": {
+          "role": "獵人",
+          "lowGold": 1738,
+          "lowFood": 1301,
+          "zeroSatiety": 0,
+          "activity": {
+            "travel": 203643,
+            "rest": 876740,
+            "herb": 713917,
+            "work": 318926,
+            "localTravel": 237686,
+            "explore": 108840,
+            "food": 168248
+          },
+          "cashIn": 16628,
+          "cashOut": 16692,
+          "lastGold": 1,
+          "lastFood": 2,
+          "initialGold": 65
+        },
+        "4": {
+          "role": "傭兵",
+          "lowGold": 1473,
+          "lowFood": 1488,
+          "zeroSatiety": 3,
+          "activity": {
+            "hunt": 223900,
+            "travel": 633786,
+            "rest": 962759,
+            "work": 592099,
+            "wait": 111271,
+            "localTravel": 6923,
+            "food": 96782,
+            "explore": 480
+          },
+          "cashIn": 33340,
+          "cashOut": 33388,
+          "lastGold": 2,
+          "lastFood": 2,
+          "initialGold": 50
+        },
+        "5": {
+          "role": "商人",
+          "lowGold": 1224,
+          "lowFood": 921,
+          "zeroSatiety": 1,
+          "activity": {
+            "travel": 800870,
+            "rest": 977022,
+            "work": 744610,
+            "wait": 20455,
+            "localTravel": 5661,
+            "food": 78662,
+            "explore": 720
+          },
+          "cashIn": 44888,
+          "cashOut": 44950,
+          "lastGold": 0,
+          "lastFood": 2,
+          "initialGold": 62
+        },
+        "6": {
+          "role": "獵人",
+          "lowGold": 1713,
+          "lowFood": 1193,
+          "zeroSatiety": 0,
+          "activity": {
+            "travel": 219592,
+            "rest": 880127,
+            "work": 318075,
+            "localTravel": 220697,
+            "food": 192504,
+            "explore": 101640,
+            "herb": 695365
+          },
+          "cashIn": 16731,
+          "cashOut": 16775,
+          "lastGold": 2,
+          "lastFood": 2,
+          "initialGold": 46
+        },
+        "7": {
+          "role": "傭兵",
+          "lowGold": 1449,
+          "lowFood": 1451,
+          "zeroSatiety": 3,
+          "activity": {
+            "hunt": 248508,
+            "travel": 630091,
+            "rest": 960505,
+            "localTravel": 6251,
+            "explore": 1200,
+            "work": 560556,
+            "wait": 112253,
+            "food": 108636
+          },
+          "cashIn": 34014,
+          "cashOut": 34062,
+          "lastGold": 1,
+          "lastFood": 2,
+          "initialGold": 49
+        },
+        "8": {
+          "role": "商人",
+          "lowGold": 1141,
+          "lowFood": 477,
+          "zeroSatiety": 4,
+          "activity": {
+            "travel": 799668,
+            "rest": 978034,
+            "work": 745994,
+            "localTravel": 5843,
+            "food": 77704,
+            "explore": 840,
+            "wait": 19917
+          },
+          "cashIn": 45708,
+          "cashOut": 45747,
+          "lastGold": 17,
+          "lastFood": 4,
+          "initialGold": 56
+        },
+        "9": {
+          "role": "獵人",
+          "lowGold": 1700,
+          "lowFood": 1095,
+          "zeroSatiety": 0,
+          "activity": {
+            "localTravel": 214440,
+            "explore": 98280,
+            "herb": 697083,
+            "rest": 880839,
+            "food": 180408,
+            "travel": 218521,
+            "work": 338429
+          },
+          "cashIn": 17636,
+          "cashOut": 17691,
+          "lastGold": 2,
+          "lastFood": 3,
+          "initialGold": 57
+        },
+        "10": {
+          "role": "傭兵",
+          "lowGold": 1469,
+          "lowFood": 1545,
+          "zeroSatiety": 0,
+          "activity": {
+            "hunt": 245371,
+            "rest": 964552,
+            "wait": 111945,
+            "work": 610484,
+            "travel": 620396,
+            "food": 69021,
+            "localTravel": 5271,
+            "explore": 960
+          },
+          "cashIn": 35155,
+          "cashOut": 35223,
+          "lastGold": 2,
+          "lastFood": 2,
+          "initialGold": 70
+        },
+        "11": {
+          "role": "商人",
+          "lowGold": 1171,
+          "lowFood": 1347,
+          "zeroSatiety": 3,
+          "activity": {
+            "travel": 809061,
+            "work": 757163,
+            "rest": 979619,
+            "localTravel": 4089,
+            "food": 55930,
+            "wait": 21178,
+            "explore": 960
+          },
+          "cashIn": 46403,
+          "cashOut": 46430,
+          "lastGold": 6,
+          "lastFood": 2,
+          "initialGold": 33
+        }
+      },
+      "market": [
+        {
+          "foodEmpty": 745,
+          "foodFull": 0,
+          "herbEmpty": 0,
+          "herbFull": 10,
+          "foodStockSum": 4705,
+          "herbStockSum": 42422,
+          "dangerSum": 377
+        },
+        {
+          "foodEmpty": 0,
+          "foodFull": 0,
+          "herbEmpty": 0,
+          "herbFull": 0,
+          "foodStockSum": 54564,
+          "herbStockSum": 24905,
+          "dangerSum": 346
+        },
+        {
+          "foodEmpty": 0,
+          "foodFull": 0,
+          "herbEmpty": 0,
+          "herbFull": 217,
+          "foodStockSum": 35726,
+          "herbStockSum": 43682,
+          "dangerSum": 397
+        },
+        {
+          "foodEmpty": 0,
+          "foodFull": 0,
+          "herbEmpty": 0,
+          "herbFull": 733,
+          "foodStockSum": 62023,
+          "herbStockSum": 52155,
+          "dangerSum": 649
+        },
+        {
+          "foodEmpty": 0,
+          "foodFull": 0,
+          "herbEmpty": 0,
+          "herbFull": 8,
+          "foodStockSum": 63859,
+          "herbStockSum": 34546,
+          "dangerSum": 1458
+        }
+      ],
+      "background": [
+        [
+          {
+            "production": 7300,
+            "requestedConsumption": 3656,
+            "net": 3644,
+            "upperClamp": 0,
+            "lowerClamp": 0
+          },
+          {
+            "production": 1825,
+            "requestedConsumption": 1800,
+            "net": 24,
+            "upperClamp": 1,
+            "lowerClamp": 0
+          }
+        ],
+        [
+          {
+            "production": 3650,
+            "requestedConsumption": 3762,
+            "net": -112,
+            "upperClamp": 0,
+            "lowerClamp": 0
+          },
+          {
+            "production": 3650,
+            "requestedConsumption": 1851,
+            "net": 1799,
+            "upperClamp": 0,
+            "lowerClamp": 0
+          }
+        ],
+        [
+          {
+            "production": 7300,
+            "requestedConsumption": 3647,
+            "net": 3653,
+            "upperClamp": 0,
+            "lowerClamp": 0
+          },
+          {
+            "production": 3650,
+            "requestedConsumption": 1782,
+            "net": 1647,
+            "upperClamp": 221,
+            "lowerClamp": 0
+          }
+        ],
+        [
+          {
+            "production": 3650,
+            "requestedConsumption": 3802,
+            "net": -152,
+            "upperClamp": 0,
+            "lowerClamp": 0
+          },
+          {
+            "production": 1825,
+            "requestedConsumption": 1873,
+            "net": -338,
+            "upperClamp": 290,
+            "lowerClamp": 0
+          }
+        ],
+        [
+          {
+            "production": 3650,
+            "requestedConsumption": 3647,
+            "net": 3,
+            "upperClamp": 0,
+            "lowerClamp": 0
+          },
+          {
+            "production": 1825,
+            "requestedConsumption": 1856,
+            "net": -33,
+            "upperClamp": 2,
+            "lowerClamp": 0
+          }
+        ]
+      ],
+      "gather": {
+        "requested": 19623,
+        "granted": 19153,
+        "unallocated": 470,
+        "food": 13338,
+        "herb": 5815
+      },
+      "meals": 66142,
+      "work": {
+        "production": 48297,
+        "service": 3878
+      },
+      "contracts": {
+        "published": 2,
+        "accepted": 1,
+        "completed": 1,
+        "closed": 1
+      },
+      "visitors": {
+        "arrivals": {
+          "商人|0": 461,
+          "傭兵|0": 490,
+          "獵人|0": 497
+        },
+        "reunions": {},
+        "departures": {
+          "商人|external": 461,
+          "傭兵|external": 490,
+          "獵人|external": 495
+        }
+      },
+      "checkpoints": {
+        "1": {
+          "gold": 109,
+          "lowGold": 4,
+          "lowFood": 3
+        },
+        "7": {
+          "gold": 44,
+          "lowGold": 6,
+          "lowFood": 8
+        },
+        "30": {
+          "gold": 38,
+          "lowGold": 8,
+          "lowFood": 10
+        },
+        "90": {
+          "gold": 34,
+          "lowGold": 7,
+          "lowFood": 3
+        },
+        "365": {
+          "gold": 28,
+          "lowGold": 8,
+          "lowFood": 7
+        },
+        "1825": {
+          "gold": 47,
+          "lowGold": 7,
+          "lowFood": 8
+        }
+      },
+      "merchantCalls": {
+        "purchases": 1903,
+        "sales": 795,
+        "spent": 13941,
+        "received": 7122,
+        "netCallCash": -14307
+      },
+      "unclassified": {
+        "gold": 0,
+        "escrow": 0,
+        "rations": 0,
+        "cargoFood": 0,
+        "cargoHerb": 0,
+        "marketFood": 0,
+        "marketHerb": 0,
+        "naturalFood": 0,
+        "naturalHerb": 0
+      },
+      "final": {
+        "gold": 125,
+        "escrow": 0,
+        "rations": 37,
+        "cargoFood": 0,
+        "cargoHerb": 3,
+        "marketFood": 126,
+        "marketHerb": 103,
+        "naturalFood": 120,
+        "naturalHerb": 44
+      },
+      "accountedDelta": {
+        "gold": -454,
+        "escrow": 0,
+        "rations": 31,
+        "cargoFood": 0,
+        "cargoHerb": 2,
+        "marketFood": -16,
+        "marketHerb": 55,
+        "naturalFood": -2,
+        "naturalHerb": 3
+      },
+      "validDays": 1825
+    }
+  ]
+}

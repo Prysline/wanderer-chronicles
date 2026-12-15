@@ -5,21 +5,25 @@ const fixedBlob='27f7bffa13274e7a1b6c2a548ba04913434f5c10';
 const file=process.argv[2]||path.join(__dirname,'../index.html');
 const days=Number(process.argv[3]||30);
 const output=process.argv[4];
+const checkpoint=process.argv[6]?JSON.parse(fs.readFileSync(process.argv[6],'utf8')):null;
+const segmentEnd=Number(process.argv[7]||days);
+assert(Number.isInteger(segmentEnd)&&segmentEnd>=1&&segmentEnd<=days,'segment end');
 const seeds=process.argv[5]?process.argv[5].split(',').map(Number):[1,42,12345,20261208,4294967295,7,2026];
 assert(Number.isSafeInteger(days)&&days>=1&&days<=1825,'days: 1..1825');
 assert(seeds.length&&seeds.every(x=>Number.isInteger(x)&&x>=1&&x<=4294967295),'positive uint32 seeds');
 const html=fs.readFileSync(file);
 const blob=crypto.createHash('sha1').update('blob '+html.length).update(Buffer.from([0])).update(html).digest('hex');
 assert.equal(blob,fixedBlob,'Use git show 09d34bd:index.html to obtain the frozen reference HTML; do not overwrite original baseline.');
+if(checkpoint){assert.equal(checkpoint.checkpointVersion,1,'checkpoint version');assert.equal(checkpoint.htmlBlob,blob,'checkpoint historical core');assert.equal(checkpoint.stateSHA256,crypto.createHash('sha256').update(checkpoint.state).digest('hex'),'checkpoint state integrity');}
 const markup=html.toString('utf8'),start=markup.indexOf('<script>')+8,end=markup.indexOf('</script>',start);
 assert(start>=8&&end>start,'game script present');
 const source=markup.slice(start,end);
 const needle="t.stock[g]=clamp(t.stock[g]+production-rand(...(food?lifeConfig.foodConsumption:CONFIG.market.consumption)),0,marketCap(g))",replacement="const baselineOld=t.stock[g],baselineConsumption=rand(...(food?lifeConfig.foodConsumption:CONFIG.market.consumption));t.stock[g]=clamp(baselineOld+production-baselineConsumption,0,marketCap(g));__baselineBackground(i,g,baselineOld,production,baselineConsumption,t.stock[g])";
 assert.equal(source.split(needle).length,2,'exactly one historical background hook');
 const instrumented=source.replace(needle,replacement);
-function observeEconomy(seed,days,instrument=true){
+function observeEconomy(seed,days,instrument=true,resume=null,segmentEnd=days){
   commit=()=>{};
-  newGame('經濟基準',String(seed));
+  if(resume){s=attachWorldClock(JSON.parse(resume.state));if(!valid(s)||resume.report.seed!==seed||resume.report.days!==days||resume.report.validDays>=segmentEnd)throw Error('invalid checkpoint');}else newGame('經濟基準',String(seed));
   const A=(x,m)=>{if(!x)throw Error(m+' @ '+seed+'/'+s.worldMinute)};
   const keys=['gold','escrow','rations','cargoFood','cargoHerb','marketFood','marketHerb','naturalFood','naturalHerb'];
   const zero=()=>Object.fromEntries(keys.map(k=>[k,0]));
@@ -37,8 +41,8 @@ function observeEconomy(seed,days,instrument=true){
     return {v,wallets};
   };
   const diff=(b,a)=>add({...a},b,-1);
-  const report={seed,days,initial:snap().v,events:{},residentActivity:{},residentGoal:{},residentRoleActivity:{},residentDaily:{},market:s.towns.map(()=>({foodEmpty:0,foodFull:0,herbEmpty:0,herbFull:0,foodStockSum:0,herbStockSum:0,dangerSum:0})),background:s.towns.map(()=>[0,1].map(()=>({production:0,requestedConsumption:0,net:0,upperClamp:0,lowerClamp:0}))),gather:{requested:0,granted:0,unallocated:0,food:0,herb:0},meals:0,work:{},contracts:{published:0,accepted:0,completed:0,closed:0},visitors:{arrivals:{},reunions:{},departures:{}},checkpoints:{},merchantCalls:{purchases:0,sales:0,spent:0,received:0,netCallCash:0},unclassified:zero()};
-  const stack=[],totals=zero();
+  const report=resume?resume.report:{seed,days,initial:snap().v,events:{},residentActivity:{},residentGoal:{},residentRoleActivity:{},residentDaily:{},market:s.towns.map(()=>({foodEmpty:0,foodFull:0,herbEmpty:0,herbFull:0,foodStockSum:0,herbStockSum:0,dangerSum:0})),background:s.towns.map(()=>[0,1].map(()=>({production:0,requestedConsumption:0,net:0,upperClamp:0,lowerClamp:0}))),gather:{requested:0,granted:0,unallocated:0,food:0,herb:0},meals:0,work:{},contracts:{published:0,accepted:0,completed:0,closed:0},visitors:{arrivals:{},reunions:{},departures:{}},checkpoints:{},merchantCalls:{purchases:0,sales:0,spent:0,received:0,netCallCash:0},unclassified:zero()};
+  const stack=[],totals=resume?{...report.accountedDelta}:zero();
   const walletDelta=(b,a)=>Object.fromEntries([...new Set([...Object.keys(b),...Object.keys(a)])].map(id=>[id,(a[id]??0)-(b[id]??0)]).filter(([,v])=>v));
   function record(name,d,wd={},called=true){
     const row=report.events[name]??(report.events[name]={calls:0,net:zero(),positive:zero(),negative:zero(),walletIn:0,walletOut:0});
@@ -136,8 +140,8 @@ function observeEconomy(seed,days,instrument=true){
       x.lowerClamp+=Math.max(0,after-(old+produced-requested));
     };
   }
-  const initialWallets=snap().wallets;
-  for(let day=1;day<=days;day++){
+  const initialWallets=resume?resume.initialWallets:snap().wallets;
+  for(let day=(resume?resume.report.validDays:0)+1;day<=segmentEnd;day++){
     const before=snap().v,prior={...totals};advanceWorldDay();A(valid(s),'invalid save');
     if(instrument){
       const residual=diff(diff(prior,totals),diff(before,snap().v));
@@ -153,14 +157,14 @@ function observeEconomy(seed,days,instrument=true){
     s.towns.forEach((t,i)=>{const x=report.market[i];x.foodEmpty+=Number(t.stock[0]===0);x.foodFull+=Number(t.stock[0]===marketCap(0));x.herbEmpty+=Number(t.stock[1]===0);x.herbFull+=Number(t.stock[1]===marketCap(1));x.foodStockSum+=t.stock[0];x.herbStockSum+=t.stock[1];x.dangerSum+=t.danger});
     if([1,7,30,90,365,1825,days].includes(day))report.checkpoints[day]={gold:residents.reduce((v,n)=>v+n.gold,0),lowGold:residents.filter(n=>n.gold<5).length,lowFood:residents.filter(n=>personalFood(n)<3).length};
   }
-  report.final=snap().v;report.accountedDelta=totals;report.validDays=days;
+  report.final=snap().v;report.accountedDelta=totals;report.validDays=segmentEnd;
   if(instrument){
     A(keys.every(k=>report.final[k]-report.initial[k]===totals[k]),'report reconciliation');
     for(const [id,row] of Object.entries(report.residentDaily)){
       row.initialGold=initialWallets[id];A(row.lastGold-row.initialGold===row.cashIn-row.cashOut,'resident wallet reconciliation '+id);
     }
   }
-  return {report,state:JSON.stringify(s)};
+  return {report,state:JSON.stringify(s),initialWallets};
 }
 function reproduceWoodland(){
   commit=()=>{};newGame('零成果合成壓力觀測','12345');CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;CONFIG.personTrade.enabled=false;
@@ -214,6 +218,8 @@ const overflow=run(source,'('+reproduceDeliveryOverflow.toString()+')()');
 const repeat=Math.min(days,30);
 const call=(seed,horizon,on)=>'('+observeEconomy.toString()+')('+seed+','+horizon+','+on+')';
 assert.equal(run(source,call(42,repeat,false)).state,run(instrumented,call(42,repeat,true)).state,'historical observer full-state equivalence');
+if(checkpoint||segmentEnd!==days){assert.equal(seeds.length,1,'checkpoint requires one seed');assert(output,'checkpoint output path required');const expr='('+observeEconomy.toString()+')('+seeds[0]+','+days+',true,'+JSON.stringify(checkpoint)+','+segmentEnd+')';const payload=run(instrumented,expr);payload.checkpointVersion=1;payload.htmlBlob=blob;payload.stateSHA256=crypto.createHash('sha256').update(payload.state).digest('hex');fs.writeFileSync(output,JSON.stringify(payload,null,2)+'\n');console.log('PASS: segment through day '+segmentEnd);process.exit(0);}
+if(repeat>1){const half=Math.floor(repeat/2),fn='('+observeEconomy.toString()+')';const first=run(instrumented,fn+'(42,'+repeat+',true,null,'+half+')');const split=run(instrumented,fn+'(42,'+repeat+',true,'+JSON.stringify(first)+','+repeat+')');const whole=run(instrumented,call(42,repeat,true));assert.deepEqual(split,whole,'historical observer segmented full-state and report equivalence');}
 const runs=seeds.map(seed=>{const {report,state}=run(instrumented,call(seed,days,true));return {...report,finalStateSHA256:crypto.createHash('sha256').update(state).digest('hex')};});
 const report={referenceCommit:'09d34bd5884bbbd3e6fc9f04320f3e37ffa86d27',htmlBlob:fixedBlob,sourceSHA256:crypto.createHash('sha256').update(html).digest('hex'),days,seeds,notes:'Fixed reference only. World-only advanceWorldDay; PC needs inactive. Rations and cargo/market/natural pools include active and dormant characters and PC; player herbs included in cargoHerb for aggregate accounting. Event net is exclusive of nested classified events. WalletIn/Out are per-actor net changes within exclusive function calls, not individual transaction gross. Background requested consumption and clamp corrections are actual captured draw and net clipping, not uniquely ordered gross consumption. Merchant call cash is not whole-trip profit. No final balance assertions. Historical zero-result and delivery overflow probes use synthetic legal fixtures, not private saves.',probe,overflow,runs};
 const serialized=JSON.stringify(report,null,2)+String.fromCharCode(10);if(output)fs.writeFileSync(output,serialized);else process.stdout.write(serialized);
