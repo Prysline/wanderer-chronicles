@@ -1148,6 +1148,12 @@ def road_mode_ui_checks(p):
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":600})
             panel.screenshot(path=OUT/f"travel-contact-{width}.png")
+            result=page.get_by_label("活動結果",exact=True)
+            expect(result).to_contain_text("道路相遇")
+            forward=result.get_by_role("button",name="繼續前進",exact=True)
+            expect(forward).to_be_enabled()
+            expect(result.get_by_role("button",name="收起結果",exact=True)).to_be_visible()
+            page.locator("#journey-status").screenshot(path=OUT/f"travel-contact-result-{width}.png")
         page.reload()
         assert state(page)==raw==storage(page)
         assert page.evaluate("readRoadPreference()")=={"mode":"steady","contact":"active"}
@@ -1177,8 +1183,23 @@ def road_mode_ui_checks(p):
         d.get_by_role("button",name="關閉",exact=True).click()
         button(page,"結束接觸").click()
         expect(panel).to_contain_text("途中相遇（0）")
+        # Also exercise continuing directly from an open encounter, without
+        # requiring the separate refusal button or scrolling to the map.
+        page.evaluate("(saved)=>{installJourney(saved);playLifeActivity=()=>true;commit();}",after)
+        assert state(page)==after and len(page.evaluate("playerRoadContacts()"))==1
+        result=page.get_by_label("活動結果",exact=True)
+        result.get_by_role("button",name="繼續前進",exact=True).click()
+        resumed=state(page)
+        assert resumed["worldMinute"]==after["worldMinute"] and resumed["r"]==after["r"]
+        assert resumed["player"]==after["player"] and resumed["npcs"]==after["npcs"]
+        assert resumed["playerActivity"]["kind"]=="travel" and resumed["playerActivity"]["road"]==after["playerRoad"]["road"]
+        assert resumed["playerActivity"]["risk"]==after["playerRoad"]["risk"]
+        assert resumed["playerActivity"]["cost"]==after["playerRoad"]["cost"]
+        assert not page.evaluate("playerRoadContacts().length") and "playerRoad" not in resumed and "activityResult" not in resumed
+        assert page.evaluate("valid(s)") and resumed==storage(page)
+        expect(page.get_by_role("button",name="繼續前進",exact=True)).to_have_count(0)
         assert not errors,errors
-        passed("road UI: rush, stopgo recovery, actual contact reload, physical trade conservation, refusal and compact screenshots")
+        passed("road UI: rush, stopgo recovery, actual contact reload, physical trade conservation, refusal, direct continuation and compact screenshots")
     finally:
         browser.close()
 
