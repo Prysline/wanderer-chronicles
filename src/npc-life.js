@@ -26,7 +26,8 @@ function validNpcLife(w){
         if(!adj(n.loc).includes(a.to)||!validTripRoad(a.road,a.loc,a.to,n.stamina))return false;
         if(a.endMinute!==w.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStatsForSave(w,n)).minutes)return false;
         if(a.road.mode==='carriage'?a.carriagePaid!==roadFare(roadById(a.road.roadId).length):Object.hasOwn(a,'carriagePaid'))return false;
-      }else if(Object.hasOwn(a,'to')||Object.hasOwn(a,'road')||Object.hasOwn(a,'carriagePaid'))return false;
+        if(Object.hasOwn(a,'supplyChecked')&&(a.goal!==NPC_SUPPLY_GOAL||a.supplyChecked!==true||a.road.mode==='carriage'))return false;
+      }else if(Object.hasOwn(a,'to')||Object.hasOwn(a,'road')||Object.hasOwn(a,'carriagePaid')||Object.hasOwn(a,'supplyChecked'))return false;
     }
   }
   return true;
@@ -59,7 +60,7 @@ function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
 function roadMeals(satiety,minutes){
   return Math.max(0,1+Math.floor((lifeConfig.mealAt-satiety+minutes*lifeConfig.hungerPerMinute)/lifeConfig.mealGain));
 }
-function npcTravelOptions(n,to,{profit=Infinity}={}){
+function npcTravelOptions(n,to,{profit=Infinity,survival=false}={}){
   const r=roadBetween(n.loc,to);if(!r)return [];
   const stats=actorRoadStats(n),food=personalFood(n);
   return ROAD_MODES.filter(mode=>mode!=='carriage'||r.carriage).map(mode=>{
@@ -67,7 +68,7 @@ function npcTravelOptions(n,to,{profit=Infinity}={}){
     const fare=mode==='carriage'?roadFare(r.length):0,meals=roadMeals(n.satiety,estimate.minutes);
     const reserve=Math.max(0,lifeConfig.npcBuyBelow-(food-meals))*price(to,0);
     return {mode,road,...estimate,fare,meals,reserve};
-  }).filter(x=>x.meals<=food&&(!x.fare||x.fare<=profit&&n.gold-x.fare>=x.reserve));
+  }).filter(x=>survival?!x.fare:x.meals<=food&&(!x.fare||x.fare<=profit&&n.gold-x.fare>=x.reserve));
 }
 // Bounded route estimate: retain real remaining distance for actors already in transit,
 // and explore the small existing graph with the same affordable movement alternatives.
@@ -152,6 +153,35 @@ function npcEmergencyProvision(n){
   buyNpcFood(n);npcMeal(n);
   return personalFood(n)>=lifeConfig.npcBuyBelow;
 }
+const NPC_SUPPLY_GOAL='尋找補給';
+// Emergency movement is an exception for actual survival need, never commercial
+// travel. Rank only personally observed opportunities and public/known routes.
+function npcSurvivalTravel(n){
+  if(!explorationEnabled()||n.npcActivity||n.npcLocal||personalFood(n)>=lifeConfig.npcBuyBelow||
+    n.personTradeRoute||contractActorHeld(n.id)||personalQuests().some(q=>q.issuer===n.id||q.carrier===n.id))return false;
+  const k=n.placeKnowledge,options=[];
+  for(const to of adj(n.loc)){
+    const road=roadBetween(n.loc,to);
+    if(!k.routes.includes(road.id))continue;
+    const id='town-'+to,p=k.places[id];
+    const known=npcObservedOpportunity(n,id,'food');
+    const site=localLinks.some(l=>{
+      const e=npcRoadDetourEndpoint(l.id);
+      return e?.anchor.roadId===road.id&&k.routes.includes(l.id)&&
+        (!k.places[e.site.placeId]?.visited||npcObservedOpportunity(n,e.site.placeId,'food'));
+    });
+    const choice=npcTravelChoice(n,to,NPC_SUPPLY_GOAL,{survival:true});
+    if(!choice||isVisitor(n)&&s.worldMinute+choice.minutes>=n.visitorUntil*MINUTES_PER_DAY)continue;
+    // Known food beats uncertainty; recent unsuccessful visits lose priority.
+    const age=p?.observedAt??-1;
+    options.push({to,known,site,unvisited:!p?.visited,age,minutes:choice.minutes,deficit:Math.max(0,choice.meals-personalFood(n))});
+  }
+  options.sort((a,b)=>Number(b.known)-Number(a.known)||Number(b.site)-Number(a.site)||
+    Number(b.unvisited)-Number(a.unvisited)||a.deficit-b.deficit||
+    a.age-b.age||a.minutes-b.minutes||a.to-b.to);
+  if(!options.length)return false;
+  return startNpcTravel(n,options[0].to,NPC_SUPPLY_GOAL,{survival:true});
+}
 function chooseNpcActivity(n){
   if(n.npcActivity)return;
   npcMeal(n);
@@ -161,7 +191,7 @@ function chooseNpcActivity(n){
   if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){
     if((n.satiety<=lifeConfig.mealAt||!playerWorkAvailable(n.loc))&&startNpcActivity(n,'food','補給'))return;
     if(playerWorkAvailable(n.loc)&&startNpcActivity(n,'work','賺取補給費'))return;
-    if(startNpcActivity(n,'food','補給')||startNpcExpedition(n,'food'))return;
+    if(startNpcActivity(n,'food','補給')||startNpcExpedition(n,'food')||npcSurvivalTravel(n))return;
     startNpcActivity(n,'wait','等待補給機會',60);return;
   }
   if(CONFIG.life.enabled&&personHerbNeed(n))npcUseHerb(n,false);
