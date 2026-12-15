@@ -174,3 +174,12 @@ const uiReadState=run('JSON.stringify(s)');
 run("deliveryDistance(1);contractDistance(s.npcs[0]);questManagement([],[])");
 equal(run('JSON.stringify(s)'),uiReadState);
 console.log('PASS: town/contract ETA reflects actual road position, reversal and contact without mutating state');
+
+// Every live actor surface identifies the actual road rather than the departure town.
+assert(run("personTradeMarkup(s.npcs[0],true).includes('白河港 → 青石鎮（途中）')"));
+assert(run("personInfoMarkup(s.npcs[0]).includes('活動中 · 白河港 → 青石鎮（途中）')"));
+assert(run("personInfoMarkup(s.player).includes('玩家角色 · 青石鎮 → 白河港（停留）')"));
+run('s.npcs[0].followed=true');
+assert(run("roster().includes('活動中 · 白河港 → 青石鎮（途中）')"));
+run('delete s.npcs[0].followed');
+console.log('PASS: road contact trade, actor detail and followed roster use actual route');
