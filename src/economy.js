@@ -208,3 +208,52 @@ function grantBattleLoot(world,actor,amount){
   if(world?.v===6&&(!world.economy||!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(actor.gold+amount)))throw Error('invalid loot award');
   recordEconomyBoundary(world,'lootIn',amount);actor.gold+=amount;
 }
+
+// Background residents buy actual available goods and pay the market; the
+// market then buys only newly produced units it has room and money for.
+// No stock is produced off-ledger and then discarded. Fixed base quotes are
+// provisional, pending the regional demand/price batch.
+function settleBackgroundGood(world,i,g,requested,production,capacity){
+  const integer=x=>Number.isSafeInteger(x)&&x>=0;
+  if(!fundedEconomy(world)||![0,1].includes(g)||![requested,production,capacity].every(integer))return null;
+  const market=townGoldCell(world.economy.accounts,i,'market'),background=townGoldCell(world.economy.accounts,i,'background');
+  const stock=world.towns[i]?.stock;
+  if(!market||!background||!stock||!integer(stock[g])||stock[g]>capacity)return null;
+  const base=g===0?towns[i].food:towns[i].herb,buy=base,sell=Math.max(1,base-CONFIG.market.spread);
+  const affordable=(from,to,price)=>Math.min(Math.floor(from.holder[from.key]/price),Math.floor((Number.MAX_SAFE_INTEGER-to.holder[to.key])/price));
+  const consumed=Math.min(requested,stock[g],affordable(background,market,buy));
+  if(consumed){
+    if(!settleAssetMoves([{from:background,to:market,amount:consumed*buy}]))throw Error('background consumption cash');
+    stock[g]-=consumed;
+  }
+  const produced=Math.min(production,capacity-stock[g],affordable(market,background,sell));
+  if(produced){
+    if(!settleAssetMoves([{from:market,to:background,amount:produced*sell}]))throw Error('background production cash');
+    stock[g]+=produced;
+  }
+  return {requested,consumed,production,produced,consumptionGold:consumed*buy,productionGold:produced*sell};
+}
+// Existing result thresholds, now funded. Production output and service slot
+// are committed only after the wage is payable. No partial wage or free output.
+function townWorkPaymentKind(i,actor,wage){
+  if(productionWorkSlots(i)>0&&townCashAvailable(s,i,actor,'market',false,wage))return 'production';
+  if(serviceWorkSlots(i)>0&&townCashAvailable(s,i,actor,'background',false,wage))return 'service';
+  return null;
+}
+function settleFundedTownWork(i,actor,wage){
+  if(s.v!==6){
+    const type=Number.isSafeInteger(actor.gold+wage)?consumeTownWorkSlot(i):null;
+    if(type)actor.gold+=wage;return type;
+  }
+  if(!CONFIG.life.enabled)return null;
+  const type=townWorkPaymentKind(i,actor,wage);if(!type)return null;
+  if(!settleTownCash(s,i,actor,type==='production'?'market':'background',false,wage))return null;
+  if(type==='production')s.towns[i].stock[0]++;
+  else s.towns[i].serviceWork={day:s.day,used:lifeConfig.serviceJobs-serviceWorkSlots(i)+1};
+  return type;
+}
+function settleWorkToolBonus(i,actor,bonus,type=null){
+  if(s.v!==6)return settleTownCash(s,i,actor,'market',false,bonus);
+  const chosen=type??townWorkPaymentKind(i,actor,bonus);
+  return !!chosen&&settleTownCash(s,i,actor,chosen==='production'?'market':'background',false,bonus);
+}

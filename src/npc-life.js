@@ -372,7 +372,7 @@ function npcProduce(n,a,units,work,gather){
   const denied=k==='work'&&work?.has(n.id)&&work.get(n.id)===null;
   q[k]+=units;q[practice]+=units;
   const claim=gather?.get(n.id);
-  let completed=false;
+  let completed=false,workType=null,unpaid=false;
   const give=qty=>{
     if(k==='food'&&a.goal!=='contract'){if(Number.isSafeInteger(personalFood(n)+qty))n.food=personalFood(n)+qty;}
     else{const g=k==='food'?0:1;if(Number.isSafeInteger(n.cargo[g]+qty))n.cargo[g]+=qty;}
@@ -381,9 +381,9 @@ function npcProduce(n,a,units,work,gather){
     q[k]-=limit;completed=true;
     if(k==='work'){
       const wage=work?.get(n.id)??workWage(n.loc,n);
-      const type=!denied&&Number.isSafeInteger(n.gold+wage)?consumeTownWorkSlot(n.loc):null;
-      if(type){n.gold+=wage;logPeople([n,'完成'+(type==='service'?'基礎服務':'城鎮工作')+'，+'+wage+' G。']);}
-      else q.work=0;
+      const type=!denied?settleFundedTownWork(n.loc,n,wage):null;workType=type;
+      if(type){logPeople([n,'完成'+(type==='service'?'基礎服務':'城鎮工作')+'，+'+wage+' G。']);}
+      else{q.work=0;unpaid=true;}
     }else{
       const c=CONFIG.ability,bonus=k==='food'?abilityBonus(n,'food',c.gatherStep,c.gatherMax):Number(c.enabled&&abilityScore(n,'herb')>=c.start+c.herbBonusStep&&(s.day%c.herbBonusPeriod+n.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);const qty=claim?claim.baseGranted:1+bonus;if(k==='herb'&&bonus&&qty>1)q.herbAbilityDay=s.day;if(qty){give(qty);logPeople([n,'採集'+(k==='food'?'糧食':'藥草')+' ×'+qty+'。']);}
     }
@@ -394,7 +394,7 @@ function npcProduce(n,a,units,work,gather){
     if(tool.lifeWearUnits>=lifeConfig.practiceUnits){
       tool.lifeWearUnits-=lifeConfig.practiceUnits;
       const bonus=Equipment.types[tool.type].bonus;
-      if(k==='work'){if(!denied&&Number.isSafeInteger(n.gold+bonus))n.gold+=bonus;}
+      if(k==='work'){if(!denied&&(s.v!==6||!unpaid)&&!settleWorkToolBonus(n.loc,n,bonus,workType)&&s.v===6)completed=true;}
       else if(!claim||claim.toolGranted)give(claim?claim.toolGranted:bonus);
       gearWear(n,k);if(tool.durability===0)completed=true;
     }
@@ -420,7 +420,7 @@ function settleNpcActivities(steps,work,gather){
       }else if(a.kind==='hunt'){
         n.npcDayKind='hunt';
         const t=s.towns[n.loc];
-        if(t.danger>0&&rng()<mercChance(n)&&Number.isSafeInteger(n.gold+CONFIG.npc.mercIncome)){t.danger--;n.gold+=CONFIG.npc.mercIncome;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
+        if(t.danger>0&&rng()<mercChance(n)&&settleTownCash(s,n.loc,n,'background',false,CONFIG.npc.mercIncome)){t.danger--;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
       }
     }
     if(complete){if(n.npcActivity===a){if(a.roadStop)resumeNpcRoadGather(n,a);else delete n.npcActivity;}npcMeal(n);if(a.goal==='contract'||a.goal==='履行個人委託'){const q=personalQuests().find(q=>q.carrier===n.id);if(q)finishContract(q,n);}}

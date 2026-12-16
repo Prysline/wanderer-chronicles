@@ -132,7 +132,7 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
   production[kind]+=units;
   const practice=kind==='work'?'workPractice':'gatherPractice';
   q[practice]+=units;
-  let denied=null;
+  let denied=null,workType=null;
   // Production and practice are settled only at their respective effective-time thresholds.
   if(production[kind]>=limit){
     production[kind]-=limit;
@@ -141,9 +141,9 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
       else{
         const wage=work?.get(p.id)??workWage(p.loc,p);
         if(!Number.isSafeInteger(p.gold+wage)){q.work=0;denied='財產已達上限';}
-        else{const type=consumeTownWorkSlot(p.loc);
-          if(!type){q.work=0;denied='工作需求已滿足';}
-          else{p.gold+=wage;a.wage+=wage;a.produced++;
+        else{const type=settleFundedTownWork(p.loc,p,wage);workType=type;
+          if(!type){q.work=0;denied=s.v===6?'工作需求或支付資金不足':'工作需求已滿足';}
+          else{a.wage+=wage;a.produced++;
             log('完成'+(type==='service'?'基礎服務':'城鎮工作')+'，+'+wage+' G'+(type==='production'?'；市集糧食 +1。':'。'));}}
       }
     }else{
@@ -167,7 +167,8 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
     if(tool.lifeWearUnits>=lifeConfig.practiceUnits){
       tool.lifeWearUnits-=lifeConfig.practiceUnits;
       const bonus=claim?claim.toolGranted:DATA.equipmentTypes[tool.type].bonus;
-      if(!denied&&kind==='work'&&Number.isSafeInteger(p.gold+bonus)){p.gold+=bonus;a.wage+=bonus;log('勞作工具額外報酬 +'+bonus+' G。');}
+      if(!denied&&kind==='work'&&settleWorkToolBonus(p.loc,p,bonus,workType)){a.wage+=bonus;log('勞作工具額外報酬 +'+bonus+' G。');}
+      else if(!denied&&kind==='work'&&s.v===6){denied='工具額外報酬資金不足';}
       else if((!denied||claim)&&kind!=='work'&&bonus>0&&Number.isSafeInteger(p[kind]+bonus)){p[kind]+=bonus;a[kind]+=bonus;a.produced+=bonus;log('工具額外採集 ×'+bonus+'。');}
       gearWear(p,kind);
       if(tool.durability===0)return denied||'生活工具已失效';

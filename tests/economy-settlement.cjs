@@ -187,6 +187,42 @@ function exercise(assert){
   assert.equal(JSON.stringify(invalidWorld),beforeInvalid);
   let threw=false;try{grantBattleLoot(invalidWorld,invalidWorld.player,1)}catch(e){threw=true}assert(threw);
   assert.equal(JSON.stringify(invalidWorld),beforeInvalid);
+  // Work and daily background production: actual paid quantities and funded wages.
+  newGame('有限資金生產','42');s.v=6;assert(initializeNewEconomy(s,profiles.map(x=>x.opening)));
+  const A=s.economy.accounts,worker=s.player,stock=s.towns[0].stock;
+  stock[0]=10;const w=workWage(0,worker),m0=A[0].marketGold,g0=worker.gold;
+  assert.equal(settleFundedTownWork(0,worker,w),'production');assert.equal(stock[0],11);
+  assert.equal(A[0].marketGold,m0-w);assert.equal(worker.gold,g0+w);assert(validEconomyState(s));
+  const b0=A[0].backgroundGold;
+  stock[0]=lifeConfig.workDemand;assert.equal(settleFundedTownWork(0,worker,w),'service');
+  assert.equal(stock[0],lifeConfig.workDemand);assert.equal(A[0].backgroundGold,b0-w);assert(validEconomyState(s));
+  assert(settleWorkToolBonus(0,worker,1,'service'));assert.equal(A[0].backgroundGold,b0-w-1);assert(validEconomyState(s));
+  // All balances are moved, not overwritten, in refusal stress cases.
+  assert(settleAssetMoves([{from:townGoldCell(A,0,'market'),to:townGoldCell(A,1,'market'),amount:A[0].marketGold},
+    {from:townGoldCell(A,0,'background'),to:townGoldCell(A,1,'background'),amount:A[0].backgroundGold}]));
+  stock[0]=10;const unfunded=JSON.stringify(s);
+  assert.equal(settleFundedTownWork(0,worker,w),null);assert.equal(settleWorkToolBonus(0,worker,1),false);
+  assert.equal(JSON.stringify(s),unfunded);assert(validEconomyState(s));
+  const none=settleBackgroundGood(s,0,0,4,4,marketCap(0));assert.equal(none.consumed,0);assert.equal(none.produced,0);
+  assert.equal(JSON.stringify(s),unfunded);
+  // A full store consumes first and produces only affordable available room.
+  const i=1,B=A[i],S=s.towns[i].stock;S[0]=marketCap(0);const c0=B.marketGold,d0=B.backgroundGold,unit=towns[i].food;
+  const result=settleBackgroundGood(s,i,0,2,8,marketCap(0));
+  assert.equal(result.consumed,2);assert.equal(result.produced,2);assert.equal(S[0],marketCap(0));
+  assert.equal(B.marketGold,c0+2*unit-2*(unit-CONFIG.market.spread));
+  assert.equal(B.backgroundGold,d0-2*unit+2*(unit-CONFIG.market.spread));assert(validEconomyState(s));
+  // Actual player and NPC effective work completion nodes with paid stock.
+  newGame('共同工作節點','42');s.v=6;assert(initializeNewEconomy(s,profiles.map(x=>x.opening)));
+  const wp=s.player,wn=s.npcs[0],wa=s.economy.accounts;wn.loc=0;s.towns[0].stock[0]=10;
+  wp.lifeProgress.work=lifeConfig.duration.work*100-100;
+  const act={kind:'work',wage:0,produced:0},beforeW=wa[0].marketGold;
+  assert.equal(productionStep(act,1,100),null);assert.equal(act.produced,1);assert.equal(beforeW-wa[0].marketGold,act.wage);assert(validEconomyState(s));
+  wn.npcProgress.work=lifeConfig.duration.work*100-100;
+  const beforeNpc=wn.gold;assert(npcProduce(wn,{kind:'work'},100,null,null));assert(wn.gold>beforeNpc);assert(validEconomyState(s));
+  // Test a completed NPC hunt with a deterministic successful check.
+  const savedMerc=mercChance;mercChance=()=>1;wn.npcActivity={kind:'hunt',endMinute:s.worldMinute};s.towns[0].danger=2;
+  const beforeHunt=wa[0].backgroundGold;settleNpcActivities([{n:wn,a:wn.npcActivity,units:0}],null,null);mercChance=savedMerc;
+  assert.equal(wa[0].backgroundGold,beforeHunt-CONFIG.npc.mercIncome);assert.equal(s.towns[0].danger,1);assert(validEconomyState(s));
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
