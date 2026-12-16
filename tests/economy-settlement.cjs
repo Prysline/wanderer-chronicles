@@ -733,6 +733,13 @@ function exercise(assert){
     assert(settleAssetMoves([{from:townGoldCell(F,0,'market'),to:goldCell(n),amount:80}]));
     const order=makeFundedDeliveryQuest(i);assert(order);assert.equal(order.to,j);
     const plan=npcPublicDeliveryPlan(order,n);assert(plan);assert(plan.net>0);
+    // End of day is exclusive: arriving exactly at next midnight is late.
+    const minute=s.worldMinute,until=order.until;
+    s.worldMinute=until*MINUTES_PER_DAY-plan.minutes;
+    assert.equal(npcPublicDeliveryPlan(order,n),null);s.worldMinute=minute;
+    const money=n.gold;const away=money-plan.cost+1;assert(away>0);assert(settleAssetMoves([{from:goldCell(n),to:townGoldCell(F,0,'market'),amount:away}]));
+    const broke=JSON.stringify(s);assert.equal(acceptNpcPublicDelivery(order,n),false);assert.equal(JSON.stringify(s),broke);
+    assert(settleAssetMoves([{from:townGoldCell(F,0,'market'),to:goldCell(n),amount:away}]));
     const before=JSON.stringify(s);assert.deepEqual(npcPublicDeliveryPlan(order,n),plan);assert.equal(JSON.stringify(s),before);
     const gold=n.gold,stock=s.towns[i].stock[g],target=s.towns[j].stock[g],budget=F[i].backgroundGold,rep=s.player.rep;
     assert(acceptNpcPublicDelivery(order,n));assert.equal(order.carrier,n.id);assert.equal(order.escrow,order.reward);
@@ -740,9 +747,11 @@ function exercise(assert){
     assert.equal(s.towns[i].stock[g],stock-order.qty);assert.equal(s.towns[j].stock[g],target);assert.equal(reservedTownDelivery(s,j,g),order.qty);
     assert.equal(personGoodCount(n,g,'cargo'),0);assert(contractActorHeld(n.id));
     assert.equal(townMarketGood(s,n,g,'cargo',false,1,1,marketCap(g,i)),false);
+    const reserved=JSON.stringify(s);assert.equal(settleTownGoodTrade(s,F,i,n,g,goodCell(n.cargo,g,g),false,1,1,marketCap(g,i)),false);assert.equal(JSON.stringify(s),reserved);
     assert.equal(abandonTown(order.id),false);assert.equal(s.player.rep,rep);assert(valid(s,6));
     const saved=JSON.parse(JSON.stringify(s));saved.quests.find(q=>q.id===order.id).carrier=s.player.id;assert.equal(valid(saved,6),false);
     const missing=JSON.parse(JSON.stringify(s));missing.npcs.find(a=>a.id===n.id).cargo[g]=0;assert.equal(valid(missing,6),false);
+    const missingCost=JSON.parse(JSON.stringify(s));delete missingCost.npcs.find(a=>a.id===n.id).cargoCosts;assert.equal(valid(missingCost,6),false);
     s=hydrateJourney(JSON.parse(JSON.stringify(s)));assert(valid(s,6));
     const id=order.id;advanceWorldDay();assert(valid(s,6));
     const delivered=s.quests.find(q=>q.id===id);assert.equal(delivered.status,'done');assert.equal(delivered.escrow,0);assert.equal(delivered.carrier,undefined);
