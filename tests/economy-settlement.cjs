@@ -276,6 +276,36 @@ function exercise(assert){
   assert(payableWorkSlots(2)>0);assert(settleAssetMoves([{from:townGoldCell(fund,2,'market'),to:townGoldCell(fund,1,'market'),amount:fund[2].marketGold},{from:townGoldCell(fund,2,'background'),to:townGoldCell(fund,1,'background'),amount:fund[2].backgroundGold}]));
   assert(townWorkSlots(2)>0);assert.equal(payableWorkSlots(2),0);assert.equal(playerWorkAvailable(2),false);assert.equal(settleFundedTownWork(2,s.player,rw),null);
   assert(validEconomyState(s));
+  {
+  // Work reservation kernel: actual world state, not artificial wallets.
+  newGame('聘僱預留核心','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+  const A=s.npcs[0],B=s.player,I=B.loc,stock=s.towns[I].stock,F=s.economy.accounts;
+  A.loc=I;stock[0]=marketTarget(I,0)-2;s.towns[I].serviceWork={day:s.day,used:regionalServiceJobs(I)};
+  assert(settleAssetMoves([{from:townGoldCell(F,I,'market'),to:townGoldCell(F,(I+1)%towns.length,'market'),amount:F[I].marketGold-6}]));
+  const goldA=A.gold,start=s.worldMinute,rngBefore=s.r,total=economyGoldTotal(s,F);
+  const first=reserveTownWork(s,A,6);assert(first);assert.equal(first.type,'production');assert.equal(first.escrow,6);assert.equal(F[I].marketGold,0);
+  const booked=JSON.stringify(s);assert.equal(reserveTownWork(s,B,4),null);assert.equal(reserveTownWork(s,A,1),null);assert.equal(JSON.stringify(s),booked);
+  assert.equal(s.worldMinute,start);assert.equal(s.r,rngBefore);assert.equal(A.gold,goldA);assert(valid(s,6));
+  const saved=JSON.parse(booked);assert(valid(saved,6));assert.equal(economyGoldTotal(saved,saved.economy.accounts),total);
+  saved.workReservations[0].escrow--;assert.equal(valid(saved,6),false);
+  stock[0]=marketCap(0,I)-1;B.food=2;
+  assert(settleAssetMoves([{from:townGoldCell(F,(I+1)%towns.length,'market'),to:townGoldCell(F,I,'market'),amount:20}]));
+  const protectedState=JSON.stringify(s);
+  assert.equal(townMarketGood(s,B,0,'personal',false,1,1,marketCap(0,I)),false);assert.equal(JSON.stringify(s),protectedState);
+  assert.equal(settleBackgroundGood(s,I,0,0,5,marketCap(0,I)).produced,0);
+  const stockBefore=stock[0];assert.equal(finishReservedTownWork(s,A),'production');assert.equal(A.gold,goldA+6);assert.equal(stock[0],stockBefore+1);
+  assert.equal(finishReservedTownWork(s,A),null);assert.equal(s.workReservations,undefined);assert.equal(economyGoldTotal(s,F),total);assert(valid(s,6));
+  s.towns[I].serviceWork={day:s.day,used:regionalServiceJobs(I)-1};
+  const serviceBudget=F[I].backgroundGold,actorGold=B.gold,serviceStock=stock[0];
+  const svc=reserveTownWork(s,B,4,2);assert(svc);assert.equal(svc.type,'service');assert.equal(F[I].backgroundGold,serviceBudget-6);
+  assert.equal(serviceWorkSlots(I),0);assert.equal(reserveTownWork(s,A,1),null);
+  assert(settleReservedWorkBonus(s,B));assert.equal(B.gold,actorGold+2);assert.equal(svc.escrow,4);assert.equal(settleReservedWorkBonus(s,B),false);
+  assert.equal(finishReservedTownWork(s,B),'service');assert.equal(B.gold,actorGold+6);assert.equal(stock[0],serviceStock);assert.equal(workServiceUsed(s,I),regionalServiceJobs(I));
+  stock[0]=marketTarget(I,0)-2;const oldBudget=F[I].marketGold;
+  assert(reserveTownWork(s,A,4,2));assert(releaseUnstartedTownWork(s,A));assert.equal(F[I].marketGold,oldBudget);assert.equal(s.workReservations,undefined);
+  assert(reserveTownWork(s,A,4,2));assert.equal(finishReservedTownWork(s,A),'production');assert.equal(F[I].marketGold,oldBudget-4);
+  assert(valid(s,6));assert.equal(economyGoldTotal(s,F),total);
+  }
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
