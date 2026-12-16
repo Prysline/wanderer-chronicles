@@ -370,6 +370,40 @@ function exercise(assert){
     assert(advanceLifeActivity(1));assert.equal(p.gold,toolGold+bonus);assert.equal(workReservationFor(s,p).escrow,locked);assert(valid(s,6));
     assert(advanceLifeActivity(119));assert.equal(p.gold,toolGold+bonus+locked);assert.equal(s.activityResult.wage,bonus+locked);assert(valid(s,6));
   }
+  {
+    // Same activity, different UI frame lengths: exact whole-world equality.
+    const playWork=(chunk,frozen)=>{
+      newGame('分段播放','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+      if(frozen)for(const n of s.npcs){n.food=6;assert(startNpcActivity(n,'wait','測試等待',1000));}
+      s.towns[s.player.loc].stock[0]=0;assert(startLifeActivity('work',360));
+      let steps=0;while(s.playerActivity&&steps++<500){assert(advanceLifeActivity(chunk));assert(valid(s,6));}
+      assert.equal(s.playerActivity,undefined);assert.equal(s.activityResult.produced,3);
+      return JSON.stringify(s);
+    };
+    for(const frozen of [true,false]){
+      const whole=playWork(360,frozen);
+      for(const chunk of [1,7,13,60])assert.equal(playWork(chunk,frozen),whole);
+    }
+    const fresh=()=>{newGame('死亡與訪客','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));};
+    fresh();let p=s.player,i=p.loc,t=s.towns[i],n=s.npcs[0];
+    for(const x of s.npcs){x.food=6;startNpcActivity(x,'wait','測試等待',1000);}
+    delete n.npcActivity;n.loc=i;n.npcProgress.loc=i;t.stock[0]=0;
+    assert(startNpcActivity(n,'work','測試工作'));p.food=0;p.satiety=0;p.starvationMinutes=330;p.hp=1;
+    assert(startLifeActivity('work',120));const g=p.gold,w=workReservationFor(s,p).wage,ng=n.gold,nw=workReservationFor(s,n).wage;
+    assert(advanceLifeActivity(30));assert(s.dead&&!s.playerActivity);assert.equal(p.gold,g+Math.floor(w/4));assert.equal(n.gold,ng+Math.floor(nw/4));
+    assert(!workReservations(s).length&&!n.npcActivity);assert(valid(s,6));
+    for(const retained of [false,true]){
+      fresh();s.worldMinute=nextWorldMidnight(s.worldMinute)-60;p=s.player;i=p.loc;t=s.towns[i];t.stock[0]=0;
+      for(const x of s.npcs){x.food=6;startNpcActivity(x,'wait','測試等待',1000);}
+      spawnVisitor();const guest=s.npcs.find(isVisitor);assert(guest);guest.visitorUntil=s.day+1;guest.food=6;if(retained)guest.followed=true;
+      assert(startNpcActivity(guest,'work','測試工作'));const wage=workReservationFor(s,guest).wage,gold=guest.gold,old=BigInt(s.economy.ledger.visitorOut);
+      advancePlayerTime(60,'wait',{playerNeeds:false});
+      assert(!s.npcs.some(n=>n.id===guest.id));assert(!workReservationFor(s,guest));
+      if(retained){const d=dormantVisitors().find(n=>n.id===guest.id);assert(d&&d.gold===gold+Math.floor(wage/2)&&d.npcProgress.work===0&&!d.npcActivity);assert.equal(BigInt(s.economy.ledger.visitorOut),old);}
+      else assert.equal(BigInt(s.economy.ledger.visitorOut)-old,BigInt(gold+Math.floor(wage/2)));
+      assert(valid(s,6));
+    }
+  }
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
