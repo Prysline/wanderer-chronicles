@@ -699,7 +699,7 @@ function activitySummary(x){
   if(x.discoveries)parts.push('新發現 '+x.discoveries+' 項');
   if(x.kind==='food')parts.push('糧食 +'+x.food);
   if(x.kind==='herb')parts.push('藥草 +'+x.herb);
-  if(x.kind==='work')parts.push('工作 '+x.produced+' 次','市集糧食 +'+x.produced+' 份','報酬 '+x.wage+' G'+(x.stop.mode==='income'&&x.endMinute!==undefined?'（目標至少 '+x.stop.target+' G）':''));
+  if(x.kind==='work')parts.push('工作 '+x.produced+' 次','市集糧食 +'+(s.v===6?x.workGoods:x.produced)+' 份','報酬 '+x.wage+' G'+(x.stop.mode==='income'&&x.endMinute!==undefined?'（目標至少 '+x.stop.target+' G）':''));
   if(['rest','inn'].includes(x.kind))parts.push('恢復生命 '+x.healed);
   if(x.foodUsed)parts.push('進食 −'+x.foodUsed+' 糧食');
   parts.push('體力 '+(x.staminaChange>0?'+':'')+(x.staminaChange/60).toFixed(1).replace(/\.0$/,'')+'%');
@@ -707,10 +707,10 @@ function activitySummary(x){
   return parts.join(' · ');
 }
 function activityPanel(){
-  const a=s.playerActivity,r=s.activityResult;
+  const a=s.playerActivity,r=s.activityResult,work=s.v===6&&a?.kind==='work'?workReservationFor(s,s.player):null;
   if(a){
     const elapsed=s.worldMinute-a.startMinute,goal=activityGoal(a),progress=a.kind==='travel'?100*(1-roadRemaining(a.road)/roadById(a.road.roadId).length):elapsed/a.duration*100;
-    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+activityDisplayName(a.kind)+'</strong><small>'+durationText(elapsed)+' / '+durationText(a.duration)+(goal?' · '+goal:'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+progress+'%"></i></div><small>'+activitySummary(a)+'</small>'+(a.kind==='travel'?'<small>'+roadPositionSummary(a)+'</small>':a.kind==='localTravel'?'<small>距目的地 '+(localRemaining(s.playerLocal.path)/ROAD_UNIT).toFixed(1)+' 路程</small>':'')+'</div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):btn('略過進度','skipLifePlayback()',false,'alt'))+(a.kind==='travel'?btn('途中停留','stopRoadTravel()',false,'alt'):btn('結束活動','endWaitActivity()',false,'alt'))+'</div></div>';
+    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+activityDisplayName(a.kind)+'</strong><small>'+durationText(elapsed)+' / '+durationText(a.duration)+(goal?' · '+goal:'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+progress+'%"></i></div><small>'+activitySummary(a)+'</small>'+(work?'<small>已受聘 · '+(work.type==='production'?'生產':'基礎服務')+' · 本批工資 '+work.wage+' G · 尚預留 '+work.escrow+' G</small>':'')+(a.kind==='travel'?'<small>'+roadPositionSummary(a)+'</small>':a.kind==='localTravel'?'<small>距目的地 '+(localRemaining(s.playerLocal.path)/ROAD_UNIT).toFixed(1)+' 路程</small>':'')+'</div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):btn('略過進度','skipLifePlayback()',false,'alt'))+(a.kind==='travel'?btn('途中停留','stopRoadTravel()',false,'alt'):btn('結束活動','endWaitActivity()',false,'alt'))+'</div></div>';
   }
   const canContinueEncounter=r?.reason==='道路相遇'&&!!s.playerRoad&&!blocked();
   if(r)return '<div class="activity-panel" aria-label="活動結果"><div class="activity-main"><strong>'+activityDisplayName(r.kind)+({completed:'完成',interrupted:'中斷',failed:'失敗',stopped:'停止'}[r.outcome])+'</strong><small>經過 '+durationText(r.endMinute-r.startMinute)+' · '+activitySummary(r)+'</small>'+(r.kind==='hunt'&&r.outcome==='completed'&&s.battle?'<small>已找到敵人，尚未取得戰果。</small>':'')+(r.reason?'<small class="alert">'+esc(r.reason)+'</small>':'')+'</div><div class="activity-controls">'+(canContinueEncounter?btn('繼續前進','continueRoadTrip()'):'')+btn('收起結果','dismissActivityResult()',false,'alt')+'</div></div>';
@@ -723,7 +723,7 @@ function lifeActionReason(kind,resourceId=null){
   if(gatherRulesEnabled()&&isGatherKind(kind)){const d=gatherSelection(s,s.player,kind,resourceId);if(!d)return '此處無此資源';if(!resourceStock(s,d.id))return d.type==='cache'?'殘留物資已取完':'資源暫無';}
   if(s.playerRoad&&kind!=='heal'&&!roadLifeAllowed(s.playerRoad,kind))return '道路上無此活動';
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return '生活活動未啟用';
-  if(kind==='work'&&!workAvailable(s.player.loc))return '工作名額已滿';
+  if(kind==='work'&&!workAvailable(s.player.loc))return s.v===6?(s.workDeniedAt===s.worldMinute?'本次未獲聘僱，需待下一時間節點':'無可聘僱名額或預算不足'):'工作名額已滿';
   if(kind==='hunt'&&s.towns[s.player.loc].danger===0)return '當地無討伐目標';
   if(kind==='inn'&&s.player.gold<CONFIG.survival.innCost)return '資金不足';
   if(kind==='heal'&&!s.player.herb)return '缺少藥草';
@@ -798,7 +798,7 @@ function openLifeWarning(a,est){
   const d=document.getElementById('life-warning-dialog');
   if(!d?.showModal||d.open)return false;
   d._pending={adjustment:{...a},journey:s,minute:s.worldMinute};
-  d.innerHTML='<div class="person-modal-heading"><div><h2 id="life-warning-title">活動產出提醒</h2><small>'+esc(lifeNames[a.kind])+'</small></div>'+btn('關閉','closeLifeWarning()',false,'alt')+'</div><div class="life-warning-content"><p id="life-warning-estimate">'+esc(est.warningLead)+'<span class="alert">'+esc(est.warningResult)+'</span>。</p><p>未完成的有效進度可保留，是否繼續？</p></div><div class="actions life-warning-actions">'+btn('取消','closeLifeWarning()',false,'alt')+btn('仍要開始','confirmLifeWarning()')+'</div>';
+  d.innerHTML='<div class="person-modal-heading"><div><h2 id="life-warning-title">活動產出提醒</h2><small>'+esc(lifeNames[a.kind])+'</small></div>'+btn('關閉','closeLifeWarning()',false,'alt')+'</div><div class="life-warning-content"><p id="life-warning-estimate">'+esc(est.warningLead)+'<span class="alert">'+esc(est.warningResult)+'</span>。</p><p>'+(s.v===6&&a.kind==='work'?'未完成的工作依有效工時比例結算整數工資，不保留工作進度，是否繼續？':'未完成的有效進度可保留，是否繼續？')+'</p></div><div class="actions life-warning-actions">'+btn('取消','closeLifeWarning()',false,'alt')+btn('仍要開始','confirmLifeWarning()')+'</div>';
   d.showModal();d.querySelector('.life-warning-actions button')?.focus();return true;
 }
 function showGatherDecision(){
@@ -878,7 +878,7 @@ function lifeActionsPanel(){
     ['wait','等待',durationText(lifeConfig.duration.wait),'waitHour()'],
     ['heal','使用藥草','即時 · 生命 +'+CONFIG.survival.herbRecovery,'heal()']
   ];
-  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">生活行動 <small>'+dateHint('說明','採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>!gatherRulesEnabled()||(!isGatherKind(kind)||knownGatherTargets(s,s.player,kind).length>0)&&(!s.playerLocal||localTravelAllowed(kind))).map(([kind,label,sub,action])=>{
+  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">生活行動 <small>'+dateHint('說明',s.v===6?'採集保留符合條件的進度。工作須先受聘並預留報酬，完成一批後重新聘僱；中止按有效工時比例結算整數工資，未完成的商品不入庫。預估依目前效率與需求，實際結果可能改變。旅館固定時長，一次付費。':'採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>!gatherRulesEnabled()||(!isGatherKind(kind)||knownGatherTargets(s,s.player,kind).length>0)&&(!s.playerLocal||localTravelAllowed(kind))).map(([kind,label,sub,action])=>{
     const remembered=lifeAdjustable(kind)?readLifeAdjustment(kind):null,reason=lifeActionReason(kind,remembered?.resourceId),adjust=lifeAdjustable(kind),canAdjust=!reason||!blocked()&&gatherRulesEnabled()&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).some(d=>resourceStock(s,d.id)>0);
     let mainReason=reason,warning='';
     if(adjust&&CONFIG.minuteLife.enabled){
