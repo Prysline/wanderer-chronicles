@@ -23,6 +23,75 @@ function personWantedGear(n){
     n.action==='城鎮工作並補給'?['workTool']:
     n.role==='傭兵'?['sword','armor']:n.role==='獵人'?['herbKnife']:[];
 }
+// v6 demand observations are derived, never saved or cached. A shortage is
+// not an order, willingness to pay, or guaranteed sale. Actor wallets already
+// exclude transferred escrow; never subtract it again or count future wages.
+function personSpendingCapacity(n,unitPrice,reserve=0){
+  const integer=x=>Number.isSafeInteger(x)&&x>=0;
+  if(!n||!integer(n.gold)||!integer(reserve)||!integer(unitPrice)||unitPrice===0)return null;
+  const spendable=Math.max(0,n.gold-reserve);
+  return {wallet:n.gold,reserve,spendable,unitPrice,affordableUnits:Math.floor(spendable/unitPrice)};
+}
+function personFoodDemand(n){
+  if(!n||n===s.player||!s.npcs.includes(n)||!CONFIG.life.enabled)return null;
+  const held=personalFood(n),target=npcFoodReserve(),missing=Math.max(0,target-held),
+    reorderAt=minuteNpcEnabled()?lifeConfig.npcBuyBelow:CONFIG.survival.dailyFood;
+  const dueMinutes=minuteNpcEnabled()?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,
+    Math.ceil((n.satiety-lifeConfig.mealAt+held*lifeConfig.mealGain)/lifeConfig.hungerPerMinute))):null;
+  const nextDayMissing=minuteNpcEnabled()?Math.max(0,roadMeals(n.satiety,MINUTES_PER_DAY)-held):null;
+  const open=personalQuests().some(q=>q.issuer===n.id&&q.kind==='food'&&q.carrier===null&&q.until>=s.day);
+  const accepted=personalQuests().some(q=>q.issuer===n.id&&q.kind==='food'&&q.carrier!==null&&q.escrow===q.reward&&q.until>=s.day);
+  const pending=accepted?Math.min(1,missing):0;
+  return {held,target,missing,reorderAt,needsRestock:held<reorderAt,dueMinutes,nextDayMissing,
+    urgent:minuteNpcEnabled()?dueMinutes===0:held===0,openOrder:open,pending,
+    uncommitted:missing-pending};
+}
+function personHerbDemand(n){
+  if(!n||n===s.player||!s.npcs.includes(n)||!CONFIG.life.enabled||!personHerbNeed(n))return null;
+  // Current NPC system records a herb-use need, not an injury severity or HP.
+  return {missing:1,sinceDay:n.herbNeedDay,waitingDays:s.day-n.herbNeedDay,
+    reserve:personReserve(n,minuteNpcEnabled()?3:CONFIG.survival.dailyFood)};
+}
+function personGearDemand(n,type){
+  if(!n||n===s.player||!s.npcs.includes(n)||!CONFIG.equipment.enabled||!personWantedGear(n).includes(type))return null;
+  const item=bestOwned(gearActorView(n),type)[0],threshold=CONFIG.equipment.npcRepairAt,
+    reserve=personReserve(n),needsReplacement=!item||item.durability<=threshold;
+  const repairCost=item?Equipment.repairPrice(item):null;
+  const repairPossible=!!item&&item.maxDurability-CONFIG.equipment.repairLoss>item.durability;
+  return {type,ownedId:item?.id??null,durability:item?.durability??null,needsReplacement,reserve,
+    repairCost,repairPossible,repairAffordable:repairPossible&&n.gold-repairCost>=reserve,
+    tradeMin:item?item.durability+CONFIG.equipment.repairLoss:0,
+    procurementMin:Math.max(threshold,item?item.durability+CONFIG.equipment.repairLoss:0)};
+}
+// Hypothetical fixed-quote purchasing power, not a sales promise. No PC
+// purchase intent is inferred. Pending delivery is counted separately from
+// physical shortage and the remaining uncommitted market opportunity.
+function personFoodOfferDemand(n,unitPrice){
+  const need=personFoodDemand(n),budget=personSpendingCapacity(n,unitPrice);
+  if(!need||!budget)return null;
+  return {...need,...budget,affordable:Math.min(need.missing,budget.affordableUnits),
+    uncommittedAffordable:Math.min(need.uncommitted,budget.affordableUnits)};
+}
+// A current-town observation, not remote merchant knowledge. Exclude actors
+// on roads, local sites and expired visitors with held contracts. Each
+// wallet is used once in this food-only aggregate; do not sum across goods.
+function townFoodDemand(i,unitPrice=null){
+  if(!Number.isSafeInteger(i)||i<0||i>=towns.length)return null;
+  unitPrice=unitPrice??price(i,0);
+  if(!Number.isSafeInteger(unitPrice)||unitPrice<1)return null;
+  const empty=()=>({people:0,shortPeople:0,urgentPeople:0,missing:0,pending:0,affordable:0,uncommittedAffordable:0});
+  const residents=empty(),visitors=empty();
+  for(const n of s.npcs){
+    if(n.loc!==i||!workTownPosition(s,n)||isVisitor(n)&&s.day>=n.visitorUntil)continue;
+    const d=personFoodOfferDemand(n,unitPrice);if(!d)continue;
+    const group=isVisitor(n)?visitors:residents;group.people++;
+    if(d.missing)group.shortPeople++;
+    if(d.urgent)group.urgentPeople++;
+    for(const k of ['missing','pending','affordable','uncommittedAffordable'])group[k]+=d[k];
+  }
+  const total=empty();for(const k of Object.keys(total))total[k]=residents[k]+visitors[k];
+  return {town:i,observedAt:s.worldMinute,unitPrice,marketStock:s.towns[i].stock[0],residents,visitors,total};
+}
 // The local quote envelope is tied to market stock, not RNG. After a market purchase,
 // the cap uses the price before that unit was removed. No personal bid exceeds it;
 // no personal ask is below the maximum immediate market resale or another personal bid.
@@ -57,6 +126,8 @@ function personMerchantPlan(n,g,cost){
 }
 function personGoodNeed(n,g,purpose,cost){
   if(n===s.player)return purpose==='personal'&&Number.isSafeInteger(n[inventory(g)]+1)?{qty:1,reserve:0}:null;
+  if(s.v===6&&purpose==='food'&&g===0){const d=personFoodDemand(n);return d?.missing?{qty:d.missing,reserve:0}:null;}
+  if(s.v===6&&purpose==='herb'&&g===1){const d=personHerbDemand(n);return d?{qty:d.missing,reserve:d.reserve}:null;}
   if(purpose==='food'&&g===0&&CONFIG.life.enabled&&personalFood(n)<npcFoodReserve())
     return {qty:npcFoodReserve()-personalFood(n),reserve:0};
   if(purpose==='herb'&&g===1&&CONFIG.life.enabled&&personHerbNeed(n))
@@ -75,7 +146,7 @@ function personGoodQuote(seller,buyer,g,source,purpose,side){
   if(!personPair(seller,buyer)||![0,1].includes(g)||!personGoodCount(seller,g,source))return null;
   const cost=side==='bid'?personGoodBid(buyer,g,purpose):personGoodAsk(seller,g,source);
   const need=personGoodNeed(buyer,g,purpose,cost);
-  if(!need||buyer.gold-cost<need.reserve||!Number.isSafeInteger(seller.gold+cost))return null;
+  if(!need||(s.v===6?!personSpendingCapacity(buyer,cost,need.reserve)?.affordableUnits:buyer.gold-cost<need.reserve)||!Number.isSafeInteger(seller.gold+cost))return null;
   return {cost,need};
 }
 // Shared physical movement for trade and funded procurement; callers validate price/need.
@@ -130,6 +201,7 @@ function personGearSale(n,item){
 }
 function personGearNeed(n,item,cost){
   if(n===s.player)return n.gold>=cost;
+  if(s.v===6){const d=personGearDemand(n,item.type);return !!(d?.needsReplacement&&personSpendingCapacity(n,cost,d.reserve)?.affordableUnits&&(d.ownedId===null||item.durability>d.tradeMin));}
   if(!personWantedGear(n).includes(item.type)||n.gold-cost<personReserve(n))return false;
   const best=bestOwned(gearActorView(n),item.type)[0];
   return !best||best.durability<=CONFIG.equipment.npcRepairAt&&item.durability>best.durability+CONFIG.equipment.repairLoss;
