@@ -45,6 +45,7 @@ function npcTool(n,kind){const i=n.gear?.items.find(i=>i.id===n.gear.slots.tool)
 function npcMeal(n){
   let ate=false;while(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0){n.food--;n.satiety=Math.min(6000,n.satiety+lifeConfig.mealGain);ate=true;}return ate;
 }
+let pendingWorkRequests=null;
 function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
   if(s.v===6&&kind==='work'&&!playerWorkAvailable(n.loc,n))return false;
   if(n.npcActivity||kind==='localTravel'||n.npcLocal&&!['food','herb','rest','wait','explore'].includes(kind)||kind==='explore'&&!n.npcLocal?.placeId)return false;
@@ -59,6 +60,11 @@ function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
     if(resourceId)n.npcProgress[kind+'Target']=resourceId;
   }
   if(LIFE_PRODUCTION.includes(kind))prepareNpcGear(n,kind);
+  if(s.v===6&&kind==='work'&&!workReservationFor(s,n)){
+    if(pendingWorkRequests){pendingWorkRequests.push({actor:n,goal});return true;}
+    if(!reserveTownWork(s,n,workWage(n.loc,n),workActivityBonus(n)))return false;
+  }
+  if(s.v===6&&kind==='work')n.npcProgress.work=0;
   n.npcGoal=goal;
   n.npcActivity={kind,goal,loc:n.loc,startMinute:s.worldMinute,...(resourceId?{resourceId}:{})};
   if(!LIFE_PRODUCTION.includes(kind))n.npcActivity.endMinute=s.worldMinute+(minutes??lifeConfig.duration[kind]);
@@ -213,7 +219,7 @@ function chooseNpcActivity(n){
     npcPersonalMerchant(n);
     if(n.npcActivity)return;
     // A market transaction is instant, but a new autonomous decision cannot be.
-    if(playerWorkAvailable(n.loc,n)&&n.gold<personReserve(n)+price(n.loc,0)*2){startNpcActivity(n,'work','補充旅費');return;}
+    if(playerWorkAvailable(n.loc,n)&&n.gold<personReserve(n)+price(n.loc,0)*2&&startNpcActivity(n,'work','補充旅費'))return;
   }else if(n.role==='獵人'){
     if(n.cargo[1])npcSellHerbs(n);
     if(!n.cargo[1]&&s.towns[n.loc].stock[1]<marketCap(1,n.loc)&&(startNpcActivity(n,'herb','出售藥草')||startNpcExpedition(n,'herb')))return;
@@ -228,6 +234,7 @@ function chooseNpcActivity(n){
 function npcWaitNeedsReview(n){
   const a=n.npcActivity;
   if(a?.kind!=='wait')return false;
+  if(s.v===6&&a.goal==='等待聘僱機會')return false;
   if(n.stamina<lifeConfig.npcRestBelow)return true;
   if(n.npcLocal||!CONFIG.life.enabled)return false;
   if(a.goal!=='等待補給機會')return n.satiety===0&&!personalFood(n);
@@ -278,8 +285,33 @@ function resumeNpcRoadGather(n,a){
   n.action='繼續原本旅程';
 }
 function npcLifeGatherRate(n,a){return gatherRate(s,n,a.kind,a.roadStop?Math.floor(lifeEfficiency(n.stamina)/2):lifeEfficiency(n.stamina),a);}
-function prepareNpcActivities(){
+// All candidates reaching this decision node compete before any work time.
+// Exact D100 ties are all-or-none, never resolved by PC or iteration order.
+function admitWorkRequests(requests){
+  const awarded=new Set(),ordered=requests.slice().sort((a,b)=>a.actor.id-b.actor.id);
+  for(const loc of new Set(ordered.map(x=>x.actor.loc))){
+    const group=ordered.filter(x=>x.actor.loc===loc).map(x=>({...x,score:abilityScore(x.actor,'work'),roll:0}));
+    for(const x of group)if(group.filter(y=>y.score===x.score).length>1)x.roll=rand(1,100);
+    group.sort((a,b)=>b.score-a.score||b.roll-a.roll);
+    for(let i=0;i<group.length;){
+      let j=i+1;while(j<group.length&&group[j].score===group[i].score&&group[j].roll===group[i].roll)j++;
+      const booked=[];
+      for(const x of group.slice(i,j)){
+        if(!reserveTownWork(s,x.actor,workWage(loc,x.actor),workActivityBonus(x.actor)))break;
+        booked.push(x);
+      }
+      if(booked.length!==j-i){
+        for(const x of booked)if(!releaseUnstartedTownWork(s,x.actor))throw Error('work tie rollback failed');
+        if(j-i>1)log('城鎮聘僱競爭平手，未分配爭議名額。','world');
+      }else for(const x of booked)awarded.add(x.actor.id);
+      i=j;
+    }
+  }
+  return awarded;
+}
+function prepareNpcActivities(playerRequest=false){
   if(!minuteNpcEnabled()||s.dead)return;
+  if(s.v===6)pendingWorkRequests=playerRequest?[{actor:s.player,goal:'城鎮工作'}]:[];
   for(const n of s.npcs.slice().sort((a,b)=>a.id-b.id)){
     if(n.npcActivity?.kind==='work'&&!playerWorkAvailable(n.loc,n)){delete n.npcActivity;n.npcProgress.work=0;}
     if(gatherRulesEnabled()&&isGatherKind(n.npcActivity?.kind)&&!resourceStock(s,n.npcActivity.resourceId)){const a=n.npcActivity;observeKnownResource(s,n,a.resourceId);n.npcProgress[a.kind]=0;if(a.roadStop)resumeNpcRoadGather(n,a);else delete n.npcActivity;}
@@ -288,6 +320,18 @@ function prepareNpcActivities(){
     if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel','localTravel','wait'].includes(n.npcActivity.kind))delete n.npcActivity;
     if(n.npcActivity?.kind==='travel'&&!startNpcRoadDetour(n))startNpcRoadGather(n);
     if(!n.npcActivity)chooseNpcActivity(n);
+  }
+  if(s.v===6){
+    const requests=pendingWorkRequests;pendingWorkRequests=null;
+    const awarded=admitWorkRequests(requests);
+    for(const x of requests){
+      const n=x.actor;if(n===s.player)continue;
+      if(awarded.has(n.id)){
+        if(!startNpcActivity(n,'work',x.goal))throw Error('funded NPC admission failed');
+      }else if(!startNpcActivity(n,'food','補給')&&!startNpcExpedition(n,'food')&&!npcSurvivalTravel(n)){
+        startNpcActivity(n,'wait','等待聘僱機會',60);
+      }
+    }
   }
   for(const n of s.npcs)npcMeal(n);
 }
@@ -350,6 +394,7 @@ function advanceNpcNeeds(step){
 }
 // Resolve simultaneous last work opportunities before any stock or wage is settled.
 function sharedWorkResults(steps,step,playerEfficiency){
+  if(s.v===6)return new Map();
   const contenders=steps.filter(({n,a,units})=>a.kind==='work'&&n.npcProgress.work+units>=lifeConfig.duration.work*100).map(x=>x.n);
   if(!s.dead&&s.playerActivity?.kind==='work'&&s.player.lifeProgress.work+step*playerEfficiency>=lifeConfig.duration.work*100)contenders.push(s.player);
   const result=new Map();
@@ -369,6 +414,11 @@ function sharedWorkResults(steps,step,playerEfficiency){
   return result;
 }
 function npcProduce(n,a,units,work,gather){
+  if(s.v===6&&a.kind==='work'){
+    const result=workActivityStep(n,units);if(n.npcDayKind!=='hunt')n.npcDayKind='labor';
+    if(result.toolBroken&&!result.completed)closeWorkActivity(n);
+    return result.completed||result.toolBroken;
+  }
   const k=a.kind,q=n.npcProgress,limit=lifeConfig.duration[k]*100,practice=k==='work'?'workPractice':'gatherPractice',tool=npcTool(n,k);
   const denied=k==='work'&&work?.has(n.id)&&work.get(n.id)===null;
   q[k]+=units;q[practice]+=units;
