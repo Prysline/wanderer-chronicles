@@ -218,6 +218,7 @@ function chooseNpcActivity(n){
   }
   if(CONFIG.life.enabled&&personHerbNeed(n))npcUseHerb(n,false);
   if(CONFIG.equipment.enabled)npcEquipmentDecision(n);
+  if(s.v===6&&npcChoosePublicDelivery(n))return;
   if(npcContractStep(n)&&(n.npcActivity||s.v===6&&npcWorkRequested(n)))return;
   if(s.v===6&&npcWorkRequested(n))return;
   if(!(n.role==='傭兵'&&s.towns[n.loc].danger>0)&&startNpcExpedition(n,'explore'))return;
@@ -476,6 +477,7 @@ function settleNpcActivities(steps,work,gather){
       if(a.kind==='travel'){
         const from=n.loc;n.loc=a.to;observePlace(s,n,'town-'+a.to);resetNpcLocationProduction(n);n.action='抵達'+towns[n.loc].n;
         delete n.npcActivity;contractIssuerMoved(n,from);logPeople([n,'抵達'+towns[n.loc].n+'。']);
+        if(s.v===6&&npcPublicDelivery(s,n.id)&&!finishNpcPublicDelivery(n))throw Error('public delivery settlement failed');
       }else if(a.kind==='localTravel'){
         settleNpcLocalArrival(n);
       }else if(a.kind==='explore'){
