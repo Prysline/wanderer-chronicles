@@ -840,6 +840,24 @@ function exercise(assert){
     assert(settleAssetMoves(transfers));const noFunds=JSON.stringify(s);assert.equal(npcPrepareProvisionIncome(actor),false);assert.equal(JSON.stringify(s),noFunds);assert(valid(s,6));
   }
 
+  {
+    // Shared service capacity, actual market operating surplus, correct refunds.
+    newGame('市集服務資金','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    const n=s.npcs[0],i=n.loc,j=(i+1)%towns.length,A=s.economy.accounts;
+    s.towns[i].stock[0]=marketTarget(i,0);
+    const base=A[i].marketGold,background=A[i].backgroundGold;
+    assert(settleAssetMoves([{from:townGoldCell(A,i,'background'),to:townGoldCell(A,j,'background'),amount:background}]));
+    const wage=workWage(i,n),before=JSON.stringify(s);assert.equal(reserveTownWork(s,n,wage),null);assert.equal(JSON.stringify(s),before);
+    assert(settleAssetMoves([{from:townGoldCell(A,j,'market'),to:townGoldCell(A,i,'market'),amount:wage*3}]));
+    assert(payableWorkSlots(i,n)>0);
+    const q=reserveTownWork(s,n,wage,1);assert(q);assert.equal(q.type,'service');assert.equal(q.payer,'market');
+    assert.equal(A[i].marketGold,base+wage*3-wage-1);assert.equal(A[i].backgroundGold,0);
+    const gold=n.gold,stock=s.towns[i].stock[0],used=workServiceUsed(s,i);
+    const r=cancelReservedTownWork(s,n,lifeConfig.duration.work*50);assert(r);assert.equal(r.paid,Math.floor(wage/2));assert.equal(A[i].marketGold,base+wage*3-r.paid);assert.equal(n.gold,gold+r.paid);
+    const q2=reserveTownWork(s,n,wage);assert(q2);assert.equal(q2.payer,'market');assert.equal(finishReservedTownWork(s,n),'service');
+    assert.equal(s.towns[i].stock[0],stock);assert.equal(workServiceUsed(s,i),used+1);assert.equal(n.gold,gold+r.paid+wage);assert(validEconomyState(s));assert(valid(s,6));
+  }
+
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
