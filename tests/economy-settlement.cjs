@@ -262,9 +262,12 @@ function exercise(assert){
   }
   assert.equal(regionalServiceJobs(1),3);assert.equal(regionalServiceJobs(3),3);
   const rstock=s.towns[2].stock,rcap=marketCap(0,2),rtarget=marketTarget(2,0);
-  rstock[0]=rtarget+3;const beforeRegional=rstock[0];
+  const buffer=Math.round(8*CONFIG.regionalEconomy.size[2]/100);
+  rstock[0]=rtarget+buffer;const beforeRegional=rstock[0];
   const noOverfill=settleRegionalBackground(s,2,0,0,8);assert.equal(noOverfill.produced,0);assert.equal(rstock[0],beforeRegional);
-  rstock[0]=rtarget-2;const replenish=settleRegionalBackground(s,2,0,0,8);assert.equal(replenish.produced,2);assert.equal(rstock[0],rtarget);
+  rstock[0]=rtarget+buffer-2;const replenish=settleRegionalBackground(s,2,0,0,8);
+  assert.equal(replenish.produced,2);assert.equal(rstock[0],rtarget+buffer);
+  assert.equal(replenish.productionGold,2*towns[2].food);assert.equal(replenish.consumptionGold,0);
   assert(valid(s,6));
   s.player.loc=2;rstock[0]=rcap-1;const saveP=s.player.food;
   assert(townMarketGood(s,s.player,0,'personal',false,1,1,rcap));assert.equal(rstock[0],rcap);assert.equal(s.player.food,saveP-1);

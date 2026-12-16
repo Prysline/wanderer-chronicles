@@ -3094,13 +3094,13 @@ function grantBattleLoot(world,actor,amount){
 // market then buys only newly produced units it has room and money for.
 // No stock is produced off-ledger and then discarded. Fixed base quotes are
 // provisional, pending the regional demand/price batch.
-function settleBackgroundGood(world,i,g,requested,production,capacity,target=capacity){
+function settleBackgroundGood(world,i,g,requested,production,capacity,target=capacity,wholesalePrice=null){
   const integer=x=>Number.isSafeInteger(x)&&x>=0;
-  if(!fundedEconomy(world)||![0,1].includes(g)||![requested,production,capacity,target].every(integer)||target>capacity)return null;
+  if(!fundedEconomy(world)||![0,1].includes(g)||![requested,production,capacity,target].every(integer)||target>capacity||wholesalePrice!==null&&(!integer(wholesalePrice)||!wholesalePrice))return null;
   const market=townGoldCell(world.economy.accounts,i,'market'),background=townGoldCell(world.economy.accounts,i,'background');
   const stock=world.towns[i]?.stock;
   if(!market||!background||!stock||!integer(stock[g])||stock[g]>capacity)return null;
-  const base=g===0?towns[i].food:towns[i].herb,buy=base,sell=Math.max(1,base-CONFIG.market.spread);
+  const base=g===0?towns[i].food:towns[i].herb,buy=base,sell=wholesalePrice??Math.max(1,base-CONFIG.market.spread);
   const affordable=(from,to,price)=>Math.min(Math.floor(from.holder[from.key]/price),Math.floor((Number.MAX_SAFE_INTEGER-to.holder[to.key])/price));
   const consumed=Math.min(requested,stock[g],affordable(background,market,buy));
   if(consumed){
@@ -3117,7 +3117,11 @@ function settleBackgroundGood(world,i,g,requested,production,capacity,target=cap
 // Preserve relative industry strengths; scale abstract flow by town size.
 function settleRegionalBackground(world,i,g,requested,production){
   const size=CONFIG.regionalEconomy.size[i],scaled=n=>Math.round(n*size/100);
-  return settleBackgroundGood(world,i,g,scaled(requested),scaled(production),marketCap(g,i,world),marketTarget(i,g,world));
+  // Provisional wholesale candidate: no retail markup inside the background
+  // exchange, and one day's productive capacity of replenishment buffer.
+  // The actual volume is still bounded by stock, need and both cash accounts.
+  const cap=marketCap(g,i,world),supply=scaled(production),base=g===0?towns[i].food:towns[i].herb;
+  return settleBackgroundGood(world,i,g,scaled(requested),supply,cap,Math.min(cap,marketTarget(i,g,world)+supply),base);
 }
 // Existing result thresholds, now funded. Production output and service slot
 // are committed only after the wage is payable. No partial wage or free output.
