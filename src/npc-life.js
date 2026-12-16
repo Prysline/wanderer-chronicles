@@ -315,6 +315,7 @@ function admitWorkRequests(requests){
 }
 function prepareNpcActivities(playerRequest=false){
   if(!minuteNpcEnabled()||s.dead)return;
+  if(s.v===6&&s.npcs.some(n=>isVisitor(n)&&s.day>=n.visitorUntil&&!contractActorHeld(n.id)))expireVisitors();
   if(s.v===6)pendingWorkRequests=playerRequest?[{actor:s.player,goal:'城鎮工作'}]:[];
   for(const n of s.npcs.slice().sort((a,b)=>a.id-b.id)){
     if(n.npcActivity?.kind==='work'&&!playerWorkAvailable(n.loc,n)){delete n.npcActivity;n.npcProgress.work=0;}
@@ -326,7 +327,8 @@ function prepareNpcActivities(playerRequest=false){
     if(!n.npcActivity)chooseNpcActivity(n);
   }
   if(s.v===6){
-    const requests=pendingWorkRequests;pendingWorkRequests=null;
+    if(s.npcs.some(n=>isVisitor(n)&&s.day>=n.visitorUntil&&!contractActorHeld(n.id)))expireVisitors();
+    const requests=pendingWorkRequests.filter(x=>x.actor===s.player||s.npcs.includes(x.actor));pendingWorkRequests=null;
     const awarded=admitWorkRequests(requests);
     rejectedWorkRequests=new Set(requests.filter(x=>!awarded.has(x.actor.id)).map(x=>x.actor.id));
     try{
@@ -485,4 +487,5 @@ function settleNpcActivities(steps,work,gather){
     if(complete){if(n.npcActivity===a){if(a.roadStop)resumeNpcRoadGather(n,a);else delete n.npcActivity;}npcMeal(n);if(a.goal==='contract'||a.goal==='履行個人委託'){const q=personalQuests().find(q=>q.carrier===n.id);if(q)finishContract(q,n);}}
   }
   refreshPersonContracts();
+  if(s.v===6&&s.npcs.some(n=>isVisitor(n)&&s.day>=n.visitorUntil&&!contractActorHeld(n.id)))expireVisitors();
 }
