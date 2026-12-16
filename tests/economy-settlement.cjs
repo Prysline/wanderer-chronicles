@@ -678,7 +678,7 @@ function exercise(assert){
     const pc=s.player,F=s.economy.accounts,i=0,j=2,g=0;
     for(const q of s.quests)if(q.type==='delivery')expireTownQuest(q);
     for(let k=0;k<towns.length;k++)for(const good of [0,1])s.towns[k].stock[good]=marketTarget(k,good);
-    s.towns[i].stock[g]=marketTarget(i,g)+4;s.towns[j].stock[g]=marketTarget(j,g)-3;
+    s.towns[i].stock[g]=marketTarget(i,g)+2;s.towns[j].stock[g]=marketTarget(j,g)-3;
     const q=makeFundedDeliveryQuest(i);assert(q);assert.equal(q.to,j);assert.equal(q.g,g);assert.equal(q.qty,2);assert.equal(q.procurement,true);
     const d=publicDeliveryDemand(j,g);assert.equal(d.missing,3);assert.equal(d.open,2);assert.equal(d.uncommitted,3);assert.equal(d.accepted,0);
     pc.loc=i;pc.lifeProgress.loc=i;
@@ -731,7 +731,7 @@ function exercise(assert){
     s.towns[i].stock[0]+=4;s.towns[j].stock[0]-=3;
     const q=makeFundedDeliveryQuest(i);assert(q);assert.equal(q.to,j);
     n.placeKnowledge.routes=roadProfiles.map(r=>r.id);
-    q.reward=1000;const before=JSON.stringify(s);
+    delete q.unitReward;delete q.transportReward;q.reward=1000;const before=JSON.stringify(s);
     const plan=publicDeliveryNpcPlan(q,n);assert(plan);assert.equal(plan.qty,q.qty);assert.equal(plan.to,j);
     assert.equal(plan.cost,plan.sources.reduce((sum,o)=>sum+o.cost,0));
     assert.equal(plan.net,q.reward-plan.cost-plan.mealCost-plan.timeCost);
@@ -765,7 +765,7 @@ function exercise(assert){
     for(let k=0;k<towns.length;k++)for(const g of [0,1])s.towns[k].stock[g]=marketTarget(k,g);
     s.towns[i].stock[0]+=4;s.towns[j].stock[0]-=3;
     const q=makeFundedDeliveryQuest(i),F=s.economy.accounts;assert(q);assert.equal(q.to,j);
-    q.reward=Math.min(500,F[i].backgroundGold);const plan=publicDeliveryNpcPlan(q,n);assert(plan);
+    delete q.unitReward;delete q.transportReward;q.reward=Math.min(500,F[i].backgroundGold);const plan=publicDeliveryNpcPlan(q,n);assert(plan);
     const cash=n.gold,stock=s.towns[i].stock[0],bg=F[i].backgroundGold,market=F[i].marketGold,rep=s.player.rep,id=q.id,nid=n.id,qty=q.qty,reward=q.reward;
     const before=JSON.stringify(s);q.reward=F[i].backgroundGold+1;
     const refused=JSON.stringify(s);assert.equal(acceptNpcPublicDelivery(q,n),false);assert.equal(JSON.stringify(s),refused);q.reward=reward;assert.equal(JSON.stringify(s),before);
@@ -788,6 +788,35 @@ function exercise(assert){
     assert(s.worldMinute>begin);assert(valid(s,6));assert.equal(npcPublicDelivery(s,nid),null);
     s=hydrateJourney(JSON.parse(before));const actor=s.npcs.find(x=>x.id===nid);
     chooseNpcActivity(actor);assert.equal(npcPublicDelivery(s,nid)?.id,id);assert.equal(actor.npcActivity.kind,'travel');assert(valid(s,6));
+  }
+
+  {
+    newGame('動態公共採購','42');const n=s.npcs.find(x=>x.role==='商人'),i=0,j=adj(i)[0];
+    n.loc=i;n.npcProgress.loc=i;n.food=30;n.gold=200;n.stamina=6000;n.satiety=6000;n.cargo=[0,0];
+    observePlace(s,n,'town-'+i);n.placeKnowledge.routes=roadProfiles.map(r=>r.id);
+    s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    for(const q of s.quests)if(q.type==='delivery')expireTownQuest(q);
+    for(let k=0;k<towns.length;k++)for(const g of [0,1])s.towns[k].stock[g]=marketTarget(k,g);
+    s.towns[i].stock[0]+=8;s.towns[j].stock[0]-=7;
+    const q=makeFundedDeliveryQuest(i);assert(q);assert.equal(q.qty,7);assert(publicDeliveryHasTerms(q));assert(valid(s,6));
+    const id=q.id,original=q.qty;
+    s.towns[i].stock[0]=marketTarget(i,0)+4;refreshPublicDeliveryOffers();
+    assert.equal(q.id,id);assert.equal(q.qty,4);assert(publicDeliveryHasTerms(q));assert.equal(q.status,'open');
+    s.towns[i].stock[0]+=3;refreshPublicDeliveryOffers();assert.equal(q.qty,7);
+    const max=q.qty,unit=q.unitReward,fee=q.transportReward;
+    // Controlled wallet: exactly two units at current marginal price.
+    const cost=price(i,0)+price(i,0,s.towns[i].stock[0]-1);
+    assert(settleAssetMoves([{from:goldCell(n),to:townGoldCell(s.economy.accounts,i,'market'),amount:n.gold-cost}]));
+    const before=JSON.stringify(s);let plan=publicDeliveryNpcPlan(q,n);
+    assert(plan);assert.equal(plan.qty,2);assert(plan.qty<max);assert.equal(plan.revenue,fee+unit*plan.qty);assert.equal(JSON.stringify(s),before);
+    const source=s.towns[i].stock[0],account=s.economy.accounts[i],cash=account.backgroundGold;
+    assert(acceptNpcPublicDelivery(q,n));assert.equal(q.qty,plan.qty);assert.equal(q.reward,plan.revenue);
+    assert.equal(account.backgroundGold,cash-q.reward);assert.equal(q.escrow,q.reward);assert.equal(s.towns[i].stock[0],source-q.qty);
+    assert.equal(reservedTownDelivery(s,j,0),q.qty);assert(publicDeliveryHasTerms(q));assert(valid(s,6));
+    const accepted=JSON.stringify(q);s.towns[j].stock[0]=marketTarget(j,0);refreshPublicDeliveryOffers();assert.equal(JSON.stringify(q),accepted);
+    const bad=JSON.parse(JSON.stringify(s));bad.quests.find(x=>x.id===id).unitReward++;assert.equal(valid(bad,6),false);
+    const expiredReward=q.reward,expiredQty=q.qty,paid=account.backgroundGold;
+    expireTownQuest(q);assert.equal(account.backgroundGold,paid+expiredReward);assert.equal(n.cargo[0],expiredQty);assert.equal(reservedTownDelivery(s,j,0),0);assert(valid(s,6));
   }
 
   return true;

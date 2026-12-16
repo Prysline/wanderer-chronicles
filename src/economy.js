@@ -430,40 +430,81 @@ function publicDeliverySource(i,g){
   // Do not advertise exporting rations already needed by the source town.
   return Math.max(0,s.towns[i].stock[g]-marketTarget(i,g));
 }
-function publicDeliveryQuote(from,to,g,qty){
-  const stock=s.towns[from].stock[g],extra=roadDistance(from,to)-1;
-  let purchase=0;for(let k=0;k<qty;k++)purchase+=price(from,g,stock-k);
-  return Math.max(purchase,price(to,g)*qty)+CONFIG.quest.deliveryBonus[0]+extra*CONFIG.quest.extraRoadReward;
+// Reference transport cost uses public road topology and ordinary walking,
+// not any particular actor's wallet or private knowledge. Existing work
+// and meal costs are the units; a small existing labor bonus is the margin.
+function publicTransportFee(from,to){
+  const stamina=lifeConfig.npcRestTarget,wage=Math.max(1,Math.floor((price(from,0)+CONFIG.life.workWageExtra)/2));
+  let work=lifeConfig.duration.work;
+  for(let k=0;k<5;k++){
+    const next=Math.ceil(lifeConfig.duration.work*100/lifeEfficiency(Math.max(0,stamina+work*lifeConfig.staminaRate.work)));
+    if(next<=work)break;work=next;
+  }
+  const recovery=Math.ceil(Math.min(stamina,work*(-lifeConfig.staminaRate.work))/lifeConfig.staminaRate.rest);
+  let best=Infinity;
+  function visit(loc,st,minutes,seen){
+    if(loc===to){
+      const meals=roadMeals(6000,minutes),rest=Math.ceil(Math.max(0,stamina-st)/lifeConfig.staminaRate.rest);
+      const fee=meals*price(from,0)+Math.ceil((minutes+rest)*wage/(work+recovery))+CONFIG.personQuest.laborBonus;
+      best=Math.min(best,fee);return;
+    }
+    for(const next of adj(loc)){
+      if(seen.has(next))continue;
+      const e=roadEstimate(roadDeparture(loc,next,'steady'),st);
+      const visited=new Set(seen);visited.add(next);visit(next,e.stamina,minutes+e.minutes,visited);
+    }
+  }
+  visit(from,stamina,0,new Set([from]));return best;
+}
+function publicDeliveryTerms(from,to,g,limit){
+  const stock=s.towns[from].stock[g],transportReward=publicTransportFee(from,to),
+    // Retain funds for the source town's remaining ordinary service jobs.
+    budget=Math.max(0,s.economy.accounts[from].backgroundGold-serviceWorkSlots(from)*Math.max(1,Math.floor((price(from,0)+CONFIG.life.workWageExtra)/2)));
+  for(let qty=limit;qty>0;qty--){
+    const unitReward=Math.max(price(from,g,stock-qty+1),price(to,g)),
+      reward=transportReward+unitReward*qty;
+    if(Number.isSafeInteger(reward)&&reward>0&&reward<=budget)return {qty,reward,unitReward,transportReward};
+  }
+  return null;
+}
+function publicDeliveryHasTerms(q){
+  return Number.isSafeInteger(q.unitReward)&&q.unitReward>0&&Number.isSafeInteger(q.transportReward)&&q.transportReward>0&&
+    q.reward===q.unitReward*q.qty+q.transportReward;
+}
+function validPublicDeliveryTerms(w){
+  return w.quests.every(q=>!Object.hasOwn(q,'unitReward')&&!Object.hasOwn(q,'transportReward')||
+    w.v===6&&q.type==='delivery'&&q.procurement===true&&publicDeliveryHasTerms(q));
 }
 function publicDeliveryOfferAvailable(q){
   if(s.v!==6||!q.procurement)return true;
   const d=publicDeliveryDemand(q.to,q.g,q);
   return d.uncommitted>=q.qty&&publicDeliverySource(q.from,q.g)>=q.qty;
 }
+function publicDeliveryLimit(from,to,g,remaining,except=null){
+  return Math.max(0,Math.min(remaining,publicDeliverySource(from,g),
+    reservedMarketCapacity(s,to,g,marketCap(g,to),except)-s.towns[to].stock[g]));
+}
 function refreshPublicDeliveryOffers(){
   if(s.v!==6)return;
-  // Review only unaccepted orders. A change in demand never cancels paid
-  // delivery obligations. Preserve legacy IDs in history.
   const claimed=new Map(),usedSources=new Set();
   for(const q of s.quests.filter(q=>q.type==='delivery'&&q.status==='open').sort((a,b)=>a.id-b.id)){
     const key=q.to+':'+q.g,already=claimed.get(key)??0,d=publicDeliveryDemand(q.to,q.g,q);
-    if(!q.procurement||usedSources.has(q.from)||d.uncommitted-already<q.qty||publicDeliverySource(q.from,q.g)<q.qty||
-       !canReserveTownQuest(q)){expireTownQuest(q);continue;}
-    const reward=publicDeliveryQuote(q.from,q.to,q.g,q.qty);
-    if(!Number.isSafeInteger(reward)||reward<=0||s.economy.accounts[q.from].backgroundGold<reward){expireTownQuest(q);continue;}
-    q.reward=reward;claimed.set(key,already+q.qty);usedSources.add(q.from);
+    const limit=publicDeliveryLimit(q.from,q.to,q.g,d.uncommitted-already,q);
+    if(!q.procurement||usedSources.has(q.from)||!limit){expireTownQuest(q);continue;}
+    const terms=publicDeliveryTerms(q.from,q.to,q.g,limit);
+    if(!terms){expireTownQuest(q);continue;}
+    Object.assign(q,terms);claimed.set(key,already+q.qty);usedSources.add(q.from);
   }
 }
 function makeFundedDeliveryQuest(i){
   if(s.quests.some(q=>q.from===i&&q.type==='delivery'&&['open','active'].includes(q.status)))return null;
   const targets=CONFIG.quest.longDistance?towns.map((_,j)=>j).filter(j=>j!==i&&Number.isFinite(roadDistance(i,j))):adj(i),offers=[];
   for(const to of targets)for(const g of [0,1]){
-    const d=publicDeliveryDemand(to,g),qty=Math.min(CONFIG.quest.deliveryQty,publicDeliverySource(i,g),Math.max(0,d.uncommitted-d.open));
-    if(!qty)continue;
-    const reward=publicDeliveryQuote(i,to,g,qty);
-    if(!Number.isSafeInteger(reward)||reward<=0||s.economy.accounts[i].backgroundGold<reward)continue;
+    const d=publicDeliveryDemand(to,g),limit=publicDeliveryLimit(i,to,g,d.uncommitted-d.open);
+    if(!limit)continue;
+    const terms=publicDeliveryTerms(i,to,g,limit);if(!terms)continue;
     const extra=roadDistance(i,to)-1;
-    offers.push({type:'delivery',from:i,to,g,qty,reward,until:s.day+CONFIG.quest.deliveryDays+extra*CONFIG.quest.extraRoadDays,status:'open',procurement:true,priority:d.uncommitted/d.target});
+    offers.push({type:'delivery',from:i,to,g,...terms,until:s.day+CONFIG.quest.deliveryDays+extra*CONFIG.quest.extraRoadDays,status:'open',procurement:true,priority:d.uncommitted/d.target});
   }
   const best=offers.sort((a,b)=>b.priority-a.priority||a.reward-b.reward||a.to-b.to||a.g-b.g)[0];
   if(!best||!Number.isSafeInteger(s.qid+1))return null;
@@ -544,23 +585,31 @@ function publicDeliveryNpcPlan(q,n){
     !s.npcs.includes(n)||!workTownPosition(s,n)||n.npcActivity||n.personTradeRoute||
     contractActorHeld(n.id)||!contractOpenActor(n)||n.cargo.some(Boolean)||
     personalFood(n)<lifeConfig.npcBuyBelow||n.stamina<lifeConfig.npcRestBelow||
-    publicDeliverySource(n.loc,q.g)<q.qty)return null;
-  const i=n.loc,stock=s.towns[i].stock[q.g],sources=[];
-  let cost=0;
-  for(let k=0;k<q.qty;k++){
-    const unit=price(i,q.g,stock-k);cost+=unit;
-    sources.push({market:true,order:k,cost:unit});
-  }
-  if(!Number.isSafeInteger(cost)||cost>=q.reward)return null;
+    publicDeliverySource(n.loc,q.g)<1)return null;
+  const i=n.loc,stock=s.towns[i].stock[q.g],sources=[],flexible=publicDeliveryHasTerms(q);
+  const limit=Math.min(q.qty,publicDeliverySource(i,q.g));
+  if(!flexible&&limit<q.qty)return null;
   const deadline=Math.min((q.until+1)*MINUTES_PER_DAY-1,isVisitor(n)?n.visitorUntil*MINUTES_PER_DAY-1:Infinity);
-  const candidates=[];
-  for(const trip of publicDeliveryRoutes(n,q.to,deadline)){
-    const reserve=Math.max(personReserve(n),Math.max(0,lifeConfig.npcBuyBelow-(personalFood(n)-trip.meals))*price(i,0));
-    if(n.gold-cost<reserve||!townCashAvailable(s,i,n,'market',true,cost,reserve))continue;
-    const net=q.reward-cost-trip.mealCost-trip.timeCost;
-    if(net>0)candidates.push({kind:'public',questId:q.id,g:q.g,to:q.to,qty:q.qty,cost,revenue:q.reward,net,reserve,sources,...trip});
+  const routes=publicDeliveryRoutes(n,q.to,deadline);
+  if(!routes.length)return null;
+  let cost=0,best=null;
+  for(let qty=1;qty<=limit;qty++){
+    const unit=price(i,q.g,stock-qty+1);cost+=unit;
+    sources.push({market:true,order:qty-1,cost:unit});
+    if(!flexible&&qty!==q.qty)continue;
+    const reward=flexible?q.transportReward+q.unitReward*qty:q.reward;
+    if(!Number.isSafeInteger(cost)||cost>=reward)continue;
+    // Actual solvency and capacity are checked at acceptance as well.
+    for(const trip of routes){
+      const reserve=Math.max(personReserve(n),Math.max(0,lifeConfig.npcBuyBelow-(personalFood(n)-trip.meals))*price(i,0));
+      if(n.gold-cost<reserve||!townCashAvailable(s,i,n,'market',true,cost,reserve))continue;
+      const net=reward-cost-trip.mealCost-trip.timeCost;
+      if(net<=0)continue;
+      const plan={kind:'public',questId:q.id,g:q.g,to:q.to,qty,cost,revenue:reward,net,reserve,sources:sources.slice(),...trip};
+      if(!best||net>best.net||net===best.net&&(plan.minutes<best.minutes||plan.minutes===best.minutes&&plan.qty>best.qty))best=plan;
+    }
   }
-  return candidates.sort((a,b)=>b.net-a.net||a.minutes-b.minutes||a.meals-b.meals||a.legs.length-b.legs.length)[0]??null;
+  return best;
 }
 function npcProcurementOpportunity(n){
   if(s.v!==6||!s.npcs.includes(n)||!workTownPosition(s,n)||n.npcActivity||n.personTradeRoute||contractActorHeld(n.id))return null;
@@ -595,14 +644,16 @@ function validNpcPublicDeliveries(w){
 // Reserve reward and buy cargo atomically, before spending travel time.
 function acceptNpcPublicDelivery(q,n){
   const p=publicDeliveryNpcPlan(q,n);
-  if(!p||!canReserveTownQuest(q)||!Number.isSafeInteger(n.gold-p.cost+q.reward))return false;
+  if(!p||!Number.isSafeInteger(n.gold-p.cost+p.revenue))return false;
+  const terms={...q,qty:p.qty,reward:p.revenue};
+  if(!canReserveTownQuest(terms))return false;
   const stock=s.towns[q.from].stock,accounts=s.economy.accounts;
-  const moves=[{from:townGoldCell(accounts,q.from,'background'),to:assetCell(q,'escrow','gold',q.reward,true),amount:q.reward},
+  const moves=[{from:townGoldCell(accounts,q.from,'background'),to:assetCell(q,'escrow','gold',p.revenue,true),amount:p.revenue},
     {from:goldCell(n),to:townGoldCell(accounts,q.from,'market'),amount:p.cost},
-    {from:goodCell(stock,q.g,q.g,reservedMarketCapacity(s,q.from,q.g,marketCap(q.g,q.from))),to:goodCell(n.cargo,q.g,q.g),amount:q.qty}];
+    {from:goodCell(stock,q.g,q.g,reservedMarketCapacity(s,q.from,q.g,marketCap(q.g,q.from))),to:goodCell(n.cargo,q.g,q.g),amount:p.qty}];
   if(!settleAssetMoves(moves))return false;
   for(const o of p.sources){cargoCostAdd(s,n,q.g,1,o.cost);trainAbility(n,'trade');}
-  q.carrier=n.id;q.status='active';
+  q.qty=p.qty;q.reward=p.revenue;q.carrier=n.id;q.status='active';
   logPeople([n,'接受公共委託：'+questName(q)+'，採購 '+goods[q.g]+' ×'+q.qty+'，支出 '+p.cost+' G，報酬已預留。']);
   return true;
 }
