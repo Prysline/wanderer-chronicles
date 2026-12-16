@@ -47,6 +47,7 @@ function exercise(assert){
   const opening=towns.map((_,i)=>({marketGold:10+i,backgroundGold:20+i})),accounts=createTownAccounts(opening);
   assert(accounts&&validTownAccounts(accounts));assert(accounts.every((a,i)=>a!==opening[i]));
   assert.equal(createTownAccounts(opening.slice(1)),null);
+  const sparse=opening.slice();delete sparse[1];assert.equal(createTownAccounts(sparse),null);
   const alias=opening.map(()=>opening[0]);assert.equal(createTownAccounts(alias),null);
   assert.equal(createTownAccounts(opening.map((a,i)=>i===1?{...a,marketGold:-1}:a)),null);
   assert.equal(createTownAccounts(opening.map((a,i)=>i===1?{...a,backgroundGold:0.5}:a)),null);
@@ -73,6 +74,52 @@ function exercise(assert){
   assert.equal(assetTotal(),total);assert.equal(accounts[0].backgroundGold,15);
   // No fields were added to the world/save. Reloading these explicit accounts alone is exact.
   assert(valid(s));assert.equal(JSON.stringify(createTownAccounts(JSON.parse(JSON.stringify(accounts)))),JSON.stringify(accounts));
+  // Verify that a caller cannot label a wallet or unrelated asset as market food.
+  const wrongHolding=goodCell(p,'gold',0),wrongBefore=snapshot();
+  assert.equal(settleTownGoodTrade(s,accounts,0,p,0,wrongHolding,false,1,3,marketCap(0)),false);
+  assert.equal(snapshot(),wrongBefore);
+  // New-version schema is tested independently; the live v:5 game is unchanged.
+  newGame('v6 開局契約測試','42');
+  const fresh=JSON.parse(JSON.stringify(s));
+  const legacyBefore=JSON.stringify(fresh);
+  assert.equal(initializeNewEconomy(fresh,opening),false);assert.equal(JSON.stringify(fresh),legacyBefore);
+  fresh.v=6;
+  assert(initializeNewEconomy(fresh,opening));assert(validEconomyState(fresh));
+  const initial=JSON.stringify(fresh),initialTotal=economyGoldTotal(fresh,fresh.economy.accounts);
+  assert.equal(fresh.economy.ledger.opening,String(initialTotal));
+  assert.equal(initializeNewEconomy(fresh,opening),false);assert.equal(JSON.stringify(fresh),initial);
+  const resumed=JSON.parse(initial);assert(validEconomyState(resumed));
+  assert.equal(initializeNewEconomy(resumed,opening),false);assert.equal(JSON.stringify(resumed),initial);
+  assert(settleAssetMoves([{from:goldCell(resumed.player),to:townGoldCell(resumed.economy.accounts,0,'background'),amount:1}]));
+  assert(validEconomyState(resumed));assert.equal(economyGoldTotal(resumed,resumed.economy.accounts),initialTotal);
+  resumed.player.gold++;assert.equal(validEconomyState(resumed),false);resumed.player.gold--;
+  const escrow={escrow:0};resumed.personalQuests=[escrow];
+  assert(settleAssetMoves([{from:goldCell(resumed.npcs[0]),to:goldCell(escrow,'escrow',1),amount:1}]));
+  assert(validEconomyState(resumed));
+  const publicEscrow={escrow:0};resumed.quests.push(publicEscrow);
+  assert(settleAssetMoves([{from:townGoldCell(resumed.economy.accounts,0,'background'),to:goldCell(publicEscrow,'escrow',2),amount:2}]));
+  assert(validEconomyState(resumed));
+  // Explicit source/sink accounting is checked, not inferred from unexplained deltas.
+  const guest={id:resumed.nextCharacterId,gold:7};resumed.npcs.push(guest);
+  assert.equal(validEconomyState(resumed),false);
+  resumed.economy.ledger.visitorIn='7';assert(validEconomyState(resumed));
+  resumed.npcs.pop();resumed.dormantVisitors=[guest];assert(validEconomyState(resumed));
+  resumed.dormantVisitors=[];assert.equal(validEconomyState(resumed),false);
+  resumed.economy.ledger.visitorOut='7';assert(validEconomyState(resumed));
+  resumed.player.gold+=3;assert.equal(validEconomyState(resumed),false);
+  resumed.economy.ledger.lootIn='3';assert(validEconomyState(resumed));
+  const bads=[x=>delete x.economy,x=>delete x.economy.accounts[0].marketGold,
+    x=>x.economy.accounts[0].backgroundGold=-1,x=>x.economy.ledger.opening='01',
+    x=>x.economy.ledger.visitorIn=7,x=>x.economy.ledger.lootIn='4',x=>x.v=5,
+    x=>x.npcs[0].id=x.player.id,x=>x.personalQuests[0].escrow=-1,x=>delete x.quests.at(-1).escrow,
+    x=>x.economy.accounts[0].marketGold++,
+    x=>x.economy.accounts.pop()];
+  for(const mutate of bads){const invalid=JSON.parse(JSON.stringify(resumed));mutate(invalid);assert.equal(validEconomyState(invalid),false);}
+  const later=JSON.parse(legacyBefore);later.v=6;later.worldMinute+=1;
+  assert.equal(initializeNewEconomy(later,opening),false);
+  const hugeOpening=opening.map(()=>({marketGold:Number.MAX_SAFE_INTEGER,backgroundGold:Number.MAX_SAFE_INTEGER}));
+  const hugeWorld=JSON.parse(legacyBefore);hugeWorld.v=6;assert(initializeNewEconomy(hugeWorld,hugeOpening));assert(validEconomyState(hugeWorld));
+  assert(economyGoldTotal(hugeWorld,hugeWorld.economy.accounts)>BigInt(Number.MAX_SAFE_INTEGER));
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');

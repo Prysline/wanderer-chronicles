@@ -51,7 +51,7 @@ function settleAssetMoves(moves){
 // migration or global state lookup. Caller supplies the opening balances explicitly.
 function validTownAccounts(accounts){
   return Array.isArray(accounts)&&accounts.length===towns.length&&
-    new Set(accounts).size===accounts.length&&accounts.every(a=>a&&typeof a==='object'&&!Array.isArray(a)&&
+    new Set(accounts).size===accounts.length&&Array.from(accounts).every(a=>a&&typeof a==='object'&&!Array.isArray(a)&&
       Object.keys(a).length===2&&['marketGold','backgroundGold'].every(k=>{
         const d=Object.getOwnPropertyDescriptor(a,k);return !!d&&Object.hasOwn(d,'value')&&d.writable&&Number.isSafeInteger(d.value)&&d.value>=0;
       }));
@@ -73,7 +73,8 @@ function settleTownGoodTrade(world,accounts,i,actor,g,holding,buy,qty,unitPrice,
   const t=world?.towns?.[i],wallet=townGoldCell(accounts,i,'market');
   if(!t||!wallet||!actor||!(actor===world.player||world.npcs?.includes(actor))||
     ![0,1].includes(g)||!holding||holding.unit!==(g===0?'food':'herb')||
-    !(holding.holder===actor||Array.isArray(actor.cargo)&&holding.holder===actor.cargo)||
+    !(holding.holder===actor&&holding.key===(g===0?'food':'herb')&&(actor===world.player||g===0)||
+      actor!==world.player&&Array.isArray(actor.cargo)&&holding.holder===actor.cargo&&holding.key===String(g))||
     typeof buy!=='boolean'||!integer(qty)||!qty||!integer(unitPrice)||!unitPrice||
     !integer(capacity)||!integer(reserve)||!integer(qty*unitPrice))return false;
   const amount=qty*unitPrice,person=goldCell(actor),stock=goodCell(t.stock,g,g,capacity);
@@ -81,4 +82,59 @@ function settleTownGoodTrade(world,accounts,i,actor,g,holding,buy,qty,unitPrice,
   return settleAssetMoves(buy?
     [{from:person,to:wallet,amount},{from:stock,to:holding,amount:qty}]:
     [{from:wallet,to:person,amount},{from:holding,to:stock,amount:qty}]);
+}
+
+// v:6 persistence contract. Opening distribution is explicit and only attaches
+// to a new v:6 world. Never initialize a loaded journey or repair a broken ledger.
+// Current v:5 game does not invoke this until all money routes are integrated.
+function economyGoldTotal(world,accounts){
+  if(!world||!validTownAccounts(accounts)||!world.player||!Array.isArray(world.npcs)||
+     !Array.isArray(world.quests)||Object.hasOwn(world,'dormantVisitors')&&!Array.isArray(world.dormantVisitors)||
+     Object.hasOwn(world,'personalQuests')&&!Array.isArray(world.personalQuests))return null;
+  const actors=[world.player,...world.npcs,...(world.dormantVisitors??[])],ids=new Set();
+  const integer=v=>Number.isSafeInteger(v)&&v>=0;
+  let total=0n;
+  for(const a of actors){
+    if(!a||!integer(a.id)||!a.id||ids.has(a.id)||!integer(a.gold))return null;
+    ids.add(a.id);total+=BigInt(a.gold);
+  }
+  for(const a of accounts)total+=BigInt(a.marketGold)+BigInt(a.backgroundGold);
+  for(const q of world.personalQuests??[]){
+    if(!q||!integer(q.escrow))return null;
+    total+=BigInt(q.escrow);
+  }
+  for(const q of world.quests){
+    if(!q)return null;
+    if(Object.hasOwn(q,'escrow')){
+      if(!integer(q.escrow))return null;
+      total+=BigInt(q.escrow);
+    }
+  }
+  return total;
+}
+// Decimal-string cumulative counts avoid unsafe aggregate integer arithmetic
+// while individual purses remain safe integer G. Canonical unsigned encoding.
+function validEconomyMoneyLedger(ledger){
+  const keys=['opening','visitorIn','visitorOut','lootIn'];
+  return !!ledger&&typeof ledger==='object'&&!Array.isArray(ledger)&&Object.keys(ledger).length===keys.length&&
+    keys.every(k=>Object.hasOwn(ledger,k)&&typeof ledger[k]==='string'&&/^(0|[1-9][0-9]*)$/.test(ledger[k]));
+}
+function validEconomyState(world,economy=world?.economy){
+  if(!world||world.v!==6||!economy||typeof economy!=='object'||Array.isArray(economy)||
+     Object.keys(economy).length!==2||!Object.hasOwn(economy,'accounts')||
+     !Object.hasOwn(economy,'ledger')||!validEconomyMoneyLedger(economy.ledger))return false;
+  const total=economyGoldTotal(world,economy.accounts),l=economy.ledger;
+  if(total===null)return false;
+  return total===BigInt(l.opening)+BigInt(l.visitorIn)+BigInt(l.lootIn)-BigInt(l.visitorOut);
+}
+function initializeNewEconomy(world,opening){
+  if(!world||world.v!==6||Object.hasOwn(world,'economy')||
+    world.worldMinute!==minuteAt(CONFIG.start.day,8)||world.day!==CONFIG.start.day||
+    world.nextCharacterId!==names.length+2||world.npcs?.length!==names.length||
+    world.dormantVisitors?.length||world.personalQuests?.length)return false;
+  const accounts=createTownAccounts(opening),total=economyGoldTotal(world,accounts);
+  if(total===null)return false;
+  const economy={accounts,ledger:{opening:String(total),visitorIn:'0',visitorOut:'0',lootIn:'0'}};
+  if(!validEconomyState(world,economy))return false;
+  world.economy=economy;return true;
 }
