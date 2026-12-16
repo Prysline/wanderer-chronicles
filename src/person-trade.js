@@ -272,11 +272,41 @@ function personGearPrice(item,side){
   const bid=Math.floor((Equipment.buyPrice(item)+Equipment.sellPrice(item))/2);
   return side==='bid'?bid:Math.min(Equipment.buyPrice(item),bid+1);
 }
+// v6 equipment quotes compare genuinely usable substitutes, including repair.
+// The existing durability schedule supplies a reference, not a compulsory deal.
+function personGearMarket(n,item){
+  const loc=roadQuoteTown(n),inTown=workTownPosition(s,n),market=gearWorldView().equipment?.markets[loc]??[];
+  const equivalent=inTown?market.filter(x=>x.type===item.type&&x.durability>=item.durability).map(Equipment.buyPrice):[];
+  return {loc,inTown,market,buyAlternative:equivalent.length?Math.min(...equivalent):null};
+}
+function personGearSellerTerms(n,item){
+  const m=personGearMarket(n,item),ref=Equipment.buyPrice(item),resale=Equipment.sellPrice(item),
+    alternative=m.inTown&&m.market.filter(x=>x.type===item.type).length<CONFIG.equipment.stockPerType&&
+      townCashAvailable(s,m.loc,n,'market',false,resale)?resale:0;
+  const copies=bestOwned(gearActorView(n),item.type).filter(x=>x.durability>=item.durability).length;
+  const floor=Math.max(1,resale,alternative);
+  const ask=Math.max(floor,personGearPrice(item,'ask')+
+    (m.buyAlternative===null?Math.ceil((ref-resale)/4):0)-Math.max(0,Math.min(2,copies-2)));
+  return {reference:ref,alternative,floor,ask};
+}
+function personGearAsk(n,item){return s.v===6?personGearSellerTerms(n,item).ask:personGearPrice(item,'ask');}
+function personGearWillingness(n,item){
+  const d=personGearDemand(n,item.type);
+  if(!d?.needsReplacement||d.ownedId!==null&&item.durability<=d.tradeMin)return 0;
+  const m=personGearMarket(n,item),ref=Equipment.buyPrice(item);
+  let ceiling=m.buyAlternative!==null?m.buyAlternative:ref+(!d.durability?Math.ceil(ref/4):0);
+  const owned=bestOwned(gearActorView(n),item.type)[0];
+  if(d.repairAffordable&&owned.maxDurability-CONFIG.equipment.repairLoss>=item.durability)ceiling=Math.min(ceiling,d.repairCost);
+  return Math.min(ceiling,personSpendingCapacity(n,1,d.reserve)?.spendable??0);
+}
 function personGearQuote(seller,buyer,id,side){
   if(!CONFIG.equipment.enabled||!personPair(seller,buyer))return null;
   const item=gearActorView(seller).gear?.items.find(i=>i.id===id);
   if(!personGearSale(seller,item))return null;
-  const cost=personGearPrice(item,side);
+  if(s.v===6&&!['ask','bid'].includes(side))return null;
+  const cost=s.v===6?(side==='ask'?personGearAsk(seller,item):buyer===s.player?0:personGearWillingness(buyer,item)):personGearPrice(item,side);
+  if(s.v===6&&(!cost||buyer!==s.player&&cost>personGearWillingness(buyer,item)||
+    seller!==s.player&&cost<personGearSellerTerms(seller,item).floor))return null;
   if(!personGearNeed(buyer,item,cost)||!Number.isSafeInteger(seller.gold+cost))return null;
   return {item,cost};
 }
