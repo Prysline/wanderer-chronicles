@@ -671,6 +671,33 @@ function exercise(assert){
     const delta=seller.gold-2;assert(settleAssetMoves([{from:goldCell(seller),to:townGoldCell(F,0,'market'),amount:delta}]));
     const q=n.cargo[0],g=n.gold;assert.equal(merchantLiquidate(n),1);assert.equal(n.cargo[0],q-1);assert.equal(n.gold,g+2);assert.equal(seller.food,1);assert(valid(s,6));
   }
+  {
+    // Public and private demand are separate, funded deliveries reserve
+    // capacity without creating any food before completion.
+    newGame('公共採購協調','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    const pc=s.player,F=s.economy.accounts,i=0,j=2,g=0;
+    for(const q of s.quests)if(q.type==='delivery')expireTownQuest(q);
+    for(let k=0;k<towns.length;k++)for(const good of [0,1])s.towns[k].stock[good]=marketTarget(k,good);
+    s.towns[i].stock[g]=marketTarget(i,g)+4;s.towns[j].stock[g]=marketTarget(j,g)-3;
+    const q=makeFundedDeliveryQuest(i);assert(q);assert.equal(q.to,j);assert.equal(q.g,g);assert.equal(q.qty,2);assert.equal(q.procurement,true);
+    const d=publicDeliveryDemand(j,g);assert.equal(d.missing,3);assert.equal(d.open,2);assert.equal(d.uncommitted,3);assert.equal(d.accepted,0);
+    pc.loc=i;pc.lifeProgress.loc=i;
+    const cash=F[i].backgroundGold;accept(q.id);assert.equal(q.status,'active');assert.equal(F[i].backgroundGold,cash-q.reward);
+    assert.equal(reservedTownDelivery(s,j,g),2);assert.equal(publicDeliveryDemand(j,g).uncommitted,1);assert.equal(s.towns[j].stock[g],d.stock);
+    const n=s.npcs.find(a=>a.role==='商人');n.loc=j;n.npcProgress.loc=j;observePlace(s,n,'town-'+j);const observation=merchantObserveMarket(n);
+    assert.equal(observation.incoming[g],2);assert.equal(observation.stock[g],d.stock);
+    const municipal=merchantObservedSales(n,g,j).length-observation.bids[g].length;assert.equal(municipal,1);
+    // A second open offer cannot duplicate the already promised demand.
+    const k=1;s.towns[k].stock[g]=marketTarget(k,g)+5;
+    const second=makeFundedDeliveryQuest(k);assert(second);assert.equal(second.to,j);assert.equal(second.qty,1);
+    s.towns[j].stock[g]++;refreshPublicDeliveryOffers();assert.equal(second.status,'expired');assert.equal(q.status,'active');
+    assert.equal(reservedTownDelivery(s,j,g),2);assert.equal(publicDeliveryDemand(j,g).uncommitted,0);assert.equal(productionWorkSlots(j),0);
+    // No other sale can consume the reserved space.
+    s.towns[j].stock[g]=marketCap(g,j)-q.qty;pc.loc=j;pc.lifeProgress.loc=j;pc.food=q.qty+1;
+    const before=JSON.stringify(s);assert.equal(townMarketGood(s,pc,g,'personal',false,1,1,marketCap(g,j)),false);assert.equal(JSON.stringify(s),before);
+    const saved=JSON.parse(before);assert(valid(saved,6));saved.towns[j].stock[g]++;assert.equal(valid(saved,6),false);
+    const gold=pc.gold;complete(q.id);assert.equal(q.status,'done');assert.equal(pc.gold,gold+q.reward);assert.equal(pc.food,1);assert.equal(s.towns[j].stock[g],marketCap(g,j));assert.equal(reservedTownDelivery(s,j,g),0);assert(valid(s,6));
+  }
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
