@@ -187,7 +187,7 @@ function merchantObserveMarket(n){
     }
   }
   for(const a of bids)a.sort((a,b)=>b-a);
-  return (n.marketKnowledge??={})[i]={at:s.worldMinute,stock:t.stock.slice(),cash:s.economy.accounts[i].marketGold,bids};
+  return (n.marketKnowledge??={})[i]={at:s.worldMinute,stock:t.stock.slice(),cash:s.economy.accounts[i].marketGold,bids,incoming:[0,1].map(g=>reservedTownDelivery(s,i,g)+(g===0?reservedWorkCount(s,i,'production'):0))};
 }
 // Firsthand reports can be shared only during an actual local encounter.
 // Preserve the source and original timestamp; no relay or freshness reset.
@@ -199,7 +199,7 @@ function merchantExchangeKnowledge(n){
     for(const [i,o] of Object.entries(peer.marketKnowledge??{})){
       if(o.observer!==undefined||s.worldMinute-o.at>2*MINUTES_PER_DAY||i===String(n.loc))continue;
       if((n.marketKnowledge?.[i]?.at??-1)>=o.at)continue;
-      (n.marketKnowledge??={})[i]={at:o.at,stock:o.stock.slice(),cash:o.cash,bids:o.bids.map(a=>a.slice()),observer:peer.id};count++;
+      (n.marketKnowledge??={})[i]={at:o.at,stock:o.stock.slice(),cash:o.cash,bids:o.bids.map(a=>a.slice()),...(o.incoming?{incoming:o.incoming.slice()}:{}),observer:peer.id};count++;
     }
   }
   return count;
@@ -209,12 +209,12 @@ function validMerchantKnowledge(w,n){
   const k=n.marketKnowledge,int=x=>Number.isSafeInteger(x)&&x>=0;
   return w.v===6&&k&&typeof k==='object'&&!Array.isArray(k)&&Object.keys(k).length<=towns.length&&
     Object.entries(k).every(([i,o])=>String(Number(i))===i&&int(Number(i))&&Number(i)<towns.length&&o&&
-      (Object.hasOwn(o,'observer')?Object.keys(o).length===5&&int(o.observer)&&o.observer>0&&o.observer!==n.id&&o.observer<=w.nextCharacterId:Object.keys(o).length===4&&n.placeKnowledge?.places['town-'+i]?.visited===true)&&int(o.at)&&o.at<=w.worldMinute&&int(o.cash)&&Array.isArray(o.stock)&&o.stock.length===2&&o.stock.every((x,g)=>int(x)&&x<=marketCap(g,Number(i),w))&&
-      Array.isArray(o.bids)&&o.bids.length===2&&o.bids.every(a=>Array.isArray(a)&&a.every((x,j)=>int(x)&&x>0&&x<=CONFIG.market.buyMax*2&&(!j||a[j-1]>=x))));
+      (Object.hasOwn(o,'observer')?Object.keys(o).length===(o.incoming?6:5)&&int(o.observer)&&o.observer>0&&o.observer!==n.id&&o.observer<=w.nextCharacterId:Object.keys(o).length===(o.incoming?5:4)&&n.placeKnowledge?.places['town-'+i]?.visited===true)&&int(o.at)&&o.at<=w.worldMinute&&int(o.cash)&&Array.isArray(o.stock)&&o.stock.length===2&&o.stock.every((x,g)=>int(x)&&x<=marketCap(g,Number(i),w))&&
+      (!Object.hasOwn(o,'incoming')||Array.isArray(o.incoming)&&o.incoming.length===2&&o.incoming.every((x,g)=>int(x)&&x+o.stock[g]<=marketCap(g,Number(i),w)))&&Array.isArray(o.bids)&&o.bids.length===2&&o.bids.every(a=>Array.isArray(a)&&a.every((x,j)=>int(x)&&x>0&&x<=CONFIG.market.buyMax*2&&(!j||a[j-1]>=x))));
 }
 function merchantObservedSales(n,g,to){
   const o=n.marketKnowledge?.[to];if(!o||s.worldMinute-o.at>2*MINUTES_PER_DAY)return [];
-  let stock=o.stock[g],cash=o.cash;const sales=o.bids[g].slice();
+  let stock=o.stock[g]+(o.incoming?.[g]??0),cash=o.cash;const sales=o.bids[g].slice();
   while(stock<marketTarget(to,g)){
     const value=Math.min(Math.max(CONFIG.market.sellMin,price(to,g,stock)-CONFIG.market.spread)+abilityBonus(n,'trade',CONFIG.ability.tradeStep,CONFIG.ability.tradeMax),Math.max(1,price(to,g,stock+1)-1));
     if(cash<value)break;cash-=value;stock++;sales.push(value);
