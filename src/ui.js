@@ -474,7 +474,7 @@ function personTradeMarkup(n,direct=false){
   if(CONFIG.equipment.enabled){
     for(const item of v.gear?.items||[]){
       if(!personGearSale(n,item))continue;
-      const cost=personGearPrice(item,'ask');
+      const cost=personGearAsk(n,item);
       sale.push(personTradeRow(n,'buy','gear',item.id,'gear','gear',Equipment.types[item.type].name,'#'+item.id,item.durability+'/'+item.maxDurability,cost,!personGearQuote(n,p,item.id,'ask')));
     }
     for(const item of pv.gear?.items||[]){
