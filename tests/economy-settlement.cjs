@@ -545,6 +545,8 @@ function exercise(assert){
     const p=s.player,n=s.npcs[0],i=p.loc,F=s.economy.accounts;
     n.loc=i;n.npcProgress.loc=i;n.role='商人';n.food=6;n.cargo=[0,0];
     assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:goldCell(n),amount:100}]));
+    const dest=adj(i)[0];n.loc=dest;n.npcProgress.loc=dest;observePlace(s,n,'town-'+dest);s.towns[dest].stock[0]=0;merchantObserveMarket(n);
+    n.loc=i;n.npcProgress.loc=i;observePlace(s,n,'town-'+i);s.towns[i].stock[0]=marketCap(0,i);s.towns[i].serviceWork={day:s.day,used:regionalServiceJobs(i)};
     let q=postPersonContract(n,{kind:'cargo',g:0,reward:1});assert(q);assert(contractNeed(q,n));assert(acceptContract(q,p));
     assert.equal(personMerchantPlan(n,1,1),null);
     n.cargo[1]=2;refreshPersonContracts();assert(personalQuests().includes(q));assert.equal(q.escrow,1);
@@ -597,6 +599,35 @@ function exercise(assert){
     assert.equal(contractFoodSurplus(n),2);assert.equal(n.food,5);assert.equal(n.cargo[0],0);
     assert.equal(n.food+n.cargo[0],beforeFood);assert.equal(n.gold,beforeGold);
     assert(valid(s,6));
+  }
+  {
+    // Capital and marginal-price experiment on one observed route.
+    newGame('商人資本測試','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    const n=s.npcs.find(a=>a.role==='商人'),F=s.economy.accounts,i=2,j=3;
+    for(const a of s.npcs){a.loc=4;a.npcProgress.loc=4;a.food=6;}
+    n.loc=j;n.npcProgress.loc=j;observePlace(s,n,'town-'+j);s.towns[j].stock[0]=0;n.food=6;n.stamina=6000;n.satiety=6000;
+    assert(merchantObserveMarket(n));n.loc=i;n.npcProgress.loc=i;observePlace(s,n,'town-'+i);s.towns[i].stock[0]=marketCap(0,i);
+    const cash=v=>{const d=n.gold-v;if(d)assert(settleAssetMoves([{from:d>0?goldCell(n):townGoldCell(F,0,'market'),to:d>0?townGoldCell(F,0,'market'):goldCell(n),amount:Math.abs(d)}]));};
+    const counts=[];for(const v of [0,5,15,30,60,120,200]){cash(v);const p=merchantMarketPlans(n,0)[0];counts.push(p?.qty??0);if(p)assert(p.cost+p.reserve<=n.gold&&p.net>0);}
+    assert.deepEqual(counts,[0,2,7,15,27,36,36]);
+    const plan=merchantMarketPlans(n,0)[0],before=JSON.stringify(s);
+    assert.deepEqual(merchantMarketPlans(n,0)[0],plan);assert.equal(JSON.stringify(s),before);
+    // Distant live values must not become new information.
+    s.towns[j].stock[0]=marketCap(0,j);const oldCash=F[j].marketGold;assert(settleAssetMoves([{from:townGoldCell(F,j,'market'),to:townGoldCell(F,0,'market'),amount:oldCash}]));
+    assert.deepEqual(merchantMarketPlans(n,0)[0],plan);
+    const known=n.marketKnowledge[j];delete n.marketKnowledge[j];assert.equal(merchantMarketPlans(n,0).length,0);assert.equal(personMerchantPlan(n,0,1),null);n.marketKnowledge[j]=known;
+    const minute=s.worldMinute;s.worldMinute+=2*MINUTES_PER_DAY+1;assert.equal(merchantMarketPlans(n,0).length,0);s.worldMinute=minute;
+    // Actual sequential purchases and persisted known lots, not virtual cargo.
+    const g=n.gold,stock=s.towns[i].stock[0];npcPersonalMerchant(n);
+    assert.equal(n.cargo[0],plan.qty);assert.equal(n.gold,g-plan.cost);assert.equal(s.towns[i].stock[0],stock-plan.qty);
+    assert.equal(n.npcActivity.kind,'travel');assert.equal(n.npcActivity.to,j);
+    assert.equal(n.cargoCosts[0].reduce((a,x)=>a+x.qty*x.price,0),plan.cost);assert(valid(s,6));
+    const save=JSON.parse(JSON.stringify(s));assert(valid(save,6));save.npcs.find(a=>a.id===n.id).cargoCosts[0][0].qty=Number.MAX_SAFE_INTEGER;assert.equal(valid(save,6),false);
+    // Restore the merchant to town and sell one actual unit: FIFO cost leaves.
+    delete n.npcActivity;const first=n.cargoCosts[0][0].price,knownQty=n.cargoCosts[0].reduce((a,x)=>a+x.qty,0),gold=n.gold;
+    assert(townMarketGood(s,n,0,'cargo',false,1,salePriceFor(n,i,0),marketCap(0,i)));
+    assert.equal(n.cargoCosts[0].reduce((a,x)=>a+x.qty,0),knownQty-1);assert(n.gold>gold);assert(first>0);assert(valid(s,6));
+    const noMutation=JSON.stringify(s);assert.equal(townMarketGood(s,n,0,'cargo',true,1,Number.MAX_SAFE_INTEGER,marketCap(0,i)),false);assert.equal(JSON.stringify(s),noMutation);
   }
   return true;
 }
