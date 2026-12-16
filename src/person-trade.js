@@ -208,8 +208,8 @@ function npcPersonalMerchant(n){
       const marketOpen=t.stock[g]<(minuteNpcEnabled()&&g===0?lifeConfig.workDemand:CONFIG.npc.sellStockBelow)&&t.stock[g]<marketCap(g);
       const value=salePriceFor(n,i,g);
       if(npcSellPersonalGood(n,g,'cargo',marketOpen?value:0)){sold++;continue}
-      if(!marketOpen||!Number.isSafeInteger(n.gold+value))break;
-      n.gold+=value;t.stock[g]++;n.cargo[g]--;sold++;trainAbility(n,'trade');
+      if(!marketOpen||!townMarketGood(s,n,g,'cargo',false,1,value,marketCap(g)))break;
+      sold++;trainAbility(n,'trade');
     }
     if(sold){n.action='出售'+goods[g];return}
   }else{
@@ -228,8 +228,8 @@ function npcPersonalMerchant(n){
     const o=options[0];
     if(o){
       if(o.market){
-        const cost=price(i,o.g)*CONFIG.npc.tradeQty;
-        n.gold-=cost;t.stock[o.g]-=CONFIG.npc.tradeQty;n.cargo[o.g]=CONFIG.npc.tradeQty;trainAbility(n,'trade');
+        if(!townMarketGood(s,n,o.g,'cargo',true,CONFIG.npc.tradeQty,price(i,o.g),marketCap(o.g),personReserve(n)))return;
+        trainAbility(n,'trade');
       }else{
         if(!settlePersonGood(o.p,n,o.g,o.source,'cargo','ask'))return;
         // Additional units are optional; never exceed the same commercial capacity.
@@ -260,8 +260,8 @@ function npcPersonalHunter(n){
   let sold=0;
   for(let k=0;k<CONFIG.npc.tradeQty+1&&n.cargo[1]>0;k++){
     if(npcSellPersonalGood(n,1,'cargo',t.stock[1]<cap?CONFIG.npc.hunterIncome:0)){sold++;continue}
-    if(t.stock[1]>=cap||!Number.isSafeInteger(n.gold+CONFIG.npc.hunterIncome))break;
-    t.stock[1]++;n.cargo[1]--;n.gold+=CONFIG.npc.hunterIncome;sold++;
+    if(!townMarketGood(s,n,1,'cargo',false,1,CONFIG.npc.hunterIncome,cap))break;
+    sold++;
   }
   n.action=sold?(gathered?'採集並販售藥草':'出售藥草'):'採集藥草';
   if(!sold&&n.cargo[1]){n.action='轉往其他地區';n.loc=adj(i)[rand(0,adj(i).length-1)]}

@@ -94,16 +94,16 @@ const Equipment = (function equipmentCore(){
     const market=marketFor(w,n),item=market?.find(i=>i.id===id);
     if(!item)return false;
     const cost=buyPrice(item);
-    if(n.gold<cost||n.gold-cost<reserve)return false;
-    n.gold-=cost;market.splice(market.indexOf(item),1);n.gear.items.push(item);return true;
+    if(!settleTownCash(w,n.loc,n,'market',true,cost,reserve))return false;
+    market.splice(market.indexOf(item),1);n.gear.items.push(item);return true;
   }
   function sell(w,n,id){
     if(!manage(w,n))return false;
     const item=find(n,id),market=marketFor(w,n);
     if(!item||!market||market.filter(i=>i.type===item.type).length>=config.stockPerType)return false;
     const amount=sellPrice(item);
-    if(!amount||!int(n.gold+amount))return false;
-    detach(n,item);market.push(item);n.gold+=amount;return true;
+    if(!amount||!settleTownCash(w,n.loc,n,'market',false,amount))return false;
+    detach(n,item);market.push(item);return true;
   }
   // Direct ownership transfer; validate all conditions before touching either actor.
   function transfer(w,seller,buyer,id,cost,reserve=0,escrow=null){
@@ -125,8 +125,8 @@ const Equipment = (function equipmentCore(){
     const item=find(n,id);if(!item)return false;
     const cap=item.maxDurability-config.repairLoss,cost=repairPrice(item);
     // A repair must restore useful durability; it cannot improve resale without cost.
-    if(cap<=item.durability||n.gold<cost||n.gold-cost<reserve)return false;
-    n.gold-=cost;item.maxDurability=cap;item.durability=cap;return true;
+    if(cap<=item.durability||!settleTownCash(w,n.loc,n,'background',true,cost,reserve))return false;
+    item.maxDurability=cap;item.durability=cap;return true;
   }
   // Call after a completed victory only. The battle settlement is responsible for
   // awarding at most once. No automatic equip or extra world RNG.

@@ -138,3 +138,59 @@ function initializeNewEconomy(world,opening){
   if(!validEconomyState(world,economy))return false;
   world.economy=economy;return true;
 }
+
+// Regional trial values derived from existing targets/capacities and relative scale.
+// No production/consumption or price change is implied by this data alone.
+function regionalEconomyProfiles(){
+  const c=CONFIG.regionalEconomy,weight=c.size.reduce((a,b)=>a+b,0);
+  return towns.map((t,i)=>{
+    const size=c.size[i],scale=n=>Math.max(1,Math.ceil(n*size/100));
+    const target=[scale(CONFIG.minuteLife.foodTarget),scale(CONFIG.market.stockTarget)];
+    const capacity=[scale(CONFIG.minuteLife.foodCap),scale(CONFIG.market.stockCap)];
+    const stockValue=target[0]*t.food+target[1]*t.herb;
+    return {size,target,capacity,opening:{
+      marketGold:stockValue+c.liquidityDays*Math.ceil(c.worldFoodSpending*size/weight),
+      backgroundGold:c.liquidityDays*Math.ceil(c.worldWorkIncome*size/weight)
+    }};
+  });
+}
+function fundedEconomy(world){return world?.v===6&&!!world.economy;}
+// v:5 is deliberately preserved for existing builds and original regression.
+function townCashAvailable(world,i,actor,kind,pay,amount,reserve=0){
+  if(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(reserve)||reserve<0||
+     !Number.isSafeInteger(actor?.gold)||actor.gold<0)return false;
+  if(pay&&actor.gold-amount<reserve||!pay&&!Number.isSafeInteger(actor.gold+amount))return false;
+  if(!fundedEconomy(world))return true;
+  const cell=townGoldCell(world.economy.accounts,i,kind);if(!cell)return false;
+  const balance=cell.holder[cell.key];
+  return pay?Number.isSafeInteger(balance+amount):balance>=amount;
+}
+function settleTownCash(world,i,actor,kind,pay,amount,reserve=0){
+  if(!townCashAvailable(world,i,actor,kind,pay,amount,reserve))return false;
+  if(!amount)return true;
+  if(!fundedEconomy(world)){actor.gold+=pay?-amount:amount;return true;}
+  const wallet=townGoldCell(world.economy.accounts,i,kind),person=goldCell(actor);
+  return settleAssetMoves([{from:pay?person:wallet,to:pay?wallet:person,amount}]);
+}
+function townMarketGood(world,actor,g,source,buy,qty,unitPrice,capacity,reserve=0){
+  const i=actor.loc,stock=world.towns[i].stock,amount=qty*unitPrice;
+  const holder=source==='cargo'?actor.cargo:actor,key=source==='cargo'?g:g===0?'food':'herb';
+  if(!Number.isSafeInteger(qty)||qty<1||!Number.isSafeInteger(unitPrice)||unitPrice<1||
+    !Number.isSafeInteger(amount)||!townCashAvailable(world,i,actor,'market',buy,amount,reserve))return false;
+  const count=holder[key]??0;
+  if(!Number.isSafeInteger(count)||count<0||
+    (buy?(stock[g]<qty||!Number.isSafeInteger(count+qty)):(count<qty||stock[g]+qty>capacity)))return false;
+  if(fundedEconomy(world))return settleTownGoodTrade(world,world.economy.accounts,i,actor,g,
+    goodCell(holder,key,g,Number.MAX_SAFE_INTEGER,source!=='cargo'&&g===0),buy,qty,unitPrice,capacity,reserve);
+  // Preserve legacy field order, amounts and behaviour for v:5 fixtures.
+  if(buy){actor.gold-=amount;stock[g]-=qty;holder[key]=count+qty;}
+  else{actor.gold+=amount;stock[g]+=qty;holder[key]=count-qty;}
+  return true;
+}
+function townMarketHerbUse(world,actor,price,reserve=0,capacity=CONFIG.market.stockCap){
+  const i=actor.loc,stock=world.towns[i].stock;
+  if(!stock[1]||!Number.isSafeInteger(price)||price<1||!townCashAvailable(world,i,actor,'market',true,price,reserve))return false;
+  if(!fundedEconomy(world)){actor.gold-=price;stock[1]--;return true;}
+  return settleAssetMoves([{from:goldCell(actor),to:townGoldCell(world.economy.accounts,i,'market'),amount:price},
+    {from:goodCell(stock,1,1,capacity),to:null,amount:1,reason:'herb-use'}]);
+}

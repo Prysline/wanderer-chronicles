@@ -261,6 +261,8 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   if(kind==='explore'&&!playerExplorationAvailable())return false;
   const resourceId=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,s.player,kind,targetResource)?.id??null:null;
   if(gatherRulesEnabled()&&isGatherKind(kind)&&(!resourceId||!resourceStock(s,resourceId)))return false;
+  const cost=kind==='inn'?CONFIG.survival.innCost:road?.mode==='carriage'?roadFare(roadById(road.roadId).length):0;
+  if(cost&&!townCashAvailable(s,s.player.loc,s.player,'background',true,cost))return false;
   if(s.playerRoad?.carriage&&duration>ROAD_SHORT_STOP-s.playerRoad.carriage.shortStopMinutes){
     if(!confirm('此活動超過馬車剩餘自主短停額度，須結束搭乘且已付費用不退。確定？'))return false;
     disembarkRoadTrip(s.playerRoad);
@@ -275,8 +277,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
     s.player.lifeProgress[kind+'Target']=resourceId;
     observeKnownResource(s,s.player,resourceId);
   }
-  const cost=kind==='inn'?CONFIG.survival.innCost:road?.mode==='carriage'?roadFare(roadById(road.roadId).length):0;
-  s.player.gold-=cost;
+  if(!settleTownCash(s,s.player.loc,s.player,'background',true,cost))throw Error('service payment changed after validation');
   delete s.activityResult;
   s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
@@ -320,7 +321,8 @@ function turnRoadTrip(){
   if(t.carriage){
     const fee=roadFare(roadRemaining(road),false);
     if(s.player.gold<fee||!Number.isSafeInteger(t.cost+fee)||!confirm('馬車折返追加 '+fee+' G，確定？'))return false;
-    s.player.gold-=fee;t.cost+=fee;
+    if(!settleTownCash(s,t.loc,s.player,'background',true,fee))return false;
+    t.cost+=fee;
   }
   t.road=road;t.to=roadDestination(road);commit();return true;
 }

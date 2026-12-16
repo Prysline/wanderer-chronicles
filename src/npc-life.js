@@ -131,10 +131,11 @@ function startNpcTravel(n,to,goal,context={}){
     // No feasible food budget: earn/gather provisions before attempting the road.
     return startNpcActivity(n,'food','補給')||(playerWorkAvailable(n.loc)&&startNpcActivity(n,'work','賺取補給費'))||startNpcActivity(n,'wait','等待補給機會',60);
   }
+  if(choice.fare&&!townCashAvailable(s,n.loc,n,'background',true,choice.fare))return false;
   if(!startNpcActivity(n,'travel',goal,choice.minutes))return false;
   resetNpcLocationProduction(n);
   const a=n.npcActivity;a.to=to;a.road=choice.road;
-  if(choice.fare){n.gold-=choice.fare;a.carriagePaid=choice.fare;}
+  if(choice.fare){if(!settleTownCash(s,n.loc,n,'background',true,choice.fare))throw Error('carriage payment changed after validation');a.carriagePaid=choice.fare;}
   n.action='前往'+towns[to].n+'途中（'+goal+'）';return true;
 }
 function npcSellHerbs(n){
@@ -142,8 +143,8 @@ function npcSellHerbs(n){
   for(let k=0;k<CONFIG.npc.tradeQty&&n.cargo[1]>0;k++){
     const value=salePriceFor(n,n.loc,1);
     if(npcSellPersonalGood(n,1,'cargo',t.stock[1]<marketCap(1)?value:0)){sold++;continue;}
-    if(t.stock[1]>=marketCap(1)||!Number.isSafeInteger(n.gold+value))break;
-    t.stock[1]++;n.cargo[1]--;n.gold+=value;sold++;trainAbility(n,'trade');
+    if(!townMarketGood(s,n,1,'cargo',false,1,value,marketCap(1)))break;
+    sold++;trainAbility(n,'trade');
   }
   if(sold)logPeople([n,'出售藥草 ×'+sold+'。']);
   return sold;

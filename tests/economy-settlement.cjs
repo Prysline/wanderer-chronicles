@@ -120,6 +120,40 @@ function exercise(assert){
   const hugeOpening=opening.map(()=>({marketGold:Number.MAX_SAFE_INTEGER,backgroundGold:Number.MAX_SAFE_INTEGER}));
   const hugeWorld=JSON.parse(legacyBefore);hugeWorld.v=6;assert(initializeNewEconomy(hugeWorld,hugeOpening));assert(validEconomyState(hugeWorld));
   assert(economyGoldTotal(hugeWorld,hugeWorld.economy.accounts)>BigInt(Number.MAX_SAFE_INTEGER));
+  // Explicit funded candidate: exercise real entry points without enabling v6 saves.
+  newGame('雙帳戶實際入口','42');
+  const profiles=regionalEconomyProfiles();
+  assert.equal(profiles.length,5);assert(profiles.every(x=>x.target.every((q,g)=>q<x.capacity[g])));
+  assert.equal(new Set(profiles.map(x=>x.capacity[0])).size,4);
+  s.v=6;assert(initializeNewEconomy(s,profiles.map(x=>x.opening)));
+  const W=s.economy.accounts,P=s.player,T=s.towns[P.loc],N=s.npcs[0];
+  let initialSum=economyGoldTotal(s,W);
+  const conserved=()=>{assert(validEconomyState(s));assert.equal(economyGoldTotal(s,W),initialSum);};
+  const marketBefore=W[0].marketGold,priceBefore=price(0,0),foodBefore=P.food;
+  trade(0,true);assert.equal(P.food,foodBefore+1);assert.equal(W[0].marketGold,marketBefore+priceBefore);conserved();
+  const marketSale=salePriceFor(P,0,0),cashBefore=P.gold;
+  trade(0,false);assert.equal(P.gold,cashBefore+marketSale);assert.equal(W[0].marketGold,marketBefore+priceBefore-marketSale);conserved();
+  // NPC provisioning and instant herb consumption credit the market.
+  N.loc=0;N.food=0;
+  const fundBefore=N.gold,marketBeforeFood=W[0].marketGold;
+  const purchased=buyNpcFood(N);assert(purchased>0);assert.equal(N.food,purchased);
+  assert.equal(W[0].marketGold-marketBeforeFood,fundBefore-N.gold);conserved();
+  const herbBefore=T.stock[1],herbPrice=price(0,1),marketBeforeHerb=W[0].marketGold;
+  assert(townMarketHerbUse(s,P,herbPrice,0,marketCap(1)));assert.equal(T.stock[1],herbBefore-1);
+  assert.equal(W[0].marketGold,marketBeforeHerb+herbPrice);conserved();
+  // Gear sales must preserve identity; repair costs belong to background services.
+  const item=s.equipment.markets[0].find(i=>i.type==='huntingKnife'),cost=Equipment.buyPrice(item);
+  assert(P.gold>=cost);const prevMarket=W[0].marketGold;
+  assert(Equipment.buy(s,P,item.id));assert(P.gear.items.includes(item));assert.equal(W[0].marketGold,prevMarket+cost);conserved();
+  const value=Equipment.sellPrice(item);assert(Equipment.sell(s,P,item.id));assert(s.equipment.markets[0].includes(item));assert.equal(W[0].marketGold,prevMarket+cost-value);conserved();
+  const sword=P.gear.items.find(i=>i.type==='sword');sword.durability=20;
+  const repair=Equipment.repairPrice(sword),bg=W[0].backgroundGold;
+  assert(P.gold>=repair);assert(Equipment.repair(s,P,sword.id));assert.equal(W[0].backgroundGold,bg+repair);conserved();
+  const beforeInn=W[0].backgroundGold;assert(startLifeActivity('inn'));assert.equal(W[0].backgroundGold,beforeInn+CONFIG.survival.innCost);conserved();
+  // Empty the market by a real internal transfer: refusal cannot destroy goods or gold.
+  assert(settleAssetMoves([{from:townGoldCell(W,0,'market'),to:townGoldCell(W,0,'background'),amount:W[0].marketGold}]));
+  const refused=JSON.stringify(s);assert.equal(townMarketGood(s,P,0,'personal',false,1,3,marketCap(0)),false);
+  assert.equal(JSON.stringify(s),refused);conserved();
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');

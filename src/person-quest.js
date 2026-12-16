@@ -178,7 +178,7 @@ function contractBuyGood(q,n){
   const o=options.filter(o=>o.cost<q.reward&&n.gold-o.cost>=personReserve(n)&&(!o.p||Number.isSafeInteger(o.p.gold+o.cost))).sort((a,b)=>a.cost-b.cost||(a.p?.id||0)-(b.p?.id||0))[0];
   if(!o||n.personTradeRoute||!Number.isSafeInteger(n.cargo[g]+1))return false;
   if(o.p){if(!movePersonGood(o.p,n,g,o.source,'cargo',undefined,[{from:goldCell(n),to:goldCell(o.p),amount:o.cost}]))return false;trainAbility(o.p,'trade')}
-  else{t.stock[g]--;n.cargo[g]++;n.gold-=o.cost}
+  else if(!townMarketGood(s,n,g,'cargo',true,1,o.cost,marketCap(g),personReserve(n)))return false;
   trainAbility(n,'trade');logPeople([n,'購入委託所需'+goods[g]+'。']);return true;
 }
 function npcContractStep(n){
