@@ -286,10 +286,35 @@ function contractGatherEstimate(q,n){
   if(meals>personalFood(n))return null;
   const endStamina=Math.max(0,n.stamina+minutes*(lifeConfig.staminaRate[kind]??0));
   const recovery=Math.ceil(Math.max(0,n.stamina-endStamina)/lifeConfig.staminaRate.rest);
-  const alternative=payableWorkSlots(n.loc,n)>0?workWage(n.loc,n):CONFIG.personQuest.laborBonus;
-  const timeCost=Math.ceil((minutes+recovery)*alternative/lifeConfig.duration.work);
+  const workAvailable=payableWorkSlots(n.loc,n)>0;
+  const alternative=workAvailable?workWage(n.loc,n):CONFIG.personQuest.laborBonus;
+  let workMinutes=lifeConfig.duration.work,workRecovery=0;
+  if(workAvailable){
+    const units=lifeConfig.duration.work*100;
+    workMinutes=Math.ceil(units/lifeEfficiency(n.stamina));
+    for(let k=0;k<5;k++){
+      const end=Math.max(0,n.stamina+workMinutes*lifeConfig.staminaRate.work),next=Math.ceil(units/lifeEfficiency(end));
+      if(next<=workMinutes)break;workMinutes=next;
+    }
+    workRecovery=Math.ceil(Math.min(n.stamina,workMinutes*(-lifeConfig.staminaRate.work))/lifeConfig.staminaRate.rest);
+  }
+  // A funded slot is an alternative, not an earned or guaranteed wage.
+  // Compare equal elapsed activity/recovery time under the same stamina.
+  const timeCost=Math.ceil((minutes+recovery)*alternative/(workMinutes+workRecovery));
   const mealCost=meals*price(n.loc,0);
-  return {kind:'gather',action:kind,resourceId:target?.id,minutes,meals,recovery,timeCost,mealCost,cost:0,total:timeCost+mealCost};
+  const rivals=target?s.npcs.filter(a=>a!==n&&a.npcActivity?.resourceId===target.id):[];
+  const stock=target?Math.max(0,resourceStock(s,target.id)-rivals.reduce((sum,a)=>sum+1+gatherAbilityExtra(a,kind,a.npcProgress)+
+    (npcTool(a,kind)?Equipment.types[npcTool(a,kind).type].bonus:0),0)):Number.MAX_SAFE_INTEGER;
+  // Only base yield is credited; future tool bonus and speculative sales
+  // are not guaranteed. Surplus food offsets personal replenishment, and
+  // the completion path really converts those uncommitted rations.
+  const yieldCount=Math.min(stock,resourceById(target?.id)?.type==='cache'?1:1+gatherAbilityExtra(n,kind,p));
+  const otherObligation=personalQuests().some(x=>x!==q&&x.carrier!==null&&(x.issuer===n.id||x.carrier===n.id));
+  const usefulSurplus=kind==='food'&&!otherObligation?Math.min(Math.max(0,yieldCount-1),
+    Math.max(0,npcFoodReserve()-personalFood(n)+meals)):0;
+  const surplusValue=Math.min(timeCost+mealCost,usefulSurplus*price(n.loc,0));
+  return {kind:'gather',action:kind,resourceId:target?.id,minutes,meals,recovery,timeCost,mealCost,
+    yieldCount,usefulSurplus,surplusValue,workAvailable,cost:0,total:timeCost+mealCost-surplusValue};
 }
 function contractNpcPlan(q,n,accepted=false){
   if(!q||!n||n===s.player||n.personTradeRoute||n.npcActivity||!workTownPosition(s,n))return null;
@@ -312,6 +337,15 @@ function contractNpcPlan(q,n,accepted=false){
   }
   return plans.map(p=>({...p,net:q.reward-p.total})).filter(p=>accepted||p.net>0)
     .sort((a,b)=>b.net-a.net||a.minutes-b.minutes)[0]??null;
+}
+// Retain actual surplus from a completed food-gathering commission as
+// personal provisions. No additional goods are created and no reserved
+// cargo belonging to another live obligation is used.
+function contractFoodSurplus(n){
+  if(s.v!==6||n.personTradeRoute||contractActorHeld(n.id))return 0;
+  const qty=Math.min(n.cargo[0],Math.max(0,npcFoodReserve()-personalFood(n)));
+  if(qty>0){n.cargo[0]-=qty;n.food=personalFood(n)+qty;logPeople([n,'將委託採集剩餘糧食 ×'+qty+'轉為自用口糧。']);}
+  return qty;
 }
 function executeLocalContractPlan(q,n,plan){
   if(plan.kind==='owned'){if(finishContract(q,n))n.action='完成個人委託';return false;}
