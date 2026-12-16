@@ -1522,7 +1522,7 @@ function reconcileLifeProgress(){
   if(CONFIG.minuteLife.enabled&&!playerWorkAvailable(s.player.loc))q.work=0;
   if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;v.food=v.herb=v.work=0;}if(v&&!playerWorkAvailable(n.loc,n))v.work=0;}
 }
-function productionWorkSlots(i){return Math.max(0,Math.min(s.v===6?marketTarget(i,0):lifeConfig.workDemand,marketCap(0,i))-s.towns[i].stock[0]-reservedWorkCount(s,i,'production'));}
+function productionWorkSlots(i){return Math.max(0,Math.min(s.v===6?marketTarget(i,0):lifeConfig.workDemand,marketCap(0,i))-s.towns[i].stock[0]-reservedWorkCount(s,i,'production')-reservedTownDelivery(s,i,0));}
 function serviceWorkSlots(i){
   if(!minuteNpcEnabled())return 0;
   const q=s.towns[i].serviceWork;
@@ -3136,7 +3136,7 @@ function economyGoldTotal(world,accounts){
       total+=BigInt(q.escrow);
     }
   }
-  if(!validWorkReservations(world))return null;
+  if(!validWorkReservations(world)||!validTownDeliveryCapacity(world))return null;
   for(const q of workReservations(world))total+=BigInt(q.escrow);
   return total;
 }
@@ -3278,7 +3278,18 @@ function settleRegionalBackground(world,i,g,requested,production){
 // Tool premium is separately earned; unused premium returns to its payer.
 function workReservations(world=s){return world.workReservations??[];}
 function reservedWorkCount(world,i,type){return world.v===6?workReservations(world).filter(q=>q.loc===i&&q.type===type).length:0;}
-function reservedMarketCapacity(world,i,g,capacity){return g===0?capacity-reservedWorkCount(world,i,'production'):capacity;}
+// Funded public deliveries reserve receiving space, not physical stock.
+function reservedTownDelivery(world,i,g,except=null){
+  if(world.v!==6)return 0;
+  return (world.quests??[]).filter(q=>q!==except&&q?.type==='delivery'&&q.status==='active'&&q.reward>0&&q.escrow===q.reward&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
+}
+function reservedMarketCapacity(world,i,g,capacity,except=null){
+  return capacity-(g===0?reservedWorkCount(world,i,'production'):0)-reservedTownDelivery(world,i,g,except);
+}
+function validTownDeliveryCapacity(world){
+  if(world.v!==6)return true;
+  return world.towns.every((t,i)=>[0,1].every(g=>t.stock[g]<=reservedMarketCapacity(world,i,g,marketCap(g,i,world))));
+}
 function workServiceUsed(world,i){const q=world.towns[i].serviceWork;return q?.day===world.day?q.used:0;}
 function workReservationFor(world,actor){return workReservations(world).find(q=>q.actor===actor.id);}
 function validWorkReservations(world){
@@ -3296,7 +3307,7 @@ function validWorkReservations(world){
     if(!a||a.loc!==q.loc||!workTownPosition(world,a))return false;
     ids.add(q.actor);
   }
-  return world.towns.every((t,i)=>t.stock[0]+reservedWorkCount(world,i,'production')<=marketCap(0,i,world)&&
+  return world.towns.every((t,i)=>t.stock[0]+reservedWorkCount(world,i,'production')+reservedTownDelivery(world,i,0)<=marketCap(0,i,world)&&
     workServiceUsed(world,i)+reservedWorkCount(world,i,'service')<=regionalServiceJobs(i,world));
 }
 // Do not invoke travel geometry on untrusted save input.
@@ -3325,7 +3336,7 @@ function reserveTownWork(world,actor,wage,bonus=0){
      workReservationFor(world,actor)||!Number.isSafeInteger(wage)||wage<=0||!Number.isSafeInteger(bonus)||bonus<0||
      !Number.isSafeInteger(wage+bonus)||!Number.isSafeInteger(actor.gold+wage+bonus))return null;
   const i=actor.loc,total=wage+bonus,t=world.towns[i];
-  const production=t.stock[0]+reservedWorkCount(world,i,'production')<Math.min(marketTarget(i,0,world),marketCap(0,i,world));
+  const production=t.stock[0]+reservedWorkCount(world,i,'production')+reservedTownDelivery(world,i,0)<Math.min(marketTarget(i,0,world),marketCap(0,i,world));
   const service=minuteNpcEnabled()&&workServiceUsed(world,i)+reservedWorkCount(world,i,'service')<regionalServiceJobs(i,world);
   const type=production&&townCashAvailable(world,i,actor,'market',false,total)?'production':
     service&&townCashAvailable(world,i,actor,'background',false,total)?'service':null;
@@ -3408,12 +3419,15 @@ function settleWorkToolBonus(i,actor,bonus,type=null){
 // Public contract funding is reserved at acceptance from the issuing town's
 // background budget. Existing offers remain provisional until accepted.
 // Demand-based offer generation and regional capacity are separate work.
+function townQuestCapacityAvailable(q){
+  return s.v!==6||q.type!=='delivery'||Number.isSafeInteger(q.qty)&&q.qty>0&&s.towns[q.to].stock[q.g]+q.qty<=reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q);
+}
 function canReserveTownQuest(q){
   if(s.v!==6)return true;
   if(!q||q.status!=='open'||!Number.isSafeInteger(q.reward)||q.reward<=0||
     (q.escrow??0)!==0||!s.economy)return false;
   const cell=townGoldCell(s.economy.accounts,q.from,'background');
-  return !!cell&&cell.holder[cell.key]>=q.reward;
+  return !!cell&&cell.holder[cell.key]>=q.reward&&townQuestCapacityAvailable(q);
 }
 function reserveTownQuest(q){
   if(s.v!==6)return true;
@@ -3437,7 +3451,7 @@ function settleTownQuestReward(q,actor){
   const moves=[{from:goldCell(q,'escrow',q.reward),to:goldCell(actor),amount:q.reward}];
   if(q.type==='delivery'){
     moves.push({from:goodCell(actor,inventory(q.g),q.g),
-      to:goodCell(s.towns[q.to].stock,q.g,q.g,reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to))),amount:q.qty});
+      to:goodCell(s.towns[q.to].stock,q.g,q.g,reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q)),amount:q.qty});
   }else if(q.type!=='hunt'||!q.done)return false;
   return settleAssetMoves(moves);
 }
@@ -3630,7 +3644,7 @@ function merchantObserveMarket(n){
     }
   }
   for(const a of bids)a.sort((a,b)=>b-a);
-  return (n.marketKnowledge??={})[i]={at:s.worldMinute,stock:t.stock.slice(),cash:s.economy.accounts[i].marketGold,bids};
+  return (n.marketKnowledge??={})[i]={at:s.worldMinute,stock:t.stock.slice(),cash:s.economy.accounts[i].marketGold,bids,incoming:[0,1].map(g=>reservedTownDelivery(s,i,g)+(g===0?reservedWorkCount(s,i,'production'):0))};
 }
 // Firsthand reports can be shared only during an actual local encounter.
 // Preserve the source and original timestamp; no relay or freshness reset.
@@ -3642,7 +3656,7 @@ function merchantExchangeKnowledge(n){
     for(const [i,o] of Object.entries(peer.marketKnowledge??{})){
       if(o.observer!==undefined||s.worldMinute-o.at>2*MINUTES_PER_DAY||i===String(n.loc))continue;
       if((n.marketKnowledge?.[i]?.at??-1)>=o.at)continue;
-      (n.marketKnowledge??={})[i]={at:o.at,stock:o.stock.slice(),cash:o.cash,bids:o.bids.map(a=>a.slice()),observer:peer.id};count++;
+      (n.marketKnowledge??={})[i]={at:o.at,stock:o.stock.slice(),cash:o.cash,bids:o.bids.map(a=>a.slice()),...(o.incoming?{incoming:o.incoming.slice()}:{}),observer:peer.id};count++;
     }
   }
   return count;
@@ -3652,12 +3666,12 @@ function validMerchantKnowledge(w,n){
   const k=n.marketKnowledge,int=x=>Number.isSafeInteger(x)&&x>=0;
   return w.v===6&&k&&typeof k==='object'&&!Array.isArray(k)&&Object.keys(k).length<=towns.length&&
     Object.entries(k).every(([i,o])=>String(Number(i))===i&&int(Number(i))&&Number(i)<towns.length&&o&&
-      (Object.hasOwn(o,'observer')?Object.keys(o).length===5&&int(o.observer)&&o.observer>0&&o.observer!==n.id&&o.observer<=w.nextCharacterId:Object.keys(o).length===4&&n.placeKnowledge?.places['town-'+i]?.visited===true)&&int(o.at)&&o.at<=w.worldMinute&&int(o.cash)&&Array.isArray(o.stock)&&o.stock.length===2&&o.stock.every((x,g)=>int(x)&&x<=marketCap(g,Number(i),w))&&
-      Array.isArray(o.bids)&&o.bids.length===2&&o.bids.every(a=>Array.isArray(a)&&a.every((x,j)=>int(x)&&x>0&&x<=CONFIG.market.buyMax*2&&(!j||a[j-1]>=x))));
+      (Object.hasOwn(o,'observer')?Object.keys(o).length===(o.incoming?6:5)&&int(o.observer)&&o.observer>0&&o.observer!==n.id&&o.observer<=w.nextCharacterId:Object.keys(o).length===(o.incoming?5:4)&&n.placeKnowledge?.places['town-'+i]?.visited===true)&&int(o.at)&&o.at<=w.worldMinute&&int(o.cash)&&Array.isArray(o.stock)&&o.stock.length===2&&o.stock.every((x,g)=>int(x)&&x<=marketCap(g,Number(i),w))&&
+      (!Object.hasOwn(o,'incoming')||Array.isArray(o.incoming)&&o.incoming.length===2&&o.incoming.every((x,g)=>int(x)&&x+o.stock[g]<=marketCap(g,Number(i),w)))&&Array.isArray(o.bids)&&o.bids.length===2&&o.bids.every(a=>Array.isArray(a)&&a.every((x,j)=>int(x)&&x>0&&x<=CONFIG.market.buyMax*2&&(!j||a[j-1]>=x))));
 }
 function merchantObservedSales(n,g,to){
   const o=n.marketKnowledge?.[to];if(!o||s.worldMinute-o.at>2*MINUTES_PER_DAY)return [];
-  let stock=o.stock[g],cash=o.cash;const sales=o.bids[g].slice();
+  let stock=o.stock[g]+(o.incoming?.[g]??0),cash=o.cash;const sales=o.bids[g].slice();
   while(stock<marketTarget(to,g)){
     const value=Math.min(Math.max(CONFIG.market.sellMin,price(to,g,stock)-CONFIG.market.spread)+abilityBonus(n,'trade',CONFIG.ability.tradeStep,CONFIG.ability.tradeMax),Math.max(1,price(to,g,stock+1)-1));
     if(cash<value)break;cash-=value;stock++;sales.push(value);
@@ -4642,11 +4656,12 @@ function townQuestReasons(q){
   if(q.until<s.day)return ['委託已逾期'];
   if(q.status==='open'){
     const reasons=s.quests.filter(x=>x.status==='active').length>=CONFIG.quest.activeMax?['城鎮委託名額已滿']:[];
-    if(!canReserveTownQuest(q))reasons.push('城鎮委託預算不足');return reasons;
+    if(!townQuestCapacityAvailable(q))reasons.push('目的地無法預留交貨空間');
+    else if(!canReserveTownQuest(q))reasons.push('城鎮委託預算不足');return reasons;
   }
   const reasons=[];
   if(q.type==='delivery'&&s.player[inventory(q.g)]<q.qty)reasons.push('尚缺'+goods[q.g]+' ×'+(q.qty-s.player[inventory(q.g)]));
-  if(s.v===6&&q.type==='delivery'&&s.towns[q.to].stock[q.g]+q.qty>reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to)))reasons.push('目的地庫存空間不足，保留原貨物');
+  if(s.v===6&&q.type==='delivery'&&s.towns[q.to].stock[q.g]+q.qty>reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q))reasons.push('目的地庫存空間不足，保留原貨物');
   if(q.type==='hunt'&&!q.done)reasons.push('尚未討伐目標');
   if(q.to!==s.player.loc)reasons.push('尚未抵達'+towns[q.to].n);
   return reasons;
