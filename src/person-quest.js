@@ -13,6 +13,9 @@ function contractNeed(q,n){
   if(s.v===6&&q.carrier!=null&&q.escrow===q.reward){
     if(q.kind==='food')return Number.isSafeInteger(personalFood(n)+1)?{purpose:'food'}:null;
     if(q.kind==='gear'&&Number.isSafeInteger(q.deliveryMin))return {min:q.deliveryMin};
+    // A commercial order promises a unit of cargo, not a profitable future
+    // resale. The recipient bears price risk after acceptance.
+    if(q.kind==='cargo')return !n.personTradeRoute&&Number.isSafeInteger(n.cargo[q.g]+1)?{purpose:'cargo'}:null;
   }
   if(q.kind==='food')return (s.v===6?!!personFoodDemand(n)?.missing:CONFIG.life.enabled&&personalFood(n)<npcFoodReserve())?{purpose:'food'}:null;
   if(q.kind==='cargo'){if(n.cargo[q.g])return null;const route=personMerchantPlan(n,q.g,q.reward);return route?{purpose:'cargo',route}:null}
