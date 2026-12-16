@@ -17,6 +17,7 @@ function toggleFollow(id){
   }else{
     const d=dormantVisitors().find(n=>n.id===id);
     if(!d||!confirm('解除關注後，此已離開人物的保留資料將永久移除，無法恢復。確定？'))return;
+    recordEconomyBoundary(s,'visitorOut',d.gold);
     removeDormant(id);
   }
   commit();
@@ -40,6 +41,7 @@ function expireVisitors(){
     logPeople([n,'（訪客 #'+n.id+'）帶著 '+n.gold+' G、糧食 '+n.cargo[0]+'、藥草 '+n.cargo[1]+(CONFIG.life.enabled?'、自用糧食 '+personalFood(n):'')+' 離開地區。']);
     // 在休眠池中，visitorUntil 記錄原活動結束日（即離開日）。
     if(n.followed===true){const frozen={...n,visitorUntil:s.day};if(frozen.npcActivity?.roadStop){frozen.npcProgress={...frozen.npcProgress};resetNpcLocationProduction(frozen);}delete frozen.npcActivity;(s.dormantVisitors??=[]).push(frozen);logPeople([n,'（訪客 #'+n.id+'）的資料已保留於人物名冊。'])}
+    if(n.followed!==true)recordEconomyBoundary(s,'visitorOut',n.gold);
     return false;
   });
 }
@@ -55,7 +57,7 @@ function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc
     logPeople([n,'（訪客 #'+n.id+'）再次抵達'+towns[loc].n+'。']);
     return;
   }
-  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);logPeople([n,'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。'])}
+  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);recordEconomyBoundary(s,'visitorIn',n.gold);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);logPeople([n,'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。'])}
 
 // Activity-based ability progression. Optional v:2 state; absent means a stable identity-derived initial profile.
 // Reading a profile (including old saves, arrivals and dormant records) never mutates state or world RNG.

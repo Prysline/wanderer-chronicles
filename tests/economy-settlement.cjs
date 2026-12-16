@@ -154,6 +154,31 @@ function exercise(assert){
   assert(settleAssetMoves([{from:townGoldCell(W,0,'market'),to:townGoldCell(W,0,'background'),amount:W[0].marketGold}]));
   const refused=JSON.stringify(s);assert.equal(townMarketGood(s,P,0,'personal',false,1,3,marketCap(0)),false);
   assert.equal(JSON.stringify(s),refused);conserved();
+  // Actual visitor lifecycle and combat awards, no inferred residual accounting.
+  newGame('外部資金實際入口','1');s.v=6;assert(initializeNewEconomy(s,profiles.map(x=>x.opening)));
+  const ledger=s.economy.ledger,base=economyGoldTotal(s,s.economy.accounts);
+  spawnVisitor();const guest1=s.npcs.find(isVisitor);assert(guest1);
+  const guestGold=guest1.gold;assert.equal(ledger.visitorIn,String(guestGold));assert(validEconomyState(s));
+  guest1.followed=true;s.worldMinute=minuteAt(guest1.visitorUntil,8);expireVisitors();
+  assert(dormantVisitors().some(n=>n.id===guest1.id));assert.equal(ledger.visitorOut,'0');assert(validEconomyState(s));
+  const priorReunion=CONFIG.visitor.reunionChance;CONFIG.visitor.reunionChance=1;
+  s.worldMinute=minuteAt(s.day+CONFIG.visitor.reunionDays,8);spawnVisitor();CONFIG.visitor.reunionChance=priorReunion;
+  const returning=s.npcs.find(n=>n.id===guest1.id);assert(returning);assert.equal(returning.gold,guestGold);
+  assert.equal(ledger.visitorIn,String(guestGold));assert(validEconomyState(s));
+  s.worldMinute=minuteAt(returning.visitorUntil,8);expireVisitors();assert(validEconomyState(s));
+  toggleFollow(returning.id);assert.equal(dormantVisitors().length,0);assert.equal(ledger.visitorOut,String(guestGold));
+  assert(validEconomyState(s));assert.equal(economyGoldTotal(s,s.economy.accounts),base);
+  spawnVisitor();const guest2=s.npcs.find(isVisitor);assert(guest2);
+  const guest2Gold=guest2.gold;assert.equal(ledger.visitorIn,String(guestGold+guest2Gold));assert(validEconomyState(s));
+  s.worldMinute=minuteAt(guest2.visitorUntil,8);expireVisitors();assert.equal(ledger.visitorOut,String(guestGold+guest2Gold));
+  assert(validEconomyState(s));assert.equal(economyGoldTotal(s,s.economy.accounts),base);
+  // Isolate the actual completed victory from unrelated minute-world updates.
+  const realBattleTime=battleActionTime;battleActionTime=()=>true;startBattle(false);s.battle.hp=1;
+  const beforeLoot=s.player.gold;attack();battleActionTime=realBattleTime;
+  const actualLoot=s.player.gold-beforeLoot;assert(actualLoot>=CONFIG.combat.loot[0]&&actualLoot<=CONFIG.combat.loot[1]);
+  assert.equal(ledger.lootIn,String(actualLoot));assert.equal(s.battle,null);assert(validEconomyState(s));
+  assert.equal(economyGoldTotal(s,s.economy.accounts),base+BigInt(actualLoot));
+  assert.equal(JSON.stringify(JSON.parse(JSON.stringify(s)).economy),JSON.stringify(s.economy));
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');

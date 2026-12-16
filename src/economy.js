@@ -194,3 +194,16 @@ function townMarketHerbUse(world,actor,price,reserve=0,capacity=CONFIG.market.st
   return settleAssetMoves([{from:goldCell(actor),to:townGoldCell(world.economy.accounts,i,'market'),amount:price},
     {from:goodCell(stock,1,1,capacity),to:null,amount:1,reason:'herb-use'}]);
 }
+
+// External events update an explicit cumulative counter, never an inferred
+// residual. Retained dormant characters remain in the tracked asset boundary.
+function recordEconomyBoundary(world,kind,amount){
+  if(!fundedEconomy(world))return;
+  if(!['visitorIn','visitorOut','lootIn'].includes(kind)||!Number.isSafeInteger(amount)||amount<0||
+    !validEconomyMoneyLedger(world.economy.ledger))throw Error('invalid economy boundary event');
+  const l=world.economy.ledger;l[kind]=String(BigInt(l[kind])+BigInt(amount));
+}
+function grantBattleLoot(world,actor,amount){
+  if(fundedEconomy(world)&&(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(actor.gold+amount)))throw Error('invalid loot award');
+  actor.gold+=amount;recordEconomyBoundary(world,'lootIn',amount);
+}

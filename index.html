@@ -2483,6 +2483,7 @@ function toggleFollow(id){
   }else{
     const d=dormantVisitors().find(n=>n.id===id);
     if(!d||!confirm('解除關注後，此已離開人物的保留資料將永久移除，無法恢復。確定？'))return;
+    recordEconomyBoundary(s,'visitorOut',d.gold);
     removeDormant(id);
   }
   commit();
@@ -2506,6 +2507,7 @@ function expireVisitors(){
     logPeople([n,'（訪客 #'+n.id+'）帶著 '+n.gold+' G、糧食 '+n.cargo[0]+'、藥草 '+n.cargo[1]+(CONFIG.life.enabled?'、自用糧食 '+personalFood(n):'')+' 離開地區。']);
     // 在休眠池中，visitorUntil 記錄原活動結束日（即離開日）。
     if(n.followed===true){const frozen={...n,visitorUntil:s.day};if(frozen.npcActivity?.roadStop){frozen.npcProgress={...frozen.npcProgress};resetNpcLocationProduction(frozen);}delete frozen.npcActivity;(s.dormantVisitors??=[]).push(frozen);logPeople([n,'（訪客 #'+n.id+'）的資料已保留於人物名冊。'])}
+    if(n.followed!==true)recordEconomyBoundary(s,'visitorOut',n.gold);
     return false;
   });
 }
@@ -2521,7 +2523,7 @@ function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc
     logPeople([n,'（訪客 #'+n.id+'）再次抵達'+towns[loc].n+'。']);
     return;
   }
-  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);logPeople([n,'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。'])}
+  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);recordEconomyBoundary(s,'visitorIn',n.gold);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);logPeople([n,'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。'])}
 
 // Activity-based ability progression. Optional v:2 state; absent means a stable identity-derived initial profile.
 // Reading a profile (including old saves, arrivals and dormant records) never mutates state or world RNG.
@@ -3060,6 +3062,19 @@ function townMarketHerbUse(world,actor,price,reserve=0,capacity=CONFIG.market.st
   if(!fundedEconomy(world)){actor.gold-=price;stock[1]--;return true;}
   return settleAssetMoves([{from:goldCell(actor),to:townGoldCell(world.economy.accounts,i,'market'),amount:price},
     {from:goodCell(stock,1,1,capacity),to:null,amount:1,reason:'herb-use'}]);
+}
+
+// External events update an explicit cumulative counter, never an inferred
+// residual. Retained dormant characters remain in the tracked asset boundary.
+function recordEconomyBoundary(world,kind,amount){
+  if(!fundedEconomy(world))return;
+  if(!['visitorIn','visitorOut','lootIn'].includes(kind)||!Number.isSafeInteger(amount)||amount<0||
+    !validEconomyMoneyLedger(world.economy.ledger))throw Error('invalid economy boundary event');
+  const l=world.economy.ledger;l[kind]=String(BigInt(l[kind])+BigInt(amount));
+}
+function grantBattleLoot(world,actor,amount){
+  if(fundedEconomy(world)&&(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(actor.gold+amount)))throw Error('invalid loot award');
+  actor.gold+=amount;recordEconomyBoundary(world,'lootIn',amount);
 }
 // v0.3-A first delivery. Demand and quotes are read-only until a successful settlement.
 function personPair(a,b){
@@ -3642,7 +3657,7 @@ function blocked(){return s.dead||!!s.battle||!!s.playerActivity}function accept
 }
 function questName(q){return q.type==='delivery'?'運送'+goods[q.g]+'至'+towns[q.to].n:'清剿'+towns[q.from].n+'附近匪徒'}function complete(id){if(townBlocked())return;let q=s.quests.find(q=>q.id===id);if(!q||q.status!=='active'||s.day>q.until||q.to!==s.player.loc)return;if(q.type==='delivery'){let k=inventory(q.g);if(s.player[k]<q.qty)return;s.player[k]-=q.qty;s.towns[q.to].stock[q.g]=Math.min(marketCap(q.g),s.towns[q.to].stock[q.g]+q.qty)}else if(!q.done)return;q.status='done';s.player.gold+=q.reward;s.player.rep+=CONFIG.quest.completeRep;gain(CONFIG.quest.completeXp);log('完成委託'+(CONFIG.journal.categorized?'：'+questName(q):'')+'，+'+q.reward+' G，聲望 +'+CONFIG.quest.completeRep+'。');commit()}
 function gain(x){if(CONFIG.ability.enabled)return;s.player.xp+=x;while(s.player.xp>=s.player.level*CONFIG.growth.xpPerLevel){s.player.xp-=s.player.level*CONFIG.growth.xpPerLevel;s.player.level++;s.player.maxhp+=CONFIG.growth.hpPerLevel;s.player.hp=Math.min(s.player.maxhp,s.player.hp+CONFIG.growth.hpPerLevel);log('冒險等級提升至 '+s.player.level+'。')}}function hunt(){if(townBlocked()||s.towns[s.player.loc].danger===0)return;if(minuteNpcEnabled()){runLifeActivity('hunt');return;}tick('hunt');if(!s.dead){if(s.towns[s.player.loc].danger>0)startBattle(true);else{log('當地匪患已被其他冒險者清除，未找到敵人。');let q=s.quests.find(q=>q.type==='hunt'&&q.status==='active'&&q.from===s.player.loc&&!q.done);if(q){q.status='expired';log(CONFIG.journal.categorized?'委託取消：'+questName(q)+'，目標已消失，聲望不變。':'討伐委託因目標消失而取消，聲望不變。')}}}commit()}function startBattle(h,district=null,roadDanger=null){let d=roadDanger??s.towns[district??s.player.loc].danger;s.battle={hp:CONFIG.combat.enemyBaseHp+d*CONFIG.combat.enemyHpPerDanger,max:CONFIG.combat.enemyBaseHp+d*CONFIG.combat.enemyHpPerDanger,atk:CONFIG.combat.enemyBaseAtk+d,hunt:h,...(district===null?{}:{district})};beginBattleRecord(h,district??s.player.loc);log(h?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！')}function enemyTurn(){let b=s.battle;if(!b)return;ensureEquipment();let dmg=Math.max(1,rand(CONFIG.combat.enemyDamageMin,b.atk)-defenseBonus(s.player)-gearBonus(s.player,'defend'));s.player.hp=Math.max(0,s.player.hp-dmg);trainAbility(s.player,'defend');gearWear(s.player,'defend');battleMessage('匪徒反擊，'+(CONFIG.minuteLife.enabled?'生命':'體力')+' −'+dmg+'。',true);if(s.player.hp===0){endBattleRecord('dead','你在戰鬥中倒下，旅程結束。');s.dead=true;s.battle=null;log('你在戰鬥中倒下，旅程結束。','player',true)}}function battleActionTime(){if(!minuteNpcEnabled())return true;advancePlayerTime(5,'battle');if(s.dead){endBattleRecord('dead','你在戰鬥中因飢餓倒下。');s.battle=null;commit();return false;}return true;}
-function attack(){if(!s.battle||s.dead||!battleActionTime())return;ensureEquipment();let b=s.battle,dmg=rand(...CONFIG.combat.playerDamage)+Math.min(Number.MAX_SAFE_INTEGER-Math.max(...CONFIG.combat.playerDamage),attackBonus(s.player)+gearBonus(s.player,'attack'));b.hp=Math.max(0,b.hp-dmg);trainAbility(s.player,'attack');gearWear(s.player,'attack');battleMessage('你造成 '+dmg+' 點傷害。');if(!b.hp){let loot=rand(...CONFIG.combat.loot);s.player.gold+=loot;const district=b.district??s.player.loc;s.towns[district].danger=Math.max(0,s.towns[district].danger-CONFIG.combat.dangerReduction);let q=s.quests.find(q=>q.type==='hunt'&&q.status==='active'&&q.from===district&&!q.done);if(q)q.done=true;if(minuteNpcEnabled())refreshHuntObjectives();equipmentDrop(s.player);endBattleRecord('victory','擊敗匪徒，獲得 '+loot+' G。');s.battle=null;gain(CONFIG.combat.victoryXp);log('擊敗匪徒，獲得 '+loot+' G。')}else enemyTurn();commit()}function flee(){if(!s.battle||s.dead||!battleActionTime())return;if(rng()<CONFIG.combat.fleeChance){endBattleRecord('fled','你成功脫離戰鬥。');s.battle=null;log('你成功脫離戰鬥。')}else{battleMessage('逃跑失敗。',true);enemyTurn()}commit()}
+function attack(){if(!s.battle||s.dead||!battleActionTime())return;ensureEquipment();let b=s.battle,dmg=rand(...CONFIG.combat.playerDamage)+Math.min(Number.MAX_SAFE_INTEGER-Math.max(...CONFIG.combat.playerDamage),attackBonus(s.player)+gearBonus(s.player,'attack'));b.hp=Math.max(0,b.hp-dmg);trainAbility(s.player,'attack');gearWear(s.player,'attack');battleMessage('你造成 '+dmg+' 點傷害。');if(!b.hp){let loot=rand(...CONFIG.combat.loot);grantBattleLoot(s,s.player,loot);const district=b.district??s.player.loc;s.towns[district].danger=Math.max(0,s.towns[district].danger-CONFIG.combat.dangerReduction);let q=s.quests.find(q=>q.type==='hunt'&&q.status==='active'&&q.from===district&&!q.done);if(q)q.done=true;if(minuteNpcEnabled())refreshHuntObjectives();equipmentDrop(s.player);endBattleRecord('victory','擊敗匪徒，獲得 '+loot+' G。');s.battle=null;gain(CONFIG.combat.victoryXp);log('擊敗匪徒，獲得 '+loot+' G。')}else enemyTurn();commit()}function flee(){if(!s.battle||s.dead||!battleActionTime())return;if(rng()<CONFIG.combat.fleeChance){endBattleRecord('fled','你成功脫離戰鬥。');s.battle=null;log('你成功脫離戰鬥。')}else{battleMessage('逃跑失敗。',true);enemyTurn()}commit()}
 function btn(text,action,disabled=false,cls=''){return `<button class="${cls}" onclick="${action}" ${disabled?'disabled':''}>${text}</button>`}function stat(n,v,sub=''){return `<div class="stat"><small>${n}</small><strong>${v}</strong>${sub}</div>`}
 // One management panel, and the same contract records in the person summary.
 // View selection is UI-only, not part of the journey.
