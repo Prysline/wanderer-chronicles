@@ -164,7 +164,7 @@ function contractBuyGear(q,n,need){
   for(const item of market)if(item.type===q.type&&item.durability>need.min)
     options.push({item,cost:Equipment.buyPrice(item)});
   for(const p of personPartners(n))for(const item of p.gear?.items||[])if(item.type===q.type&&item.durability>need.min&&personGearSale(p,item))
-    options.push({item,p,cost:personGearPrice(item,'ask')});
+    options.push({item,p,cost:personGearAsk(p,item)});
   const o=options.filter(o=>o.cost<q.reward&&n.gold-o.cost>=personReserve(n)).sort((a,b)=>a.cost-b.cost||a.item.id-b.item.id)[0];
   if(!o)return false;
   const ok=o.p?Equipment.transfer(s,o.p,n,o.item.id,o.cost,personReserve(n)):Equipment.buy(s,n,o.item.id,personReserve(n));
