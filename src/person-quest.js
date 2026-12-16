@@ -8,8 +8,9 @@ function contractById(id){return personalQuests().find(q=>q.id===id)}
 function contractLabel(q){return q.kind==='gear'?'取得'+Equipment.types[q.type].name:'採購'+goods[q.g]+' ×1'}
 function contractNeed(q,n){
   if(!n)return null;
-  if(q.kind==='food')return CONFIG.life.enabled&&personalFood(n)<npcFoodReserve()?{purpose:'food'}:null;
+  if(q.kind==='food')return (s.v===6?!!personFoodDemand(n)?.missing:CONFIG.life.enabled&&personalFood(n)<npcFoodReserve())?{purpose:'food'}:null;
   if(q.kind==='cargo'){if(n.cargo[q.g])return null;const route=personMerchantPlan(n,q.g,q.reward);return route?{purpose:'cargo',route}:null}
+  if(s.v===6){const d=personGearDemand(n,q.type);return d?.needsReplacement&&!d.repairAffordable?{min:d.procurementMin}:null;}
   if(!CONFIG.equipment.enabled||!personWantedGear(n).includes(q.type))return null;
   const item=bestOwned(gearActorView(n),q.type)[0];
   if(item&&item.durability>CONFIG.equipment.npcRepairAt)return null;
