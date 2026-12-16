@@ -698,6 +698,27 @@ function exercise(assert){
     const saved=JSON.parse(before);assert(valid(saved,6));saved.towns[j].stock[g]++;assert.equal(valid(saved,6),false);
     const gold=pc.gold;complete(q.id);assert.equal(q.status,'done');assert.equal(pc.gold,gold+q.reward);assert.equal(pc.food,1);assert.equal(s.towns[j].stock[g],marketCap(g,j));assert.equal(reservedTownDelivery(s,j,g),0);assert(valid(s,6));
   }
+  {
+    // Exercise the actual public acceptance / overnight world / reload /
+    // shared travel / delivery path, rather than teleporting the player.
+    render=()=>{};
+    newGame('實際公共運輸','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    const p=s.player,i=p.loc,j=adj(i)[0];
+    for(const q of s.quests)if(q.type==='delivery')expireTownQuest(q);
+    for(let k=0;k<towns.length;k++)for(const g of [0,1])s.towns[k].stock[g]=marketTarget(k,g);
+    s.towns[i].stock[0]+=4;s.towns[j].stock[0]-=3;
+    const q=makeFundedDeliveryQuest(i);assert(q);assert.equal(q.to,j);
+    accept(q.id);assert.equal(q.status,'active');const id=q.id,reward=q.reward;
+    for(let k=0;k<q.qty;k++)assert(townMarketGood(s,p,0,'personal',true,1,price(i,0),marketCap(0,i)));
+    const begin=s.worldMinute;advanceWorldDay();assert(valid(s,6));assert.equal(reservedTownDelivery(s,j,0),q.qty);
+    s=hydrateJourney(JSON.parse(JSON.stringify(s)));assert(valid(s,6));
+    assert(startLifeActivity('travel',lifeConfig.roadMinutes,{mode:'time'},j));
+    let steps=0;while(s.playerActivity&&steps++<100){assert(advanceLifeActivity(60));assert(valid(s,6));}
+    const q2=s.quests.find(x=>x.id===id);assert.equal(s.player.loc,j);assert.equal(s.playerActivity,undefined);assert.equal(q2.status,'active');
+    const gold=s.player.gold,stock=s.towns[j].stock[0],food=s.player.food;assert(food>=q2.qty);
+    complete(id);assert.equal(q2.status,'done');assert.equal(s.player.gold,gold+reward);assert.equal(s.towns[j].stock[0],stock+q2.qty);assert.equal(reservedTownDelivery(s,j,0),0);assert(valid(s,6));
+    assert.equal(s.worldMinute-begin,1920);
+  }
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
