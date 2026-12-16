@@ -108,11 +108,65 @@ function personGoodCount(n,g,source){
 function personGoodSources(n,g){
   return (n===s.player?['personal']:g===0?['food','cargo']:['cargo']).filter(k=>personGoodCount(n,g,k)>0);
 }
+// v6 provisional marginal-unit quotes. The market price is a reference,
+// not a global price cap. A real town alternative requires location, stock
+// or receiving capacity, and cash. No remote price knowledge is added here.
+// Historical cargo acquisition costs are not yet tracked: replacement and
+// resale references are opportunity costs, not accounting profit.
+function personGoodMarket(n,g){
+  const loc=roadQuoteTown(n),ref=price(loc,g),inTown=workTownPosition(s,n);
+  return {loc,ref,inTown,canBuy:inTown&&s.towns[loc].stock[g]>0};
+}
+function personGoodResale(n,g){
+  const m=personGoodMarket(n,g);
+  if(!m.inTown||s.towns[m.loc].stock[g]>=reservedMarketCapacity(s,m.loc,g,marketCap(g,m.loc)))return 0;
+  const value=n===s.player?sellPrice(m.loc,g):salePriceFor(n,m.loc,g);
+  return townCashAvailable(s,m.loc,n,'market',false,value)?value:0;
+}
+function personGoodSellerTerms(n,g,source){
+  const m=personGoodMarket(n,g),qty=personGoodCount(n,g,source),spread=CONFIG.market.spread,
+    surplus=qty>CONFIG.personTrade.surplusFood,alternative=personGoodResale(n,g);
+  // Protect the value of the final saleable unit; surplus stock can be
+  // discounted. Existing personGoodCount still protects personal rations
+  // and cargo committed to a trade route.
+  let floor=Math.max(1,m.ref-(surplus?spread:1),alternative);
+  if(!m.canBuy&&!surplus)floor=Math.max(floor,m.ref);
+  const own=g===0?personFoodDemand(n):null;
+  if(source==='cargo'&&own?.urgent)floor=Math.max(floor,m.ref);
+  const ask=Math.max(floor,m.ref+(m.canBuy?0:Math.ceil(m.ref/4))-(surplus?1:0));
+  return {reference:m.ref,alternative,qty,floor,ask};
+}
+function personGoodWillingness(n,g,purpose){
+  const m=personGoodMarket(n,g);
+  if(n===s.player)return null; // explicit player consent, not inferred intent
+  if(g===0&&purpose==='food'){
+    const d=personFoodDemand(n);if(!d?.missing)return 0;
+    const premium=m.canBuy?0:d.urgent?Math.ceil(m.ref/2):d.nextDayMissing>0?Math.ceil(m.ref/4):0;
+    return Math.max(1,m.ref+premium-(d.needsRestock?0:1));
+  }
+  if(g===1&&purpose==='herb'){
+    const d=personHerbDemand(n);if(!d)return 0;
+    return m.ref+(m.canBuy?0:Math.min(Math.ceil(m.ref/2),Math.max(1,d.waitingDays)));
+  }
+  // Commercial route choice and quantity remain the existing model. Cargo
+  // bids must still pass the actual profitable-route test at the quoted cost.
+  const b=personGoodBand(m.loc,g);
+  return purpose==='cargo'?Math.max(1,b.lower-1):0;
+}
+function personGoodBidOffer(n,g,purpose){
+  const willingness=personGoodWillingness(n,g,purpose);
+  if(willingness===null)return 0;
+  const reserve=purpose==='food'?0:purpose==='herb'?(personHerbDemand(n)?.reserve??0):CONFIG.life.enabled?personReserve(n):0;
+  const budget=personSpendingCapacity(n,1,reserve);
+  return Math.min(willingness,budget?.spendable??0);
+}
 function personGoodAsk(n,g,source){
+  if(s.v===6)return personGoodSellerTerms(n,g,source).ask;
   const b=personGoodBand(roadQuoteTown(n),g);
   return personGoodCount(n,g,source)>CONFIG.personTrade.surplusFood?b.lower:b.upper;
 }
 function personGoodBid(n,g,purpose){
+  if(s.v===6)return Math.max(1,personGoodWillingness(n,g,purpose)??0);
   const b=personGoodBand(roadQuoteTown(n),g);
   return (purpose==='food'&&personalFood(n)<CONFIG.survival.dailyFood||purpose==='herb')?b.lower:Math.max(1,b.lower-1);
 }
@@ -144,7 +198,13 @@ function personGoodPurposes(n,g){
 }
 function personGoodQuote(seller,buyer,g,source,purpose,side){
   if(!personPair(seller,buyer)||![0,1].includes(g)||!personGoodCount(seller,g,source))return null;
-  const cost=side==='bid'?personGoodBid(buyer,g,purpose):personGoodAsk(seller,g,source);
+  if(s.v===6&&!['bid','ask'].includes(side))return null;
+  const cost=side==='bid'?(s.v===6?personGoodBidOffer(buyer,g,purpose):personGoodBid(buyer,g,purpose)):personGoodAsk(seller,g,source);
+  if(s.v===6){
+    if(!cost)return null;
+    if(buyer!==s.player&&cost>personGoodBidOffer(buyer,g,purpose))return null;
+    if(seller!==s.player&&cost<personGoodSellerTerms(seller,g,source).floor)return null;
+  }
   const need=personGoodNeed(buyer,g,purpose,cost);
   if(!need||(s.v===6?!personSpendingCapacity(buyer,cost,need.reserve)?.affordableUnits:buyer.gold-cost<need.reserve)||!Number.isSafeInteger(seller.gold+cost))return null;
   return {cost,need};
@@ -185,6 +245,8 @@ function npcBuyPersonalGood(n,g,purpose,maxPrice){
 }
 function npcSellPersonalGood(n,g,source,minPrice){
   if(!CONFIG.personTrade.enabled||!personNpcCanAct(n))return false;
+  // All current callers pass a town-market alternative, not a sunk-cost floor.
+  if(s.v===6)minPrice=personGoodResale(n,g);
   const offers=[];
   for(const p of personPartners(n))for(const purpose of personGoodPurposes(p,g)){
     const q=personGoodQuote(n,p,g,source,purpose,'bid');
