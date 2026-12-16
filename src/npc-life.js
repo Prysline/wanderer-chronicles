@@ -485,7 +485,7 @@ function settleNpcActivities(steps,work,gather){
         if(t.danger>0&&rng()<mercChance(n)&&settleTownCash(s,n.loc,n,'background',false,CONFIG.npc.mercIncome)){t.danger--;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
       }
     }
-    if(complete){if(n.npcActivity===a){if(a.roadStop)resumeNpcRoadGather(n,a);else delete n.npcActivity;}npcMeal(n);if(a.goal==='contract'||a.goal==='履行個人委託'){const q=personalQuests().find(q=>q.carrier===n.id);if(q)finishContract(q,n);}}
+    if(complete){if(n.npcActivity===a){if(a.roadStop)resumeNpcRoadGather(n,a);else delete n.npcActivity;}npcMeal(n);if(a.goal==='contract'||a.goal==='履行個人委託'){const q=personalQuests().find(q=>q.carrier===n.id);if(q&&finishContract(q,n)&&s.v===6&&a.kind==='food'&&a.goal==='contract')contractFoodSurplus(n);}}
   }
   refreshPersonContracts();
   if(s.v===6&&s.npcs.some(n=>isVisitor(n)&&s.day>=n.visitorUntil&&!contractActorHeld(n.id)))expireVisitors();
