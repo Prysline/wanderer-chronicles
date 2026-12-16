@@ -99,6 +99,7 @@ function settleTownGoodTrade(world,accounts,i,actor,g,holding,buy,qty,unitPrice,
       actor!==world.player&&Array.isArray(actor.cargo)&&holding.holder===actor.cargo&&holding.key===String(g))||
     typeof buy!=='boolean'||!integer(qty)||!qty||!integer(unitPrice)||!unitPrice||
     !integer(capacity)||!integer(reserve)||!integer(qty*unitPrice))return false;
+  if(world.v===6&&holding.holder===actor.cargo&&npcPublicDelivery(world,actor.id))return false;
   const amount=qty*unitPrice,person=goldCell(actor),stock=goodCell(t.stock,g,g,reservedMarketCapacity(world,i,g,capacity));
   if(buy&&(!integer(actor.gold)||actor.gold-amount<reserve))return false;
   const ok=settleAssetMoves(buy?
@@ -510,6 +511,7 @@ function validPublicCarriers(w){
        n.cargo[q.g]!==q.qty||n.cargo[1-q.g]!==0||q.until<w.day||
        (w.personalQuests??[]).some(x=>x.carrier!=null&&(x.carrier===n.id||x.issuer===n.id)))return false;
     if(n.npcActivity?.kind!=='travel'||n.loc!==q.from||n.npcActivity.to!==q.to||n.npcActivity.goal!=='公共採購交貨')return false;
+    if(!Array.isArray(n.cargoCosts?.[q.g])||n.cargoCosts[q.g].reduce((a,x)=>a+(Number.isSafeInteger(x?.qty)?x.qty:0),0)!==q.qty)return false;
     used.add(q.carrier);
   }
   return true;
@@ -521,7 +523,7 @@ function npcPublicDeliveryPlan(q,n){
      n.loc!==q.from||!adj(q.from).includes(q.to)||!n.placeKnowledge.routes.includes(roadBetween(q.from,q.to).id)||
      q.until<s.day||!canReserveTownQuest(q))return null;
   const trip=npcTravelChoice(n,q.to,'公共採購交貨',{profit:0});
-  if(!trip||trip.fare||s.worldMinute+trip.minutes>=(q.until+1)*MINUTES_PER_DAY||
+  if(!trip||trip.fare||s.worldMinute+trip.minutes>=q.until*MINUTES_PER_DAY||
     isVisitor(n)&&s.worldMinute+trip.minutes>=n.visitorUntil*MINUTES_PER_DAY)return null;
   const stock=s.towns[q.from].stock[q.g],prices=[];
   for(let k=0;k<q.qty;k++)prices.push(price(q.from,q.g,stock-k));
