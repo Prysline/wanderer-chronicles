@@ -47,6 +47,28 @@ function settleAssetMoves(moves){
   return true;
 }
 
+// v6 acquisition-cost metadata; actual cargo remains the sole physical stock.
+// Known lots leave FIFO, then unknown-origin units. Unknown is not free.
+function cargoCostAdd(w,n,g,qty,price){
+  if(w.v!==6||!n.cargo||!Number.isSafeInteger(price)||price<1)return;
+  const a=(n.cargoCosts??=[[],[]])[g],last=a[a.length-1];
+  if(last?.price===price)last.qty+=qty;else a.push({qty,price});
+}
+function cargoCostRemove(w,n,g,qty){
+  if(w.v!==6||!n.cargoCosts)return {known:0,basis:'0'};
+  const a=n.cargoCosts[g];let known=0,basis=0n;
+  while(qty&&a.length){const lot=a[0],take=Math.min(qty,lot.qty);qty-=take;lot.qty-=take;known+=take;basis+=BigInt(take)*BigInt(lot.price);if(!lot.qty)a.shift();}
+  if(n.cargoCosts.every(x=>!x.length))delete n.cargoCosts;
+  return {known,basis:String(basis)};
+}
+function validCargoCosts(w,n){
+  if(!Object.hasOwn(n,'cargoCosts'))return true;
+  const a=n.cargoCosts;
+  return w.v===6&&Array.isArray(a)&&a.length===2&&a.some(x=>Array.isArray(x)&&x.length)&&a.every((lots,g)=>
+    Array.isArray(lots)&&lots.every((x,i)=>x&&Object.keys(x).length===2&&Number.isSafeInteger(x.qty)&&x.qty>0&&Number.isSafeInteger(x.price)&&x.price>0&&(!i||lots[i-1].price!==x.price))&&
+    lots.reduce((sum,x)=>sum+BigInt(x.qty),0n)<=BigInt(n.cargo[g]));
+}
+
 // Five distinct market/background wallets. No default funding, implicit creation,
 // migration or global state lookup. Caller supplies the opening balances explicitly.
 function validTownAccounts(accounts){
@@ -79,9 +101,11 @@ function settleTownGoodTrade(world,accounts,i,actor,g,holding,buy,qty,unitPrice,
     !integer(capacity)||!integer(reserve)||!integer(qty*unitPrice))return false;
   const amount=qty*unitPrice,person=goldCell(actor),stock=goodCell(t.stock,g,g,reservedMarketCapacity(world,i,g,capacity));
   if(buy&&(!integer(actor.gold)||actor.gold-amount<reserve))return false;
-  return settleAssetMoves(buy?
+  const ok=settleAssetMoves(buy?
     [{from:person,to:wallet,amount},{from:stock,to:holding,amount:qty}]:
     [{from:wallet,to:person,amount},{from:holding,to:stock,amount:qty}]);
+  if(ok&&holding.holder===actor.cargo){if(buy)cargoCostAdd(world,actor,g,qty,unitPrice);else cargoCostRemove(world,actor,g,qty);}
+  return ok;
 }
 
 // v:6 persistence contract. Opening distribution is explicit and only attaches
