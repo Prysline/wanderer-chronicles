@@ -267,17 +267,33 @@ function validWorkReservations(world){
        typeof q.bonusPaid!=='boolean'||q.bonusPaid&&!q.bonus||
        q.escrow!==q.wage+(q.bonusPaid?0:q.bonus)||!integer(q.created)||q.created>world.worldMinute)return false;
     const a=actors.find(n=>n.id===q.actor);
-    if(!a||a.loc!==q.loc||actorPosition(world,a).kind!=='town')return false;
+    if(!a||a.loc!==q.loc||!workTownPosition(world,a))return false;
     ids.add(q.actor);
   }
   return world.towns.every((t,i)=>t.stock[0]+reservedWorkCount(world,i,'production')<=marketCap(0,i,world)&&
     workServiceUsed(world,i)+reservedWorkCount(world,i,'service')<=regionalServiceJobs(i,world));
 }
+// Do not invoke travel geometry on untrusted save input.
+function workTownPosition(world,actor){
+  return actor===world.player?!world.playerLocal&&!world.playerRoad&&world.playerActivity?.kind!=='travel':
+    !actor.npcLocal&&actor.npcActivity?.kind!=='travel'&&!actor.npcActivity?.roadStop;
+}
+function validWorkActivityLinks(world){
+  if(world.v!==6)return !Object.hasOwn(world,'workReservations');
+  for(const actor of [world.player,...world.npcs]){
+    const pc=actor===world.player,a=pc?world.playerActivity:actor.npcActivity,
+      progress=pc?actor.lifeProgress:actor.npcProgress,q=workReservationFor(world,actor);
+    if((a?.kind==='work')!==!!q)return false;
+    if(q&&(!progress||progress.loc!==actor.loc||q.created<a.startMinute||q.created>world.worldMinute))return false;
+    if(!q&&progress?.work!==0)return false;
+  }
+  return true;
+}
 function workReservationActor(world,actor){
   return fundedEconomy(world)&&actor&&(actor===world.player||world.npcs.includes(actor))&&validWorkReservations(world);
 }
 function reserveTownWork(world,actor,wage,bonus=0){
-  if(!workReservationActor(world,actor)||!CONFIG.life.enabled||world.dead||actorPosition(world,actor).kind!=='town'||
+  if(!workReservationActor(world,actor)||!CONFIG.life.enabled||world.dead||!workTownPosition(world,actor)||
      workReservationFor(world,actor)||!Number.isSafeInteger(wage)||wage<=0||!Number.isSafeInteger(bonus)||bonus<0||
      !Number.isSafeInteger(wage+bonus)||!Number.isSafeInteger(actor.gold+wage+bonus))return null;
   const i=actor.loc,total=wage+bonus,t=world.towns[i];
@@ -312,6 +328,19 @@ function finishReservedTownWork(world,actor){
   if(q.type==='production')t.stock[0]++;
   else t.serviceWork={day:world.day,used:workServiceUsed(world,q.loc)+1};
   removeWorkReservation(world,q);return q.type;
+}
+// Provisional integer-G cancellation: earned effective work is paid in
+// proportion to the locked base wage, rounded down. No complete output/slot
+// is consumed on interruption; any already-earned tool premium stays paid.
+function cancelReservedTownWork(world,actor,units){
+  if(!workReservationActor(world,actor)||!Number.isSafeInteger(units)||units<0||units>=lifeConfig.duration.work*100)return null;
+  const q=workReservationFor(world,actor);if(!q)return null;
+  const paid=Number(BigInt(q.wage)*BigInt(units)/BigInt(lifeConfig.duration.work*100)),
+    refund=q.escrow-paid,escrow=goldCell(q,'escrow',q.wage+q.bonus),moves=[];
+  if(paid)moves.push({from:escrow,to:goldCell(actor),amount:paid});
+  if(refund)moves.push({from:escrow,to:townGoldCell(world.economy.accounts,q.loc,q.type==='production'?'market':'background'),amount:refund});
+  if(!moves.length||!settleAssetMoves(moves))return null;
+  removeWorkReservation(world,q);return {paid,refund};
 }
 // Only a same-node, not-yet-started admission may be rolled back here.
 // Interrupted or partly performed contracts need their own explicit policy.
