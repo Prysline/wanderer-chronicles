@@ -165,7 +165,7 @@ function npcEmergencyProvision(n){
   if(npcInTransit(n)||contractActorHeld(n.id)||n.personTradeRoute)return false;
   const qty=Math.min(n.cargo[0],lifeConfig.npcReserve-personalFood(n));
   if(qty>0){
-    n.cargo[0]-=qty;n.food=personalFood(n)+qty;
+    n.cargo[0]-=qty;n.food=personalFood(n)+qty;if(s.v===6)cargoCostRemove(s,n,0,qty);
     logPeople([n,'將自有貨物糧食 ×'+qty+'轉為口糧。']);
   }
   if(personalFood(n)<lifeConfig.npcBuyBelow&&n.cargo[1]>0)npcSellHerbs(n);
