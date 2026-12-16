@@ -77,7 +77,7 @@ function settleTownGoodTrade(world,accounts,i,actor,g,holding,buy,qty,unitPrice,
       actor!==world.player&&Array.isArray(actor.cargo)&&holding.holder===actor.cargo&&holding.key===String(g))||
     typeof buy!=='boolean'||!integer(qty)||!qty||!integer(unitPrice)||!unitPrice||
     !integer(capacity)||!integer(reserve)||!integer(qty*unitPrice))return false;
-  const amount=qty*unitPrice,person=goldCell(actor),stock=goodCell(t.stock,g,g,capacity);
+  const amount=qty*unitPrice,person=goldCell(actor),stock=goodCell(t.stock,g,g,reservedMarketCapacity(world,i,g,capacity));
   if(buy&&(!integer(actor.gold)||actor.gold-amount<reserve))return false;
   return settleAssetMoves(buy?
     [{from:person,to:wallet,amount},{from:stock,to:holding,amount:qty}]:
@@ -110,6 +110,8 @@ function economyGoldTotal(world,accounts){
       total+=BigInt(q.escrow);
     }
   }
+  if(!validWorkReservations(world))return null;
+  for(const q of workReservations(world))total+=BigInt(q.escrow);
   return total;
 }
 // Decimal-string cumulative counts avoid unsafe aggregate integer arithmetic
@@ -131,7 +133,7 @@ function initializeNewEconomy(world,opening){
   if(!world||world.v!==6||Object.hasOwn(world,'economy')||
     world.worldMinute!==minuteAt(CONFIG.start.day,8)||world.day!==CONFIG.start.day||
     world.nextCharacterId!==names.length+2||world.npcs?.length!==names.length||
-    world.dormantVisitors?.length||world.personalQuests?.length)return false;
+    world.dormantVisitors?.length||world.personalQuests?.length||Object.hasOwn(world,'workReservations'))return false;
   const accounts=createTownAccounts(opening),total=economyGoldTotal(world,accounts);
   if(total===null)return false;
   const economy={accounts,ledger:{opening:String(total),visitorIn:'0',visitorOut:'0',lootIn:'0'}};
@@ -229,7 +231,7 @@ function settleBackgroundGood(world,i,g,requested,production,capacity,target=cap
     if(!settleAssetMoves([{from:background,to:market,amount:consumed*buy}]))throw Error('background consumption cash');
     stock[g]-=consumed;
   }
-  const produced=Math.min(production,Math.max(0,target-stock[g]),affordable(market,background,sell));
+  const produced=Math.min(production,Math.max(0,reservedMarketCapacity(world,i,g,target)-stock[g]),affordable(market,background,sell));
   if(produced){
     if(!settleAssetMoves([{from:market,to:background,amount:produced*sell}]))throw Error('background production cash');
     stock[g]+=produced;
@@ -245,6 +247,82 @@ function settleRegionalBackground(world,i,g,requested,production){
   const cap=marketCap(g,i,world),supply=scaled(production),base=g===0?towns[i].food:towns[i].herb;
   return settleBackgroundGood(world,i,g,scaled(requested),supply,cap,Math.min(cap,marketTarget(i,g,world)+supply),base);
 }
+// Funded v6 work reservation kernel. Admission ordering and activity lifecycle
+// are callers' responsibilities. One contract reserves one base result.
+// Tool premium is separately earned; unused premium returns to its payer.
+function workReservations(world=s){return world.workReservations??[];}
+function reservedWorkCount(world,i,type){return world.v===6?workReservations(world).filter(q=>q.loc===i&&q.type===type).length:0;}
+function reservedMarketCapacity(world,i,g,capacity){return g===0?capacity-reservedWorkCount(world,i,'production'):capacity;}
+function workServiceUsed(world,i){const q=world.towns[i].serviceWork;return q?.day===world.day?q.used:0;}
+function workReservationFor(world,actor){return workReservations(world).find(q=>q.actor===actor.id);}
+function validWorkReservations(world){
+  if(!Object.hasOwn(world,'workReservations'))return true;
+  const list=world.workReservations,integer=x=>Number.isSafeInteger(x)&&x>=0;
+  if(world.v!==6||!Array.isArray(list)||!list.length||!world.player||!Array.isArray(world.npcs)||!Array.isArray(world.towns))return false;
+  const ids=new Set(),actors=[world.player,...world.npcs];
+  for(const q of list){
+    if(!q||Object.keys(q).length!==8||!['actor','loc','type','wage','bonus','bonusPaid','escrow','created'].every(k=>Object.hasOwn(q,k))||
+       !integer(q.actor)||ids.has(q.actor)||!integer(q.loc)||q.loc>=towns.length||!['production','service'].includes(q.type)||
+       !integer(q.wage)||!q.wage||!integer(q.bonus)||!Number.isSafeInteger(q.wage+q.bonus)||
+       typeof q.bonusPaid!=='boolean'||q.bonusPaid&&!q.bonus||
+       q.escrow!==q.wage+(q.bonusPaid?0:q.bonus)||!integer(q.created)||q.created>world.worldMinute)return false;
+    const a=actors.find(n=>n.id===q.actor);
+    if(!a||a.loc!==q.loc||actorPosition(world,a).kind!=='town')return false;
+    ids.add(q.actor);
+  }
+  return world.towns.every((t,i)=>t.stock[0]+reservedWorkCount(world,i,'production')<=marketCap(0,i,world)&&
+    workServiceUsed(world,i)+reservedWorkCount(world,i,'service')<=regionalServiceJobs(i,world));
+}
+function workReservationActor(world,actor){
+  return fundedEconomy(world)&&actor&&(actor===world.player||world.npcs.includes(actor))&&validWorkReservations(world);
+}
+function reserveTownWork(world,actor,wage,bonus=0){
+  if(!workReservationActor(world,actor)||!CONFIG.life.enabled||world.dead||actorPosition(world,actor).kind!=='town'||
+     workReservationFor(world,actor)||!Number.isSafeInteger(wage)||wage<=0||!Number.isSafeInteger(bonus)||bonus<0||
+     !Number.isSafeInteger(wage+bonus)||!Number.isSafeInteger(actor.gold+wage+bonus))return null;
+  const i=actor.loc,total=wage+bonus,t=world.towns[i];
+  const production=t.stock[0]+reservedWorkCount(world,i,'production')<Math.min(marketTarget(i,0,world),marketCap(0,i,world));
+  const service=minuteNpcEnabled()&&workServiceUsed(world,i)+reservedWorkCount(world,i,'service')<regionalServiceJobs(i,world);
+  const type=production&&townCashAvailable(world,i,actor,'market',false,total)?'production':
+    service&&townCashAvailable(world,i,actor,'background',false,total)?'service':null;
+  if(!type)return null;
+  const q={actor:actor.id,loc:i,type,wage,bonus,bonusPaid:false,escrow:0,created:world.worldMinute};
+  if(!settleAssetMoves([{from:townGoldCell(world.economy.accounts,i,type==='production'?'market':'background'),
+    to:goldCell(q,'escrow',total),amount:total}]))return null;
+  (world.workReservations??=[]).push(q);return q;
+}
+function removeWorkReservation(world,q){
+  world.workReservations=workReservations(world).filter(x=>x!==q);
+  if(!world.workReservations.length)delete world.workReservations;
+}
+function settleReservedWorkBonus(world,actor){
+  if(!workReservationActor(world,actor))return false;
+  const q=workReservationFor(world,actor);
+  if(!q||!q.bonus||q.bonusPaid)return false;
+  if(!settleAssetMoves([{from:goldCell(q,'escrow',q.wage+q.bonus),to:goldCell(actor),amount:q.bonus}]))return false;
+  q.bonusPaid=true;return true;
+}
+function finishReservedTownWork(world,actor){
+  if(!workReservationActor(world,actor))return null;
+  const q=workReservationFor(world,actor);if(!q)return null;
+  const t=world.towns[q.loc],escrow=goldCell(q,'escrow',q.wage+q.bonus);
+  const moves=[{from:escrow,to:goldCell(actor),amount:q.wage}];
+  if(q.escrow>q.wage)moves.push({from:escrow,to:townGoldCell(world.economy.accounts,q.loc,q.type==='production'?'market':'background'),amount:q.escrow-q.wage});
+  if(!settleAssetMoves(moves))return null;
+  if(q.type==='production')t.stock[0]++;
+  else t.serviceWork={day:world.day,used:workServiceUsed(world,q.loc)+1};
+  removeWorkReservation(world,q);return q.type;
+}
+// Only a same-node, not-yet-started admission may be rolled back here.
+// Interrupted or partly performed contracts need their own explicit policy.
+function releaseUnstartedTownWork(world,actor){
+  if(!workReservationActor(world,actor))return false;
+  const q=workReservationFor(world,actor);
+  if(!q||q.created!==world.worldMinute||q.bonusPaid)return false;
+  if(!settleAssetMoves([{from:goldCell(q,'escrow',q.wage+q.bonus),to:townGoldCell(world.economy.accounts,q.loc,q.type==='production'?'market':'background'),amount:q.escrow}]))return false;
+  removeWorkReservation(world,q);return true;
+}
+
 // Existing result thresholds, now funded. Production output and service slot
 // are committed only after the wage is payable. No partial wage or free output.
 function townWorkPaymentKind(i,actor,wage){
@@ -261,7 +339,7 @@ function settleFundedTownWork(i,actor,wage){
   const type=townWorkPaymentKind(i,actor,wage);if(!type)return null;
   if(!settleTownCash(s,i,actor,type==='production'?'market':'background',false,wage))return null;
   if(type==='production')s.towns[i].stock[0]++;
-  else s.towns[i].serviceWork={day:s.day,used:regionalServiceJobs(i)-serviceWorkSlots(i)+1};
+  else s.towns[i].serviceWork={day:s.day,used:workServiceUsed(s,i)+1};
   return type;
 }
 function settleWorkToolBonus(i,actor,bonus,type=null){
@@ -302,7 +380,7 @@ function settleTownQuestReward(q,actor){
   const moves=[{from:goldCell(q,'escrow',q.reward),to:goldCell(actor),amount:q.reward}];
   if(q.type==='delivery'){
     moves.push({from:goodCell(actor,inventory(q.g),q.g),
-      to:goodCell(s.towns[q.to].stock,q.g,q.g,marketCap(q.g,q.to)),amount:q.qty});
+      to:goodCell(s.towns[q.to].stock,q.g,q.g,reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to))),amount:q.qty});
   }else if(q.type!=='hunt'||!q.done)return false;
   return settleAssetMoves(moves);
 }
