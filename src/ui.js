@@ -768,7 +768,8 @@ function lifeAdjustmentEstimate(a){
     count=Math.max(0,Math.min(available,Math.floor((remainder+expected*e)/per)));
     zero=count===0;
     if(a.kind==='work'){
-      pay=count*wage;result='完成工作 '+count+' 次，收入 '+pay+' G';
+      const partial=s.v===6&&count<need?Math.floor(wage*Math.max(0,remainder+expected*e-count*per)/per):0;
+      pay=count*wage+partial;result='完成工作 '+count+' 次，收入 '+pay+' G'+(partial?'（含部分工時）':'');
       short='預估工作 '+count+' 次 · '+pay+' G';
       if(stop.mode==='income'&&pay<stop.target)notice='預估低於目標 '+(stop.target-pay)+' G。';
     }else{
