@@ -230,12 +230,12 @@ function exercise(assert){
   assert(canReserveTownQuest(Q));accept(Q.id);assert.equal(Q.status,'active');assert.equal(Q.escrow,Q.reward);
   assert.equal(F[0].backgroundGold,beforeAccept-Q.reward);assert(validEconomyState(s));
   const once=JSON.stringify(s);accept(Q.id);assert.equal(JSON.stringify(s),once);
-  pc.loc=Q.to;pc[inventory(Q.g)]=Q.qty+1;s.towns[Q.to].stock[Q.g]=marketCap(Q.g)-1;
+  pc.loc=Q.to;pc[inventory(Q.g)]=Q.qty+1;s.towns[Q.to].stock[Q.g]=marketCap(Q.g,Q.to)-1;
   const overflow=JSON.stringify(s);complete(Q.id);assert.equal(JSON.stringify(s),overflow);assert(townQuestReasons(Q).some(x=>x.includes('空間不足')));
-  s.towns[Q.to].stock[Q.g]=marketCap(Q.g)-Q.qty;
+  s.towns[Q.to].stock[Q.g]=marketCap(Q.g,Q.to)-Q.qty;
   const rewardBefore=pc.gold;complete(Q.id);assert.equal(Q.status,'done');assert.equal(Q.escrow,0);
   assert.equal(pc.gold,rewardBefore+Q.reward);assert.equal(pc[inventory(Q.g)],1);
-  assert.equal(s.towns[Q.to].stock[Q.g],marketCap(Q.g));assert(validEconomyState(s));
+  assert.equal(s.towns[Q.to].stock[Q.g],marketCap(Q.g,Q.to));assert(validEconomyState(s));
   assert.equal(economyGoldTotal(s,F),initialQGold);
   const completed=JSON.stringify(s);complete(Q.id);assert.equal(JSON.stringify(s),completed);
   const other=s.quests.find(q=>q.from===Q.to&&q.status==='open');assert(other);
@@ -250,6 +250,29 @@ function exercise(assert){
   assert(settleAssetMoves([{from:townGoldCell(F,srcTown,'background'),to:townGoldCell(F,dstTown,'background'),amount:F[srcTown].backgroundGold}]));
   const noBudget=JSON.stringify(s);assert.equal(canReserveTownQuest(blockedQuest),false);accept(blockedQuest.id);
   assert.equal(JSON.stringify(s),noBudget);assert(townQuestReasons(blockedQuest).some(x=>x.includes('預算不足')));assert(validEconomyState(s));
+  // Actual regional capacities, price normalization, local service limits and strict candidate validation.
+  newGame('區域市場候選','42');s.v=6;assert(initializeNewEconomy(s,profiles.map(x=>x.opening)));
+  assert(valid(s,6));assert.equal(valid(s),false);
+  for(let i=0;i<towns.length;i++)for(let g=0;g<goods.length;g++){
+    assert.equal(marketCap(g,i),profiles[i].capacity[g]);assert.equal(marketTarget(i,g),profiles[i].target[g]);
+    assert.equal(price(i,g,marketTarget(i,g)),g===0?towns[i].food:towns[i].herb);
+    assert(price(i,g,0)>=price(i,g,marketTarget(i,g)));assert(price(i,g,marketTarget(i,g))>=price(i,g,marketCap(g,i)));
+    const original=s.towns[i].stock[g];s.towns[i].stock[g]=marketCap(g,i);assert(valid(s,6));
+    s.towns[i].stock[g]++;assert.equal(valid(s,6),false);s.towns[i].stock[g]=original;
+  }
+  assert.equal(regionalServiceJobs(1),3);assert.equal(regionalServiceJobs(3),3);
+  const rstock=s.towns[2].stock,rcap=marketCap(0,2),rtarget=marketTarget(2,0);
+  rstock[0]=rtarget+3;const beforeRegional=rstock[0];
+  const noOverfill=settleRegionalBackground(s,2,0,0,8);assert.equal(noOverfill.produced,0);assert.equal(rstock[0],beforeRegional);
+  rstock[0]=rtarget-2;const replenish=settleRegionalBackground(s,2,0,0,8);assert.equal(replenish.produced,2);assert.equal(rstock[0],rtarget);
+  assert(valid(s,6));
+  s.player.loc=2;rstock[0]=rcap-1;const saveP=s.player.food;
+  assert(townMarketGood(s,s.player,0,'personal',false,1,1,rcap));assert.equal(rstock[0],rcap);assert.equal(s.player.food,saveP-1);
+  const capped=JSON.stringify(s);assert.equal(townMarketGood(s,s.player,0,'personal',false,1,1,rcap),false);assert.equal(JSON.stringify(s),capped);
+  const rw=workWage(2,s.player),fund=s.economy.accounts; rstock[0]=0;
+  assert(payableWorkSlots(2)>0);assert(settleAssetMoves([{from:townGoldCell(fund,2,'market'),to:townGoldCell(fund,1,'market'),amount:fund[2].marketGold},{from:townGoldCell(fund,2,'background'),to:townGoldCell(fund,1,'background'),amount:fund[2].backgroundGold}]));
+  assert(townWorkSlots(2)>0);assert.equal(payableWorkSlots(2),0);assert.equal(playerWorkAvailable(2),false);assert.equal(settleFundedTownWork(2,s.player,rw),null);
+  assert(validEconomyState(s));
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');

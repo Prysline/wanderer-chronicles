@@ -46,6 +46,7 @@ function npcMeal(n){
   let ate=false;while(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0){n.food--;n.satiety=Math.min(6000,n.satiety+lifeConfig.mealGain);ate=true;}return ate;
 }
 function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
+  if(s.v===6&&kind==='work'&&!playerWorkAvailable(n.loc,n))return false;
   if(n.npcActivity||kind==='localTravel'||n.npcLocal&&!['food','herb','rest','wait','explore'].includes(kind)||kind==='explore'&&!n.npcLocal?.placeId)return false;
   const resourceId=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,n,kind,targetResource)?.id??null:null;
   if(resourceId)observeKnownResource(s,n,resourceId);
@@ -129,7 +130,7 @@ function startNpcTravel(n,to,goal,context={}){
   const choice=npcTravelChoice(n,to,goal,context);
   if(!choice){
     // No feasible food budget: earn/gather provisions before attempting the road.
-    return startNpcActivity(n,'food','補給')||(playerWorkAvailable(n.loc)&&startNpcActivity(n,'work','賺取補給費'))||startNpcActivity(n,'wait','等待補給機會',60);
+    return startNpcActivity(n,'food','補給')||(playerWorkAvailable(n.loc,n)&&startNpcActivity(n,'work','賺取補給費'))||startNpcActivity(n,'wait','等待補給機會',60);
   }
   if(choice.fare&&!townCashAvailable(s,n.loc,n,'background',true,choice.fare))return false;
   if(!startNpcActivity(n,'travel',goal,choice.minutes))return false;
@@ -142,8 +143,8 @@ function npcSellHerbs(n){
   const t=s.towns[n.loc];let sold=0;
   for(let k=0;k<CONFIG.npc.tradeQty&&n.cargo[1]>0;k++){
     const value=salePriceFor(n,n.loc,1);
-    if(npcSellPersonalGood(n,1,'cargo',t.stock[1]<marketCap(1)?value:0)){sold++;continue;}
-    if(!townMarketGood(s,n,1,'cargo',false,1,value,marketCap(1)))break;
+    if(npcSellPersonalGood(n,1,'cargo',t.stock[1]<marketCap(1,n.loc)?value:0)){sold++;continue;}
+    if(!townMarketGood(s,n,1,'cargo',false,1,value,marketCap(1,n.loc)))break;
     sold++;trainAbility(n,'trade');
   }
   if(sold)logPeople([n,'出售藥草 ×'+sold+'。']);
@@ -199,8 +200,8 @@ function chooseNpcActivity(n){
   if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){buyNpcFood(n);npcMeal(n);if(gatherRulesEnabled()&&personalFood(n)<lifeConfig.npcBuyBelow)npcEmergencyProvision(n);}
   if(n.stamina<lifeConfig.npcRestBelow){startNpcActivity(n,'rest','恢復體力',Math.ceil((lifeConfig.npcRestTarget-n.stamina)/lifeConfig.staminaRate.rest));return;}
   if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){
-    if((n.satiety<=lifeConfig.mealAt||!playerWorkAvailable(n.loc))&&startNpcActivity(n,'food','補給'))return;
-    if(playerWorkAvailable(n.loc)&&startNpcActivity(n,'work','賺取補給費'))return;
+    if((n.satiety<=lifeConfig.mealAt||!playerWorkAvailable(n.loc,n))&&startNpcActivity(n,'food','補給'))return;
+    if(playerWorkAvailable(n.loc,n)&&startNpcActivity(n,'work','賺取補給費'))return;
     if(startNpcActivity(n,'food','補給')||startNpcExpedition(n,'food')||npcSurvivalTravel(n))return;
     startNpcActivity(n,'wait','等待補給機會',60);return;
   }
@@ -212,11 +213,11 @@ function chooseNpcActivity(n){
     npcPersonalMerchant(n);
     if(n.npcActivity)return;
     // A market transaction is instant, but a new autonomous decision cannot be.
-    if(playerWorkAvailable(n.loc)&&n.gold<personReserve(n)+price(n.loc,0)*2){startNpcActivity(n,'work','補充旅費');return;}
+    if(playerWorkAvailable(n.loc,n)&&n.gold<personReserve(n)+price(n.loc,0)*2){startNpcActivity(n,'work','補充旅費');return;}
   }else if(n.role==='獵人'){
     if(n.cargo[1])npcSellHerbs(n);
-    if(!n.cargo[1]&&s.towns[n.loc].stock[1]<marketCap(1)&&(startNpcActivity(n,'herb','出售藥草')||startNpcExpedition(n,'herb')))return;
-    if(n.cargo[1]||s.towns[n.loc].stock[1]>=marketCap(1)||gatherRulesEnabled()){const a=adj(n.loc);startNpcTravel(n,a[rand(0,a.length-1)],'尋找藥草銷路');return;}
+    if(!n.cargo[1]&&s.towns[n.loc].stock[1]<marketCap(1,n.loc)&&(startNpcActivity(n,'herb','出售藥草')||startNpcExpedition(n,'herb')))return;
+    if(n.cargo[1]||s.towns[n.loc].stock[1]>=marketCap(1,n.loc)||gatherRulesEnabled()){const a=adj(n.loc);startNpcTravel(n,a[rand(0,a.length-1)],'尋找藥草銷路');return;}
   }else if(n.role==='傭兵'){
     if(s.towns[n.loc].danger>0){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend');startNpcActivity(n,'hunt','清剿匪徒',lifeConfig.huntMinutes);return;}
     const a=adj(n.loc);if(rng()<CONFIG.npc.patrolMoveChance){startNpcTravel(n,a[rand(0,a.length-1)],'巡邏');return;}
@@ -233,7 +234,7 @@ function npcWaitNeedsReview(n){
   // A travel-budget wait can also occur with adequate local provisions.
   // Do not restart it merely because that unchanged balance is above the threshold.
   if(personalFood(n)>=lifeConfig.npcBuyBelow)return false;
-  if(playerWorkAvailable(n.loc))return true;
+  if(playerWorkAvailable(n.loc,n))return true;
   const target=gatherRulesEnabled()?gatherSelection(s,n,'food'):null;
   return !gatherRulesEnabled()||!!(target&&resourceStock(s,target.id))||
     (s.towns[n.loc].stock[0]>0&&n.gold>=price(n.loc,0));
@@ -280,7 +281,7 @@ function npcLifeGatherRate(n,a){return gatherRate(s,n,a.kind,a.roadStop?Math.flo
 function prepareNpcActivities(){
   if(!minuteNpcEnabled()||s.dead)return;
   for(const n of s.npcs.slice().sort((a,b)=>a.id-b.id)){
-    if(n.npcActivity?.kind==='work'&&!playerWorkAvailable(n.loc)){delete n.npcActivity;n.npcProgress.work=0;}
+    if(n.npcActivity?.kind==='work'&&!playerWorkAvailable(n.loc,n)){delete n.npcActivity;n.npcProgress.work=0;}
     if(gatherRulesEnabled()&&isGatherKind(n.npcActivity?.kind)&&!resourceStock(s,n.npcActivity.resourceId)){const a=n.npcActivity;observeKnownResource(s,n,a.resourceId);n.npcProgress[a.kind]=0;if(a.roadStop)resumeNpcRoadGather(n,a);else delete n.npcActivity;}
     if(n.npcActivity?.kind==='hunt'&&s.towns[n.loc].danger===0)delete n.npcActivity;
     if(npcWaitNeedsReview(n))delete n.npcActivity;

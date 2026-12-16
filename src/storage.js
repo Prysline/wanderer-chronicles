@@ -1,10 +1,10 @@
 function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// v:5 uses its own storage key; old formats are never migrated or removed.
-function valid(x){
+function valid(x,version=5){
   const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
   const integer=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
   const town=v=>integer(v,0,towns.length-1), good=v=>integer(v,0,goods.length-1);
   const uint=v=>integer(v,0,0xffffffff), text=v=>typeof v==='string';
-  if(!obj(x)||x.v!==5||!validWorldClock(x)||!obj(x.player)||!Array.isArray(x.npcs)||!x.npcs.every(obj)||!integer(x.nextCharacterId,1))return false;
+  if(!obj(x)||x.v!==version||![5,6].includes(version)||!validWorldClock(x)||!obj(x.player)||!Array.isArray(x.npcs)||!x.npcs.every(obj)||!integer(x.nextCharacterId,1))return false;
   if(Object.hasOwn(x,'dormantVisitors')&&!Array.isArray(x.dormantVisitors))return false;
   const dormant=dormantVisitors(x);
   if(dormant.length>CONFIG.visitor.maxRetained||!dormant.every(obj))return false;
@@ -13,7 +13,7 @@ function valid(x){
   const p=x.player;
   if(![p,...x.npcs,...dormant].every(n=>validAbility(n,x)&&validRoadPractice(n))||!dormant.every(n=>!n.ability||n.ability.day<=n.visitorUntil))return false;
   if(!text(p.name)||!town(p.loc)||!integer(x.day,1)||!uint(x.seed)||!uint(x.r)||!integer(p.maxhp,1)||!integer(p.hp,0,p.maxhp)||!integer(p.level,1)||!integer(p.xp)||!Number.isSafeInteger(p.rep)||!integer(x.qid)||!['gold','food','herb'].every(k=>integer(p[k]))||typeof x.dead!=='boolean'||x.dead!==(p.hp===0))return false;
-  if(!Array.isArray(x.towns)||x.towns.length!==towns.length||!x.towns.every(t=>obj(t)&&Array.isArray(t.stock)&&t.stock.length===goods.length&&t.stock.every((v,g)=>integer(v,0,marketCap(g)))&&integer(t.danger,0,CONFIG.world.dangerMax)&&(!Object.hasOwn(t,'workDay')||integer(t.workDay,1,x.day))&&(!Object.hasOwn(t,'serviceWork')||obj(t.serviceWork)&&Object.keys(t.serviceWork).length===2&&integer(t.serviceWork.day,1,x.day)&&integer(t.serviceWork.used,1,lifeConfig.serviceJobs))))return false;
+  if(!Array.isArray(x.towns)||x.towns.length!==towns.length||!x.towns.every((t,i)=>obj(t)&&Array.isArray(t.stock)&&t.stock.length===goods.length&&t.stock.every((v,g)=>integer(v,0,marketCap(g,i,x)))&&integer(t.danger,0,CONFIG.world.dangerMax)&&(!Object.hasOwn(t,'workDay')||integer(t.workDay,1,x.day))&&(!Object.hasOwn(t,'serviceWork')||obj(t.serviceWork)&&Object.keys(t.serviceWork).length===2&&integer(t.serviceWork.day,1,x.day)&&integer(t.serviceWork.used,1,regionalServiceJobs(i,x)))))return false;
   const npc=n=>obj(n)&&text(n.name)&&roles.includes(n.role)&&town(n.loc)&&integer(n.gold)&&integer(n.bold,0,100)&&Array.isArray(n.cargo)&&n.cargo.length===goods.length&&n.cargo.every(v=>integer(v))&&integer(n.wins)&&text(n.action)&&(!Object.hasOwn(n,'followed')||n.followed===true)&&(!Object.hasOwn(n,'food')||integer(n.food));
   if(x.npcs.filter(n=>!isVisitor(n)).length!==names.length||x.npcs.filter(isVisitor).length>CONFIG.visitor.maxActive||!x.npcs.every(n=>npc(n)&&(!isVisitor(n)||integer(n.visitorUntil,contractHeldIn(x,n.id)?1:x.day+(x.dead?0:1),x.day+CONFIG.visitor.stayDays))))return false;
   if(!dormant.every(n=>npc(n)&&n.followed===true&&isVisitor(n)&&integer(n.visitorUntil,1,x.day))||retainedCount(x)>CONFIG.visitor.maxRetained)return false;
@@ -23,6 +23,7 @@ function valid(x){
   if(x.battle!==null&&(!obj(x.battle)||x.dead||!integer(x.battle.max,1)||!integer(x.battle.hp,1,x.battle.max)||!integer(x.battle.atk,1)||typeof x.battle.hunt!=='boolean'))return false;
   if(x.battle&&Object.hasOwn(x.battle,'district')&&(!town(x.battle.district)||x.battle.hunt||!x.playerRoad?.risk?.triggered||x.playerRoad.risk.district!==x.battle.district))return false;
   if(x.battle&&x.playerRoad&&!Object.hasOwn(x.battle,'district'))return false;
+  if(version===6&&(!validEconomyState(x)||!x.quests.every(q=>q.status==='active'?q.escrow===q.reward&&q.reward>0:(q.escrow??0)===0)))return false;
   return validPlaceState(x)&&validGatherDecision(x)&&validNpcLife(x)&&validPlayerLife(p,x)&&validPlayerActivity(x)&&validJournal(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x)&&validRoadContacts(x);
 }
 

@@ -20,16 +20,23 @@ function reconcileLifeProgress(){
   const q=s.player.lifeProgress;
   if(q.loc!==s.player.loc){q.loc=s.player.loc;clearLocationProduction();}
   if(CONFIG.minuteLife.enabled&&!playerWorkAvailable(s.player.loc))q.work=0;
-  if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;v.food=v.herb=v.work=0;}if(v&&!playerWorkAvailable(n.loc))v.work=0;}
+  if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;v.food=v.herb=v.work=0;}if(v&&!playerWorkAvailable(n.loc,n))v.work=0;}
 }
-function productionWorkSlots(i){return Math.max(0,Math.min(lifeConfig.workDemand,marketCap(0))-s.towns[i].stock[0]);}
+function productionWorkSlots(i){return Math.max(0,Math.min(s.v===6?marketTarget(i,0):lifeConfig.workDemand,marketCap(0,i))-s.towns[i].stock[0]);}
 function serviceWorkSlots(i){
   if(!minuteNpcEnabled())return 0;
   const q=s.towns[i].serviceWork;
-  return Math.max(0,lifeConfig.serviceJobs-(q?.day===s.day?q.used:0));
+  return Math.max(0,regionalServiceJobs(i)-(q?.day===s.day?q.used:0));
 }
 function townWorkSlots(i){return CONFIG.life.enabled?productionWorkSlots(i)+serviceWorkSlots(i):0;}
-function playerWorkAvailable(i){return townWorkSlots(i)>0;}
+function payableWorkSlots(i,actor=s.player){
+  if(s.v!==6)return townWorkSlots(i);
+  if(!CONFIG.life.enabled||!s.economy)return 0;
+  const wage=workWage(i,actor),account=s.economy.accounts[i];
+  if(!account||!wage||!Number.isSafeInteger(actor.gold+wage))return 0;
+  return Math.min(productionWorkSlots(i),Math.floor(account.marketGold/wage))+Math.min(serviceWorkSlots(i),Math.floor(account.backgroundGold/wage));
+}
+function playerWorkAvailable(i,actor=s.player){return payableWorkSlots(i,actor)>0;}
 // Production demand is filled first. Service work pays the same wage but creates no goods.
 function consumeTownWorkSlot(i){
   if(!playerWorkAvailable(i))return null;

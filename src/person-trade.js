@@ -205,10 +205,10 @@ function npcPersonalMerchant(n){
   if(g>=0){
     let sold=0;
     for(let k=0;k<CONFIG.npc.tradeQty&&n.cargo[g]>0;k++){
-      const marketOpen=t.stock[g]<(minuteNpcEnabled()&&g===0?lifeConfig.workDemand:CONFIG.npc.sellStockBelow)&&t.stock[g]<marketCap(g);
+      const marketOpen=t.stock[g]<(s.v===6?marketCap(g,i):minuteNpcEnabled()&&g===0?lifeConfig.workDemand:CONFIG.npc.sellStockBelow)&&t.stock[g]<marketCap(g,i);
       const value=salePriceFor(n,i,g);
       if(npcSellPersonalGood(n,g,'cargo',marketOpen?value:0)){sold++;continue}
-      if(!marketOpen||!townMarketGood(s,n,g,'cargo',false,1,value,marketCap(g)))break;
+      if(!marketOpen||!townMarketGood(s,n,g,'cargo',false,1,value,marketCap(g,i)))break;
       sold++;trainAbility(n,'trade');
     }
     if(sold){n.action='出售'+goods[g];return}
@@ -228,7 +228,7 @@ function npcPersonalMerchant(n){
     const o=options[0];
     if(o){
       if(o.market){
-        if(!townMarketGood(s,n,o.g,'cargo',true,CONFIG.npc.tradeQty,price(i,o.g),marketCap(o.g),personReserve(n)))return;
+        if(!townMarketGood(s,n,o.g,'cargo',true,CONFIG.npc.tradeQty,price(i,o.g),marketCap(o.g,i),personReserve(n)))return;
         trainAbility(n,'trade');
       }else{
         if(!settlePersonGood(o.p,n,o.g,o.source,'cargo','ask'))return;

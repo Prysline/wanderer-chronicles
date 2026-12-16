@@ -141,6 +141,9 @@ function initializeNewEconomy(world,opening){
 
 // Regional trial values derived from existing targets/capacities and relative scale.
 // No production/consumption or price change is implied by this data alone.
+function regionalScale(i,n){return Math.max(1,Math.ceil(n*CONFIG.regionalEconomy.size[i]/100));}
+function marketTarget(i,g,world=s){const base=minuteNpcEnabled()&&g===0?lifeConfig.foodTarget:CONFIG.market.stockTarget;return world?.v===6?regionalScale(i,base):base;}
+function regionalServiceJobs(i,world=s){return world?.v===6?Math.max(1,Math.round(lifeConfig.serviceJobs*CONFIG.regionalEconomy.size[i]/100)):lifeConfig.serviceJobs;}
 function regionalEconomyProfiles(){
   const c=CONFIG.regionalEconomy,weight=c.size.reduce((a,b)=>a+b,0);
   return towns.map((t,i)=>{
@@ -213,9 +216,9 @@ function grantBattleLoot(world,actor,amount){
 // market then buys only newly produced units it has room and money for.
 // No stock is produced off-ledger and then discarded. Fixed base quotes are
 // provisional, pending the regional demand/price batch.
-function settleBackgroundGood(world,i,g,requested,production,capacity){
+function settleBackgroundGood(world,i,g,requested,production,capacity,target=capacity){
   const integer=x=>Number.isSafeInteger(x)&&x>=0;
-  if(!fundedEconomy(world)||![0,1].includes(g)||![requested,production,capacity].every(integer))return null;
+  if(!fundedEconomy(world)||![0,1].includes(g)||![requested,production,capacity,target].every(integer)||target>capacity)return null;
   const market=townGoldCell(world.economy.accounts,i,'market'),background=townGoldCell(world.economy.accounts,i,'background');
   const stock=world.towns[i]?.stock;
   if(!market||!background||!stock||!integer(stock[g])||stock[g]>capacity)return null;
@@ -226,12 +229,17 @@ function settleBackgroundGood(world,i,g,requested,production,capacity){
     if(!settleAssetMoves([{from:background,to:market,amount:consumed*buy}]))throw Error('background consumption cash');
     stock[g]-=consumed;
   }
-  const produced=Math.min(production,capacity-stock[g],affordable(market,background,sell));
+  const produced=Math.min(production,Math.max(0,target-stock[g]),affordable(market,background,sell));
   if(produced){
     if(!settleAssetMoves([{from:market,to:background,amount:produced*sell}]))throw Error('background production cash');
     stock[g]+=produced;
   }
   return {requested,consumed,production,produced,consumptionGold:consumed*buy,productionGold:produced*sell};
+}
+// Preserve relative industry strengths; scale abstract flow by town size.
+function settleRegionalBackground(world,i,g,requested,production){
+  const size=CONFIG.regionalEconomy.size[i],scaled=n=>Math.round(n*size/100);
+  return settleBackgroundGood(world,i,g,scaled(requested),scaled(production),marketCap(g,i,world),marketTarget(i,g,world));
 }
 // Existing result thresholds, now funded. Production output and service slot
 // are committed only after the wage is payable. No partial wage or free output.
@@ -249,7 +257,7 @@ function settleFundedTownWork(i,actor,wage){
   const type=townWorkPaymentKind(i,actor,wage);if(!type)return null;
   if(!settleTownCash(s,i,actor,type==='production'?'market':'background',false,wage))return null;
   if(type==='production')s.towns[i].stock[0]++;
-  else s.towns[i].serviceWork={day:s.day,used:lifeConfig.serviceJobs-serviceWorkSlots(i)+1};
+  else s.towns[i].serviceWork={day:s.day,used:regionalServiceJobs(i)-serviceWorkSlots(i)+1};
   return type;
 }
 function settleWorkToolBonus(i,actor,bonus,type=null){
@@ -290,7 +298,7 @@ function settleTownQuestReward(q,actor){
   const moves=[{from:goldCell(q,'escrow',q.reward),to:goldCell(actor),amount:q.reward}];
   if(q.type==='delivery'){
     moves.push({from:goodCell(actor,inventory(q.g),q.g),
-      to:goodCell(s.towns[q.to].stock,q.g,q.g,marketCap(q.g)),amount:q.qty});
+      to:goodCell(s.towns[q.to].stock,q.g,q.g,marketCap(q.g,q.to)),amount:q.qty});
   }else if(q.type!=='hunt'||!q.done)return false;
   return settleAssetMoves(moves);
 }
