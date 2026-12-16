@@ -3590,7 +3590,7 @@ function personGoodBid(n,g,purpose){
 function personMerchantPlan(n,g,cost){
   // A carrier may still gather delivery goods. Do not give that actor a
   // conflicting speculative route through another NPC's unsolicited sale.
-  if(s.v===6&&personalQuests().some(q=>q.carrier===n.id))return null;
+  if(s.v===6&&personalQuests().some(q=>q.carrier!==null&&(q.carrier===n.id||q.kind==='cargo'&&q.issuer===n.id)))return null;
   if(n.role!=='商人'||n.cargo[1-g]||n.cargo[g]>=CONFIG.npc.tradeQty||
     (n.personTradeRoute&&n.personTradeRoute.g!==g)||(!n.personTradeRoute&&n.cargo[g]))return null;
   const destinations=n.personTradeRoute?[n.personTradeRoute.to]:adj(n.loc);
@@ -3865,6 +3865,9 @@ function contractNeed(q,n){
   if(s.v===6&&q.carrier!=null&&q.escrow===q.reward){
     if(q.kind==='food')return Number.isSafeInteger(personalFood(n)+1)?{purpose:'food'}:null;
     if(q.kind==='gear'&&Number.isSafeInteger(q.deliveryMin))return {min:q.deliveryMin};
+    // A commercial order promises a unit of cargo, not a profitable future
+    // resale. The recipient bears price risk after acceptance.
+    if(q.kind==='cargo')return !n.personTradeRoute&&Number.isSafeInteger(n.cargo[q.g]+1)?{purpose:'cargo'}:null;
   }
   if(q.kind==='food')return (s.v===6?!!personFoodDemand(n)?.missing:CONFIG.life.enabled&&personalFood(n)<npcFoodReserve())?{purpose:'food'}:null;
   if(q.kind==='cargo'){if(n.cargo[q.g])return null;const route=personMerchantPlan(n,q.g,q.reward);return route?{purpose:'cargo',route}:null}
