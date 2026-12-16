@@ -756,6 +756,34 @@ function exercise(assert){
     const id=order.id;advanceWorldDay();assert(valid(s,6));
     const delivered=s.quests.find(q=>q.id===id);assert.equal(delivered.status,'done');assert.equal(delivered.escrow,0);assert.equal(delivered.carrier,undefined);
     assert.equal(s.player.rep,rep);
+    const deliveredNpc=s.npcs.find(a=>a.id===n.id);assert(deliveredNpc);assert(actorReputation(deliveredNpc)>=CONFIG.quest.completeRep);
+  }
+  {
+    // Unified reputation and exact integer freight-credit rules.
+    newGame('聲望與受託額度','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    const p=s.player,n=s.npcs[0],issuer=s.npcs[1],F=s.economy.accounts,i=p.loc;
+    assert(s.npcs.every(a=>a.rep===0));assert.equal(actorReputation({}),0);
+    for(const [rep,limit] of [[-100,0],[-1,0],[0,10],[2,20],[4,30],[10,60],[20,110],[50,260],[100,510]]){
+      p.rep=rep;assert.equal(freightCreditLimit(p),limit);assert.equal(freightCanEntrust(p,limit+1),false);
+      if(limit){assert(freightCanEntrust(p,limit));assert(!freightCanEntrust(p,limit,1));}
+    }
+    p.rep=10;assert.equal(freightCreditAvailable(p,25),35);assert(freightCanEntrust(p,35,25));assert(!freightCanEntrust(p,36,25));
+    assert.equal(freightCreditAvailable(p,61),0);assert.equal(freightCreditAvailable(p,-1),0);
+    for(const [v,loss] of [[0,0],[1,3],[5,3],[10,3],[15,3],[16,4],[20,4],[50,10],[100,20],[500,100]])assert.equal(freightTheftRepLoss(v),loss);
+    assert.equal(freightTheftRepLoss(-1),null);assert.equal(freightTheftRepLoss(1.5),null);
+    p.rep=Number.MAX_SAFE_INTEGER;assert.equal(freightCreditLimit(p),Number.MAX_SAFE_INTEGER);assert(changeQuestReputation(s,p,2));assert.equal(p.rep,Number.MAX_SAFE_INTEGER);
+    p.rep=-Number.MAX_SAFE_INTEGER;assert(changeQuestReputation(s,p,-1));assert.equal(p.rep,-Number.MAX_SAFE_INTEGER);p.rep=0;
+    assert.equal(changeQuestReputation(s,{rep:0},2),false);
+    for(const a of [n,issuer]){a.loc=i;a.npcProgress.loc=i;a.food=6;}
+    issuer.food=0;issuer.satiety=lifeConfig.mealAt;n.cargo[0]=1;
+    assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:goldCell(issuer),amount:20}]));
+    const order=postPersonContract(issuer,{kind:'food',g:0,reward:2});assert(order);assert(acceptContract(order,n));assert(finishContract(order,n));assert.equal(n.rep,2);assert.equal(p.rep,0);
+    issuer.food=0;const abandoned=postPersonContract(issuer,{kind:'food',g:0,reward:2});assert(acceptContract(abandoned,n));assert(closeContract(abandoned,'承接人放棄',true));assert.equal(n.rep,1);
+    const neutral=postPersonContract(issuer,{kind:'food',g:0,reward:2});assert(acceptContract(neutral,n));assert(closeContract(neutral,'無責取消'));assert.equal(n.rep,1);
+    const guest=createCharacter(s,'聲望測試訪客',i,0,{role:'商人'});assert.equal(guest.rep,0);
+    assert(valid(s,6));const save=JSON.parse(JSON.stringify(s));save.npcs[0].rep=0.5;assert.equal(valid(save,6),false);
+    delete save.npcs[0].rep;assert(valid(save,6));assert.equal(actorReputation(save.npcs[0]),0);
+    const before=JSON.stringify(s);freightCanEntrust(n,5,3);freightTheftRepLoss(8);assert.equal(JSON.stringify(s),before);
   }
   return true;
 }
