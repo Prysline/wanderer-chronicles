@@ -164,8 +164,9 @@ function closeContract(q,reason,penalty=false){
   if(q.escrow){
     if(!issuer||!settleAssetMoves([{from:goldCell(q,'escrow',q.reward),to:goldCell(issuer),amount:q.escrow}]))return false;
   }
-  if(penalty&&carrier===s.player)s.player.rep-=CONFIG.quest.expiryRepLoss;
-  logPeople([issuer||'委託人','的個人委託「'+contractLabel(q)+'」'+reason+(penalty&&carrier===s.player?'，聲望 −'+CONFIG.quest.expiryRepLoss:'')+'。'],carrier===s.player?'player':'world',penalty);
+  const penalized=penalty&&!!carrier&&(carrier===s.player||s.v===6);
+  if(penalized){if(s.v===6)changeQuestReputation(s,carrier,-CONFIG.quest.expiryRepLoss);else s.player.rep-=CONFIG.quest.expiryRepLoss;}
+  logPeople([issuer||'委託人','的個人委託「'+contractLabel(q)+'」'+reason+(penalized?'，聲望 −'+CONFIG.quest.expiryRepLoss:'')+'。'],carrier===s.player?'player':'world',penalty);
   removeContract(q);return true;
 }
 function contractReady(q,n){
@@ -185,7 +186,7 @@ function finishContract(q,n){
     if(!movePersonGood(n,issuer,q.g,source,need.purpose,need.route,[{from:goldCell(q,'escrow',q.reward),to:goldCell(n),amount:q.escrow}]))return false;
   }
   trainAbility(n,'trade');trainAbility(issuer,'trade');
-  if(n===s.player)s.player.rep+=CONFIG.quest.completeRep;
+  if(s.v===6)changeQuestReputation(s,n,CONFIG.quest.completeRep);else if(n===s.player)s.player.rep+=CONFIG.quest.completeRep;
   logPeople([n,'完成',issuer,'的個人委託：'+contractLabel(q)+'，+'+q.reward+' G。']);
   removeContract(q);return true;
 }
