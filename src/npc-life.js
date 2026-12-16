@@ -204,6 +204,7 @@ function npcSurvivalTravel(n){
 function chooseNpcActivity(n){
   if(n.npcActivity)return;
   npcMeal(n);
+  if(s.v===6){const held=personalQuests().find(q=>q.carrier===n.id);if(held&&finishContract(held,n))n.action='完成個人委託';}
   if(n.npcLocal){chooseNpcLocalAction(n);return;}
   if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){buyNpcFood(n);npcMeal(n);if(gatherRulesEnabled()&&personalFood(n)<lifeConfig.npcBuyBelow)npcEmergencyProvision(n);}
   if(s.v===6)publishUrgentFoodContract(n);
