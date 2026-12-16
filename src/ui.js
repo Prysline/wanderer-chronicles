@@ -14,6 +14,7 @@ function townQuestReasons(q){
   if(q.status==='open'){
     const reasons=s.quests.filter(x=>x.status==='active').length>=CONFIG.quest.activeMax?['城鎮委託名額已滿']:[];
     if(!townQuestCapacityAvailable(q))reasons.push('目的地無法預留交貨空間');
+    else if(!publicDeliveryOfferAvailable(q))reasons.push('來源供應或目的地需求已改變');
     else if(!canReserveTownQuest(q))reasons.push('城鎮委託預算不足');return reasons;
   }
   const reasons=[];
