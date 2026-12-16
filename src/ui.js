@@ -462,9 +462,10 @@ function personTradeMarkup(n,direct=false){
       sale.push(personTradeRow(n,'buy','good',g,source,'personal',goods[g],source==='food'?'剩餘口糧':'商貨','×'+qty,cost,!personGoodQuote(n,p,g,source,'personal','ask')));
     }
     for(const purpose of personGoodPurposes(n,g)){
-      const cost=personGoodBid(n,g,purpose),need=personGoodNeed(n,g,purpose,cost);
+      const proposed=personGoodBid(n,g,purpose),offer=s.v===6?personGoodBidOffer(n,g,purpose):proposed,
+        cost=offer||proposed,need=personGoodNeed(n,g,purpose,cost);
       if(!need)continue;
-      const qty=Math.max(0,Math.min(need.qty,Math.floor((n.gold-need.reserve)/cost)));
+      const qty=Math.max(0,Math.min(need.qty,offer?Math.floor((n.gold-need.reserve)/cost):0));
       const label=purpose==='food'?'自用口糧':purpose==='herb'?'活動後使用':'商貨採購';
       if(!qty){potential.push(goods[g]+'（'+label+'，資金不足）');continue}
       wanted.push(personTradeRow(n,'sell','good',g,'personal',purpose,goods[g],label,'×'+qty,cost,!personGoodQuote(p,n,g,'personal',purpose,'bid')));
