@@ -1,0 +1,222 @@
+{
+  "commit": "6cfbc237a66aacf1e06e1436f95134a19df2ce86",
+  "blob": "e4b5ca6b111d0be7a99e0853dd692ed33450cb81",
+  "scope": "Five fixed seeds, 90 autonomous days each. Goods indices 0 food, 1 herb. First eligible evaluation per actor, quest and game day, mutually exclusive first blocking reason or positive plan. priced/purchase/reward/meal/time/wallet are aggregate diagnostics for quotes with a feasible route; cost uses the cheapest forecast route before wallet restriction. selected counts all public ranking wins, not unique first daily evaluations or successful acceptance. No player acceptance. Instrumented and plain complete state identical.",
+  "totals": [
+    {
+      "actorOfferDays": 586,
+      "priced": 228,
+      "purchase": 2345,
+      "reward": 5089,
+      "meal": 3009,
+      "time": 5682,
+      "wallet": 1135,
+      "capital": 203,
+      "source": 297,
+      "otherObligationOrCargo": 41,
+      "net": 17,
+      "positive": 8,
+      "selected": 8,
+      "route": 20
+    },
+    {
+      "actorOfferDays": 1275,
+      "priced": 1001,
+      "purchase": 8108,
+      "reward": 28074,
+      "meal": 9510,
+      "time": 20097,
+      "wallet": 3875,
+      "capital": 878,
+      "source": 111,
+      "otherObligationOrCargo": 116,
+      "positive": 44,
+      "selected": 64,
+      "net": 79,
+      "route": 47
+    }
+  ],
+  "rows": [
+    {
+      "seed": 1,
+      "stats": [
+        {
+          "actorOfferDays": 113,
+          "priced": 47,
+          "purchase": 511,
+          "reward": 1127,
+          "meal": 582,
+          "time": 1154,
+          "wallet": 214,
+          "capital": 40,
+          "source": 53,
+          "otherObligationOrCargo": 8,
+          "net": 3,
+          "positive": 4,
+          "selected": 4,
+          "route": 5
+        },
+        {
+          "actorOfferDays": 231,
+          "priced": 175,
+          "purchase": 1403,
+          "reward": 4847,
+          "meal": 1686,
+          "time": 3814,
+          "wallet": 658,
+          "capital": 154,
+          "source": 19,
+          "otherObligationOrCargo": 27,
+          "positive": 7,
+          "selected": 10,
+          "net": 14,
+          "route": 10
+        }
+      ]
+    },
+    {
+      "seed": 42,
+      "stats": [
+        {
+          "actorOfferDays": 119,
+          "priced": 51,
+          "purchase": 545,
+          "reward": 1166,
+          "meal": 735,
+          "time": 1526,
+          "wallet": 235,
+          "positive": 1,
+          "selected": 1,
+          "capital": 49,
+          "otherObligationOrCargo": 8,
+          "source": 56,
+          "route": 4,
+          "net": 1
+        },
+        {
+          "actorOfferDays": 318,
+          "priced": 244,
+          "purchase": 1601,
+          "reward": 6407,
+          "meal": 2058,
+          "time": 4625,
+          "wallet": 932,
+          "capital": 202,
+          "net": 30,
+          "otherObligationOrCargo": 38,
+          "positive": 12,
+          "selected": 15,
+          "route": 13,
+          "source": 23
+        }
+      ]
+    },
+    {
+      "seed": 12345,
+      "stats": [
+        {
+          "actorOfferDays": 107,
+          "priced": 40,
+          "purchase": 390,
+          "reward": 856,
+          "meal": 540,
+          "time": 894,
+          "wallet": 281,
+          "capital": 35,
+          "route": 7,
+          "net": 5,
+          "source": 52,
+          "otherObligationOrCargo": 8
+        },
+        {
+          "actorOfferDays": 230,
+          "priced": 183,
+          "purchase": 1747,
+          "reward": 5597,
+          "meal": 1682,
+          "time": 3206,
+          "wallet": 703,
+          "positive": 10,
+          "selected": 15,
+          "capital": 168,
+          "otherObligationOrCargo": 18,
+          "route": 5,
+          "net": 5,
+          "source": 24
+        }
+      ]
+    },
+    {
+      "seed": 20261208,
+      "stats": [
+        {
+          "actorOfferDays": 143,
+          "source": 81,
+          "route": 2,
+          "priced": 50,
+          "purchase": 538,
+          "reward": 1100,
+          "meal": 573,
+          "time": 1147,
+          "wallet": 143,
+          "capital": 47,
+          "otherObligationOrCargo": 10,
+          "net": 3
+        },
+        {
+          "actorOfferDays": 314,
+          "priced": 243,
+          "purchase": 1748,
+          "reward": 6519,
+          "meal": 2495,
+          "time": 5175,
+          "wallet": 885,
+          "capital": 217,
+          "net": 19,
+          "otherObligationOrCargo": 23,
+          "positive": 7,
+          "selected": 14,
+          "source": 33,
+          "route": 15
+        }
+      ]
+    },
+    {
+      "seed": 4294967295,
+      "stats": [
+        {
+          "actorOfferDays": 104,
+          "priced": 40,
+          "purchase": 361,
+          "reward": 840,
+          "meal": 579,
+          "time": 961,
+          "wallet": 262,
+          "positive": 3,
+          "selected": 3,
+          "otherObligationOrCargo": 7,
+          "net": 5,
+          "source": 55,
+          "capital": 32,
+          "route": 2
+        },
+        {
+          "actorOfferDays": 182,
+          "priced": 156,
+          "purchase": 1609,
+          "reward": 4704,
+          "meal": 1589,
+          "time": 3277,
+          "wallet": 697,
+          "capital": 137,
+          "otherObligationOrCargo": 10,
+          "selected": 10,
+          "positive": 8,
+          "source": 12,
+          "route": 4,
+          "net": 11
+        }
+      ]
+    }
+  ]
+}
