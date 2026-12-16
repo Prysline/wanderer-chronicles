@@ -206,6 +206,7 @@ function chooseNpcActivity(n){
   npcMeal(n);
   if(s.v===6){const held=personalQuests().find(q=>q.carrier===n.id);if(held&&finishContract(held,n))n.action='完成個人委託';}
   if(n.npcLocal){chooseNpcLocalAction(n);return;}
+  if(s.v===6&&n.role==='商人'){merchantObserveMarket(n);merchantExchangeKnowledge(n);}
   if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){buyNpcFood(n);npcMeal(n);if(gatherRulesEnabled()&&personalFood(n)<lifeConfig.npcBuyBelow)npcEmergencyProvision(n);}
   if(s.v===6)publishUrgentFoodContract(n);
   if(n.stamina<lifeConfig.npcRestBelow){startNpcActivity(n,'rest','恢復體力',Math.ceil((lifeConfig.npcRestTarget-n.stamina)/lifeConfig.staminaRate.rest));return;}
