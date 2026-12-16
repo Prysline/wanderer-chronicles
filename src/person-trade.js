@@ -101,7 +101,7 @@ function personGoodBand(loc,g){
 }
 function personGoodCount(n,g,source){
   if(n===s.player)return source==='personal'?n[inventory(g)]:0;
-  if(source==='cargo')return n.personTradeRoute?0:n.cargo[g];
+  if(source==='cargo')return n.personTradeRoute||npcPublicDelivery(s,n.id)?0:n.cargo[g];
   if(source==='food'&&g===0)return Math.max(0,personalFood(n)-npcFoodReserve());
   return 0;
 }
@@ -422,7 +422,7 @@ function personGoodQuote(seller,buyer,g,source,purpose,side){
 // Shared physical movement for trade and funded procurement; callers validate price/need.
 function movePersonGood(seller,buyer,g,source,purpose,route,payments=[]){
   if(!personPair(seller,buyer)||![0,1].includes(g)||!personGoodCount(seller,g,source))return false;
-  if(buyer!==s.player&&purpose==='cargo'&&buyer.personTradeRoute&&(!route||buyer.personTradeRoute.g!==route.g))return false;
+  if(buyer!==s.player&&purpose==='cargo'&&(npcPublicDelivery(s,buyer.id)||buyer.personTradeRoute&&(!route||buyer.personTradeRoute.g!==route.g)))return false;
   const from=seller===s.player?goodCell(seller,inventory(g),g):
     source==='food'?goodCell(seller,'food',g):goodCell(seller.cargo,g,g);
   const consumed=buyer!==s.player&&purpose==='herb';
