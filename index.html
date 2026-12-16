@@ -3029,6 +3029,7 @@ function townCashAvailable(world,i,actor,kind,pay,amount,reserve=0){
   if(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(reserve)||reserve<0||
      !Number.isSafeInteger(actor?.gold)||actor.gold<0)return false;
   if(pay&&actor.gold-amount<reserve||!pay&&!Number.isSafeInteger(actor.gold+amount))return false;
+  if(world?.v===6&&!world.economy)return false;
   if(!fundedEconomy(world))return true;
   const cell=townGoldCell(world.economy.accounts,i,kind);if(!cell)return false;
   const balance=cell.holder[cell.key];
@@ -3067,14 +3068,14 @@ function townMarketHerbUse(world,actor,price,reserve=0,capacity=CONFIG.market.st
 // External events update an explicit cumulative counter, never an inferred
 // residual. Retained dormant characters remain in the tracked asset boundary.
 function recordEconomyBoundary(world,kind,amount){
-  if(!fundedEconomy(world))return;
-  if(!['visitorIn','visitorOut','lootIn'].includes(kind)||!Number.isSafeInteger(amount)||amount<0||
+  if(world?.v!==6)return;
+  if(!world.economy||!['visitorIn','visitorOut','lootIn'].includes(kind)||!Number.isSafeInteger(amount)||amount<0||
     !validEconomyMoneyLedger(world.economy.ledger))throw Error('invalid economy boundary event');
   const l=world.economy.ledger;l[kind]=String(BigInt(l[kind])+BigInt(amount));
 }
 function grantBattleLoot(world,actor,amount){
-  if(fundedEconomy(world)&&(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(actor.gold+amount)))throw Error('invalid loot award');
-  actor.gold+=amount;recordEconomyBoundary(world,'lootIn',amount);
+  if(world?.v===6&&(!world.economy||!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(actor.gold+amount)))throw Error('invalid loot award');
+  recordEconomyBoundary(world,'lootIn',amount);actor.gold+=amount;
 }
 // v0.3-A first delivery. Demand and quotes are read-only until a successful settlement.
 function personPair(a,b){

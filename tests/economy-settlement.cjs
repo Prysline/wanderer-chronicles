@@ -179,6 +179,14 @@ function exercise(assert){
   assert.equal(ledger.lootIn,String(actualLoot));assert.equal(s.battle,null);assert(validEconomyState(s));
   assert.equal(economyGoldTotal(s,s.economy.accounts),base+BigInt(actualLoot));
   assert.equal(JSON.stringify(JSON.parse(JSON.stringify(s)).economy),JSON.stringify(s.economy));
+  // Invalid v6 state must never fall back to the old unfunded money path.
+  const invalidWorld=JSON.parse(JSON.stringify(s));delete invalidWorld.economy;
+  const beforeInvalid=JSON.stringify(invalidWorld);
+  assert.equal(settleTownCash(invalidWorld,0,invalidWorld.player,'background',true,1),false);
+  assert.equal(townMarketGood(invalidWorld,invalidWorld.player,0,'personal',false,1,3,marketCap(0)),false);
+  assert.equal(JSON.stringify(invalidWorld),beforeInvalid);
+  let threw=false;try{grantBattleLoot(invalidWorld,invalidWorld.player,1)}catch(e){threw=true}assert(threw);
+  assert.equal(JSON.stringify(invalidWorld),beforeInvalid);
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
