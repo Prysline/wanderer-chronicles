@@ -819,6 +819,27 @@ function exercise(assert){
     expireTownQuest(q);assert.equal(account.backgroundGold,paid+expiredReward);assert.equal(n.cargo[0],expiredQty);assert.equal(reservedTownDelivery(s,j,0),0);assert(valid(s,6));
   }
 
+  {
+    // A fed but cash-poor NPC can earn a provision buffer, without invented
+    // work or consuming cargo reserved for other obligations.
+    newGame('預備補給收入','42');
+    const n=s.npcs.find(x=>x.role==='獵人'),i=n.loc;
+    n.food=3;n.gold=0;n.stamina=6000;n.satiety=6000;n.cargo=[0,0];
+    s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    s.towns[i].stock[0]=marketTarget(i,0)-2;
+    n.food=npcFoodReserve();const full=JSON.stringify(s);assert.equal(npcPrepareProvisionIncome(n),false);assert.equal(JSON.stringify(s),full);
+    n.food=3;n.cargo[1]=1;const cargo=JSON.stringify(s);assert.equal(npcPrepareProvisionIncome(n),false);assert.equal(JSON.stringify(s),cargo);
+    n.cargo[1]=0;const before=JSON.stringify(s),market=s.economy.accounts[i].marketGold;
+    chooseNpcActivity(n);
+    const q=workReservationFor(s,n);assert(q);assert.equal(q.type,'production');assert.equal(n.npcActivity.kind,'work');assert.equal(n.npcActivity.goal,'預備補給費');
+    assert.equal(n.gold,0);assert.equal(s.economy.accounts[i].marketGold,market-q.escrow);assert(valid(s,6));
+    s=hydrateJourney(JSON.parse(before));const actor=s.npcs.find(x=>x.id===n.id);
+    const account=s.economy.accounts[i],other=(i+1)%towns.length;
+    const transfers=[{from:townGoldCell(s.economy.accounts,i,'market'),to:townGoldCell(s.economy.accounts,other,'market'),amount:account.marketGold},
+      {from:townGoldCell(s.economy.accounts,i,'background'),to:townGoldCell(s.economy.accounts,other,'background'),amount:account.backgroundGold}];
+    assert(settleAssetMoves(transfers));const noFunds=JSON.stringify(s);assert.equal(npcPrepareProvisionIncome(actor),false);assert.equal(JSON.stringify(s),noFunds);assert(valid(s,6));
+  }
+
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');

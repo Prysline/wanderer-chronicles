@@ -2226,6 +2226,14 @@ function npcSurvivalTravel(n){
   if(!options.length)return false;
   return startNpcTravel(n,options[0].to,NPC_SUPPLY_GOAL,{survival:true});
 }
+// Earn a restocking buffer before a shortage becomes urgent. Keep existing
+// survival, accepted obligations, cargo sales and profitable contracts ahead
+// of this fallback; all wages still require a real funded job.
+function npcPrepareProvisionIncome(n){
+  return s.v===6&&!contractActorHeld(n.id)&&!n.personTradeRoute&&!n.cargo.some(Boolean)&&
+    n.gold<personReserve(n,npcFoodReserve())&&playerWorkAvailable(n.loc,n)&&
+    startNpcActivity(n,'work','預備補給費');
+}
 function chooseNpcActivity(n){
   if(n.npcActivity)return;
   npcMeal(n);
@@ -2261,6 +2269,7 @@ function chooseNpcActivity(n){
   }
   if(npcContractStep(n)&&(n.npcActivity||s.v===6&&npcWorkRequested(n)))return;
   if(s.v===6&&npcWorkRequested(n))return;
+  if(npcPrepareProvisionIncome(n))return;
   if(!(n.role==='傭兵'&&s.towns[n.loc].danger>0)&&startNpcExpedition(n,'explore'))return;
   if(n.role==='商人'&&CONFIG.personTrade.enabled){
     npcPersonalMerchant(n);
