@@ -719,6 +719,42 @@ function exercise(assert){
     complete(id);assert.equal(q2.status,'done');assert.equal(s.player.gold,gold+reward);assert.equal(s.towns[j].stock[0],stock+q2.qty);assert.equal(reservedTownDelivery(s,j,0),0);assert(valid(s,6));
     assert.equal(s.worldMinute-begin,1920);
   }
+  {
+    // Public route/cost planning must be read-only and use known roads.
+    newGame('NPC公共採購規劃','42');
+    const n=s.npcs.find(x=>x.role==='商人'),i=0,j=adj(i)[0];
+    n.loc=i;n.npcProgress.loc=i;n.food=30;n.gold=200;n.stamina=6000;n.satiety=6000;n.cargo=[0,0];
+    delete n.npcActivity;delete n.personTradeRoute;
+    s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    for(const q of s.quests)if(q.type==='delivery')expireTownQuest(q);
+    for(let k=0;k<towns.length;k++)for(const g of [0,1])s.towns[k].stock[g]=marketTarget(k,g);
+    s.towns[i].stock[0]+=4;s.towns[j].stock[0]-=3;
+    const q=makeFundedDeliveryQuest(i);assert(q);assert.equal(q.to,j);
+    n.placeKnowledge.routes=roadProfiles.map(r=>r.id);
+    q.reward=1000;const before=JSON.stringify(s);
+    const plan=publicDeliveryNpcPlan(q,n);assert(plan);assert.equal(plan.qty,q.qty);assert.equal(plan.to,j);
+    assert.equal(plan.cost,plan.sources.reduce((sum,o)=>sum+o.cost,0));
+    assert.equal(plan.net,q.reward-plan.cost-plan.mealCost-plan.timeCost);
+    assert(plan.minutes>0);assert(plan.legs.length>0);assert(plan.legs.every(l=>l.mode!=='carriage'));
+    assert.equal(JSON.stringify(s),before);
+    const ranked=npcProcurementOpportunity(n);assert.equal(ranked.kind,'public');assert.equal(ranked.questId,q.id);
+    assert.equal(JSON.stringify(s),before);
+    s.towns[j].stock[0]=marketTarget(j,0);assert.deepEqual(publicDeliveryNpcPlan(q,n),plan);
+    n.placeKnowledge.routes=[];assert.equal(publicDeliveryNpcPlan(q,n),null);
+    n.placeKnowledge.routes=roadProfiles.map(r=>r.id);
+    n.food=0;assert.equal(publicDeliveryNpcPlan(q,n),null);n.food=30;
+    n.gold=0;assert.equal(publicDeliveryNpcPlan(q,n),null);n.gold=200;
+    s.towns[i].stock[0]=marketTarget(i,0);assert.equal(publicDeliveryNpcPlan(q,n),null);
+    s.towns[i].stock[0]+=4;q.reward=1;assert.equal(publicDeliveryNpcPlan(q,n),null);q.reward=1000;
+    n.cargo[0]=1;assert.equal(publicDeliveryNpcPlan(q,n),null);n.cargo[0]=0;
+    const far=towns.findIndex((_,k)=>k!==i&&!adj(i).includes(k));
+    assert(far>=0);q.to=far;
+    const long=publicDeliveryNpcPlan(q,n);assert(long);assert(long.legs.length>1);assert.equal(long.legs[0].from,i);
+    assert.equal(long.legs[long.legs.length-1].to,far);
+    assert(long.legs.every((l,k)=>k===0||l.from===long.legs[k-1].to));
+    s.v=5;assert.equal(publicDeliveryNpcPlan(q,n),null);
+  }
+
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');

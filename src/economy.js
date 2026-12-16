@@ -504,3 +504,70 @@ function settleTownQuestReward(q,actor){
   }else if(q.type!=='hunt'||!q.done)return false;
   return settleAssetMoves(moves);
 }
+
+// Evaluate a locally advertised delivery using actual purchase prices and
+// known roads only. Initial option: market surplus, empty cargo, walking.
+function publicDeliveryRoutes(n,to,deadline){
+  const plans=[],stats=actorRoadStats(n),known=n.placeKnowledge?.routes??[];
+  function visit(loc,stamina,satiety,food,minutes,meals,legs,seen){
+    if(s.worldMinute+minutes>deadline)return;
+    if(loc===to){
+      const trip={minutes,meals,stamina,legs};
+      plans.push({...trip,...merchantTravelCost(n,trip)});return;
+    }
+    for(const next of adj(loc)){
+      const r=roadBetween(loc,next);
+      if(seen.has(next)||!known.includes(r.id))continue;
+      for(const mode of ROAD_MODES){
+        if(mode==='carriage')continue;
+        const e=roadEstimate(roadDeparture(loc,next,mode),stamina,...stats);
+        if(!Number.isFinite(e.minutes)||e.minutes<=0)continue;
+        const used=roadMeals(satiety,e.minutes);
+        if(used>food)continue;
+        const visited=new Set(seen);visited.add(next);
+        visit(next,e.stamina,clamp(satiety-e.minutes*lifeConfig.hungerPerMinute+used*lifeConfig.mealGain,0,6000),
+          food-used,minutes+e.minutes,meals+used,[...legs,{from:loc,to:next,mode,minutes:e.minutes}],visited);
+      }
+    }
+  }
+  visit(n.loc,n.stamina,n.satiety,personalFood(n),0,0,[],new Set([n.loc]));
+  return plans;
+}
+function publicDeliveryNpcPlan(q,n){
+  if(s.v!==6||!minuteNpcEnabled()||!q||!s.quests.includes(q)||q.type!=='delivery'||q.procurement!==true||
+    q.status!=='open'||q.until<s.day||q.from!==n?.loc||q.to===n.loc||
+    !Number.isSafeInteger(q.qty)||q.qty<=0||!Number.isSafeInteger(q.reward)||q.reward<=0||
+    !s.npcs.includes(n)||!workTownPosition(s,n)||n.npcActivity||n.personTradeRoute||
+    contractActorHeld(n.id)||!contractOpenActor(n)||n.cargo.some(Boolean)||
+    personalFood(n)<lifeConfig.npcBuyBelow||n.stamina<lifeConfig.npcRestBelow||
+    publicDeliverySource(n.loc,q.g)<q.qty)return null;
+  const i=n.loc,stock=s.towns[i].stock[q.g],sources=[];
+  let cost=0;
+  for(let k=0;k<q.qty;k++){
+    const unit=price(i,q.g,stock-k);cost+=unit;
+    sources.push({market:true,order:k,cost:unit});
+  }
+  if(!Number.isSafeInteger(cost)||cost>=q.reward)return null;
+  const deadline=Math.min((q.until+1)*MINUTES_PER_DAY-1,isVisitor(n)?n.visitorUntil*MINUTES_PER_DAY-1:Infinity);
+  const candidates=[];
+  for(const trip of publicDeliveryRoutes(n,q.to,deadline)){
+    const reserve=Math.max(personReserve(n),Math.max(0,lifeConfig.npcBuyBelow-(personalFood(n)-trip.meals))*price(i,0));
+    if(n.gold-cost<reserve||!townCashAvailable(s,i,n,'market',true,cost,reserve))continue;
+    const net=q.reward-cost-trip.mealCost-trip.timeCost;
+    if(net>0)candidates.push({kind:'public',questId:q.id,g:q.g,to:q.to,qty:q.qty,cost,revenue:q.reward,net,reserve,sources,...trip});
+  }
+  return candidates.sort((a,b)=>b.net-a.net||a.minutes-b.minutes||a.meals-b.meals||a.legs.length-b.legs.length)[0]??null;
+}
+function npcProcurementOpportunity(n){
+  if(s.v!==6||!s.npcs.includes(n)||!workTownPosition(s,n)||n.npcActivity||n.personTradeRoute||contractActorHeld(n.id))return null;
+  const choices=s.quests.map(q=>publicDeliveryNpcPlan(q,n)).filter(Boolean);
+  if(CONFIG.personQuest.enabled)for(const q of personalQuests()){
+    const p=contractNpcPlan(q,n);
+    if(p)choices.push({...p,action:p.kind,kind:'personal',questId:q.id});
+  }
+  if(CONFIG.personTrade.enabled&&n.role==='商人')for(const g of [0,1]){
+    for(const p of merchantMarketPlans(n,g,null,true))choices.push({...p,kind:'trade'});
+  }
+  return choices.sort((a,b)=>b.net-a.net||(a.minutes??Infinity)-(b.minutes??Infinity)||
+    (a.kind<b.kind?-1:a.kind>b.kind?1:0)||(a.questId??0)-(b.questId??0)||(a.to??0)-(b.to??0))[0]??null;
+}
