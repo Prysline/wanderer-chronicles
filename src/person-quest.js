@@ -344,7 +344,7 @@ function contractNpcPlan(q,n,accepted=false){
 function contractFoodSurplus(n){
   if(s.v!==6||n.personTradeRoute||contractActorHeld(n.id))return 0;
   const qty=Math.min(n.cargo[0],Math.max(0,npcFoodReserve()-personalFood(n)));
-  if(qty>0){n.cargo[0]-=qty;n.food=personalFood(n)+qty;logPeople([n,'將委託採集剩餘糧食 ×'+qty+'轉為自用口糧。']);}
+  if(qty>0){n.cargo[0]-=qty;n.food=personalFood(n)+qty;cargoCostRemove(s,n,0,qty);logPeople([n,'將委託採集剩餘糧食 ×'+qty+'轉為自用口糧。']);}
   return qty;
 }
 function executeLocalContractPlan(q,n,plan){
