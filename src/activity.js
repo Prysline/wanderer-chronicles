@@ -52,7 +52,7 @@ function workActivityStep(actor,units){
     q=workReservationFor(s,actor),limit=lifeConfig.duration.work*100,tool=pc?activityTool('work'):npcTool(actor,'work');
   if(!q)throw Error('work without funded admission');
   units=Math.min(units,limit-p.work);p.work+=units;p.workPractice+=units;
-  let wage=0,toolBroken=false,completed=p.work===limit;
+  let wage=0,toolBroken=false,completed=p.work===limit,type=null;
   if(p.workPractice>=lifeConfig.practiceUnits){p.workPractice-=lifeConfig.practiceUnits;trainAbility(actor,'work');}
   if(tool){
     tool.lifeWearUnits=(tool.lifeWearUnits??0)+units;
@@ -64,11 +64,11 @@ function workActivityStep(actor,units){
     }
   }
   if(completed){
-    const type=finishReservedTownWork(s,actor);if(!type)throw Error('reserved work settlement failed');
+    type=finishReservedTownWork(s,actor);if(!type)throw Error('reserved work settlement failed');
     p.work=0;wage+=q.wage;
     logPeople([actor,'完成'+(type==='service'?'基礎服務':'城鎮工作')+'，+'+q.wage+' G'+(type==='production'?'；市集糧食 +1。':'。')]);
   }
-  return {wage,completed,toolBroken};
+  return {wage,completed,toolBroken,type};
 }
 function closeWorkActivity(actor){
   const p=actor===s.player?actor.lifeProgress:actor.npcProgress,q=workReservationFor(s,actor);
@@ -184,7 +184,7 @@ function productionNode(kind){
 function productionStep(a,minutes,efficiency,work=null,gather=null){
   const p=s.player,q=p.lifeProgress,kind=a.kind,claim=gather?.get(p.id),units=claim?.units??minutes*roadLifeEfficiency(efficiency),limit=lifeConfig.duration[kind]*100,production=s.playerRoad?.production??q;
   if(s.v===6&&kind==='work'){
-    const result=workActivityStep(p,units);a.wage+=result.wage;if(result.completed)a.produced++;
+    const result=workActivityStep(p,units);a.wage+=result.wage;if(result.completed){a.produced++;a.workGoods=(a.workGoods??0)+Number(result.type==='production');}
     return result.toolBroken?'生活工具已失效':null;
   }
   if(kind==='work'&&!playerWorkAvailable(p.loc)){q.work=0;return '工作需求已滿足';}
@@ -277,6 +277,7 @@ function validPlayerActivity(w){
     Number.isSafeInteger(x.staminaChange)&&Math.abs(x.staminaChange)<=lifeConfig.scale&&
     (x.kind==='travel'?validPlayerTripFields(x):!Object.hasOwn(x,'to')&&!Object.hasOwn(x,'road')&&!Object.hasOwn(x,'carriage')&&!Object.hasOwn(x,'entryTarget'))&&
     (x.kind==='localTravel'?!!localLinkById(x.localLinkId):!Object.hasOwn(x,'localLinkId'))&&
+    (w.v===6&&x.kind==='work'?whole(x.workGoods)&&x.workGoods<=x.produced:!Object.hasOwn(x,'workGoods'))&&
     (!Object.hasOwn(x,'discoveries')||whole(x.discoveries)&&x.discoveries<=localLinks.length+resourceDefinitions.length);
   if(Object.hasOwn(w,'playerActivity')){
     if(!base(a)||!validGatherTarget(w,w.player,a)||gatherRulesEnabled()&&isGatherKind(a.kind)&&w.player.lifeProgress[a.kind+'Target']!==a.resourceId||w.dead||w.battle||a.loc!==w.player.loc||!['running','paused'].includes(a.state)||
@@ -344,7 +345,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   }
   if(!settleTownCash(s,s.player.loc,s.player,'background',true,cost))throw Error('service payment changed after validation');
   delete s.activityResult;
-  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
+  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,...(s.v===6&&kind==='work'?{workGoods:0}:{}),foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
