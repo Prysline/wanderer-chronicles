@@ -3685,11 +3685,41 @@ function personGearPrice(item,side){
   const bid=Math.floor((Equipment.buyPrice(item)+Equipment.sellPrice(item))/2);
   return side==='bid'?bid:Math.min(Equipment.buyPrice(item),bid+1);
 }
+// v6 equipment quotes compare genuinely usable substitutes, including repair.
+// The existing durability schedule supplies a reference, not a compulsory deal.
+function personGearMarket(n,item){
+  const loc=roadQuoteTown(n),inTown=workTownPosition(s,n),market=gearWorldView().equipment?.markets[loc]??[];
+  const equivalent=inTown?market.filter(x=>x.type===item.type&&x.durability>=item.durability).map(Equipment.buyPrice):[];
+  return {loc,inTown,market,buyAlternative:equivalent.length?Math.min(...equivalent):null};
+}
+function personGearSellerTerms(n,item){
+  const m=personGearMarket(n,item),ref=Equipment.buyPrice(item),resale=Equipment.sellPrice(item),
+    alternative=m.inTown&&m.market.filter(x=>x.type===item.type).length<CONFIG.equipment.stockPerType&&
+      townCashAvailable(s,m.loc,n,'market',false,resale)?resale:0;
+  const copies=bestOwned(gearActorView(n),item.type).filter(x=>x.durability>=item.durability).length;
+  const floor=Math.max(1,resale,alternative);
+  const ask=Math.max(floor,personGearPrice(item,'ask')+
+    (m.buyAlternative===null?Math.ceil((ref-resale)/4):0)-Math.max(0,Math.min(2,copies-2)));
+  return {reference:ref,alternative,floor,ask};
+}
+function personGearAsk(n,item){return s.v===6?personGearSellerTerms(n,item).ask:personGearPrice(item,'ask');}
+function personGearWillingness(n,item){
+  const d=personGearDemand(n,item.type);
+  if(!d?.needsReplacement||d.ownedId!==null&&item.durability<=d.tradeMin)return 0;
+  const m=personGearMarket(n,item),ref=Equipment.buyPrice(item);
+  let ceiling=m.buyAlternative!==null?m.buyAlternative:ref+(!d.durability?Math.ceil(ref/4):0);
+  const owned=bestOwned(gearActorView(n),item.type)[0];
+  if(d.repairAffordable&&owned.maxDurability-CONFIG.equipment.repairLoss>=item.durability)ceiling=Math.min(ceiling,d.repairCost);
+  return Math.min(ceiling,personSpendingCapacity(n,1,d.reserve)?.spendable??0);
+}
 function personGearQuote(seller,buyer,id,side){
   if(!CONFIG.equipment.enabled||!personPair(seller,buyer))return null;
   const item=gearActorView(seller).gear?.items.find(i=>i.id===id);
   if(!personGearSale(seller,item))return null;
-  const cost=personGearPrice(item,side);
+  if(s.v===6&&!['ask','bid'].includes(side))return null;
+  const cost=s.v===6?(side==='ask'?personGearAsk(seller,item):buyer===s.player?0:personGearWillingness(buyer,item)):personGearPrice(item,side);
+  if(s.v===6&&(!cost||buyer!==s.player&&cost>personGearWillingness(buyer,item)||
+    seller!==s.player&&cost<personGearSellerTerms(seller,item).floor))return null;
   if(!personGearNeed(buyer,item,cost)||!Number.isSafeInteger(seller.gold+cost))return null;
   return {item,cost};
 }
@@ -3979,7 +4009,7 @@ function contractBuyGear(q,n,need){
   for(const item of market)if(item.type===q.type&&item.durability>need.min)
     options.push({item,cost:Equipment.buyPrice(item)});
   for(const p of personPartners(n))for(const item of p.gear?.items||[])if(item.type===q.type&&item.durability>need.min&&personGearSale(p,item))
-    options.push({item,p,cost:personGearPrice(item,'ask')});
+    options.push({item,p,cost:personGearAsk(p,item)});
   const o=options.filter(o=>o.cost<q.reward&&n.gold-o.cost>=personReserve(n)).sort((a,b)=>a.cost-b.cost||a.item.id-b.item.id)[0];
   if(!o)return false;
   const ok=o.p?Equipment.transfer(s,o.p,n,o.item.id,o.cost,personReserve(n)):Equipment.buy(s,n,o.item.id,personReserve(n));
@@ -4605,7 +4635,7 @@ function personTradeMarkup(n,direct=false){
   if(CONFIG.equipment.enabled){
     for(const item of v.gear?.items||[]){
       if(!personGearSale(n,item))continue;
-      const cost=personGearPrice(item,'ask');
+      const cost=personGearAsk(n,item);
       sale.push(personTradeRow(n,'buy','gear',item.id,'gear','gear',Equipment.types[item.type].name,'#'+item.id,item.durability+'/'+item.maxDurability,cost,!personGearQuote(n,p,item.id,'ask')));
     }
     for(const item of pv.gear?.items||[]){
