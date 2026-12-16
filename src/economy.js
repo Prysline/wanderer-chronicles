@@ -203,6 +203,7 @@ function settleTownCash(world,i,actor,kind,pay,amount,reserve=0){
   return settleAssetMoves([{from:pay?person:wallet,to:pay?wallet:person,amount}]);
 }
 function townMarketGood(world,actor,g,source,buy,qty,unitPrice,capacity,reserve=0){
+  if(world.v===6&&source==='cargo'&&npcPublicDelivery(world,actor.id))return false;
   const i=actor.loc,stock=world.towns[i].stock,amount=qty*unitPrice;
   const holder=source==='cargo'?actor.cargo:actor,key=source==='cargo'?g:g===0?'food':'herb';
   if(!Number.isSafeInteger(qty)||qty<1||!Number.isSafeInteger(unitPrice)||unitPrice<1||
@@ -492,15 +493,82 @@ function refundTownQuest(q){
 }
 function expireTownQuest(q){
   if(!refundTownQuest(q))throw Error('town quest refund failed');
-  q.status='expired';
+  q.status='expired';delete q.carrier;
+}
+// Public delivery: a local posted order, known adjacent road, actual
+// purchased cargo and escrow before departure. No speculative financing.
+function npcPublicDelivery(w,id){
+  return w.v===6?(w.quests??[]).find(q=>q.status==='active'&&q.carrier===id):undefined;
+}
+function validPublicCarriers(w){
+  const used=new Set();
+  for(const q of w.quests){
+    if(!Object.hasOwn(q,'carrier'))continue;
+    if(w.v!==6||q.status!=='active'||q.type!=='delivery'||q.procurement!==true||!Number.isSafeInteger(q.carrier)||used.has(q.carrier))return false;
+    const n=w.npcs.find(a=>a.id===q.carrier);
+    if(!n||n.npcLocal||n.personTradeRoute||!adj(q.from).includes(q.to)||!n.placeKnowledge?.routes.includes(roadBetween(q.from,q.to).id)||
+       n.cargo[q.g]!==q.qty||n.cargo[1-q.g]!==0||q.until<w.day||
+       (w.personalQuests??[]).some(x=>x.carrier!=null&&(x.carrier===n.id||x.issuer===n.id)))return false;
+    if(n.npcActivity?.kind!=='travel'||n.loc!==q.from||n.npcActivity.to!==q.to||n.npcActivity.goal!=='公共採購交貨')return false;
+    used.add(q.carrier);
+  }
+  return true;
+}
+function npcPublicDeliveryPlan(q,n){
+  if(s.v!==6||!q?.procurement||q.type!=='delivery'||!s.quests.includes(q)||!n||n===s.player||
+     !s.npcs.includes(n)||n.npcActivity||n.npcLocal||npcWorkRequested(n)||!contractOpenActor(n)||
+     contractActorHeld(n.id)||n.personTradeRoute||n.cargo.some(Boolean)||personalFood(n)<lifeConfig.npcBuyBelow||
+     n.loc!==q.from||!adj(q.from).includes(q.to)||!n.placeKnowledge.routes.includes(roadBetween(q.from,q.to).id)||
+     q.until<s.day||!canReserveTownQuest(q))return null;
+  const trip=npcTravelChoice(n,q.to,'公共採購交貨',{profit:0});
+  if(!trip||trip.fare||s.worldMinute+trip.minutes>=(q.until+1)*MINUTES_PER_DAY||
+    isVisitor(n)&&s.worldMinute+trip.minutes>=n.visitorUntil*MINUTES_PER_DAY)return null;
+  const stock=s.towns[q.from].stock[q.g],prices=[];
+  for(let k=0;k<q.qty;k++)prices.push(price(q.from,q.g,stock-k));
+  const cost=prices.reduce((sum,x)=>sum+x,0),reserve=Math.max(personReserve(n),
+    Math.max(0,lifeConfig.npcBuyBelow-(personalFood(n)-trip.meals))*price(n.loc,0));
+  if(!townCashAvailable(s,n.loc,n,'market',true,cost,reserve))return null;
+  const {mealCost,timeCost}=merchantTravelCost(n,trip),net=q.reward-cost-mealCost-timeCost;
+  return net>0?{cost,prices,net,reserve,minutes:trip.minutes}:null;
+}
+function acceptNpcPublicDelivery(q,n){
+  const p=npcPublicDeliveryPlan(q,n);if(!p)return false;
+  const F=s.economy.accounts,stock=s.towns[q.from].stock,g=q.g;
+  if(!settleAssetMoves([
+    {from:townGoldCell(F,q.from,'background'),to:assetCell(q,'escrow','gold',q.reward,true),amount:q.reward},
+    {from:goldCell(n),to:townGoldCell(F,q.from,'market'),amount:p.cost},
+    {from:goodCell(stock,g,g,reservedMarketCapacity(s,q.from,g,marketCap(g,q.from))),to:goodCell(n.cargo,g,g),amount:q.qty}
+  ]))return false;
+  q.status='active';q.carrier=n.id;
+  for(const unit of p.prices)cargoCostAdd(s,n,g,1,unit);
+  if(!startNpcTravel(n,q.to,'公共採購交貨',{profit:0})||n.npcActivity?.kind!=='travel')throw Error('public delivery departure changed');
+  logPeople([n,'承接公共採購，購入'+goods[g]+' ×'+q.qty+'（'+p.cost+' G），前往'+towns[q.to].n+'。']);
+  return true;
+}
+function finishNpcPublicDelivery(n){
+  const q=npcPublicDelivery(s,n.id);
+  if(!q||!settleTownQuestReward(q,n))return false;
+  q.status='done';delete q.carrier;
+  trainAbility(n,'trade');logPeople([n,'完成公共採購：'+questName(q)+'，+'+q.reward+' G。']);
+  return true;
+}
+function npcChoosePublicDelivery(n){
+  if(s.v!==6||contractActorHeld(n.id)||n.npcActivity||n.cargo.some(Boolean))return false;
+  const options=s.quests.map(q=>({q,p:npcPublicDeliveryPlan(q,n)})).filter(x=>x.p)
+    .sort((a,b)=>b.p.net-a.p.net||a.p.minutes-b.p.minutes||a.q.id-b.q.id);
+  const best=options[0];if(!best)return false;
+  const privateNet=Math.max(0,...personalQuests().map(q=>contractNpcPlan(q,n)?.net??0));
+  const tradeNet=n.role==='商人'?Math.max(0,...[0,1].flatMap(g=>merchantMarketPlans(n,g,null,true).map(p=>p.net))):0;
+  return best.p.net>Math.max(privateNet,tradeNet)&&acceptNpcPublicDelivery(best.q,n);
 }
 function settleTownQuestReward(q,actor){
   if(s.v!==6||!s.economy||!s.quests.includes(q)||q.status!=='active'||q.escrow!==q.reward||
-    actor!==s.player||q.to!==actor.loc||q.until<s.day)return false;
+    !actor||q.to!==actor.loc||q.until<s.day||!workTownPosition(s,actor)||
+    (actor===s.player?Object.hasOwn(q,'carrier'):q.carrier!==actor.id||q.type!=='delivery'||!s.npcs.includes(actor)))return false;
   const moves=[{from:goldCell(q,'escrow',q.reward),to:goldCell(actor),amount:q.reward}];
   if(q.type==='delivery'){
-    moves.push({from:goodCell(actor,inventory(q.g),q.g),
+    moves.push({from:actor===s.player?goodCell(actor,inventory(q.g),q.g):goodCell(actor.cargo,q.g,q.g),
       to:goodCell(s.towns[q.to].stock,q.g,q.g,reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q)),amount:q.qty});
   }else if(q.type!=='hunt'||!q.done)return false;
-  return settleAssetMoves(moves);
+  const ok=settleAssetMoves(moves);if(ok&&actor!==s.player)cargoCostRemove(s,actor,q.g,q.qty);return ok;
 }
