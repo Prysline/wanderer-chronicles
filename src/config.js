@@ -25,6 +25,8 @@ const CONFIG = {
     npcCuriosityScore:70,npcCuriosityFood:4,npcCuriosityStamina:3600
   },
   quest: { activeMax: 3, deliveryQty: 2, deliveryBonus: [9,15], deliveryDays: 7, longDistance: true, extraRoadReward: 5, extraRoadDays: 1, huntMinDanger: 2, huntBaseReward: 15, huntRewardPerDanger: 5, huntDays: 6, completeRep: 2, completeXp: 8, expiryRepLoss: 1, historyDays: 8 },
+  // Trial freight credit in G; uses the existing reputation score, not another credit stat.
+  freightTrust: { baseValue:10, valuePerRep:5, minimumTheftLoss:3, theftValueStep:5 },
   combat: { enemyBaseHp: 12, enemyHpPerDanger: 3, enemyBaseAtk: 2, enemyDamageMin: 1, playerDamage: [3,6], loot: [6,14], victoryXp: 10, dangerReduction: 1, fleeChance: .65 },
   growth: { xpPerLevel: 20, hpPerLevel: 5 },
   npc: { initialGold: [25,70], initialBold: [20,90], tradeQty: 2, sellStockBelow: 26, seekChance: .4, hunterIncome: 2, mercBoldDivisor: 140, mercIncome: 8, patrolMoveChance: .5 },
