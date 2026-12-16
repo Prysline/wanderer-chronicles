@@ -702,6 +702,8 @@ function exercise(assert){
     // Exercise the actual public acceptance / overnight world / reload /
     // shared travel / delivery path, rather than teleporting the player.
     render=()=>{};
+    const publicChoice=npcChoosePublicDelivery;npcChoosePublicDelivery=()=>false;
+    try{
     newGame('實際公共運輸','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
     const p=s.player,i=p.loc,j=adj(i)[0];
     for(const q of s.quests)if(q.type==='delivery')expireTownQuest(q);
@@ -718,6 +720,33 @@ function exercise(assert){
     const gold=s.player.gold,stock=s.towns[j].stock[0],food=s.player.food;assert(food>=q2.qty);
     complete(id);assert.equal(q2.status,'done');assert.equal(s.player.gold,gold+reward);assert.equal(s.towns[j].stock[0],stock+q2.qty);assert.equal(reservedTownDelivery(s,j,0),0);assert(valid(s,6));
     assert.equal(s.worldMinute-begin,1920);
+    }finally{npcChoosePublicDelivery=publicChoice;}
+  }
+  {
+    newGame('公共採購自主履約','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    const n=s.npcs.find(a=>a.role==='商人'),i=2,j=3,F=s.economy.accounts,g=0;
+    for(const q of s.quests)if(q.type==='delivery')expireTownQuest(q);
+    for(const a of s.npcs){a.loc=4;a.npcProgress.loc=4;a.food=6;a.cargo=[0,0];}
+    n.loc=i;n.npcProgress.loc=i;observePlace(s,n,'town-'+i);n.stamina=6000;n.satiety=6000;
+    for(let k=0;k<towns.length;k++)for(const g of [0,1])s.towns[k].stock[g]=marketTarget(k,g);
+    s.towns[i].stock[g]=marketCap(g,i);s.towns[j].stock[g]=0;
+    assert(settleAssetMoves([{from:townGoldCell(F,0,'market'),to:goldCell(n),amount:80}]));
+    const order=makeFundedDeliveryQuest(i);assert(order);assert.equal(order.to,j);
+    const plan=npcPublicDeliveryPlan(order,n);assert(plan);assert(plan.net>0);
+    const before=JSON.stringify(s);assert.deepEqual(npcPublicDeliveryPlan(order,n),plan);assert.equal(JSON.stringify(s),before);
+    const gold=n.gold,stock=s.towns[i].stock[g],target=s.towns[j].stock[g],budget=F[i].backgroundGold,rep=s.player.rep;
+    assert(acceptNpcPublicDelivery(order,n));assert.equal(order.carrier,n.id);assert.equal(order.escrow,order.reward);
+    assert.equal(n.gold,gold-plan.cost);assert.equal(F[i].backgroundGold,budget-order.reward);assert.equal(n.cargo[g],order.qty);
+    assert.equal(s.towns[i].stock[g],stock-order.qty);assert.equal(s.towns[j].stock[g],target);assert.equal(reservedTownDelivery(s,j,g),order.qty);
+    assert.equal(personGoodCount(n,g,'cargo'),0);assert(contractActorHeld(n.id));
+    assert.equal(townMarketGood(s,n,g,'cargo',false,1,1,marketCap(g,i)),false);
+    assert.equal(abandonTown(order.id),false);assert.equal(s.player.rep,rep);assert(valid(s,6));
+    const saved=JSON.parse(JSON.stringify(s));saved.quests.find(q=>q.id===order.id).carrier=s.player.id;assert.equal(valid(saved,6),false);
+    const missing=JSON.parse(JSON.stringify(s));missing.npcs.find(a=>a.id===n.id).cargo[g]=0;assert.equal(valid(missing,6),false);
+    s=hydrateJourney(JSON.parse(JSON.stringify(s)));assert(valid(s,6));
+    const id=order.id;advanceWorldDay();assert(valid(s,6));
+    const delivered=s.quests.find(q=>q.id===id);assert.equal(delivered.status,'done');assert.equal(delivered.escrow,0);assert.equal(delivered.carrier,undefined);
+    assert.equal(s.player.rep,rep);
   }
   return true;
 }
