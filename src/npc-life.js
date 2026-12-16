@@ -45,9 +45,11 @@ function npcTool(n,kind){const i=n.gear?.items.find(i=>i.id===n.gear.slots.tool)
 function npcMeal(n){
   let ate=false;while(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0){n.food--;n.satiety=Math.min(6000,n.satiety+lifeConfig.mealGain);ate=true;}return ate;
 }
-let pendingWorkRequests=null;
+let pendingWorkRequests=null,rejectedWorkRequests=null;
+function npcWorkRequested(n){return !!pendingWorkRequests?.some(x=>x.actor===n);}
 function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
-  if(s.v===6&&kind==='work'&&!playerWorkAvailable(n.loc,n))return false;
+  if(s.v===6&&npcWorkRequested(n))return kind==='work';
+  if(s.v===6&&kind==='work'&&(rejectedWorkRequests?.has(n.id)||!playerWorkAvailable(n.loc,n)))return false;
   if(n.npcActivity||kind==='localTravel'||n.npcLocal&&!['food','herb','rest','wait','explore'].includes(kind)||kind==='explore'&&!n.npcLocal?.placeId)return false;
   const resourceId=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,n,kind,targetResource)?.id??null:null;
   if(resourceId)observeKnownResource(s,n,resourceId);
@@ -213,13 +215,14 @@ function chooseNpcActivity(n){
   }
   if(CONFIG.life.enabled&&personHerbNeed(n))npcUseHerb(n,false);
   if(CONFIG.equipment.enabled)npcEquipmentDecision(n);
-  if(npcContractStep(n)&&n.npcActivity)return;
+  if(npcContractStep(n)&&(n.npcActivity||s.v===6&&npcWorkRequested(n)))return;
+  if(s.v===6&&npcWorkRequested(n))return;
   if(!(n.role==='傭兵'&&s.towns[n.loc].danger>0)&&startNpcExpedition(n,'explore'))return;
   if(n.role==='商人'&&CONFIG.personTrade.enabled){
     npcPersonalMerchant(n);
-    if(n.npcActivity)return;
+    if(n.npcActivity||s.v===6&&npcWorkRequested(n))return;
     // A market transaction is instant, but a new autonomous decision cannot be.
-    if(playerWorkAvailable(n.loc,n)&&n.gold<personReserve(n)+price(n.loc,0)*2&&startNpcActivity(n,'work','補充旅費'))return;
+    if(playerWorkAvailable(n.loc,n)&&n.gold<personReserve(n)+price(n.loc,0)*2){if(startNpcActivity(n,'work','補充旅費')||s.v!==6)return;}
   }else if(n.role==='獵人'){
     if(n.cargo[1])npcSellHerbs(n);
     if(!n.cargo[1]&&s.towns[n.loc].stock[1]<marketCap(1,n.loc)&&(startNpcActivity(n,'herb','出售藥草')||startNpcExpedition(n,'herb')))return;
@@ -302,7 +305,7 @@ function admitWorkRequests(requests){
       }
       if(booked.length!==j-i){
         for(const x of booked)if(!releaseUnstartedTownWork(s,x.actor))throw Error('work tie rollback failed');
-        if(j-i>1)log('城鎮聘僱競爭平手，未分配爭議名額。','world');
+        if(j-i>1){log('城鎮聘僱競爭平手，未分配爭議名額。','world');break;}
       }else for(const x of booked)awarded.add(x.actor.id);
       i=j;
     }
@@ -324,14 +327,18 @@ function prepareNpcActivities(playerRequest=false){
   if(s.v===6){
     const requests=pendingWorkRequests;pendingWorkRequests=null;
     const awarded=admitWorkRequests(requests);
-    for(const x of requests){
-      const n=x.actor;if(n===s.player)continue;
-      if(awarded.has(n.id)){
-        if(!startNpcActivity(n,'work',x.goal))throw Error('funded NPC admission failed');
-      }else if(!startNpcActivity(n,'food','補給')&&!startNpcExpedition(n,'food')&&!npcSurvivalTravel(n)){
-        startNpcActivity(n,'wait','等待聘僱機會',60);
+    rejectedWorkRequests=new Set(requests.filter(x=>!awarded.has(x.actor.id)).map(x=>x.actor.id));
+    try{
+      for(const x of requests){
+        const n=x.actor;if(n===s.player)continue;
+        if(awarded.has(n.id)){
+          if(!startNpcActivity(n,'work',x.goal))throw Error('funded NPC admission failed');
+        }else if(personalFood(n)>=lifeConfig.npcBuyBelow||
+            !startNpcActivity(n,'food','補給')&&!startNpcExpedition(n,'food')&&!npcSurvivalTravel(n)){
+          if(!n.npcActivity)startNpcActivity(n,'wait','等待聘僱機會',60);
+        }
       }
-    }
+    }finally{rejectedWorkRequests=null;}
   }
   for(const n of s.npcs)npcMeal(n);
 }
