@@ -712,7 +712,7 @@ function exercise(assert){
     for(let k=0;k<q.qty;k++)assert(townMarketGood(s,p,0,'personal',true,1,price(i,0),marketCap(0,i)));
     const begin=s.worldMinute;advanceWorldDay();assert(valid(s,6));assert.equal(reservedTownDelivery(s,j,0),q.qty);
     s=hydrateJourney(JSON.parse(JSON.stringify(s)));assert(valid(s,6));
-    assert(startLifeActivity('travel',lifeConfig.roadMinutes,{mode:'time'},j));
+    assert(startLifeActivity('travel',lifeConfig.roadMinutes,{mode:'time'},j,'steady','avoid'));
     let steps=0;while(s.playerActivity&&steps++<100){assert(advanceLifeActivity(60));assert(valid(s,6));}
     const q2=s.quests.find(x=>x.id===id);assert.equal(s.player.loc,j);assert.equal(s.playerActivity,undefined);assert.equal(q2.status,'active');
     const gold=s.player.gold,stock=s.towns[j].stock[0],food=s.player.food;assert(food>=q2.qty);
@@ -753,6 +753,41 @@ function exercise(assert){
     assert.equal(long.legs[long.legs.length-1].to,far);
     assert(long.legs.every((l,k)=>k===0||l.from===long.legs[k-1].to));
     s.v=5;assert.equal(publicDeliveryNpcPlan(q,n),null);
+  }
+
+  {
+    newGame('NPC公共履約','42');const n=s.npcs.find(x=>x.role==='商人'),i=0,j=adj(i)[0];
+    n.loc=i;n.npcProgress.loc=i;n.food=30;n.gold=200;n.stamina=6000;n.satiety=6000;n.cargo=[0,0];
+    delete n.npcActivity;delete n.personTradeRoute;observePlace(s,n,'town-'+i);
+    n.placeKnowledge.routes=roadProfiles.map(r=>r.id);
+    s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    for(const q of s.quests)if(q.type==='delivery')expireTownQuest(q);
+    for(let k=0;k<towns.length;k++)for(const g of [0,1])s.towns[k].stock[g]=marketTarget(k,g);
+    s.towns[i].stock[0]+=4;s.towns[j].stock[0]-=3;
+    const q=makeFundedDeliveryQuest(i),F=s.economy.accounts;assert(q);assert.equal(q.to,j);
+    q.reward=Math.min(500,F[i].backgroundGold);const plan=publicDeliveryNpcPlan(q,n);assert(plan);
+    const cash=n.gold,stock=s.towns[i].stock[0],bg=F[i].backgroundGold,market=F[i].marketGold,rep=s.player.rep,id=q.id,nid=n.id,qty=q.qty,reward=q.reward;
+    const before=JSON.stringify(s);q.reward=F[i].backgroundGold+1;
+    const refused=JSON.stringify(s);assert.equal(acceptNpcPublicDelivery(q,n),false);assert.equal(JSON.stringify(s),refused);q.reward=reward;assert.equal(JSON.stringify(s),before);
+    assert(acceptNpcPublicDelivery(q,n));assert.equal(q.carrier,n.id);assert.equal(q.status,'active');assert.equal(q.escrow,reward);
+    assert.equal(n.gold,cash-plan.cost);assert.equal(F[i].backgroundGold,bg-reward);assert.equal(F[i].marketGold,market+plan.cost);
+    assert.equal(n.cargo[0],qty);assert.equal(s.towns[i].stock[0],stock-qty);assert.equal(reservedTownDelivery(s,j,0),qty);
+    assert.equal(s.quests.filter(playerTownQuest).length,0);assert.equal(personGoodCount(n,0,'cargo'),0);assert(contractActorHeld(n.id));
+    const locked=JSON.stringify(s);assert.equal(acceptNpcPublicDelivery(q,n),false);assert.equal(townMarketGood(s,n,0,'cargo',false,1,1,marketCap(0,i)),false);
+    assert.equal(settleTownQuestReward(q,s.player),false);assert.equal(abandonTown(q.id),false);assert.equal(npcEmergencyProvision(n),false);assert.equal(JSON.stringify(s),locked);assert(valid(s,6));
+    const bad=JSON.parse(locked);bad.quests.find(x=>x.id===id).carrier=s.player.id;assert.equal(valid(bad,6),false);
+    const bad2=JSON.parse(locked);bad2.npcs.find(x=>x.id===nid).cargo[0]=0;assert.equal(valid(bad2,6),false);
+    assert(npcPublicDeliveryStep(n));assert.equal(n.npcActivity.kind,'travel');assert(valid(s,6));
+    s=hydrateJourney(JSON.parse(JSON.stringify(s)));assert(valid(s,6));
+    const live=s.npcs.find(x=>x.id===nid),begin=s.worldMinute;
+    let loops=0;while(s.quests.find(x=>x.id===id)?.status==='active'&&loops++<80){
+      advancePlayerTime(30,'wait',{playerNeeds:false});assert(valid(s,6));
+    }
+    const done=s.quests.find(x=>x.id===id);assert.equal(done.status,'done');assert.equal(done.escrow,0);
+    assert.equal(done.carrier,undefined);assert.equal(live.loc,j);assert.equal(live.cargo[0],0);assert.equal(s.player.rep,rep);
+    assert(s.worldMinute>begin);assert(valid(s,6));assert.equal(npcPublicDelivery(s,nid),null);
+    s=hydrateJourney(JSON.parse(before));const actor=s.npcs.find(x=>x.id===nid);
+    chooseNpcActivity(actor);assert.equal(npcPublicDelivery(s,nid)?.id,id);assert.equal(actor.npcActivity.kind,'travel');assert(valid(s,6));
   }
 
   return true;

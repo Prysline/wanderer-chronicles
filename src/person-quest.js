@@ -1,7 +1,7 @@
 // v0.3-A second delivery: actual procurement contracts, no parallel inventory.
 function personalQuests(w=s){return Array.isArray(w?.personalQuests)?w.personalQuests:[]}
-function contractHeldIn(w,id){return personalQuests(w).some(q=>q&&Number.isSafeInteger(q.carrier)&&(q.issuer===id||q.carrier===id))}
-function contractActorHeld(id){return CONFIG.personQuest.enabled&&contractHeldIn(s,id)}
+function contractHeldIn(w,id){return !!npcPublicDelivery(w,id)||personalQuests(w).some(q=>q&&Number.isSafeInteger(q.carrier)&&(q.issuer===id||q.carrier===id))}
+function contractActorHeld(id){return !!npcPublicDelivery(s,id)||CONFIG.personQuest.enabled&&contractHeldIn(s,id)}
 function contractActor(id){return id===s.player.id?s.player:s.npcs.find(n=>n.id===id)}
 function contractOpenActor(n){return !!n&&(!isVisitor(n)||s.day<n.visitorUntil)}
 function contractById(id){return personalQuests().find(q=>q.id===id)}
@@ -145,6 +145,7 @@ function canAcceptContract(q,n){
   if(!CONFIG.personQuest.enabled||!q||!personalQuests().includes(q)||q.carrier!==null||q.escrow!==0||!n||!contractOpenActor(n)||s.day>q.until)return false;
   const issuer=contractActor(q.issuer);
   if(!contractOpenActor(issuer)||!personPair(n,issuer)||!contractNeed(q,issuer)||issuer.gold-q.reward<contractBudgetReserve(q,issuer))return false;
+  if(npcPublicDelivery(s,n.id))return false;
   const count=personalQuests().filter(x=>x.carrier===n.id).length;
   return count<(n===s.player?CONFIG.personQuest.playerMax:1);
 }

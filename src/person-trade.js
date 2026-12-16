@@ -101,7 +101,7 @@ function personGoodBand(loc,g){
 }
 function personGoodCount(n,g,source){
   if(n===s.player)return source==='personal'?n[inventory(g)]:0;
-  if(source==='cargo')return n.personTradeRoute?0:n.cargo[g];
+  if(source==='cargo')return n.personTradeRoute||npcPublicDelivery(s,n.id)?0:n.cargo[g];
   if(source==='food'&&g===0)return Math.max(0,personalFood(n)-npcFoodReserve());
   return 0;
 }
