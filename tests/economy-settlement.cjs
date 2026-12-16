@@ -629,6 +629,43 @@ function exercise(assert){
     assert.equal(n.cargoCosts[0].reduce((a,x)=>a+x.qty,0),knownQty-1);assert(n.gold>gold);assert(first>0);assert(valid(s,6));
     const noMutation=JSON.stringify(s);assert.equal(townMarketGood(s,n,0,'cargo',true,1,Number.MAX_SAFE_INTEGER,marketCap(0,i)),false);assert.equal(JSON.stringify(s),noMutation);
   }
+  {
+    // Firsthand report exchange: actual co-location, original age, no relay.
+    newGame('商人混合進貨測試','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    const ms=s.npcs.filter(a=>a.role==='商人'),n=ms[0],peer=ms[1],relay=ms[2],seller=s.npcs.find(a=>a.role==='獵人'),F=s.economy.accounts,i=2,j=3;
+    for(const a of s.npcs){a.loc=4;a.npcProgress.loc=4;a.food=6;a.cargo=[0,0];}
+    peer.loc=j;peer.npcProgress.loc=j;observePlace(s,peer,'town-'+j);s.towns[j].stock[0]=0;
+    const original=merchantObserveMarket(peer);assert(original);
+    n.loc=i;n.npcProgress.loc=i;observePlace(s,n,'town-'+i);n.stamina=6000;n.satiety=6000;
+    assert.equal(merchantExchangeKnowledge(n),0);
+    peer.loc=i;peer.npcProgress.loc=i;observePlace(s,peer,'town-'+i);
+    assert.equal(merchantExchangeKnowledge(n),1);assert.equal(n.marketKnowledge[j].observer,peer.id);assert.equal(n.marketKnowledge[j].at,original.at);
+    assert.notEqual(n.marketKnowledge[j].stock,original.stock);
+    peer.loc=4;peer.npcProgress.loc=4;relay.loc=i;relay.npcProgress.loc=i;observePlace(s,relay,'town-'+i);
+    assert.equal(merchantExchangeKnowledge(relay),0);assert.equal(relay.marketKnowledge?.[j],undefined);
+    relay.loc=4;relay.npcProgress.loc=4;
+    // A cheap private lot and a small market stock can be combined atomically.
+    seller.loc=i;seller.npcProgress.loc=i;seller.cargo[0]=5;seller.food=6;
+    s.towns[i].stock[0]=2;
+    assert(settleAssetMoves([{from:townGoldCell(F,0,'market'),to:goldCell(n),amount:120}]));
+    const plan=merchantMarketPlans(n,0,null,true)[0];assert(plan);assert(plan.sources.some(x=>x.market));assert(plan.sources.some(x=>x.seller===seller));assert(plan.qty>2);
+    const priceBefore=JSON.stringify(s);assert.deepEqual(merchantMarketPlans(n,0,null,true)[0].cost,plan.cost);assert.equal(JSON.stringify(s),priceBefore);
+    const oldStock=s.towns[i].stock[0],oldCargo=seller.cargo[0],oldCash=n.gold,oldSellerCash=seller.gold;
+    const bad={...plan,cost:plan.cost+1};assert.equal(merchantPurchaseBatch(n,bad),false);assert.equal(JSON.stringify(s),priceBefore);
+    assert(merchantPurchaseBatch(n,plan));assert.equal(n.cargo[0],plan.qty);assert.equal(n.gold,oldCash-plan.cost);
+    assert.equal(s.towns[i].stock[0],oldStock-plan.sources.filter(x=>x.market).length);
+    const personal=plan.sources.filter(x=>x.seller===seller);assert.equal(seller.cargo[0],oldCargo-personal.length);assert.equal(seller.gold,oldSellerCash+personal.reduce((a,x)=>a+x.cost,0));
+    assert.equal(n.cargoCosts[0].reduce((a,x)=>a+x.price*x.qty,0),plan.cost);assert(valid(s,6));
+    const save=JSON.parse(JSON.stringify(s));save.npcs.find(x=>x.id===n.id).marketKnowledge[j].observer=n.id;assert.equal(valid(save,6),false);
+    // A real observed alternative is available for unsold cargo.
+    s.towns[i].stock[0]=marketCap(0,i);assert.equal(personGoodResale(n,0),0);
+    assert.equal(merchantUnsoldRoute(n)?.to,j);
+    delete n.marketKnowledge[j];assert.equal(merchantUnsoldRoute(n),null);
+    // A below-floor bid is accepted only in the absence of a market outlet.
+    seller.food=0;seller.satiety=lifeConfig.mealAt;
+    const delta=seller.gold-2;assert(settleAssetMoves([{from:goldCell(seller),to:townGoldCell(F,0,'market'),amount:delta}]));
+    const q=n.cargo[0],g=n.gold;assert.equal(merchantLiquidate(n),1);assert.equal(n.cargo[0],q-1);assert.equal(n.gold,g+2);assert.equal(seller.food,1);assert(valid(s,6));
+  }
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
