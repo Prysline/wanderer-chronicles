@@ -404,6 +404,55 @@ function exercise(assert){
       assert(valid(s,6));
     }
   }
+  {
+    // Demand is not an asset or an executed purchase. No saved state or RNG
+    // changes when reading needs, including repeated remote-free observations.
+    newGame('人物需求核心','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    const a=s.npcs[0],b=s.npcs[1],pc=s.player,i=pc.loc,F=s.economy.accounts;
+    for(const n of s.npcs){n.loc=(i+1)%towns.length;n.npcProgress.loc=n.loc;n.food=npcFoodReserve();}
+    a.loc=b.loc=i;a.npcProgress.loc=b.npcProgress.loc=i;
+    a.food=0;a.satiety=lifeConfig.mealAt;b.food=2;b.satiety=lifeConfig.mealAt;
+    a.cargo[0]=4; // commercial holdings are not personal rations
+    const moveCash=(n,wanted)=>{
+      const delta=n.gold-wanted;if(!delta)return;
+      assert(settleAssetMoves([{from:delta>0?goldCell(n):townGoldCell(F,i,'market'),to:delta>0?townGoldCell(F,i,'market'):goldCell(n),amount:Math.abs(delta)}]));
+    };
+    moveCash(a,0);moveCash(b,10);
+    const before=JSON.stringify(s),d=personFoodOfferDemand(a,5),e=personFoodOfferDemand(b,5);
+    assert.equal(d.held,0);assert.equal(d.missing,6);assert.equal(d.urgent,true);assert.equal(d.dueMinutes,0);assert.equal(d.affordable,0);
+    assert.equal(d.nextDayMissing,4);assert.equal(e.missing,4);assert.equal(e.dueMinutes,960);assert.equal(e.affordable,2);
+    assert.equal(e.needsRestock,true);assert.equal(personFoodDemand(pc),null);
+    assert.equal(personSpendingCapacity(b,5,6).affordableUnits,0);assert.equal(personSpendingCapacity(b,5,5).affordableUnits,1);
+    assert.equal(personSpendingCapacity(b,0),null);assert.equal(townFoodDemand(-1),null);
+    let obs=townFoodDemand(i,5);
+    assert.equal(obs.total.people,2);assert.equal(obs.total.missing,10);assert.equal(obs.total.affordable,2);
+    assert.equal(obs.total.urgentPeople,1);assert.equal(obs.residents.people,2);assert.equal(obs.visitors.people,0);
+    assert.equal(JSON.stringify(s),before);
+    // A resident's shortage does not appear in another town's actual demand.
+    assert.equal(townFoodDemand((i+1)%towns.length,5).total.missing,0);
+    // Real visitor and active accepted food order. Cash already left the issuer.
+    spawnVisitor();const visitor=s.npcs.find(isVisitor);assert(visitor);visitor.food=3;visitor.satiety=6000;
+    moveCash(visitor,20);const reward=6;
+    const order={id:1,issuer:visitor.id,carrier:null,kind:'food',g:0,reward,created:s.day,until:s.day+CONFIG.personQuest.days,escrow:0};
+    s.personalQuestId=1;s.personalQuests=[order];
+    assert(personFoodDemand(visitor).openOrder);assert.equal(personFoodDemand(visitor).pending,0);
+    assert(acceptContract(order,pc));
+    assert.equal(visitor.gold,14);assert.equal(order.escrow,6);
+    const covered=personFoodOfferDemand(visitor,5);
+    assert.equal(covered.missing,3);assert.equal(covered.pending,1);assert.equal(covered.uncommitted,2);
+    assert.equal(covered.wallet,14);assert.equal(covered.affordable,2);assert.equal(covered.uncommittedAffordable,2);
+    obs=townFoodDemand(i,5);assert.equal(obs.visitors.people,1);assert.equal(obs.total.missing,13);assert.equal(obs.total.pending,1);
+    assert.equal(obs.total.uncommittedAffordable,4);
+    assert(contractNeed(order,visitor));assert(closeContract(order,'測試退款'));assert.equal(visitor.gold,20);assert.equal(personFoodDemand(visitor).pending,0);
+    // No invented herb urgency or HP. Existing need and reserve are preserved.
+    assert.equal(personHerbDemand(b),null);b.herbNeedDay=s.day;
+    const herb=personHerbDemand(b);assert.equal(herb.missing,1);assert.equal(herb.waitingDays,0);assert.equal(herb.reserve,personReserve(b));
+    assert.deepEqual(personGoodNeed(b,1,'herb',1),{qty:1,reserve:herb.reserve});
+    b.action='城鎮工作並補給';const gear=personGearDemand(b,'workTool');
+    assert(gear?.needsReplacement);assert.equal(gear.ownedId,null);assert.equal(personGearDemand(b,'armor'),null);
+    assert.deepEqual(contractNeed({kind:'gear',type:'workTool'},b),{min:CONFIG.equipment.npcRepairAt});
+    assert(validEconomyState(s));assert(valid(s,6));
+  }
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
