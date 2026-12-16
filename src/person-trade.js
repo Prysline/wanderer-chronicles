@@ -170,6 +170,90 @@ function personGoodBid(n,g,purpose){
   const b=personGoodBand(roadQuoteTown(n),g);
   return (purpose==='food'&&personalFood(n)<CONFIG.survival.dailyFood||purpose==='herb')?b.lower:Math.max(1,b.lower-1);
 }
+// A merchant observes only the town actually visited. Observations are not
+// orders or promises; expire after two days (trial horizon).
+function merchantObserveMarket(n){
+  if(s.v!==6||n.role!=='商人'||!personNpcCanAct(n)||!n.placeKnowledge?.places['town-'+n.loc]?.visited)return null;
+  const i=n.loc,t=s.towns[i],bids=[[],[]];
+  for(const p of personPartners(n)){
+    if(!contractOpenActor(p))continue;
+    for(const g of [0,1]){
+      const bid=personGoodBidOffer(p,g,g===0?'food':'herb');
+      if(!bid)continue;
+      const d=g===0?personFoodDemand(p):personHerbDemand(p);
+      if(!d)continue;
+      const qty=Math.min(g===0?d.uncommitted:1,Math.floor(Math.max(0,p.gold-(g===0?0:d.reserve))/bid));
+      for(let k=0;k<qty;k++)bids[g].push(bid);
+    }
+  }
+  for(const a of bids)a.sort((a,b)=>b-a);
+  return (n.marketKnowledge??={})[i]={at:s.worldMinute,stock:t.stock.slice(),cash:s.economy.accounts[i].marketGold,bids};
+}
+function validMerchantKnowledge(w,n){
+  if(!Object.hasOwn(n,'marketKnowledge'))return true;
+  const k=n.marketKnowledge,int=x=>Number.isSafeInteger(x)&&x>=0;
+  return w.v===6&&k&&typeof k==='object'&&!Array.isArray(k)&&Object.keys(k).length<=towns.length&&
+    Object.entries(k).every(([i,o])=>String(Number(i))===i&&int(Number(i))&&Number(i)<towns.length&&n.placeKnowledge?.places['town-'+i]?.visited===true&&
+      o&&Object.keys(o).length===4&&int(o.at)&&o.at<=w.worldMinute&&int(o.cash)&&Array.isArray(o.stock)&&o.stock.length===2&&o.stock.every((x,g)=>int(x)&&x<=marketCap(g,Number(i),w))&&
+      Array.isArray(o.bids)&&o.bids.length===2&&o.bids.every(a=>Array.isArray(a)&&a.every((x,j)=>int(x)&&x>0&&x<=CONFIG.market.buyMax*2&&(!j||a[j-1]>=x))));
+}
+function merchantObservedSales(n,g,to){
+  const o=n.marketKnowledge?.[to];if(!o||s.worldMinute-o.at>2*MINUTES_PER_DAY)return [];
+  let stock=o.stock[g],cash=o.cash;const sales=o.bids[g].slice();
+  while(stock<marketTarget(to,g)){
+    const value=Math.min(Math.max(CONFIG.market.sellMin,price(to,g,stock)-CONFIG.market.spread)+abilityBonus(n,'trade',CONFIG.ability.tradeStep,CONFIG.ability.tradeMax),Math.max(1,price(to,g,stock+1)-1));
+    if(cash<value)break;cash-=value;stock++;sales.push(value);
+  }
+  return sales.sort((a,b)=>b-a);
+}
+function merchantMarketPlans(n,g){
+  if(s.v!==6||n.role!=='商人'||!personNpcCanAct(n)||n.cargo.some(Boolean)||n.personTradeRoute||contractActorHeld(n.id))return [];
+  const i=n.loc,stock=s.towns[i].stock[g],plans=[];
+  for(const to of adj(i)){
+    if(!n.placeKnowledge.routes.includes(roadBetween(i,to).id))continue;
+    const sales=merchantObservedSales(n,g,to);if(!sales.length)continue;
+    const o=n.marketKnowledge[to],trip=npcTravelChoice(n,to,'商貨運輸',{profit:0});
+    if(!trip||trip.fare||s.worldMinute+trip.minutes-o.at>2*MINUTES_PER_DAY||isVisitor(n)&&s.worldMinute+trip.minutes>=n.visitorUntil*MINUTES_PER_DAY)continue;
+    const reserve=Math.max(personReserve(n),Math.max(0,lifeConfig.npcBuyBelow-(personalFood(n)-trip.meals))*price(to,0,o.stock[0])),
+      mealCost=trip.meals*price(i,0),recovery=Math.ceil(Math.max(0,n.stamina-trip.stamina)/lifeConfig.staminaRate.rest),
+      timeCost=Math.ceil((trip.minutes+recovery)*(payableWorkSlots(i,n)>0?workWage(i,n):CONFIG.personQuest.laborBonus)/lifeConfig.duration.work);
+    let cost=0,revenue=0,best=null;
+    for(let k=0;k<Math.min(sales.length,stock);k++){
+      const next=price(i,g,stock-k);
+      if(!townCashAvailable(s,i,n,'market',true,cost+next,reserve))break;
+      cost+=next;revenue+=sales[k];
+      const net=revenue-cost-mealCost-timeCost;
+      if(net>0&&(!best||net>best.net))best={g,to,qty:k+1,cost,revenue,net,reserve,mealCost,timeCost,observedAt:o.at};
+    }
+    if(best)plans.push(best);
+  }
+  return plans.sort((a,b)=>b.net-a.net||a.cost-b.cost||a.to-b.to);
+}
+function npcFundedMerchant(n){
+  merchantObserveMarket(n);
+  if(n.personTradeRoute){const route=n.personTradeRoute;delete n.personTradeRoute;startNpcTravel(n,route.to,'商貨運輸',{profit:0});return;}
+  if(n.cargo.some(Boolean)){
+    let sold=0;
+    for(const g of [0,1])while(n.cargo[g]>0){
+      if(npcSellPersonalGood(n,g,'cargo',0)){sold++;continue;}
+      if(!townMarketGood(s,n,g,'cargo',false,1,salePriceFor(n,n.loc,g),marketCap(g,n.loc)))break;
+      sold++;trainAbility(n,'trade');
+    }
+    if(sold){n.action='出售商貨';return;}
+  }else{
+    const p=[...merchantMarketPlans(n,0),...merchantMarketPlans(n,1)].sort((a,b)=>b.net-a.net||a.cost-b.cost||a.g-b.g||a.to-b.to)[0];
+    if(p){
+      let bought=0;
+      for(let k=0;k<p.qty;k++){
+        if(!townMarketGood(s,n,p.g,'cargo',true,1,price(n.loc,p.g),marketCap(p.g,n.loc),p.reserve))break;
+        bought++;trainAbility(n,'trade');
+      }
+      if(bought){logPeople([n,'採購商貨 '+goods[p.g]+' ×'+bought+'，預計前往'+towns[p.to].n+'。']);startNpcTravel(n,p.to,'商貨運輸',{profit:0});return;}
+    }
+  }
+  n.action='尋找商機';if(rng()<CONFIG.npc.seekChance){const to=adj(n.loc)[rand(0,adj(n.loc).length-1)];startNpcTravel(n,to,'尋找商機');}
+}
+
 function personMerchantPlan(n,g,cost){
   // A carrier may still gather delivery goods. Do not give that actor a
   // conflicting speculative route through another NPC's unsolicited sale.
@@ -223,6 +307,10 @@ function movePersonGood(seller,buyer,g,source,purpose,route,payments=[]){
     purpose==='food'?goodCell(buyer,'food',g,Number.MAX_SAFE_INTEGER,true):
     consumed?null:goodCell(buyer.cargo,g,g);
   if(!settleAssetMoves([{from,to,amount:1,...(consumed?{reason:'herb-use'}:{})},...payments]))return false;
+  if(s.v===6){
+    if(source==='cargo')cargoCostRemove(s,seller,g,1);
+    if(buyer!==s.player&&purpose==='cargo'){const payment=payments.find(m=>m.to.holder===seller&&(m.from.holder===buyer||m.from.key==='escrow'));if(payment)cargoCostAdd(s,buyer,g,1,payment.amount);}
+  }
   if(consumed)delete buyer.herbNeedDay;
   else if(buyer!==s.player&&purpose==='cargo'&&route)buyer.personTradeRoute=route;
   return true;
@@ -351,8 +439,9 @@ function personTradeAction(id,side,kind,item,source,purpose){
 // purchase carries its existing cargo to the adjacent intended market on a later action.
 function validPersonTrade(w){
   const dormant=w.dormantVisitors||[];
-  if(Object.hasOwn(w.player,'herbNeedDay')||Object.hasOwn(w.player,'personTradeRoute'))return false;
+  if(Object.hasOwn(w.player,'herbNeedDay')||Object.hasOwn(w.player,'personTradeRoute')||Object.hasOwn(w.player,'cargoCosts')||Object.hasOwn(w.player,'marketKnowledge'))return false;
   for(const n of [...w.npcs,...dormant]){
+    if(!validCargoCosts(w,n)||!validMerchantKnowledge(w,n))return false;
     if(Object.hasOwn(n,'herbNeedDay')&&(!Number.isSafeInteger(n.herbNeedDay)||n.herbNeedDay<1||n.herbNeedDay>(dormant.includes(n)?n.visitorUntil:w.day)))return false;
     if(Object.hasOwn(n,'personTradeRoute')){
       const r=n.personTradeRoute;
@@ -362,6 +451,7 @@ function validPersonTrade(w){
   return true;
 }
 function npcPersonalMerchant(n){
+  if(s.v===6)return npcFundedMerchant(n);
   const i=n.loc,t=s.towns[i],g=n.cargo[0]>0?0:n.cargo[1]>0?1:-1;
   if(n.personTradeRoute){
     const route=n.personTradeRoute;delete n.personTradeRoute;
