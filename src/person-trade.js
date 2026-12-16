@@ -206,7 +206,7 @@ function merchantObservedSales(n,g,to){
   }
   return sales.sort((a,b)=>b-a);
 }
-function merchantMarketPlans(n,g){
+function merchantMarketPlans(n,g,privateCost=null){
   if(s.v!==6||n.role!=='商人'||!personNpcCanAct(n)||n.cargo.some(Boolean)||n.personTradeRoute||contractActorHeld(n.id))return [];
   const i=n.loc,stock=s.towns[i].stock[g],plans=[];
   for(const to of adj(i)){
@@ -218,9 +218,9 @@ function merchantMarketPlans(n,g){
       mealCost=trip.meals*price(i,0),recovery=Math.ceil(Math.max(0,n.stamina-trip.stamina)/lifeConfig.staminaRate.rest),
       timeCost=Math.ceil((trip.minutes+recovery)*(payableWorkSlots(i,n)>0?workWage(i,n):CONFIG.personQuest.laborBonus)/lifeConfig.duration.work);
     let cost=0,revenue=0,best=null;
-    for(let k=0;k<Math.min(sales.length,stock);k++){
-      const next=price(i,g,stock-k);
-      if(!townCashAvailable(s,i,n,'market',true,cost+next,reserve))break;
+    for(let k=0;k<Math.min(sales.length,privateCost===null?stock:1);k++){
+      const next=privateCost??price(i,g,stock-k);
+      if(!Number.isSafeInteger(next)||next<=0||n.gold-cost-next<reserve||privateCost===null&&!townCashAvailable(s,i,n,'market',true,cost+next,reserve))break;
       cost+=next;revenue+=sales[k];
       const net=revenue-cost-mealCost-timeCost;
       if(net>0&&(!best||net>best.net))best={g,to,qty:k+1,cost,revenue,net,reserve,mealCost,timeCost,observedAt:o.at};
@@ -241,8 +241,15 @@ function npcFundedMerchant(n){
     }
     if(sold){n.action='出售商貨';return;}
   }else{
-    const p=[...merchantMarketPlans(n,0),...merchantMarketPlans(n,1)].sort((a,b)=>b.net-a.net||a.cost-b.cost||a.g-b.g||a.to-b.to)[0];
-    if(p){
+    const options=[...merchantMarketPlans(n,0),...merchantMarketPlans(n,1)];
+    for(const g of [0,1])for(const seller of personPartners(n))for(const source of personGoodSources(seller,g)){
+      const quote=personGoodQuote(seller,n,g,source,'cargo','ask');
+      if(!quote)continue;
+      const plan=merchantMarketPlans(n,g,quote.cost)[0];if(plan)options.push({...plan,seller,source});
+    }
+    const p=options.sort((a,b)=>b.net-a.net||a.cost-b.cost||a.g-b.g||a.to-b.to||(a.seller?.id??0)-(b.seller?.id??0))[0];
+    if(p?.seller){if(settlePersonGood(p.seller,n,p.g,p.source,'cargo','ask')){delete n.personTradeRoute;startNpcTravel(n,p.to,'商貨運輸',{profit:0});return;}}
+    else if(p){
       let bought=0;
       for(let k=0;k<p.qty;k++){
         if(!townMarketGood(s,n,p.g,'cargo',true,1,price(n.loc,p.g),marketCap(p.g,n.loc),p.reserve))break;
@@ -255,6 +262,7 @@ function npcFundedMerchant(n){
 }
 
 function personMerchantPlan(n,g,cost){
+  if(s.v===6){const p=merchantMarketPlans(n,g,cost)[0];return p?{g,to:p.to}:null;}
   // A carrier may still gather delivery goods. Do not give that actor a
   // conflicting speculative route through another NPC's unsolicited sale.
   if(s.v===6&&personalQuests().some(q=>q.carrier!==null&&(q.carrier===n.id||q.kind==='cargo'&&q.issuer===n.id)))return null;
@@ -276,7 +284,7 @@ function personGoodNeed(n,g,purpose,cost){
   if(purpose==='cargo'){
     if(npcInTransit(n))return null;
     const route=personMerchantPlan(n,g,cost);
-    if(route)return {qty:CONFIG.npc.tradeQty-n.cargo[g],reserve:CONFIG.life.enabled?personReserve(n):0,route};
+    if(route){if(s.v===6){const p=merchantMarketPlans(n,g,cost)[0];return p?{qty:p.qty,reserve:p.reserve,route}:null;}return {qty:CONFIG.npc.tradeQty-n.cargo[g],reserve:CONFIG.life.enabled?personReserve(n):0,route};}
   }
   return null;
 }
@@ -445,7 +453,7 @@ function validPersonTrade(w){
     if(Object.hasOwn(n,'herbNeedDay')&&(!Number.isSafeInteger(n.herbNeedDay)||n.herbNeedDay<1||n.herbNeedDay>(dormant.includes(n)?n.visitorUntil:w.day)))return false;
     if(Object.hasOwn(n,'personTradeRoute')){
       const r=n.personTradeRoute;
-      if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).length!==2||n.role!=='商人'||![0,1].includes(r.g)||!adj(n.loc).includes(r.to)||!n.cargo[r.g]||n.cargo[r.g]>CONFIG.npc.tradeQty||n.cargo[1-r.g])return false;
+      if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).length!==2||n.role!=='商人'||![0,1].includes(r.g)||!adj(n.loc).includes(r.to)||!n.cargo[r.g]||w.v!==6&&n.cargo[r.g]>CONFIG.npc.tradeQty||n.cargo[1-r.g])return false;
     }
   }
   return true;
