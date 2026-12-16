@@ -223,6 +223,33 @@ function exercise(assert){
   const savedMerc=mercChance;mercChance=()=>1;wn.npcActivity={kind:'hunt',endMinute:s.worldMinute};s.towns[0].danger=2;
   const beforeHunt=wa[0].backgroundGold;settleNpcActivities([{n:wn,a:wn.npcActivity,units:0}],null,null);mercChance=savedMerc;
   assert.equal(wa[0].backgroundGold,beforeHunt-CONFIG.npc.mercIncome);assert.equal(s.towns[0].danger,1);assert(validEconomyState(s));
+  // Town obligations use real reserved money and exact delivery, never clamp away cargo.
+  newGame('城鎮委託預留','42');s.v=6;assert(initializeNewEconomy(s,profiles.map(x=>x.opening)));
+  const Q=s.quests.find(q=>q.from===0&&q.type==='delivery'),F=s.economy.accounts,pc=s.player;
+  const beforeAccept=F[0].backgroundGold,initialQGold=economyGoldTotal(s,F);
+  assert(canReserveTownQuest(Q));accept(Q.id);assert.equal(Q.status,'active');assert.equal(Q.escrow,Q.reward);
+  assert.equal(F[0].backgroundGold,beforeAccept-Q.reward);assert(validEconomyState(s));
+  const once=JSON.stringify(s);accept(Q.id);assert.equal(JSON.stringify(s),once);
+  pc.loc=Q.to;pc[inventory(Q.g)]=Q.qty+1;s.towns[Q.to].stock[Q.g]=marketCap(Q.g)-1;
+  const overflow=JSON.stringify(s);complete(Q.id);assert.equal(JSON.stringify(s),overflow);assert(townQuestReasons(Q).some(x=>x.includes('空間不足')));
+  s.towns[Q.to].stock[Q.g]=marketCap(Q.g)-Q.qty;
+  const rewardBefore=pc.gold;complete(Q.id);assert.equal(Q.status,'done');assert.equal(Q.escrow,0);
+  assert.equal(pc.gold,rewardBefore+Q.reward);assert.equal(pc[inventory(Q.g)],1);
+  assert.equal(s.towns[Q.to].stock[Q.g],marketCap(Q.g));assert(validEconomyState(s));
+  assert.equal(economyGoldTotal(s,F),initialQGold);
+  const completed=JSON.stringify(s);complete(Q.id);assert.equal(JSON.stringify(s),completed);
+  const other=s.quests.find(q=>q.from===Q.to&&q.status==='open');assert(other);
+  const otherBudget=F[other.from].backgroundGold;accept(other.id);assert.equal(other.status,'active');
+  assert(abandonTown(other.id));assert.equal(other.escrow,0);assert.equal(F[other.from].backgroundGold,otherBudget);assert(validEconomyState(s));
+  const exp=s.quests.find(q=>q.status==='open');assert(exp);pc.loc=exp.from;
+  const refund=F[exp.from].backgroundGold;accept(exp.id);assert.equal(exp.status,'active');
+  expireTownQuest(exp);assert.equal(exp.status,'expired');assert.equal(exp.escrow,0);assert.equal(F[exp.from].backgroundGold,refund);assert(validEconomyState(s));
+  // A promised amount can never be accepted twice or borrow from another account.
+  const blockedQuest=s.quests.find(q=>q.status==='open');assert(blockedQuest);pc.loc=blockedQuest.from;
+  const srcTown=blockedQuest.from,dstTown=(srcTown+1)%towns.length;
+  assert(settleAssetMoves([{from:townGoldCell(F,srcTown,'background'),to:townGoldCell(F,dstTown,'background'),amount:F[srcTown].backgroundGold}]));
+  const noBudget=JSON.stringify(s);assert.equal(canReserveTownQuest(blockedQuest),false);accept(blockedQuest.id);
+  assert.equal(JSON.stringify(s),noBudget);assert(townQuestReasons(blockedQuest).some(x=>x.includes('預算不足')));assert(validEconomyState(s));
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');

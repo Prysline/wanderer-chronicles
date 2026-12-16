@@ -11,9 +11,13 @@ function townQuestReasons(q){
   if(blocked())return [blockedReason()];
   if(playerOutsideTown())return [s.playerLocal?'尚未抵達城鎮':'尚在道路上，須抵達城鎮'];
   if(q.until<s.day)return ['委託已逾期'];
-  if(q.status==='open')return s.quests.filter(x=>x.status==='active').length>=CONFIG.quest.activeMax?['城鎮委託名額已滿']:[];
+  if(q.status==='open'){
+    const reasons=s.quests.filter(x=>x.status==='active').length>=CONFIG.quest.activeMax?['城鎮委託名額已滿']:[];
+    if(!canReserveTownQuest(q))reasons.push('城鎮委託預算不足');return reasons;
+  }
   const reasons=[];
   if(q.type==='delivery'&&s.player[inventory(q.g)]<q.qty)reasons.push('尚缺'+goods[q.g]+' ×'+(q.qty-s.player[inventory(q.g)]));
+  if(s.v===6&&q.type==='delivery'&&s.towns[q.to].stock[q.g]+q.qty>marketCap(q.g))reasons.push('目的地庫存空間不足，保留原貨物');
   if(q.type==='hunt'&&!q.done)reasons.push('尚未討伐目標');
   if(q.to!==s.player.loc)reasons.push('尚未抵達'+towns[q.to].n);
   return reasons;

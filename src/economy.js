@@ -257,3 +257,40 @@ function settleWorkToolBonus(i,actor,bonus,type=null){
   const chosen=type??townWorkPaymentKind(i,actor,bonus);
   return !!chosen&&settleTownCash(s,i,actor,chosen==='production'?'market':'background',false,bonus);
 }
+
+// Public contract funding is reserved at acceptance from the issuing town's
+// background budget. Existing offers remain provisional until accepted.
+// Demand-based offer generation and regional capacity are separate work.
+function canReserveTownQuest(q){
+  if(s.v!==6)return true;
+  if(!q||q.status!=='open'||!Number.isSafeInteger(q.reward)||q.reward<=0||
+    (q.escrow??0)!==0||!s.economy)return false;
+  const cell=townGoldCell(s.economy.accounts,q.from,'background');
+  return !!cell&&cell.holder[cell.key]>=q.reward;
+}
+function reserveTownQuest(q){
+  if(s.v!==6)return true;
+  if(!canReserveTownQuest(q))return false;
+  return settleAssetMoves([{from:townGoldCell(s.economy.accounts,q.from,'background'),
+    to:assetCell(q,'escrow','gold',q.reward,true),amount:q.reward}]);
+}
+function refundTownQuest(q){
+  if(s.v!==6||q.status==='open'&&!q.escrow)return true;
+  if(q.status!=='active'||q.escrow!==q.reward||!s.economy)return false;
+  return settleAssetMoves([{from:goldCell(q,'escrow',q.reward),
+    to:townGoldCell(s.economy.accounts,q.from,'background'),amount:q.reward}]);
+}
+function expireTownQuest(q){
+  if(!refundTownQuest(q))throw Error('town quest refund failed');
+  q.status='expired';
+}
+function settleTownQuestReward(q,actor){
+  if(s.v!==6||!s.economy||!s.quests.includes(q)||q.status!=='active'||q.escrow!==q.reward||
+    actor!==s.player||q.to!==actor.loc||q.until<s.day)return false;
+  const moves=[{from:goldCell(q,'escrow',q.reward),to:goldCell(actor),amount:q.reward}];
+  if(q.type==='delivery'){
+    moves.push({from:goodCell(actor,inventory(q.g),q.g),
+      to:goodCell(s.towns[q.to].stock,q.g,q.g,marketCap(q.g)),amount:q.qty});
+  }else if(q.type!=='hunt'||!q.done)return false;
+  return settleAssetMoves(moves);
+}
