@@ -48,7 +48,8 @@ function expireVisitors(){
 }
 // New visitors may respond to public opportunities at their arrival town.
 // This is not a remote market forecast, a role quota or a forced migration.
-// Every role retains one base ticket; competition dampens only the bonus.
+// A quiet/unfunded town has less appeal to combat-oriented arrivals.
+// All roles retain a positive base weight; competition dampens only the bonus.
 function visitorRoleWeights(i){
   const t=s.towns[i],a=s.economy.accounts[i],local=s.npcs.filter(n=>n.loc===i&&workTownPosition(s,n));
   const offers=s.quests.filter(q=>q.from===i&&q.type==='delivery'&&q.procurement===true&&q.status==='open'&&q.until>=s.day&&
@@ -60,7 +61,10 @@ function visitorRoleWeights(i){
   const hunt=Math.min(4,t.danger,Math.floor(a.backgroundGold/CONFIG.npc.mercIncome));
   const gather=Math.min(4,herbSupply,herbDemand,Math.floor(a.marketGold/sellPrice(i,1)));
   const opportunities={'商人':trade,'獵人':gather,'傭兵':hunt};
-  return roles.map(role=>1+Math.ceil(opportunities[role]/(1+local.filter(n=>n.role===role).length)));
+  return roles.map(role=>{
+    const base=role==='傭兵'&&!hunt?1:2;
+    return base+Math.ceil(opportunities[role]/(1+local.filter(n=>n.role===role).length));
+  });
 }
 function visitorArrivalRole(i){
   if(s.v!==6)return roles[rand(0,roles.length-1)];

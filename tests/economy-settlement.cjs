@@ -864,7 +864,7 @@ function exercise(assert){
     const i=0,j=adj(i)[0],A=s.economy.accounts,merc=roles.indexOf('傭兵'),merchant=roles.indexOf('商人');
     for(const q of s.quests)if(q.type==='delivery')expireTownQuest(q);
     for(let k=0;k<towns.length;k++){s.towns[k].danger=0;for(const g of [0,1])s.towns[k].stock[g]=marketTarget(k,g);}
-    const quiet=visitorRoleWeights(i);assert.equal(quiet[merc],1);assert(quiet.every(w=>Number.isSafeInteger(w)&&w>=1));
+    const quiet=visitorRoleWeights(i);assert.equal(quiet[merc],1);assert(quiet.every(w=>Number.isSafeInteger(w)&&w>=1));assert.equal(quiet[merchant],2);assert.equal(quiet[roles.indexOf('獵人')],2);
     s.towns[i].danger=4;const before=JSON.stringify(s),danger=visitorRoleWeights(i);
     assert(danger[merc]>quiet[merc]);assert.equal(JSON.stringify(s),before);
     const cash=A[i].backgroundGold;assert(settleAssetMoves([{from:townGoldCell(A,i,'background'),to:townGoldCell(A,j,'background'),amount:cash}]));
@@ -878,8 +878,8 @@ function exercise(assert){
     assert(roles.every(role=>draws[role]>0));s.r=oldSeed;assert.deepEqual(s.npcs.map(n=>[n.id,n.role]),existing);
     s.towns[i].danger=0;const k=resourceDefinitions.find(d=>d.type==='ordinary'&&d.scope.startsWith('town-')&&d.kind==='herb');
     assert(k);const loc=Number(k.scope.slice(5)),hunter=roles.indexOf('獵人');
-    s.towns[loc].stock[1]=0;assert(visitorRoleWeights(loc)[hunter]>1);
-    s.placeState.stocks[k.id]=0;assert.equal(visitorRoleWeights(loc)[hunter],1);
+    s.towns[loc].stock[1]=0;assert(visitorRoleWeights(loc)[hunter]>2);
+    s.placeState.stocks[k.id]=0;assert.equal(visitorRoleWeights(loc)[hunter],2);
     const count=s.npcs.length,ledger=BigInt(s.economy.ledger.visitorIn);spawnVisitor();
     assert.equal(s.npcs.length,count+1);const v=s.npcs.at(-1);assert(isVisitor(v));assert(roles.includes(v.role));
     assert.equal(BigInt(s.economy.ledger.visitorIn),ledger+BigInt(v.gold));assert(valid(s,6));
