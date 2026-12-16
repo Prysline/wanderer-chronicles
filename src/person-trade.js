@@ -171,6 +171,9 @@ function personGoodBid(n,g,purpose){
   return (purpose==='food'&&personalFood(n)<CONFIG.survival.dailyFood||purpose==='herb')?b.lower:Math.max(1,b.lower-1);
 }
 function personMerchantPlan(n,g,cost){
+  // A carrier may still gather delivery goods. Do not give that actor a
+  // conflicting speculative route through another NPC's unsolicited sale.
+  if(s.v===6&&personalQuests().some(q=>q.carrier===n.id))return null;
   if(n.role!=='商人'||n.cargo[1-g]||n.cargo[g]>=CONFIG.npc.tradeQty||
     (n.personTradeRoute&&n.personTradeRoute.g!==g)||(!n.personTradeRoute&&n.cargo[g]))return null;
   const destinations=n.personTradeRoute?[n.personTradeRoute.to]:adj(n.loc);
