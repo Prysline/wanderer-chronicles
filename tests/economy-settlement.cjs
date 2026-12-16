@@ -511,6 +511,34 @@ function exercise(assert){
     const buyerGold=pc.gold,sellerGold=a.gold;assert(settlePersonGear(a,pc,y.id,'ask'));
     assert.equal(pc.gold,buyerGold-chosen.cost);assert.equal(a.gold,sellerGold+chosen.cost);assert(pc.gear.items.includes(y));assert(!a.gear.items.includes(y));assert(valid(s,6));
   }
+  {
+    // v6 open demand can be funded even at zero personal rations.
+    newGame('動態委託','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    const p=s.player,n=s.npcs[0],i=p.loc,F=s.economy.accounts;
+    for(const a of s.npcs){a.loc=(i+1)%towns.length;a.npcProgress.loc=a.loc;a.food=6;a.cargo=[0,0];}
+    n.loc=i;n.npcProgress.loc=i;n.role='傭兵';n.action='巡邏';n.food=0;n.satiety=lifeConfig.mealAt;s.towns[i].stock[0]=0;
+    const cash=(a,wanted)=>{const delta=a.gold-wanted;if(delta)assert(settleAssetMoves([{from:delta>0?goldCell(a):townGoldCell(F,1,'market'),to:delta>0?townGoldCell(F,1,'market'):goldCell(a),amount:Math.abs(delta)}]));};
+    cash(n,0);assert.equal(publishUrgentFoodContract(n),null);
+    cash(n,50);const wallet=n.gold,opening=JSON.stringify(s),quote=contractRewardQuote({kind:'food',g:0},n);
+    assert(quote>price(i,0));assert.equal(JSON.stringify(s),opening);
+    let order=publishUrgentFoodContract(n);assert(order);assert.equal(order.reward,quote);assert.equal(order.escrow,0);assert.equal(n.gold,wallet);
+    assert.equal(publishUrgentFoodContract(n),null);assert.equal(personalQuests().length,1);assert(valid(s,6));
+    const initialId=order.id,first=order.firstPosted;
+    s.worldMinute+=MINUTES_PER_DAY;publishPersonContracts();assert(order.reward>quote);assert.equal(order.id,initialId);assert.equal(order.escrow,0);
+    const raised=order.reward;n.food=3;n.satiety=lifeConfig.scale;publishPersonContracts();assert(order.reward<raised);
+    n.food=0;n.satiety=lifeConfig.mealAt;cash(n,3);refreshPersonContracts();assert.equal(order.reward,3);assert(canAcceptContract(order,p));assert(validEconomyState(s));
+    cash(n,50);s.worldMinute=minuteAt(order.until+1,8);refreshPersonContracts();
+    order=personalQuests().find(q=>q.issuer===n.id);assert(order);assert.notEqual(order.id,initialId);assert.equal(order.firstPosted,first);assert.equal(order.created,s.day);assert.equal(order.until,s.day+CONFIG.personQuest.days);
+    assert(order.reward>quote);assert.equal(order.escrow,0);
+    assert(acceptContract(order,p));const locked=order.reward,paidWallet=n.gold;
+    assert.equal(order.escrow,locked);assert(validEconomyState(s));n.food=npcFoodReserve();s.towns[i].stock[0]=marketTarget(i,0);
+    refreshPersonContracts();publishPersonContracts();assert(personalQuests().includes(order));assert.equal(order.reward,locked);assert.equal(order.escrow,locked);
+    p.food=Math.max(p.food,1);const gold=p.gold;assert(finishContract(order,p));assert.equal(n.food,npcFoodReserve()+1);assert.equal(n.gold,paidWallet);assert.equal(p.gold,gold+locked);
+    assert.equal(personalQuests().some(q=>q.issuer===n.id),false);assert(validEconomyState(s));
+    n.food=0;n.satiety=lifeConfig.mealAt;s.towns[i].stock[0]=0;cash(n,50);order=publishUrgentFoodContract(n);assert(order);
+    s.towns[i].stock[0]=1;publishPersonContracts();assert(!personalQuests().includes(order));
+    s.towns[i].stock[0]=0;order=publishUrgentFoodContract(n);assert(order);cash(n,0);refreshPersonContracts();assert(!personalQuests().includes(order));assert(validEconomyState(s));
+  }
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
