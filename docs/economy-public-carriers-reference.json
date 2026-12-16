@@ -1,0 +1,1469 @@
+{
+  "baseCommit": "9625bdb4597b94971f8c9ef98e11c05d9ba41237",
+  "candidateCommit": "f50883ab019c5934ca1ae7dd72bda57b6526d21f",
+  "blobs": [
+    "fe991ed5c930e4cdffd610c8d238bfe43d8b3026",
+    "37619d327023b3bb6c099ce82a3b6a62e366f0ea"
+  ],
+  "scope": "Fixed seeds, 30d overlaps 90d. No player public quest acceptance. Actual NPC public delivery reward, acquisition cost at acceptance (not net profit), food delivered and background zero at day end. Urgent person-minutes measured only in town. Ordinary merchant food acquisition is separate. Instrumented and plain final full JSON identical.",
+  "regression": [
+    {
+      "seed": 1,
+      "same": true
+    },
+    {
+      "seed": 42,
+      "same": true
+    },
+    {
+      "seed": 12345,
+      "same": true
+    },
+    {
+      "seed": 20261208,
+      "same": true
+    },
+    {
+      "seed": 4294967295,
+      "same": true
+    }
+  ],
+  "results": [
+    {
+      "name": "base30",
+      "days": 150,
+      "total": {
+        "accepted": 0,
+        "completed": 0,
+        "expired": 0,
+        "foodDelivered": 0,
+        "herbDelivered": 0,
+        "paid": 0,
+        "purchaseCost": 0,
+        "estimatedNet": 0,
+        "urgentMinutes": 105658,
+        "empty": 7,
+        "backgroundZero": 0,
+        "foodBuy": 8,
+        "privateFoodCompleted": 94,
+        "activeEnd": 0
+      },
+      "towns": [
+        {
+          "name": "青石鎮",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 7,
+          "backgroundZero": 0,
+          "paid": 0
+        },
+        {
+          "name": "白河港",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 0,
+          "backgroundZero": 0,
+          "paid": 0
+        },
+        {
+          "name": "赤松村",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 0,
+          "backgroundZero": 0,
+          "paid": 0
+        },
+        {
+          "name": "灰岩城",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 0,
+          "backgroundZero": 0,
+          "paid": 0
+        },
+        {
+          "name": "北境要塞",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 0,
+          "backgroundZero": 0,
+          "paid": 0
+        }
+      ],
+      "runs": [
+        {
+          "seed": 1,
+          "accepted": 0,
+          "completed": 0,
+          "expired": 0,
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "paid": 0,
+          "purchaseCost": 0,
+          "estimatedNet": 0,
+          "urgentMinutes": 11555,
+          "empty": 1,
+          "backgroundZero": 0,
+          "foodBuy": 3,
+          "privateFoodCompleted": 20,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 1,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 42,
+          "accepted": 0,
+          "completed": 0,
+          "expired": 0,
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "paid": 0,
+          "purchaseCost": 0,
+          "estimatedNet": 0,
+          "urgentMinutes": 22258,
+          "empty": 2,
+          "backgroundZero": 0,
+          "foodBuy": 0,
+          "privateFoodCompleted": 21,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 2,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 12345,
+          "accepted": 0,
+          "completed": 0,
+          "expired": 0,
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "paid": 0,
+          "purchaseCost": 0,
+          "estimatedNet": 0,
+          "urgentMinutes": 39767,
+          "empty": 3,
+          "backgroundZero": 0,
+          "foodBuy": 5,
+          "privateFoodCompleted": 20,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 3,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 20261208,
+          "accepted": 0,
+          "completed": 0,
+          "expired": 0,
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "paid": 0,
+          "purchaseCost": 0,
+          "estimatedNet": 0,
+          "urgentMinutes": 12356,
+          "empty": 0,
+          "backgroundZero": 0,
+          "foodBuy": 0,
+          "privateFoodCompleted": 24,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 4294967295,
+          "accepted": 0,
+          "completed": 0,
+          "expired": 0,
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "paid": 0,
+          "purchaseCost": 0,
+          "estimatedNet": 0,
+          "urgentMinutes": 19722,
+          "empty": 1,
+          "backgroundZero": 0,
+          "foodBuy": 0,
+          "privateFoodCompleted": 9,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 1,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "candidate30",
+      "days": 150,
+      "total": {
+        "accepted": 29,
+        "completed": 29,
+        "expired": 0,
+        "foodDelivered": 15,
+        "herbDelivered": 32,
+        "paid": 852,
+        "purchaseCost": 192,
+        "estimatedNet": 222,
+        "urgentMinutes": 85318,
+        "empty": 14,
+        "backgroundZero": 0,
+        "foodBuy": 7,
+        "privateFoodCompleted": 92,
+        "activeEnd": 0
+      },
+      "towns": [
+        {
+          "name": "青石鎮",
+          "foodDelivered": 13,
+          "herbDelivered": 11,
+          "empty": 14,
+          "backgroundZero": 0,
+          "paid": 0
+        },
+        {
+          "name": "白河港",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 0,
+          "backgroundZero": 0,
+          "paid": 354
+        },
+        {
+          "name": "赤松村",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 0,
+          "backgroundZero": 0,
+          "paid": 498
+        },
+        {
+          "name": "灰岩城",
+          "foodDelivered": 2,
+          "herbDelivered": 14,
+          "empty": 0,
+          "backgroundZero": 0,
+          "paid": 0
+        },
+        {
+          "name": "北境要塞",
+          "foodDelivered": 0,
+          "herbDelivered": 7,
+          "empty": 0,
+          "backgroundZero": 0,
+          "paid": 0
+        }
+      ],
+      "runs": [
+        {
+          "seed": 1,
+          "accepted": 5,
+          "completed": 5,
+          "expired": 0,
+          "foodDelivered": 4,
+          "herbDelivered": 4,
+          "paid": 146,
+          "purchaseCost": 32,
+          "estimatedNet": 43,
+          "urgentMinutes": 26308,
+          "empty": 0,
+          "backgroundZero": 0,
+          "foodBuy": 3,
+          "privateFoodCompleted": 18,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 2,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 58
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 88
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 2,
+              "herbDelivered": 4,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 42,
+          "accepted": 5,
+          "completed": 5,
+          "expired": 0,
+          "foodDelivered": 2,
+          "herbDelivered": 6,
+          "paid": 139,
+          "purchaseCost": 40,
+          "estimatedNet": 20,
+          "urgentMinutes": 5972,
+          "empty": 1,
+          "backgroundZero": 0,
+          "foodBuy": 0,
+          "privateFoodCompleted": 21,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 2,
+              "herbDelivered": 4,
+              "empty": 1,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 94
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 45
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 2,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 12345,
+          "accepted": 7,
+          "completed": 7,
+          "expired": 0,
+          "foodDelivered": 3,
+          "herbDelivered": 10,
+          "paid": 244,
+          "purchaseCost": 55,
+          "estimatedNet": 70,
+          "urgentMinutes": 19817,
+          "empty": 7,
+          "backgroundZero": 0,
+          "foodBuy": 0,
+          "privateFoodCompleted": 21,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 3,
+              "herbDelivered": 0,
+              "empty": 7,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 115
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 129
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 6,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 4,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 20261208,
+          "accepted": 4,
+          "completed": 4,
+          "expired": 0,
+          "foodDelivered": 0,
+          "herbDelivered": 5,
+          "paid": 102,
+          "purchaseCost": 20,
+          "estimatedNet": 22,
+          "urgentMinutes": 19175,
+          "empty": 0,
+          "backgroundZero": 0,
+          "foodBuy": 0,
+          "privateFoodCompleted": 14,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 0,
+              "herbDelivered": 4,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 44
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 58
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 1,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 4294967295,
+          "accepted": 8,
+          "completed": 8,
+          "expired": 0,
+          "foodDelivered": 6,
+          "herbDelivered": 7,
+          "paid": 221,
+          "purchaseCost": 45,
+          "estimatedNet": 67,
+          "urgentMinutes": 14046,
+          "empty": 6,
+          "backgroundZero": 0,
+          "foodBuy": 4,
+          "privateFoodCompleted": 18,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 6,
+              "herbDelivered": 3,
+              "empty": 6,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 43
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 178
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 4,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "base90",
+      "days": 450,
+      "total": {
+        "accepted": 0,
+        "completed": 0,
+        "expired": 0,
+        "foodDelivered": 0,
+        "herbDelivered": 0,
+        "paid": 0,
+        "purchaseCost": 0,
+        "estimatedNet": 0,
+        "urgentMinutes": 156275,
+        "empty": 19,
+        "backgroundZero": 1,
+        "foodBuy": 17,
+        "privateFoodCompleted": 482,
+        "activeEnd": 0
+      },
+      "towns": [
+        {
+          "name": "青石鎮",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 19,
+          "backgroundZero": 0,
+          "paid": 0
+        },
+        {
+          "name": "白河港",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 0,
+          "backgroundZero": 0,
+          "paid": 0
+        },
+        {
+          "name": "赤松村",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 0,
+          "backgroundZero": 0,
+          "paid": 0
+        },
+        {
+          "name": "灰岩城",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 0,
+          "backgroundZero": 0,
+          "paid": 0
+        },
+        {
+          "name": "北境要塞",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 0,
+          "backgroundZero": 1,
+          "paid": 0
+        }
+      ],
+      "runs": [
+        {
+          "seed": 1,
+          "accepted": 0,
+          "completed": 0,
+          "expired": 0,
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "paid": 0,
+          "purchaseCost": 0,
+          "estimatedNet": 0,
+          "urgentMinutes": 16031,
+          "empty": 2,
+          "backgroundZero": 0,
+          "foodBuy": 3,
+          "privateFoodCompleted": 100,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 2,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 42,
+          "accepted": 0,
+          "completed": 0,
+          "expired": 0,
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "paid": 0,
+          "purchaseCost": 0,
+          "estimatedNet": 0,
+          "urgentMinutes": 37631,
+          "empty": 2,
+          "backgroundZero": 1,
+          "foodBuy": 0,
+          "privateFoodCompleted": 90,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 2,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 1,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 12345,
+          "accepted": 0,
+          "completed": 0,
+          "expired": 0,
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "paid": 0,
+          "purchaseCost": 0,
+          "estimatedNet": 0,
+          "urgentMinutes": 54139,
+          "empty": 8,
+          "backgroundZero": 0,
+          "foodBuy": 14,
+          "privateFoodCompleted": 89,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 8,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 20261208,
+          "accepted": 0,
+          "completed": 0,
+          "expired": 0,
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "paid": 0,
+          "purchaseCost": 0,
+          "estimatedNet": 0,
+          "urgentMinutes": 19469,
+          "empty": 3,
+          "backgroundZero": 0,
+          "foodBuy": 0,
+          "privateFoodCompleted": 116,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 3,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 4294967295,
+          "accepted": 0,
+          "completed": 0,
+          "expired": 0,
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "paid": 0,
+          "purchaseCost": 0,
+          "estimatedNet": 0,
+          "urgentMinutes": 29005,
+          "empty": 4,
+          "backgroundZero": 0,
+          "foodBuy": 0,
+          "privateFoodCompleted": 87,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 4,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "candidate90",
+      "days": 450,
+      "total": {
+        "accepted": 66,
+        "completed": 65,
+        "expired": 1,
+        "foodDelivered": 25,
+        "herbDelivered": 76,
+        "paid": 1809,
+        "purchaseCost": 440,
+        "estimatedNet": 444,
+        "urgentMinutes": 184573,
+        "empty": 42,
+        "backgroundZero": 20,
+        "foodBuy": 7,
+        "privateFoodCompleted": 434,
+        "activeEnd": 0
+      },
+      "towns": [
+        {
+          "name": "青石鎮",
+          "foodDelivered": 23,
+          "herbDelivered": 47,
+          "empty": 42,
+          "backgroundZero": 0,
+          "paid": 0
+        },
+        {
+          "name": "白河港",
+          "foodDelivered": 0,
+          "herbDelivered": 1,
+          "empty": 0,
+          "backgroundZero": 0,
+          "paid": 774
+        },
+        {
+          "name": "赤松村",
+          "foodDelivered": 0,
+          "herbDelivered": 0,
+          "empty": 0,
+          "backgroundZero": 15,
+          "paid": 1035
+        },
+        {
+          "name": "灰岩城",
+          "foodDelivered": 2,
+          "herbDelivered": 14,
+          "empty": 0,
+          "backgroundZero": 1,
+          "paid": 0
+        },
+        {
+          "name": "北境要塞",
+          "foodDelivered": 0,
+          "herbDelivered": 14,
+          "empty": 0,
+          "backgroundZero": 4,
+          "paid": 0
+        }
+      ],
+      "runs": [
+        {
+          "seed": 1,
+          "accepted": 12,
+          "completed": 11,
+          "expired": 1,
+          "foodDelivered": 6,
+          "herbDelivered": 10,
+          "paid": 290,
+          "purchaseCost": 68,
+          "estimatedNet": 87,
+          "urgentMinutes": 64098,
+          "empty": 4,
+          "backgroundZero": 2,
+          "foodBuy": 3,
+          "privateFoodCompleted": 93,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 4,
+              "herbDelivered": 6,
+              "empty": 4,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 93
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 1,
+              "paid": 197
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 2,
+              "herbDelivered": 4,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 1,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 42,
+          "accepted": 13,
+          "completed": 13,
+          "expired": 0,
+          "foodDelivered": 4,
+          "herbDelivered": 14,
+          "paid": 320,
+          "purchaseCost": 81,
+          "estimatedNet": 68,
+          "urgentMinutes": 26557,
+          "empty": 2,
+          "backgroundZero": 5,
+          "foodBuy": 0,
+          "privateFoodCompleted": 70,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 4,
+              "herbDelivered": 12,
+              "empty": 2,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 136
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 4,
+              "paid": 184
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 2,
+              "empty": 0,
+              "backgroundZero": 1,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 12345,
+          "accepted": 13,
+          "completed": 13,
+          "expired": 0,
+          "foodDelivered": 3,
+          "herbDelivered": 18,
+          "paid": 396,
+          "purchaseCost": 93,
+          "estimatedNet": 106,
+          "urgentMinutes": 32745,
+          "empty": 12,
+          "backgroundZero": 3,
+          "foodBuy": 0,
+          "privateFoodCompleted": 103,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 3,
+              "herbDelivered": 7,
+              "empty": 12,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 1,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 187
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 2,
+              "paid": 209
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 6,
+              "empty": 0,
+              "backgroundZero": 1,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 4,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 20261208,
+          "accepted": 15,
+          "completed": 15,
+          "expired": 0,
+          "foodDelivered": 6,
+          "herbDelivered": 18,
+          "paid": 419,
+          "purchaseCost": 102,
+          "estimatedNet": 95,
+          "urgentMinutes": 26580,
+          "empty": 12,
+          "backgroundZero": 3,
+          "foodBuy": 0,
+          "privateFoodCompleted": 82,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 6,
+              "herbDelivered": 12,
+              "empty": 12,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 173
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 2,
+              "paid": 246
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 6,
+              "empty": 0,
+              "backgroundZero": 1,
+              "paid": 0
+            }
+          ]
+        },
+        {
+          "seed": 4294967295,
+          "accepted": 13,
+          "completed": 13,
+          "expired": 0,
+          "foodDelivered": 6,
+          "herbDelivered": 16,
+          "paid": 384,
+          "purchaseCost": 96,
+          "estimatedNet": 88,
+          "urgentMinutes": 34593,
+          "empty": 12,
+          "backgroundZero": 7,
+          "foodBuy": 4,
+          "privateFoodCompleted": 86,
+          "activeEnd": 0,
+          "towns": [
+            {
+              "name": "青石鎮",
+              "foodDelivered": 6,
+              "herbDelivered": 10,
+              "empty": 12,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "白河港",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 185
+            },
+            {
+              "name": "赤松村",
+              "foodDelivered": 0,
+              "herbDelivered": 0,
+              "empty": 0,
+              "backgroundZero": 6,
+              "paid": 199
+            },
+            {
+              "name": "灰岩城",
+              "foodDelivered": 0,
+              "herbDelivered": 4,
+              "empty": 0,
+              "backgroundZero": 0,
+              "paid": 0
+            },
+            {
+              "name": "北境要塞",
+              "foodDelivered": 0,
+              "herbDelivered": 2,
+              "empty": 0,
+              "backgroundZero": 1,
+              "paid": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
