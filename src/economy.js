@@ -417,6 +417,57 @@ function settleWorkToolBonus(i,actor,bonus,type=null){
 // Public contract funding is reserved at acceptance from the issuing town's
 // background budget. Existing offers remain provisional until accepted.
 // Demand-based offer generation and regional capacity are separate work.
+// Public procurement uses town stock deficits, not the sum of individual
+// food reserve targets. Open orders are provisional; accepted deliveries
+// and paid production cover forecast demand but never increase real stock.
+function publicDeliveryDemand(i,g,except=null){
+  const stock=s.towns[i].stock[g],target=marketTarget(i,g),work=g===0?reservedWorkCount(s,i,'production'):0,
+    accepted=reservedTownDelivery(s,i,g,except),open=s.quests.filter(q=>q!==except&&q.type==='delivery'&&q.status==='open'&&q.until>=s.day&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
+  return {stock,target,work,accepted,open,missing:Math.max(0,target-stock),uncommitted:Math.max(0,target-stock-work-accepted)};
+}
+function publicDeliverySource(i,g){
+  // Do not advertise exporting rations already needed by the source town.
+  return Math.max(0,s.towns[i].stock[g]-marketTarget(i,g));
+}
+function publicDeliveryQuote(from,to,g,qty){
+  const stock=s.towns[from].stock[g],extra=roadDistance(from,to)-1;
+  let purchase=0;for(let k=0;k<qty;k++)purchase+=price(from,g,stock-k);
+  return Math.max(purchase,price(to,g)*qty)+CONFIG.quest.deliveryBonus[0]+extra*CONFIG.quest.extraRoadReward;
+}
+function publicDeliveryOfferAvailable(q){
+  if(s.v!==6||!q.procurement)return true;
+  const d=publicDeliveryDemand(q.to,q.g,q);
+  return d.uncommitted>=q.qty&&publicDeliverySource(q.from,q.g)>=q.qty;
+}
+function refreshPublicDeliveryOffers(){
+  if(s.v!==6)return;
+  // Review only unaccepted orders. A change in demand never cancels paid
+  // delivery obligations. Preserve legacy IDs in history.
+  const claimed=new Map(),usedSources=new Set();
+  for(const q of s.quests.filter(q=>q.type==='delivery'&&q.status==='open').sort((a,b)=>a.id-b.id)){
+    const key=q.to+':'+q.g,already=claimed.get(key)??0,d=publicDeliveryDemand(q.to,q.g,q);
+    if(!q.procurement||usedSources.has(q.from)||d.uncommitted-already<q.qty||publicDeliverySource(q.from,q.g)<q.qty||
+       !canReserveTownQuest(q)){expireTownQuest(q);continue;}
+    const reward=publicDeliveryQuote(q.from,q.to,q.g,q.qty);
+    if(!Number.isSafeInteger(reward)||reward<=0||s.economy.accounts[q.from].backgroundGold<reward){expireTownQuest(q);continue;}
+    q.reward=reward;claimed.set(key,already+q.qty);usedSources.add(q.from);
+  }
+}
+function makeFundedDeliveryQuest(i){
+  if(s.quests.some(q=>q.from===i&&q.type==='delivery'&&['open','active'].includes(q.status)))return null;
+  const targets=CONFIG.quest.longDistance?towns.map((_,j)=>j).filter(j=>j!==i&&Number.isFinite(roadDistance(i,j))):adj(i),offers=[];
+  for(const to of targets)for(const g of [0,1]){
+    const d=publicDeliveryDemand(to,g),qty=Math.min(CONFIG.quest.deliveryQty,publicDeliverySource(i,g),Math.max(0,d.uncommitted-d.open));
+    if(!qty)continue;
+    const reward=publicDeliveryQuote(i,to,g,qty);
+    if(!Number.isSafeInteger(reward)||reward<=0||s.economy.accounts[i].backgroundGold<reward)continue;
+    const extra=roadDistance(i,to)-1;
+    offers.push({type:'delivery',from:i,to,g,qty,reward,until:s.day+CONFIG.quest.deliveryDays+extra*CONFIG.quest.extraRoadDays,status:'open',procurement:true,priority:d.uncommitted/d.target});
+  }
+  const best=offers.sort((a,b)=>b.priority-a.priority||a.reward-b.reward||a.to-b.to||a.g-b.g)[0];
+  if(!best||!Number.isSafeInteger(s.qid+1))return null;
+  const {priority,...offer}=best,q={...offer,id:++s.qid};s.quests.push(q);return q;
+}
 function townQuestCapacityAvailable(q){
   return s.v!==6||q.type!=='delivery'||Number.isSafeInteger(q.qty)&&q.qty>0&&s.towns[q.to].stock[q.g]+q.qty<=reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q);
 }
@@ -425,7 +476,7 @@ function canReserveTownQuest(q){
   if(!q||q.status!=='open'||!Number.isSafeInteger(q.reward)||q.reward<=0||
     (q.escrow??0)!==0||!s.economy)return false;
   const cell=townGoldCell(s.economy.accounts,q.from,'background');
-  return !!cell&&cell.holder[cell.key]>=q.reward&&townQuestCapacityAvailable(q);
+  return !!cell&&cell.holder[cell.key]>=q.reward&&townQuestCapacityAvailable(q)&&publicDeliveryOfferAvailable(q);
 }
 function reserveTownQuest(q){
   if(s.v!==6)return true;
