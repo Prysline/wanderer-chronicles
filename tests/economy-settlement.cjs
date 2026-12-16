@@ -307,6 +307,69 @@ function exercise(assert){
   assert(reserveTownWork(s,A,4,2));assert.equal(finishReservedTownWork(s,A),'production');assert.equal(F[I].marketGold,oldBudget-4);
   assert(valid(s,6));assert.equal(economyGoldTotal(s,F),total);
   }
+
+  // Actual player/NPC shared-clock funded admission and settlement.
+  {
+    render=()=>{};
+    const freshWork=(seed=42)=>{
+      newGame('聘僱流程整合',String(seed));s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+      for(const n of s.npcs){n.food=6;assert(startNpcActivity(n,'wait','測試等待',1000));}
+      s.towns[s.player.loc].stock[0]=0;
+    };
+    const competition=(tie=false)=>{
+      freshWork();const p=s.player,n=s.npcs[0],i=p.loc,F=s.economy.accounts,t=s.towns[i];
+      delete n.npcActivity;n.loc=i;n.npcProgress.loc=i;n.food=0;n.satiety=6000;
+      assert(settleAssetMoves([{from:goldCell(n),to:townGoldCell(F,1,'market'),amount:n.gold}]));
+      t.stock[0]=marketTarget(i,0)-2;t.serviceWork={day:s.day,used:regionalServiceJobs(i)};
+      const originalAbility=abilityScore,oldRand=rand;
+      abilityScore=(actor,action)=>action==='work'?(tie?1000:actor===n?1000:200):originalAbility(actor,action);
+      if(tie)rand=(lo,hi)=>lo===1&&hi===100?55:oldRand(lo,hi);
+      try{
+        const wa=workWage(i,n),wb=workWage(i,p);assert.equal(wa,6);assert.equal(wb,tie?6:4);
+        assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:townGoldCell(F,1,'market'),amount:F[i].marketGold-wa}]));
+        const start=s.worldMinute,gold=p.gold,stamina=p.stamina;
+        assert.equal(startLifeActivity('work',240),false);
+        assert.equal(s.worldMinute,start);assert.equal(p.gold,gold);assert.equal(p.stamina,stamina);assert.equal(s.playerActivity,undefined);
+        if(tie){assert.equal(workReservations(s).length,0);assert.equal(F[i].marketGold,wa);assert.notEqual(n.npcActivity?.kind,'work');}
+        else{assert.equal(n.npcActivity?.kind,'work');assert.equal(workReservationFor(s,n).wage,wa);assert.equal(F[i].marketGold,0);}
+        assert(valid(s,6));const state=JSON.stringify(s);assert.equal(startLifeActivity('work',240),false);assert.equal(JSON.stringify(s),state);
+        if(!tie){
+          const complete=finishReservedTownWork,results=[];
+          finishReservedTownWork=(world,actor)=>{const q=workReservationFor(world,actor),g=actor.gold,result=complete(world,actor);if(result)results.push({id:actor.id,wage:actor.gold-g,quote:q.wage});return result;};
+          try{assert(startLifeActivity('wait',120));assert(advanceLifeActivity(120));}finally{finishReservedTownWork=complete;}
+          assert(results.some(x=>x.id===n.id&&x.wage===wa&&x.quote===wa));assert(valid(s,6));
+        }
+      }finally{abilityScore=originalAbility;rand=oldRand;}
+    };
+    competition();competition(true);
+    freshWork();let p=s.player,i=p.loc,t=s.towns[i],F=s.economy.accounts;
+    const initialGold=p.gold,start=s.worldMinute;
+    assert(startLifeActivity('work',240));let q=workReservationFor(s,p),locked=q.wage;
+    assert.equal(s.worldMinute,start);assert(valid(s,6));assert(advanceLifeActivity(60));assert.equal(p.lifeProgress.work,6000);
+    assert(pauseWaitActivity());const snapshot=JSON.stringify(s);const bad=JSON.parse(snapshot);delete bad.workReservations;assert.equal(valid(bad,6),false);
+    s=hydrateJourney(JSON.parse(snapshot));assert(valid(s,6));p=s.player;t=s.towns[i];F=s.economy.accounts;
+    assert.equal(s.worldMinute,start+60);assert.equal(workReservationFor(s,p).wage,locked);
+    t.stock[0]=marketCap(0,i)-1;t.serviceWork={day:s.day,used:regionalServiceJobs(i)};
+    assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:townGoldCell(F,1,'market'),amount:F[i].marketGold}]));
+    assert.notEqual(workWage(i,p),locked);
+    assert(resumeWaitActivity());assert.equal(s.worldMinute,start+120);assert.equal(p.gold,initialGold+locked);assert.equal(t.stock[0],marketCap(0,i));
+    assert.equal(s.activityResult.produced,1);assert.equal(s.activityResult.workGoods,1);assert.equal(s.activityResult.wage,locked);assert.equal(workReservations(s).length,0);assert(valid(s,6));
+    freshWork();p=s.player;i=p.loc;t=s.towns[i];F=s.economy.accounts;
+    const cancelGold=p.gold,cancelCash=F[i].marketGold,cancelStock=t.stock[0];
+    assert(startLifeActivity('work',240));locked=workReservationFor(s,p).wage;assert(advanceLifeActivity(60));assert(endWaitActivity());
+    assert.equal(p.gold,cancelGold+Math.floor(locked/2));assert.equal(F[i].marketGold,cancelCash-Math.floor(locked/2));
+    assert.equal(t.stock[0],cancelStock);assert.equal(p.lifeProgress.work,0);assert.equal(s.activityResult.workGoods,0);assert(valid(s,6));
+    freshWork();p=s.player;i=p.loc;t=s.towns[i];t.stock[0]=marketCap(0,i);
+    const svcStock=t.stock[0];assert(startLifeActivity('work',120));assert.equal(workReservationFor(s,p).type,'service');
+    assert(advanceLifeActivity(120));assert.equal(s.activityResult.produced,1);assert.equal(s.activityResult.workGoods,0);assert.equal(t.stock[0],svcStock);assert(valid(s,6));
+    freshWork();p=s.player;i=p.loc;F=s.economy.accounts;
+    const tool=s.equipment.markets[i].find(x=>x.type==='workTool');assert(tool);
+    assert(Equipment.buy(s,p,tool.id));assert(Equipment.equip(s,p,tool.id));tool.lifeWearUnits=lifeConfig.practiceUnits-100;
+    const toolGold=p.gold;assert(startLifeActivity('work',120));q=workReservationFor(s,p);locked=q.wage;const bonus=q.bonus;
+    assert.equal(bonus,Equipment.types.workTool.bonus);assert.equal(q.escrow,locked+bonus);
+    assert(advanceLifeActivity(1));assert.equal(p.gold,toolGold+bonus);assert.equal(workReservationFor(s,p).escrow,locked);assert(valid(s,6));
+    assert(advanceLifeActivity(119));assert.equal(p.gold,toolGold+bonus+locked);assert.equal(s.activityResult.wage,bonus+locked);assert(valid(s,6));
+  }
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
