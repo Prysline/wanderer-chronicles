@@ -489,6 +489,28 @@ function exercise(assert){
     assert(hq);assert(settlePersonGood(seller,buyer,1,'cargo','herb','bid'));assert.equal(buyer.herbNeedDay,undefined);
     assert(valid(s,6));
   }
+  {
+    // Equipment quotations: a funded repair is a genuine competing option.
+    newGame('裝備報價','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    const a=s.npcs[0],b=s.npcs[1],pc=s.player,i=pc.loc,F=s.economy.accounts;
+    a.loc=b.loc=i;a.npcProgress.loc=b.npcProgress.loc=i;a.food=b.food=6;b.action='城鎮工作並補給';
+    const cash=(n,wanted)=>{const delta=n.gold-wanted;if(delta)assert(settleAssetMoves([{from:delta>0?goldCell(n):townGoldCell(F,1,'market'),to:delta>0?townGoldCell(F,1,'market'):goldCell(n),amount:Math.abs(delta)}]));};
+    cash(a,100);cash(b,100);
+    const x=Equipment.grant(s,a,'workTool'),y=Equipment.grant(s,a,'workTool');assert(x&&y);
+    const withMarket=personGearSellerTerms(a,x);
+    assert(personGearQuote(a,b,x.id,'ask'));
+    const marketItem=s.equipment.markets[i].find(x=>x.type==='workTool');assert(marketItem);assert(Equipment.buy(s,a,marketItem.id));
+    assert(personGearMarket(b,x).buyAlternative===null);
+    const noMarket=personGearSellerTerms(a,x);assert(noMarket.ask>withMarket.ask);
+    assert(personGearWillingness(b,x)>Equipment.buyPrice(x));
+    const own=Equipment.grant(s,b,'workTool');own.durability=10;x.durability=70;
+    const expected=Equipment.repairPrice(own);
+    const before=JSON.stringify(s);assert.equal(personGearWillingness(b,x),expected);assert.equal(personGearQuote(a,b,x.id,'ask'),null);assert.equal(JSON.stringify(s),before);
+    cash(b,0);assert.equal(personGearWillingness(b,x),0);assert.equal(personGearQuote(a,b,x.id,'bid'),null);
+    cash(b,100);const chosen=personGearQuote(a,pc,y.id,'ask');assert(chosen);assert.equal(chosen.cost,personGearAsk(a,y));assert(personTradeMarkup(a).includes(String(chosen.cost)+' G'));
+    const buyerGold=pc.gold,sellerGold=a.gold;assert(settlePersonGear(a,pc,y.id,'ask'));
+    assert.equal(pc.gold,buyerGold-chosen.cost);assert.equal(a.gold,sellerGold+chosen.cost);assert(pc.gear.items.includes(y));assert(!a.gear.items.includes(y));assert(valid(s,6));
+  }
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
