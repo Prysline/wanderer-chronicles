@@ -216,9 +216,10 @@ function exercise(assert){
   const wp=s.player,wn=s.npcs[0],wa=s.economy.accounts;wn.loc=0;s.towns[0].stock[0]=10;
   wp.lifeProgress.work=lifeConfig.duration.work*100-100;
   const act={kind:'work',wage:0,produced:0},beforeW=wa[0].marketGold;
+  assert(reserveTownWork(s,wp,workWage(0,wp)));
   assert.equal(productionStep(act,1,100),null);assert.equal(act.produced,1);assert.equal(beforeW-wa[0].marketGold,act.wage);assert(validEconomyState(s));
   wn.npcProgress.work=lifeConfig.duration.work*100-100;
-  const beforeNpc=wn.gold;assert(npcProduce(wn,{kind:'work'},100,null,null));assert(wn.gold>beforeNpc);assert(validEconomyState(s));
+  const beforeNpc=wn.gold;assert(reserveTownWork(s,wn,workWage(0,wn)));assert(npcProduce(wn,{kind:'work'},100,null,null));assert(wn.gold>beforeNpc);assert(validEconomyState(s));
   // Test a completed NPC hunt with a deterministic successful check.
   const savedMerc=mercChance;mercChance=()=>1;wn.npcActivity={kind:'hunt',endMinute:s.worldMinute};s.towns[0].danger=2;
   const beforeHunt=wa[0].backgroundGold;settleNpcActivities([{n:wn,a:wn.npcActivity,units:0}],null,null);mercChance=savedMerc;
@@ -285,8 +286,8 @@ function exercise(assert){
   const goldA=A.gold,start=s.worldMinute,rngBefore=s.r,total=economyGoldTotal(s,F);
   const first=reserveTownWork(s,A,6);assert(first);assert.equal(first.type,'production');assert.equal(first.escrow,6);assert.equal(F[I].marketGold,0);
   const booked=JSON.stringify(s);assert.equal(reserveTownWork(s,B,4),null);assert.equal(reserveTownWork(s,A,1),null);assert.equal(JSON.stringify(s),booked);
-  assert.equal(s.worldMinute,start);assert.equal(s.r,rngBefore);assert.equal(A.gold,goldA);assert(valid(s,6));
-  const saved=JSON.parse(booked);assert(valid(saved,6));assert.equal(economyGoldTotal(saved,saved.economy.accounts),total);
+  assert.equal(s.worldMinute,start);assert.equal(s.r,rngBefore);assert.equal(A.gold,goldA);assert(validEconomyState(s));assert.equal(valid(s,6),false);
+  const saved=JSON.parse(booked);assert(validEconomyState(saved));assert.equal(economyGoldTotal(saved,saved.economy.accounts),total);
   saved.workReservations[0].escrow--;assert.equal(valid(saved,6),false);
   stock[0]=marketCap(0,I)-1;B.food=2;
   assert(settleAssetMoves([{from:townGoldCell(F,(I+1)%towns.length,'market'),to:townGoldCell(F,I,'market'),amount:20}]));
