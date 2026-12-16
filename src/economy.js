@@ -134,7 +134,7 @@ function economyGoldTotal(world,accounts){
       total+=BigInt(q.escrow);
     }
   }
-  if(!validWorkReservations(world))return null;
+  if(!validWorkReservations(world)||!validTownDeliveryCapacity(world))return null;
   for(const q of workReservations(world))total+=BigInt(q.escrow);
   return total;
 }
@@ -276,7 +276,18 @@ function settleRegionalBackground(world,i,g,requested,production){
 // Tool premium is separately earned; unused premium returns to its payer.
 function workReservations(world=s){return world.workReservations??[];}
 function reservedWorkCount(world,i,type){return world.v===6?workReservations(world).filter(q=>q.loc===i&&q.type===type).length:0;}
-function reservedMarketCapacity(world,i,g,capacity){return g===0?capacity-reservedWorkCount(world,i,'production'):capacity;}
+// Funded public deliveries reserve receiving space, not physical stock.
+function reservedTownDelivery(world,i,g,except=null){
+  if(world.v!==6)return 0;
+  return (world.quests??[]).filter(q=>q!==except&&q?.type==='delivery'&&q.status==='active'&&q.reward>0&&q.escrow===q.reward&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
+}
+function reservedMarketCapacity(world,i,g,capacity,except=null){
+  return capacity-(g===0?reservedWorkCount(world,i,'production'):0)-reservedTownDelivery(world,i,g,except);
+}
+function validTownDeliveryCapacity(world){
+  if(world.v!==6)return true;
+  return world.towns.every((t,i)=>[0,1].every(g=>t.stock[g]<=reservedMarketCapacity(world,i,g,marketCap(g,i,world))));
+}
 function workServiceUsed(world,i){const q=world.towns[i].serviceWork;return q?.day===world.day?q.used:0;}
 function workReservationFor(world,actor){return workReservations(world).find(q=>q.actor===actor.id);}
 function validWorkReservations(world){
@@ -294,7 +305,7 @@ function validWorkReservations(world){
     if(!a||a.loc!==q.loc||!workTownPosition(world,a))return false;
     ids.add(q.actor);
   }
-  return world.towns.every((t,i)=>t.stock[0]+reservedWorkCount(world,i,'production')<=marketCap(0,i,world)&&
+  return world.towns.every((t,i)=>t.stock[0]+reservedWorkCount(world,i,'production')+reservedTownDelivery(world,i,0)<=marketCap(0,i,world)&&
     workServiceUsed(world,i)+reservedWorkCount(world,i,'service')<=regionalServiceJobs(i,world));
 }
 // Do not invoke travel geometry on untrusted save input.
@@ -323,7 +334,7 @@ function reserveTownWork(world,actor,wage,bonus=0){
      workReservationFor(world,actor)||!Number.isSafeInteger(wage)||wage<=0||!Number.isSafeInteger(bonus)||bonus<0||
      !Number.isSafeInteger(wage+bonus)||!Number.isSafeInteger(actor.gold+wage+bonus))return null;
   const i=actor.loc,total=wage+bonus,t=world.towns[i];
-  const production=t.stock[0]+reservedWorkCount(world,i,'production')<Math.min(marketTarget(i,0,world),marketCap(0,i,world));
+  const production=t.stock[0]+reservedWorkCount(world,i,'production')+reservedTownDelivery(world,i,0)<Math.min(marketTarget(i,0,world),marketCap(0,i,world));
   const service=minuteNpcEnabled()&&workServiceUsed(world,i)+reservedWorkCount(world,i,'service')<regionalServiceJobs(i,world);
   const type=production&&townCashAvailable(world,i,actor,'market',false,total)?'production':
     service&&townCashAvailable(world,i,actor,'background',false,total)?'service':null;
@@ -406,12 +417,15 @@ function settleWorkToolBonus(i,actor,bonus,type=null){
 // Public contract funding is reserved at acceptance from the issuing town's
 // background budget. Existing offers remain provisional until accepted.
 // Demand-based offer generation and regional capacity are separate work.
+function townQuestCapacityAvailable(q){
+  return s.v!==6||q.type!=='delivery'||Number.isSafeInteger(q.qty)&&q.qty>0&&s.towns[q.to].stock[q.g]+q.qty<=reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q);
+}
 function canReserveTownQuest(q){
   if(s.v!==6)return true;
   if(!q||q.status!=='open'||!Number.isSafeInteger(q.reward)||q.reward<=0||
     (q.escrow??0)!==0||!s.economy)return false;
   const cell=townGoldCell(s.economy.accounts,q.from,'background');
-  return !!cell&&cell.holder[cell.key]>=q.reward;
+  return !!cell&&cell.holder[cell.key]>=q.reward&&townQuestCapacityAvailable(q);
 }
 function reserveTownQuest(q){
   if(s.v!==6)return true;
@@ -435,7 +449,7 @@ function settleTownQuestReward(q,actor){
   const moves=[{from:goldCell(q,'escrow',q.reward),to:goldCell(actor),amount:q.reward}];
   if(q.type==='delivery'){
     moves.push({from:goodCell(actor,inventory(q.g),q.g),
-      to:goodCell(s.towns[q.to].stock,q.g,q.g,reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to))),amount:q.qty});
+      to:goodCell(s.towns[q.to].stock,q.g,q.g,reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q)),amount:q.qty});
   }else if(q.type!=='hunt'||!q.done)return false;
   return settleAssetMoves(moves);
 }
