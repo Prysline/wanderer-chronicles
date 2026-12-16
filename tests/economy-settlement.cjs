@@ -453,6 +453,42 @@ function exercise(assert){
     assert.deepEqual(contractNeed({kind:'gear',type:'workTool'},b),{min:CONFIG.equipment.npcRepairAt});
     assert(validEconomyState(s));assert(valid(s,6));
   }
+  {
+    // Dynamic ordinary goods quotes: actual stock, actual wallets, no RNG.
+    newGame('動態人物交易','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    const seller=s.npcs[0],buyer=s.npcs[1],pc=s.player,i=pc.loc,F=s.economy.accounts,town=s.towns[i];
+    for(const n of s.npcs){n.loc=(i+1)%towns.length;n.npcProgress.loc=n.loc;n.food=6;n.cargo=[0,0];}
+    seller.loc=buyer.loc=i;seller.npcProgress.loc=buyer.npcProgress.loc=i;
+    seller.cargo[0]=3;buyer.food=0;buyer.satiety=lifeConfig.mealAt;
+    const cash=(n,wanted)=>{const delta=n.gold-wanted;if(delta)assert(settleAssetMoves([{from:delta>0?goldCell(n):townGoldCell(F,1,'market'),to:delta>0?townGoldCell(F,1,'market'):goldCell(n),amount:Math.abs(delta)}]));};
+    cash(buyer,100);cash(seller,10);
+    town.stock[0]=0;const reference=price(i,0),before=JSON.stringify(s);
+    const urgent=personGoodWillingness(buyer,0,'food'),terms=personGoodSellerTerms(seller,0,'cargo'),ask=personGoodQuote(seller,buyer,0,'cargo','food','ask');
+    assert(urgent>reference);assert(terms.ask>reference);assert(ask);assert.equal(ask.cost,terms.ask);assert.equal(JSON.stringify(s),before);
+    buyer.food=4;buyer.satiety=lifeConfig.scale;assert(personGoodWillingness(buyer,0,'food')<urgent);
+    const reluctant=JSON.stringify(s);assert.equal(personGoodQuote(seller,buyer,0,'cargo','food','ask'),null);assert.equal(JSON.stringify(s),reluctant);
+    buyer.food=0;buyer.satiety=lifeConfig.mealAt;cash(buyer,1);
+    const poor=JSON.stringify(s);assert.equal(personGoodQuote(seller,buyer,0,'cargo','food','bid'),null);assert.equal(settlePersonGood(seller,buyer,0,'cargo','food','ask'),false);assert.equal(JSON.stringify(s),poor);
+    cash(buyer,100);const g=buyer.gold,sg=seller.gold,c=seller.cargo[0],clock=s.worldMinute,rng=s.r;
+    assert(settlePersonGood(seller,buyer,0,'cargo','food','ask'));assert.equal(buyer.gold,g-terms.ask);assert.equal(seller.gold,sg+terms.ask);
+    assert.equal(seller.cargo[0],c-1);assert.equal(buyer.food,1);assert.equal(s.worldMinute,clock);assert.equal(s.r,rng);assert(validEconomyState(s));
+    town.stock[0]=marketTarget(i,0);buyer.food=0;buyer.satiety=lifeConfig.mealAt;
+    assert.equal(personGoodWillingness(buyer,0,'food'),price(i,0));assert(personGoodResale(seller,0)>0);
+    const money=F[i].marketGold;assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:townGoldCell(F,1,'market'),amount:money}]));
+    assert.equal(personGoodResale(seller,0),0);assert(validEconomyState(s));
+    const q=personGoodQuote(seller,pc,0,'cargo','personal','ask');assert(q);assert.equal(q.cost,personGoodAsk(seller,0,'cargo'));
+    assert(personTradeMarkup(seller).includes(String(q.cost)+' G'));
+    // A player explicitly offering food accepts the NPC's funded bid; an
+    // unaffordable reference price must never be charged.
+    cash(buyer,2);pc.food=6;const low=personGoodQuote(pc,buyer,0,'personal','food','bid');
+    assert(low);assert.equal(low.cost,2);assert(settlePersonGood(pc,buyer,0,'personal','food','bid'));assert.equal(buyer.gold,0);assert(validEconomyState(s));
+    // Herb need preserves food reserve, and waiting can raise willingness
+    // without inventing HP or requiring a new stored field.
+    buyer.herbNeedDay=s.day;buyer.food=3;cash(buyer,100);seller.cargo[1]=2;town.stock[1]=0;
+    const herb=personGoodWillingness(buyer,1,'herb');assert(herb>price(i,1));const hq=personGoodQuote(seller,buyer,1,'cargo','herb','bid');
+    assert(hq);assert(settlePersonGood(seller,buyer,1,'cargo','herb','bid'));assert.equal(buyer.herbNeedDay,undefined);
+    assert(valid(s,6));
+  }
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
