@@ -34,7 +34,7 @@ function personalQuestReasons(q,n,need,item,mine){
     if(!reasons.length&&!contractReady(q,s.player))reasons.push('目前無法結算');
   }else{
     if(!contractOpenActor(n))reasons.push('委託人不再承接新義務');
-    if(n.gold-q.reward<personReserve(n))reasons.push('委託人可支配資金不足');
+    if(n.gold-q.reward<contractBudgetReserve(q,n))reasons.push('委託人可支配資金不足');
     if(personalQuests().filter(x=>x.carrier===s.player.id).length>=CONFIG.personQuest.playerMax)reasons.push('個人委託名額已滿');
   }
   return reasons;
@@ -49,10 +49,10 @@ function contractRow(q,context='board'){
   const from=context==='person'?n.id:0,call=action=>"runContractUI("+q.id+",'"+action+"',"+from+")";
   const actions=mine?btn('交付',call('finish'),!contractReady(q,p)||blocked())+btn('放棄',call('abandon'),blocked(),'alt'):
     !active?btn('承接',call('accept'),!canAcceptContract(q,p)||blocked()):'';
-  const reason=q.kind==='food'?'補充預備口糧':q.kind==='cargo'?'採購商貨':'取得適用裝備';
+  const reason=q.kind==='food'?(s.v===6&&personFoodDemand(n)?.urgent?'急需進食補給':'補充預備口糧'):q.kind==='cargo'?'採購商貨':'取得適用裝備';
   const status=mine?'進行中 · 報酬已預留':active?'由 '+(contractActor(q.carrier)?.name||'其他人物')+' 承接':'尚未承接';
   const reasons=mine||!active?personalQuestReasons(q,n,need,item,mine):[];
-  return '<div class="personal-contract" data-contract-id="'+q.id+'"><div class="contract-line"><strong>'+esc(contractLabel(q))+'</strong><strong class="contract-pay">'+moneyText(q.reward)+'</strong></div><div class="contract-line"><span>'+(context==='board'?personName(n):esc(n.name))+' · '+esc(n.role)+'</span><span>'+deadline+'</span></div><small>交付：'+contractPlace(n)+' · '+esc(status)+(mine?' · '+contractEtaMarkup(n):'')+' · '+esc(progress)+'</small><details><summary>委託詳情</summary><small>需求：'+reason+'。'+(q.kind==='gear'?'交付符合耐久條件的個體裝備。':'')+'</small></details>'+actionReasons(reasons)+(actions?'<div class="actions">'+actions+'</div>':'')+'</div>';
+  return '<div class="personal-contract" data-contract-id="'+q.id+'"><div class="contract-line"><strong>'+esc(contractLabel(q))+'</strong><strong class="contract-pay">'+moneyText(q.reward)+'</strong></div><div class="contract-line"><span>'+(context==='board'?personName(n):esc(n.name))+' · '+esc(n.role)+'</span><span>'+deadline+'</span></div><small>交付：'+contractPlace(n)+' · '+esc(status)+(mine?' · '+contractEtaMarkup(n):'')+' · '+esc(progress)+(s.v===6&&!active&&q.firstPosted!=null?' · 已等待 '+(s.day-q.firstPosted)+' 日':'')+'</small><details><summary>委託詳情</summary><small>需求：'+reason+'。'+(q.kind==='gear'?'交付符合耐久條件的個體裝備。':'')+'</small></details>'+actionReasons(reasons)+(actions?'<div class="actions">'+actions+'</div>':'')+'</div>';
 }
 function personContractsMarkup(n){
   if(!CONFIG.personQuest.enabled||!s.npcs.includes(n))return '';
