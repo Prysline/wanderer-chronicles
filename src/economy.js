@@ -47,6 +47,39 @@ function settleAssetMoves(moves){
   return true;
 }
 
+// Shared v6 reputation. Older experimental v6 NPC records without rep
+// start at the same default; v5 actors and save format are not migrated.
+function actorReputation(actor){return actor?.rep??CONFIG.start.rep;}
+function changeQuestReputation(world,actor,delta){
+  if(!actor||!Number.isSafeInteger(delta)||!Number.isSafeInteger(actorReputation(actor))||
+     (actor!==world.player&&(world.v!==6||!world.npcs.includes(actor))))return false;
+  const max=BigInt(Number.MAX_SAFE_INTEGER),next=BigInt(actorReputation(actor))+BigInt(delta);
+  actor.rep=Number(next>max?max:next< -max?-max:next);
+  return true;
+}
+// These policy helpers do not create cargo, escrow, or accept a quest.
+// The future custody ledger must supply total outstanding contract value,
+// including promised but not yet collected goods, not an individual order.
+function freightCreditLimit(actor){
+  const rep=actorReputation(actor),c=CONFIG.freightTrust;
+  if(!actor||!Number.isSafeInteger(rep)||rep<0)return 0;
+  const limit=BigInt(c.baseValue)+BigInt(rep)*BigInt(c.valuePerRep);
+  return Number(limit>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):limit);
+}
+function freightCreditAvailable(actor,outstandingValue=0){
+  if(!Number.isSafeInteger(outstandingValue)||outstandingValue<0)return 0;
+  return Math.max(0,freightCreditLimit(actor)-outstandingValue);
+}
+function freightCanEntrust(actor,value,outstandingValue=0){
+  return Number.isSafeInteger(value)&&value>0&&value<=freightCreditAvailable(actor,outstandingValue);
+}
+function freightTheftRepLoss(unreturnedValue){
+  if(!Number.isSafeInteger(unreturnedValue)||unreturnedValue<0)return null;
+  if(unreturnedValue===0)return 0;
+  const c=CONFIG.freightTrust;
+  return Math.max(c.minimumTheftLoss,Number((BigInt(unreturnedValue)+BigInt(c.theftValueStep)-1n)/BigInt(c.theftValueStep)));
+}
+
 // v6 acquisition-cost metadata; actual cargo remains the sole physical stock.
 // Known lots leave FIFO, then unknown-origin units. Unknown is not free.
 function cargoCostAdd(w,n,g,qty,price){
@@ -163,7 +196,7 @@ function initializeNewEconomy(world,opening){
   if(total===null)return false;
   const economy={accounts,ledger:{opening:String(total),visitorIn:'0',visitorOut:'0',lootIn:'0'}};
   if(!validEconomyState(world,economy))return false;
-  world.economy=economy;return true;
+  world.economy=economy;for(const n of world.npcs)n.rep=CONFIG.start.rep;return true;
 }
 
 // Regional trial values derived from existing targets/capacities and relative scale.
@@ -493,7 +526,9 @@ function refundTownQuest(q){
     to:townGoldCell(s.economy.accounts,q.from,'background'),amount:q.reward}]);
 }
 function expireTownQuest(q){
+  const late=s.v===6&&q.status==='active'&&q.carrier!=null&&s.day>q.until?s.npcs.find(n=>n.id===q.carrier):null;
   if(!refundTownQuest(q))throw Error('town quest refund failed');
+  if(late){changeQuestReputation(s,late,-CONFIG.quest.expiryRepLoss);logPeople([late,'公共委託逾期，聲望 −'+CONFIG.quest.expiryRepLoss+'。']);}
   q.status='expired';delete q.carrier;
 }
 // Public delivery: a local posted order, known adjacent road, actual
@@ -551,7 +586,7 @@ function finishNpcPublicDelivery(n){
   const q=npcPublicDelivery(s,n.id);
   if(!q||!settleTownQuestReward(q,n))return false;
   q.status='done';delete q.carrier;
-  trainAbility(n,'trade');logPeople([n,'完成公共採購：'+questName(q)+'，+'+q.reward+' G。']);
+  trainAbility(n,'trade');changeQuestReputation(s,n,CONFIG.quest.completeRep);logPeople([n,'完成公共採購：'+questName(q)+'，+'+q.reward+' G，聲望 +'+CONFIG.quest.completeRep+'。']);
   return true;
 }
 function npcChoosePublicDelivery(n){
