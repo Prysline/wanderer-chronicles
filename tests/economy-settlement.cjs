@@ -588,9 +588,14 @@ function exercise(assert){
     const a=postPersonContract(issuer,{kind:'food',g:0,reward:20}),b=postPersonContract(other,{kind:'food',g:0,reward:40});
     n.cargo[0]=1;assert(contractNpcPlan(a,n));assert(contractNpcPlan(b,n));assert.equal(npcContractStep(n),false);assert(personalQuests().includes(a));assert(!personalQuests().includes(b));
     // Feasible direct purchase costs less than work time, uses real funds.
-    s.towns[i].stock[0]=marketTarget(i,0);n.gold>=0;const purchase=contractNpcPlan(a,n);
+    s.towns[i].stock[0]=marketTarget(i,0);const target=gatherSelection(s,n,'food');if(target)s.placeState.stocks[target.id]=0;const purchase=contractNpcPlan(a,n);
     assert(purchase);assert.equal(purchase.kind,'purchase');const cash=n.gold,stock=s.towns[i].stock[0];
     assert.equal(npcContractStep(n),false);assert.equal(n.gold,cash+20-purchase.cost);assert.equal(s.towns[i].stock[0],stock-1);
+    assert(valid(s,6));
+    // Surplus is real cargo, not virtual income or an extra resource grant.
+    n.food=3;n.cargo[0]=2;const beforeFood=n.food+n.cargo[0],beforeGold=n.gold;
+    assert.equal(contractFoodSurplus(n),2);assert.equal(n.food,5);assert.equal(n.cargo[0],0);
+    assert.equal(n.food+n.cargo[0],beforeFood);assert.equal(n.gold,beforeGold);
     assert(valid(s,6));
   }
   return true;
