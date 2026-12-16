@@ -2229,6 +2229,7 @@ function npcSurvivalTravel(n){
 function chooseNpcActivity(n){
   if(n.npcActivity)return;
   npcMeal(n);
+  if(s.v===6){const held=personalQuests().find(q=>q.carrier===n.id);if(held&&finishContract(held,n))n.action='完成個人委託';}
   if(n.npcLocal){chooseNpcLocalAction(n);return;}
   if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){buyNpcFood(n);npcMeal(n);if(gatherRulesEnabled()&&personalFood(n)<lifeConfig.npcBuyBelow)npcEmergencyProvision(n);}
   if(s.v===6)publishUrgentFoodContract(n);
@@ -4083,7 +4084,97 @@ function playerContractAction(id,action){
 function contractRouteFits(q,n,via,to){
   return minuteNpcEnabled()?roadActorEta(n,to,via)<=q.until*MINUTES_PER_DAY-1-s.worldMinute:roadDistance(n.loc,via)+roadDistance(via,to)<=q.until-s.day;
 }
+// v6 local procurement plans: compare feasible paths, not face-value reward.
+// Read-only estimates; actual settlement still uses the original asset moves.
+// No new remote stock knowledge. A moving issuer or contested resource can
+// invalidate a forecast; the funded contract is never repriced as a result.
+function contractLocalPurchaseOptions(q,n,need){
+  const options=[],reserve=personReserve(n),i=n.loc;
+  if(q.kind==='gear'){
+    for(const item of s.equipment.markets[i])if(item.type===q.type&&item.durability>need.min)
+      options.push({item,cost:Equipment.buyPrice(item)});
+    for(const p of personPartners(n))for(const item of p.gear?.items||[])
+      if(item.type===q.type&&item.durability>need.min&&personGearSale(p,item))options.push({p,item,cost:personGearAsk(p,item)});
+  }else{
+    if(s.towns[i].stock[q.g]>0)options.push({cost:price(i,q.g)});
+    for(const p of personPartners(n))for(const source of personGoodSources(p,q.g))options.push({p,source,cost:personGoodAsk(p,q.g,source)});
+  }
+  return options.filter(o=>o.p!==contractActor(q.issuer)&&o.cost<q.reward&&n.gold-o.cost>=reserve&&
+    (o.p?Number.isSafeInteger(o.p.gold+o.cost):townCashAvailable(s,i,n,'market',true,o.cost,reserve)))
+    .sort((a,b)=>a.cost-b.cost||(a.item?.id??0)-(b.item?.id??0)||(a.p?.id??0)-(b.p?.id??0));
+}
+function contractOwnedValue(q,n,source,item){
+  if(item){
+    const m=personGearSellerTerms(n,item);
+    return Math.max(m.alternative,...personPartners(n).filter(p=>p.id!==q.issuer).map(p=>personGearQuote(n,p,item.id,'bid')?.cost??0));
+  }
+  return Math.max(personGoodResale(n,q.g),...personPartners(n).filter(p=>p.id!==q.issuer).flatMap(p=>
+    personGoodPurposes(p,q.g).map(purpose=>personGoodQuote(n,p,q.g,source,purpose,'bid')?.cost??0)));
+}
+function contractGatherEstimate(q,n){
+  const kind=q.g===0?'food':'herb',p=n.npcProgress,limit=lifeConfig.duration[kind]*100,
+    target=gatherRulesEnabled()?gatherSelection(s,n,kind):null;
+  if(gatherRulesEnabled()&&(!target||!resourceStock(s,target.id)))return null;
+  const remaining=limit-(p.loc===n.loc&&p[kind+'Purpose']==='contract'&&(!target||p[kind+'Target']===target.id)?p[kind]:0);
+  let rate=gatherRate(s,n,kind,lifeEfficiency(n.stamina),{kind,resourceId:target?.id});
+  if(!rate)return null;
+  // Fixed-point conservative upper duration at the projected lower stamina.
+  let minutes=Math.ceil(remaining/rate);
+  for(let k=0;k<5;k++){
+    const end=Math.max(0,n.stamina+minutes*(lifeConfig.staminaRate[kind]??0));
+    rate=gatherRate(s,n,kind,lifeEfficiency(end),{kind,resourceId:target?.id});
+    if(!rate)return null;
+    const next=Math.ceil(remaining/rate);if(next<=minutes)break;minutes=next;
+  }
+  const tool=bestOwned(n,kind==='food'?'huntingKnife':'herbKnife')[0];
+  if(tool&&tool.durability>0&&tool.durability<=Equipment.types[tool.type].wear&&
+     lifeConfig.practiceUnits-(tool.lifeWearUnits??0)<remaining)return null;
+  if(target){
+    const competitors=s.npcs.filter(a=>a!==n&&a.npcActivity?.resourceId===target.id);
+    const rivalDemand=competitors.reduce((sum,a)=>sum+1+gatherAbilityExtra(a,kind,a.npcProgress)+
+      (npcTool(a,kind)?Equipment.types[npcTool(a,kind).type].bonus:0),0);
+    if(resourceStock(s,target.id)<=rivalDemand)return null;
+  }
+  const meals=roadMeals(n.satiety,minutes);
+  if(meals>personalFood(n))return null;
+  const endStamina=Math.max(0,n.stamina+minutes*(lifeConfig.staminaRate[kind]??0));
+  const recovery=Math.ceil(Math.max(0,n.stamina-endStamina)/lifeConfig.staminaRate.rest);
+  const alternative=payableWorkSlots(n.loc,n)>0?workWage(n.loc,n):CONFIG.personQuest.laborBonus;
+  const timeCost=Math.ceil((minutes+recovery)*alternative/lifeConfig.duration.work);
+  const mealCost=meals*price(n.loc,0);
+  return {kind:'gather',action:kind,resourceId:target?.id,minutes,meals,recovery,timeCost,mealCost,cost:0,total:timeCost+mealCost};
+}
+function contractNpcPlan(q,n,accepted=false){
+  if(!q||!n||n===s.player||n.personTradeRoute||n.npcActivity||!workTownPosition(s,n))return null;
+  if(!accepted&&!canAcceptContract(q,n))return null;
+  const issuer=contractActor(q.issuer),need=contractNeed(q,issuer);
+  if(!need||!sameTownPosition(s,n,issuer))return null;
+  const deadline=q.until*MINUTES_PER_DAY-1-s.worldMinute;
+  if(deadline<0)return null;
+  const source=q.kind==='gear'?null:contractSource(q,n),item=q.kind==='gear'?contractGearItem(q,n,need):null;
+  if(source||item){
+    if(!accepted&&q.g===0&&source==='cargo'&&personFoodDemand(n)?.nextDayMissing>0&&
+       personalFood(n)<lifeConfig.npcBuyBelow)return null;
+    const total=contractOwnedValue(q,n,source,item);
+    const net=q.reward-total;
+    return accepted||net>0?{kind:'owned',source,item,minutes:0,cost:0,total,net}:null;
+  }
+  const plans=contractLocalPurchaseOptions(q,n,need).slice(0,1).map(o=>({kind:'purchase',option:o,minutes:0,cost:o.cost,total:o.cost}));
+  if(q.kind!=='gear'){
+    const gather=contractGatherEstimate(q,n);if(gather&&gather.minutes<=deadline)plans.push(gather);
+  }
+  return plans.map(p=>({...p,net:q.reward-p.total})).filter(p=>accepted||p.net>0)
+    .sort((a,b)=>b.net-a.net||a.minutes-b.minutes)[0]??null;
+}
+function executeLocalContractPlan(q,n,plan){
+  if(plan.kind==='owned'){if(finishContract(q,n))n.action='完成個人委託';return false;}
+  if(plan.kind==='gather')return startNpcActivity(n,plan.action,'contract',null,plan.resourceId??null);
+  const ok=q.kind==='gear'?contractBuyGear(q,n,contractNeed(q,contractActor(q.issuer)),plan.option):contractBuyGood(q,n,plan.option);
+  if(ok&&finishContract(q,n))n.action='完成個人委託';
+  return false;
+}
 function contractNpcCanTry(q,n){
+  if(s.v===6)return !!contractNpcPlan(q,n);
   if(n.personTradeRoute||!canAcceptContract(q,n)||(!minuteNpcEnabled()&&q.created>=s.day))return false;
   const issuer=contractActor(q.issuer),need=contractNeed(q,issuer);
   if(q.kind!=='gear')return !!contractSource(q,n)||personalFood(n)>=CONFIG.survival.dailyFood||n.gold>=personReserve(n)+price(n.loc,0);
@@ -4096,24 +4187,24 @@ function contractMove(n,to,q){
   if(next===undefined||roadDistance(next,to)>=roadDistance(n.loc,to))return false;
   delete n.personTradeRoute;if(minuteNpcEnabled()){const contract=q??personalQuests().find(x=>x.carrier===n.id);return startNpcTravel(n,next,'履行個人委託',contract?{deadline:contract.until*MINUTES_PER_DAY-1,target:to}:{});}n.loc=next;n.action='前往'+towns[next].n+'履行個人委託';if(q)finishContract(q,n);return true;
 }
-function contractBuyGear(q,n,need){
+function contractBuyGear(q,n,need,selected=null){
   const market=s.equipment.markets[n.loc],options=[];
   for(const item of market)if(item.type===q.type&&item.durability>need.min)
     options.push({item,cost:Equipment.buyPrice(item)});
   for(const p of personPartners(n))for(const item of p.gear?.items||[])if(item.type===q.type&&item.durability>need.min&&personGearSale(p,item))
     options.push({item,p,cost:personGearAsk(p,item)});
-  const o=options.filter(o=>o.cost<q.reward&&n.gold-o.cost>=personReserve(n)).sort((a,b)=>a.cost-b.cost||a.item.id-b.item.id)[0];
+  const o=selected??options.filter(o=>o.cost<q.reward&&n.gold-o.cost>=personReserve(n)).sort((a,b)=>a.cost-b.cost||a.item.id-b.item.id)[0];
   if(!o)return false;
   const ok=o.p?Equipment.transfer(s,o.p,n,o.item.id,o.cost,personReserve(n)):Equipment.buy(s,n,o.item.id,personReserve(n));
   if(ok){trainAbility(n,'trade');if(o.p)trainAbility(o.p,'trade');logPeople([n,'採購委託所需'+Equipment.types[q.type].name+' #'+o.item.id+'。'])}
   return ok;
 }
-function contractBuyGood(q,n){
+function contractBuyGood(q,n,selected=null){
   const t=s.towns[n.loc],g=q.g,options=[];
   if(t.stock[g]>0)options.push({cost:price(n.loc,g)});
   for(const p of personPartners(n))for(const source of personGoodSources(p,g))
     options.push({p,source,cost:personGoodAsk(p,g,source)});
-  const o=options.filter(o=>o.cost<q.reward&&n.gold-o.cost>=personReserve(n)&&(!o.p||Number.isSafeInteger(o.p.gold+o.cost))).sort((a,b)=>a.cost-b.cost||(a.p?.id||0)-(b.p?.id||0))[0];
+  const o=selected??options.filter(o=>o.cost<q.reward&&n.gold-o.cost>=personReserve(n)&&(!o.p||Number.isSafeInteger(o.p.gold+o.cost))).sort((a,b)=>a.cost-b.cost||(a.p?.id||0)-(b.p?.id||0))[0];
   if(!o||n.personTradeRoute||!Number.isSafeInteger(n.cargo[g]+1))return false;
   if(o.p){if(!movePersonGood(o.p,n,g,o.source,'cargo',undefined,[{from:goldCell(n),to:goldCell(o.p),amount:o.cost}]))return false;trainAbility(o.p,'trade')}
   else if(!townMarketGood(s,n,g,'cargo',true,1,o.cost,marketCap(g,n.loc),personReserve(n)))return false;
@@ -4122,10 +4213,21 @@ function contractBuyGood(q,n){
 function npcContractStep(n){
   if(!CONFIG.personQuest.enabled)return false;
   let q=personalQuests().find(q=>q.carrier===n.id);
-  if(!q){q=personalQuests().find(q=>contractNpcCanTry(q,n));if(!q||!acceptContract(q,n))return false}
+  if(!q){
+    if(s.v===6){
+      const candidates=personalQuests().map(q=>({q,plan:contractNpcPlan(q,n)})).filter(x=>x.plan)
+        .sort((a,b)=>b.plan.net-a.plan.net||a.plan.minutes-b.plan.minutes||a.q.id-b.q.id);
+      const choice=candidates[0];if(!choice||!acceptContract(choice.q,n))return false;
+      return executeLocalContractPlan(choice.q,n,choice.plan);
+    }
+    q=personalQuests().find(q=>contractNpcCanTry(q,n));if(!q||!acceptContract(q,n))return false
+  }
   const issuer=contractActor(q.issuer),need=contractNeed(q,issuer);
   if(!need){closeContract(q,'需求已消失，取消');return false}
   if(finishContract(q,n)){n.action='完成個人委託';return false}
+  if(s.v===6&&sameTownPosition(s,n,issuer)){
+    const plan=contractNpcPlan(q,n,true);return plan?executeLocalContractPlan(q,n,plan):false;
+  }
   if(q.kind==='gear'){
     if(!contractGearItem(q,n,need))contractBuyGear(q,n,need);
     if(finishContract(q,n)){n.action='完成個人委託';return false}
