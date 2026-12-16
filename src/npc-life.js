@@ -206,6 +206,7 @@ function chooseNpcActivity(n){
   npcMeal(n);
   if(n.npcLocal){chooseNpcLocalAction(n);return;}
   if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){buyNpcFood(n);npcMeal(n);if(gatherRulesEnabled()&&personalFood(n)<lifeConfig.npcBuyBelow)npcEmergencyProvision(n);}
+  if(s.v===6)publishUrgentFoodContract(n);
   if(n.stamina<lifeConfig.npcRestBelow){startNpcActivity(n,'rest','恢復體力',Math.ceil((lifeConfig.npcRestTarget-n.stamina)/lifeConfig.staminaRate.rest));return;}
   if(CONFIG.life.enabled&&personalFood(n)<lifeConfig.npcBuyBelow){
     if((n.satiety<=lifeConfig.mealAt||!playerWorkAvailable(n.loc,n))&&startNpcActivity(n,'food','補給'))return;
