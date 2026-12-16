@@ -22,11 +22,11 @@ function reconcileLifeProgress(){
   if(CONFIG.minuteLife.enabled&&!playerWorkAvailable(s.player.loc))q.work=0;
   if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;v.food=v.herb=v.work=0;}if(v&&!playerWorkAvailable(n.loc,n))v.work=0;}
 }
-function productionWorkSlots(i){return Math.max(0,Math.min(s.v===6?marketTarget(i,0):lifeConfig.workDemand,marketCap(0,i))-s.towns[i].stock[0]);}
+function productionWorkSlots(i){return Math.max(0,Math.min(s.v===6?marketTarget(i,0):lifeConfig.workDemand,marketCap(0,i))-s.towns[i].stock[0]-reservedWorkCount(s,i,'production'));}
 function serviceWorkSlots(i){
   if(!minuteNpcEnabled())return 0;
   const q=s.towns[i].serviceWork;
-  return Math.max(0,regionalServiceJobs(i)-(q?.day===s.day?q.used:0));
+  return Math.max(0,regionalServiceJobs(i)-(q?.day===s.day?q.used:0)-reservedWorkCount(s,i,'service'));
 }
 function townWorkSlots(i){return CONFIG.life.enabled?productionWorkSlots(i)+serviceWorkSlots(i):0;}
 function payableWorkSlots(i,actor=s.player){
