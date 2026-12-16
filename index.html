@@ -1532,11 +1532,56 @@ function townWorkSlots(i){return CONFIG.life.enabled?productionWorkSlots(i)+serv
 function payableWorkSlots(i,actor=s.player){
   if(s.v!==6)return townWorkSlots(i);
   if(!CONFIG.life.enabled||!s.economy)return 0;
-  const wage=workWage(i,actor),account=s.economy.accounts[i];
+  const wage=workWage(i,actor)+workActivityBonus(actor),account=s.economy.accounts[i];
   if(!account||!wage||!Number.isSafeInteger(actor.gold+wage))return 0;
   return Math.min(productionWorkSlots(i),Math.floor(account.marketGold/wage))+Math.min(serviceWorkSlots(i),Math.floor(account.backgroundGold/wage));
 }
-function playerWorkAvailable(i,actor=s.player){return payableWorkSlots(i,actor)>0;}
+function playerWorkAvailable(i,actor=s.player){
+  return s.v===6&&workReservationFor(s,actor)?.loc===i||payableWorkSlots(i,actor)>0;
+}
+// At admission, reserve a premium only if its existing wear threshold can
+// be reached within this batch. All subsequent work uses the locked quote.
+function workActivityBonus(actor){
+  const tool=actor===s.player?activityTool('work'):npcTool(actor,'work');
+  return tool&&(tool.lifeWearUnits??0)+lifeConfig.duration.work*100>=lifeConfig.practiceUnits?
+    Equipment.types[tool.type].bonus:0;
+}
+function workActivityStep(actor,units){
+  const pc=actor===s.player,p=pc?actor.lifeProgress:actor.npcProgress,
+    q=workReservationFor(s,actor),limit=lifeConfig.duration.work*100,tool=pc?activityTool('work'):npcTool(actor,'work');
+  if(!q)throw Error('work without funded admission');
+  units=Math.min(units,limit-p.work);p.work+=units;p.workPractice+=units;
+  let wage=0,toolBroken=false,completed=p.work===limit;
+  if(p.workPractice>=lifeConfig.practiceUnits){p.workPractice-=lifeConfig.practiceUnits;trainAbility(actor,'work');}
+  if(tool){
+    tool.lifeWearUnits=(tool.lifeWearUnits??0)+units;
+    if(tool.lifeWearUnits>=lifeConfig.practiceUnits){
+      tool.lifeWearUnits-=lifeConfig.practiceUnits;
+      if(!settleReservedWorkBonus(s,actor))throw Error('reserved tool premium missing');
+      wage+=q.bonus;logPeople([actor,'勞作工具額外報酬 +'+q.bonus+' G。']);
+      gearWear(actor,'work');toolBroken=tool.durability===0;
+    }
+  }
+  if(completed){
+    const type=finishReservedTownWork(s,actor);if(!type)throw Error('reserved work settlement failed');
+    p.work=0;wage+=q.wage;
+    logPeople([actor,'完成'+(type==='service'?'基礎服務':'城鎮工作')+'，+'+q.wage+' G'+(type==='production'?'；市集糧食 +1。':'。')]);
+  }
+  return {wage,completed,toolBroken};
+}
+function closeWorkActivity(actor){
+  const p=actor===s.player?actor.lifeProgress:actor.npcProgress,q=workReservationFor(s,actor);
+  if(!q)return 0;
+  const result=cancelReservedTownWork(s,actor,p.work);
+  if(!result)throw Error('work cancellation settlement failed');
+  p.work=0;
+  logPeople([actor,'結束未完成工作，依有效工時支付 '+result.paid+' G，退回預留款 '+result.refund+' G。']);
+  return result.paid;
+}
+function closeNpcWorkOnDeath(){
+  if(s.v!==6||!s.dead)return;
+  for(const n of s.npcs)if(workReservationFor(s,n)){closeWorkActivity(n);delete n.npcActivity;}
+}
 // Production demand is filled first. Service work pays the same wage but creates no goods.
 function consumeTownWorkSlot(i){
   if(!playerWorkAvailable(i))return null;
@@ -1592,7 +1637,7 @@ function settlePlayerNeeds(minutes,kind){
   return Math.max(0,p.hp-beforeHp);
 }
 // All player elapsed time uses these nodes; no real-time or per-minute loop.
-function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},after=()=>{},checkpoint=()=>true,playerNeeds=true}={}){
+function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},after=()=>{},checkpoint=()=>true,playerNeeds=true,renewWork=()=>false}={}){
   if(!Number.isSafeInteger(minutes)||minutes<0||!Number.isSafeInteger(s.worldMinute+minutes))throw RangeError('無效活動時長');
   const end=s.worldMinute+minutes;
   if(minutes&&!s.dead&&playerNeeds){const food=s.player.food;settlePlayerMeal();before(food-s.player.food);}
@@ -1611,8 +1656,9 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
     after(step,efficiency,healed,food-s.player.food,s.player.stamina-stamina,work,gather);
     if(playerNeeds&&!s.dead){const stock=s.player.food;settlePlayerMeal();before(stock-s.player.food);}
     if(minuteNpcEnabled()){settleNpcActivities(npcSteps,work,gather);refreshHuntObjectives();}
+    if(s.dead)closeNpcWorkOnDeath();
     if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();reconcileLifeProgress();}
-    if(!s.dead&&minuteNpcEnabled()){settleRoadMeetings(roadBefore);prepareNpcActivities();}
+    if(!s.dead&&minuteNpcEnabled()){settleRoadMeetings(roadBefore);prepareNpcActivities(s.v===6&&renewWork());}
     // Demand and location progress must be reconciled at every settlement, not
     // only at UI commits or the world-only adapter's daily endpoint.
     reconcileLifeProgress();
@@ -1635,6 +1681,10 @@ function productionNode(kind){
 }
 function productionStep(a,minutes,efficiency,work=null,gather=null){
   const p=s.player,q=p.lifeProgress,kind=a.kind,claim=gather?.get(p.id),units=claim?.units??minutes*roadLifeEfficiency(efficiency),limit=lifeConfig.duration[kind]*100,production=s.playerRoad?.production??q;
+  if(s.v===6&&kind==='work'){
+    const result=workActivityStep(p,units);a.wage+=result.wage;if(result.completed)a.produced++;
+    return result.toolBroken?'生活工具已失效':null;
+  }
   if(kind==='work'&&!playerWorkAvailable(p.loc)){q.work=0;return '工作需求已滿足';}
   production[kind]+=units;
   const practice=kind==='work'?'workPractice':'gatherPractice';
@@ -1779,6 +1829,11 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   reconcileLifeProgress();
   if(road)clearLocationProduction();
   if(LIFE_PRODUCTION.includes(kind))ensureEquipment();
+  if(s.v===6&&kind==='work'){
+    s.player.lifeProgress.work=0;
+    prepareNpcActivities(true);
+    if(!workReservationFor(s,s.player)){log('未獲聘僱，未開始工作。');commit();return false;}
+  }
   if(resourceId){
     const q=s.playerRoad?.production??s.player.lifeProgress,previous=s.player.lifeProgress[kind+'Target'];
     if(previous!==resourceId&&(previous||resourceById(resourceId).type!=='ordinary'))q[kind]=0;
@@ -1792,6 +1847,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
 function finishLifeActivity(outcome,reason=''){
+  if(s.v===6&&s.playerActivity.kind==='work')s.playerActivity.wage+=closeWorkActivity(s.player);
   const {state,...a}=s.playerActivity;
   s.activityResult={...a,endMinute:s.worldMinute,outcome,reason};
   delete s.playerActivity;delete s.gatherDecision;
@@ -1860,7 +1916,7 @@ function advanceLifeActivity(minutes,liveFrame=false){
   if(!a||a.state!=='running'||s.gatherDecision||!Number.isSafeInteger(minutes)||minutes<1)return false;
   const end=a.startMinute+a.duration,target=Math.min(minutes,end-s.worldMinute);
   if(!CONFIG.minuteLife.enabled){advanceWorldTime(target,settleLegacyDay);if(s.dead)finishLifeActivity('failed');else if(s.worldMinute===end)finishLifeActivity('completed');commit();return true;}
-  if(a.kind==='work'&&!playerWorkAvailable(a.loc)){s.player.lifeProgress.work=0;finishLifeActivity('stopped','工作需求已滿足');commit();return true;}
+  if(a.kind==='work'&&(s.v===6?!workReservationFor(s,s.player):!playerWorkAvailable(a.loc))){s.player.lifeProgress.work=0;finishLifeActivity('stopped','未獲聘僱');commit();return true;}
   if(gatherRulesEnabled()&&isGatherKind(a.kind)&&!resourceStock(s,a.resourceId)){observeKnownResource(s,s.player,a.resourceId);finishLifeActivity('stopped','資源已耗盡');commit();return true;}
   let reason=null,riskEncounter=false,reachedEntrance=false,localArrived=false,gatherTie=false;
   advancePlayerTime(target,a.kind==='travel'?'roadTravel':a.kind,{
@@ -1883,13 +1939,14 @@ function advanceLifeActivity(minutes,liveFrame=false){
         if(settleRoadPractice(s.player,x.walkingMinutes))a.duration=s.worldMinute-a.startMinute+localEstimate(x.position,s.player.stamina,actorRoadStats(s.player)).minutes;
       }
       if(s.playerRoad?.carriage)s.playerRoad.carriage.shortStopMinutes+=step;
-      if(!s.dead&&LIFE_PRODUCTION.includes(a.kind)){
+      if((!s.dead||s.v===6&&a.kind==='work')&&LIFE_PRODUCTION.includes(a.kind)){
         reason=productionStep(a,step,efficiency,work,gather);
         gatherTie=!!gather?.get(s.player.id)?.tied&&(!reason||reason==='資源競爭平手');
         if(gatherTie&&!reason)reason='資源競爭平手';
       }
       if(!s.dead&&a.kind!=='travel'&&a.kind!=='localTravel')countActivityDiscoveries(a,settleExplorationTime(s.player,a.kind,step));
     },
+    renewWork:()=>a.kind==='work'&&!reason&&!workReservationFor(s,s.player)&&s.worldMinute<end&&!lifeGoalMet(a),
     checkpoint:()=>{
       if(s.dead)finishLifeActivity('failed','生命耗盡');
       else if(riskEncounter){parkPlayerRoad('途中遭遇匪徒');startBattle(false,a.risk.district,a.risk.danger);}
@@ -1904,7 +1961,7 @@ function advanceLifeActivity(minutes,liveFrame=false){
       else if(reason)finishLifeActivity('stopped',reason);
       else if(a.kind==='hunt'&&s.towns[a.loc].danger===0)finishLifeActivity('stopped','當地匪患已被其他人物清除');
       else if(lifeGoalMet(a))finishLifeActivity('completed');
-      else if(a.kind==='work'&&!playerWorkAvailable(a.loc)){s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end&&a.stop.mode==='time'?'completed':'stopped',s.worldMinute===end&&a.stop.mode==='time'?'':'工作需求已滿足');}
+      else if(a.kind==='work'&&(s.v===6?!workReservationFor(s,s.player):!playerWorkAvailable(a.loc))){s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end&&a.stop.mode==='time'?'completed':'stopped',s.worldMinute===end&&a.stop.mode==='time'?'':s.v===6?'未獲下一批聘僱':'工作需求已滿足');}
       else if(a.stop.mode==='condition'&&a.stop.condition!=='stamina'&&s.player.hp<s.player.maxhp&&s.player.satiety===0&&s.player.food===0)finishLifeActivity('stopped','飢餓，無法恢復生命');
       else if(a.kind==='travel'?roadRemaining(a.road)===0:s.worldMinute===end){
         const adventure=['travel','hunt'].includes(a.kind);
@@ -2010,6 +2067,7 @@ function npcTool(n,kind){const i=n.gear?.items.find(i=>i.id===n.gear.slots.tool)
 function npcMeal(n){
   let ate=false;while(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0){n.food--;n.satiety=Math.min(6000,n.satiety+lifeConfig.mealGain);ate=true;}return ate;
 }
+let pendingWorkRequests=null;
 function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
   if(s.v===6&&kind==='work'&&!playerWorkAvailable(n.loc,n))return false;
   if(n.npcActivity||kind==='localTravel'||n.npcLocal&&!['food','herb','rest','wait','explore'].includes(kind)||kind==='explore'&&!n.npcLocal?.placeId)return false;
@@ -2024,6 +2082,11 @@ function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
     if(resourceId)n.npcProgress[kind+'Target']=resourceId;
   }
   if(LIFE_PRODUCTION.includes(kind))prepareNpcGear(n,kind);
+  if(s.v===6&&kind==='work'&&!workReservationFor(s,n)){
+    if(pendingWorkRequests){pendingWorkRequests.push({actor:n,goal});return true;}
+    if(!reserveTownWork(s,n,workWage(n.loc,n),workActivityBonus(n)))return false;
+  }
+  if(s.v===6&&kind==='work')n.npcProgress.work=0;
   n.npcGoal=goal;
   n.npcActivity={kind,goal,loc:n.loc,startMinute:s.worldMinute,...(resourceId?{resourceId}:{})};
   if(!LIFE_PRODUCTION.includes(kind))n.npcActivity.endMinute=s.worldMinute+(minutes??lifeConfig.duration[kind]);
@@ -2178,7 +2241,7 @@ function chooseNpcActivity(n){
     npcPersonalMerchant(n);
     if(n.npcActivity)return;
     // A market transaction is instant, but a new autonomous decision cannot be.
-    if(playerWorkAvailable(n.loc,n)&&n.gold<personReserve(n)+price(n.loc,0)*2){startNpcActivity(n,'work','補充旅費');return;}
+    if(playerWorkAvailable(n.loc,n)&&n.gold<personReserve(n)+price(n.loc,0)*2&&startNpcActivity(n,'work','補充旅費'))return;
   }else if(n.role==='獵人'){
     if(n.cargo[1])npcSellHerbs(n);
     if(!n.cargo[1]&&s.towns[n.loc].stock[1]<marketCap(1,n.loc)&&(startNpcActivity(n,'herb','出售藥草')||startNpcExpedition(n,'herb')))return;
@@ -2193,6 +2256,7 @@ function chooseNpcActivity(n){
 function npcWaitNeedsReview(n){
   const a=n.npcActivity;
   if(a?.kind!=='wait')return false;
+  if(s.v===6&&a.goal==='等待聘僱機會')return false;
   if(n.stamina<lifeConfig.npcRestBelow)return true;
   if(n.npcLocal||!CONFIG.life.enabled)return false;
   if(a.goal!=='等待補給機會')return n.satiety===0&&!personalFood(n);
@@ -2243,8 +2307,33 @@ function resumeNpcRoadGather(n,a){
   n.action='繼續原本旅程';
 }
 function npcLifeGatherRate(n,a){return gatherRate(s,n,a.kind,a.roadStop?Math.floor(lifeEfficiency(n.stamina)/2):lifeEfficiency(n.stamina),a);}
-function prepareNpcActivities(){
+// All candidates reaching this decision node compete before any work time.
+// Exact D100 ties are all-or-none, never resolved by PC or iteration order.
+function admitWorkRequests(requests){
+  const awarded=new Set(),ordered=requests.slice().sort((a,b)=>a.actor.id-b.actor.id);
+  for(const loc of new Set(ordered.map(x=>x.actor.loc))){
+    const group=ordered.filter(x=>x.actor.loc===loc).map(x=>({...x,score:abilityScore(x.actor,'work'),roll:0}));
+    for(const x of group)if(group.filter(y=>y.score===x.score).length>1)x.roll=rand(1,100);
+    group.sort((a,b)=>b.score-a.score||b.roll-a.roll);
+    for(let i=0;i<group.length;){
+      let j=i+1;while(j<group.length&&group[j].score===group[i].score&&group[j].roll===group[i].roll)j++;
+      const booked=[];
+      for(const x of group.slice(i,j)){
+        if(!reserveTownWork(s,x.actor,workWage(loc,x.actor),workActivityBonus(x.actor)))break;
+        booked.push(x);
+      }
+      if(booked.length!==j-i){
+        for(const x of booked)if(!releaseUnstartedTownWork(s,x.actor))throw Error('work tie rollback failed');
+        if(j-i>1)log('城鎮聘僱競爭平手，未分配爭議名額。','world');
+      }else for(const x of booked)awarded.add(x.actor.id);
+      i=j;
+    }
+  }
+  return awarded;
+}
+function prepareNpcActivities(playerRequest=false){
   if(!minuteNpcEnabled()||s.dead)return;
+  if(s.v===6)pendingWorkRequests=playerRequest?[{actor:s.player,goal:'城鎮工作'}]:[];
   for(const n of s.npcs.slice().sort((a,b)=>a.id-b.id)){
     if(n.npcActivity?.kind==='work'&&!playerWorkAvailable(n.loc,n)){delete n.npcActivity;n.npcProgress.work=0;}
     if(gatherRulesEnabled()&&isGatherKind(n.npcActivity?.kind)&&!resourceStock(s,n.npcActivity.resourceId)){const a=n.npcActivity;observeKnownResource(s,n,a.resourceId);n.npcProgress[a.kind]=0;if(a.roadStop)resumeNpcRoadGather(n,a);else delete n.npcActivity;}
@@ -2253,6 +2342,18 @@ function prepareNpcActivities(){
     if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel','localTravel','wait'].includes(n.npcActivity.kind))delete n.npcActivity;
     if(n.npcActivity?.kind==='travel'&&!startNpcRoadDetour(n))startNpcRoadGather(n);
     if(!n.npcActivity)chooseNpcActivity(n);
+  }
+  if(s.v===6){
+    const requests=pendingWorkRequests;pendingWorkRequests=null;
+    const awarded=admitWorkRequests(requests);
+    for(const x of requests){
+      const n=x.actor;if(n===s.player)continue;
+      if(awarded.has(n.id)){
+        if(!startNpcActivity(n,'work',x.goal))throw Error('funded NPC admission failed');
+      }else if(!startNpcActivity(n,'food','補給')&&!startNpcExpedition(n,'food')&&!npcSurvivalTravel(n)){
+        startNpcActivity(n,'wait','等待聘僱機會',60);
+      }
+    }
   }
   for(const n of s.npcs)npcMeal(n);
 }
@@ -2315,6 +2416,7 @@ function advanceNpcNeeds(step){
 }
 // Resolve simultaneous last work opportunities before any stock or wage is settled.
 function sharedWorkResults(steps,step,playerEfficiency){
+  if(s.v===6)return new Map();
   const contenders=steps.filter(({n,a,units})=>a.kind==='work'&&n.npcProgress.work+units>=lifeConfig.duration.work*100).map(x=>x.n);
   if(!s.dead&&s.playerActivity?.kind==='work'&&s.player.lifeProgress.work+step*playerEfficiency>=lifeConfig.duration.work*100)contenders.push(s.player);
   const result=new Map();
@@ -2334,6 +2436,11 @@ function sharedWorkResults(steps,step,playerEfficiency){
   return result;
 }
 function npcProduce(n,a,units,work,gather){
+  if(s.v===6&&a.kind==='work'){
+    const result=workActivityStep(n,units);if(n.npcDayKind!=='hunt')n.npcDayKind='labor';
+    if(result.toolBroken&&!result.completed)closeWorkActivity(n);
+    return result.completed||result.toolBroken;
+  }
   const k=a.kind,q=n.npcProgress,limit=lifeConfig.duration[k]*100,practice=k==='work'?'workPractice':'gatherPractice',tool=npcTool(n,k);
   const denied=k==='work'&&work?.has(n.id)&&work.get(n.id)===null;
   q[k]+=units;q[practice]+=units;
@@ -2512,6 +2619,7 @@ function eligibleForReunion(n,loc){return s.day-n.visitorUntil>=CONFIG.visitor.r
 function expireVisitors(){
   s.npcs=s.npcs.filter(n=>{
     if(!isVisitor(n)||s.day<n.visitorUntil||contractActorHeld(n.id))return true;
+    if(s.v===6&&workReservationFor(s,n))closeWorkActivity(n);
     withdrawIssuerContracts(n);
     logPeople([n,'（訪客 #'+n.id+'）帶著 '+n.gold+' G、糧食 '+n.cargo[0]+'、藥草 '+n.cargo[1]+(CONFIG.life.enabled?'、自用糧食 '+personalFood(n):'')+' 離開地區。']);
     // 在休眠池中，visitorUntil 記錄原活動結束日（即離開日）。
@@ -3145,17 +3253,33 @@ function validWorkReservations(world){
        typeof q.bonusPaid!=='boolean'||q.bonusPaid&&!q.bonus||
        q.escrow!==q.wage+(q.bonusPaid?0:q.bonus)||!integer(q.created)||q.created>world.worldMinute)return false;
     const a=actors.find(n=>n.id===q.actor);
-    if(!a||a.loc!==q.loc||actorPosition(world,a).kind!=='town')return false;
+    if(!a||a.loc!==q.loc||!workTownPosition(world,a))return false;
     ids.add(q.actor);
   }
   return world.towns.every((t,i)=>t.stock[0]+reservedWorkCount(world,i,'production')<=marketCap(0,i,world)&&
     workServiceUsed(world,i)+reservedWorkCount(world,i,'service')<=regionalServiceJobs(i,world));
 }
+// Do not invoke travel geometry on untrusted save input.
+function workTownPosition(world,actor){
+  return actor===world.player?!world.playerLocal&&!world.playerRoad&&world.playerActivity?.kind!=='travel':
+    !actor.npcLocal&&actor.npcActivity?.kind!=='travel'&&!actor.npcActivity?.roadStop;
+}
+function validWorkActivityLinks(world){
+  if(world.v!==6)return !Object.hasOwn(world,'workReservations');
+  for(const actor of [world.player,...world.npcs]){
+    const pc=actor===world.player,a=pc?world.playerActivity:actor.npcActivity,
+      progress=pc?actor.lifeProgress:actor.npcProgress,q=workReservationFor(world,actor);
+    if((a?.kind==='work')!==!!q)return false;
+    if(q&&(!progress||progress.loc!==actor.loc||q.created<a.startMinute||q.created>world.worldMinute))return false;
+    if(!q&&progress?.work!==0)return false;
+  }
+  return true;
+}
 function workReservationActor(world,actor){
   return fundedEconomy(world)&&actor&&(actor===world.player||world.npcs.includes(actor))&&validWorkReservations(world);
 }
 function reserveTownWork(world,actor,wage,bonus=0){
-  if(!workReservationActor(world,actor)||!CONFIG.life.enabled||world.dead||actorPosition(world,actor).kind!=='town'||
+  if(!workReservationActor(world,actor)||!CONFIG.life.enabled||world.dead||!workTownPosition(world,actor)||
      workReservationFor(world,actor)||!Number.isSafeInteger(wage)||wage<=0||!Number.isSafeInteger(bonus)||bonus<0||
      !Number.isSafeInteger(wage+bonus)||!Number.isSafeInteger(actor.gold+wage+bonus))return null;
   const i=actor.loc,total=wage+bonus,t=world.towns[i];
@@ -3190,6 +3314,19 @@ function finishReservedTownWork(world,actor){
   if(q.type==='production')t.stock[0]++;
   else t.serviceWork={day:world.day,used:workServiceUsed(world,q.loc)+1};
   removeWorkReservation(world,q);return q.type;
+}
+// Provisional integer-G cancellation: earned effective work is paid in
+// proportion to the locked base wage, rounded down. No complete output/slot
+// is consumed on interruption; any already-earned tool premium stays paid.
+function cancelReservedTownWork(world,actor,units){
+  if(!workReservationActor(world,actor)||!Number.isSafeInteger(units)||units<0||units>=lifeConfig.duration.work*100)return null;
+  const q=workReservationFor(world,actor);if(!q)return null;
+  const paid=Number(BigInt(q.wage)*BigInt(units)/BigInt(lifeConfig.duration.work*100)),
+    refund=q.escrow-paid,escrow=goldCell(q,'escrow',q.wage+q.bonus),moves=[];
+  if(paid)moves.push({from:escrow,to:goldCell(actor),amount:paid});
+  if(refund)moves.push({from:escrow,to:townGoldCell(world.economy.accounts,q.loc,q.type==='production'?'market':'background'),amount:refund});
+  if(!moves.length||!settleAssetMoves(moves))return null;
+  removeWorkReservation(world,q);return {paid,refund};
 }
 // Only a same-node, not-yet-started admission may be rolled back here.
 // Interrupted or partly performed contracts need their own explicit policy.
@@ -3843,7 +3980,7 @@ function blocked(){return s.dead||!!s.battle||!!s.playerActivity}function accept
   log('放棄委託：'+questName(q)+'，聲望 −'+CONFIG.quest.expiryRepLoss+'。','player',true);commit();return true;
 }
 function questName(q){return q.type==='delivery'?'運送'+goods[q.g]+'至'+towns[q.to].n:'清剿'+towns[q.from].n+'附近匪徒'}function complete(id){if(townBlocked())return;let q=s.quests.find(q=>q.id===id);if(!q||q.status!=='active'||s.day>q.until||q.to!==s.player.loc)return;if(s.v===6){if(!settleTownQuestReward(q,s.player))return;}else{if(q.type==='delivery'){let k=inventory(q.g);if(s.player[k]<q.qty)return;s.player[k]-=q.qty;s.towns[q.to].stock[q.g]=Math.min(marketCap(q.g),s.towns[q.to].stock[q.g]+q.qty)}else if(!q.done)return;s.player.gold+=q.reward;}q.status='done';s.player.rep+=CONFIG.quest.completeRep;gain(CONFIG.quest.completeXp);log('完成委託'+(CONFIG.journal.categorized?'：'+questName(q):'')+'，+'+q.reward+' G，聲望 +'+CONFIG.quest.completeRep+'。');commit()}
-function gain(x){if(CONFIG.ability.enabled)return;s.player.xp+=x;while(s.player.xp>=s.player.level*CONFIG.growth.xpPerLevel){s.player.xp-=s.player.level*CONFIG.growth.xpPerLevel;s.player.level++;s.player.maxhp+=CONFIG.growth.hpPerLevel;s.player.hp=Math.min(s.player.maxhp,s.player.hp+CONFIG.growth.hpPerLevel);log('冒險等級提升至 '+s.player.level+'。')}}function hunt(){if(townBlocked()||s.towns[s.player.loc].danger===0)return;if(minuteNpcEnabled()){runLifeActivity('hunt');return;}tick('hunt');if(!s.dead){if(s.towns[s.player.loc].danger>0)startBattle(true);else{log('當地匪患已被其他冒險者清除，未找到敵人。');let q=s.quests.find(q=>q.type==='hunt'&&q.status==='active'&&q.from===s.player.loc&&!q.done);if(q){expireTownQuest(q);log(CONFIG.journal.categorized?'委託取消：'+questName(q)+'，目標已消失，聲望不變。':'討伐委託因目標消失而取消，聲望不變。')}}}commit()}function startBattle(h,district=null,roadDanger=null){let d=roadDanger??s.towns[district??s.player.loc].danger;s.battle={hp:CONFIG.combat.enemyBaseHp+d*CONFIG.combat.enemyHpPerDanger,max:CONFIG.combat.enemyBaseHp+d*CONFIG.combat.enemyHpPerDanger,atk:CONFIG.combat.enemyBaseAtk+d,hunt:h,...(district===null?{}:{district})};beginBattleRecord(h,district??s.player.loc);log(h?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！')}function enemyTurn(){let b=s.battle;if(!b)return;ensureEquipment();let dmg=Math.max(1,rand(CONFIG.combat.enemyDamageMin,b.atk)-defenseBonus(s.player)-gearBonus(s.player,'defend'));s.player.hp=Math.max(0,s.player.hp-dmg);trainAbility(s.player,'defend');gearWear(s.player,'defend');battleMessage('匪徒反擊，'+(CONFIG.minuteLife.enabled?'生命':'體力')+' −'+dmg+'。',true);if(s.player.hp===0){endBattleRecord('dead','你在戰鬥中倒下，旅程結束。');s.dead=true;s.battle=null;log('你在戰鬥中倒下，旅程結束。','player',true)}}function battleActionTime(){if(!minuteNpcEnabled())return true;advancePlayerTime(5,'battle');if(s.dead){endBattleRecord('dead','你在戰鬥中因飢餓倒下。');s.battle=null;commit();return false;}return true;}
+function gain(x){if(CONFIG.ability.enabled)return;s.player.xp+=x;while(s.player.xp>=s.player.level*CONFIG.growth.xpPerLevel){s.player.xp-=s.player.level*CONFIG.growth.xpPerLevel;s.player.level++;s.player.maxhp+=CONFIG.growth.hpPerLevel;s.player.hp=Math.min(s.player.maxhp,s.player.hp+CONFIG.growth.hpPerLevel);log('冒險等級提升至 '+s.player.level+'。')}}function hunt(){if(townBlocked()||s.towns[s.player.loc].danger===0)return;if(minuteNpcEnabled()){runLifeActivity('hunt');return;}tick('hunt');if(!s.dead){if(s.towns[s.player.loc].danger>0)startBattle(true);else{log('當地匪患已被其他冒險者清除，未找到敵人。');let q=s.quests.find(q=>q.type==='hunt'&&q.status==='active'&&q.from===s.player.loc&&!q.done);if(q){expireTownQuest(q);log(CONFIG.journal.categorized?'委託取消：'+questName(q)+'，目標已消失，聲望不變。':'討伐委託因目標消失而取消，聲望不變。')}}}commit()}function startBattle(h,district=null,roadDanger=null){let d=roadDanger??s.towns[district??s.player.loc].danger;s.battle={hp:CONFIG.combat.enemyBaseHp+d*CONFIG.combat.enemyHpPerDanger,max:CONFIG.combat.enemyBaseHp+d*CONFIG.combat.enemyHpPerDanger,atk:CONFIG.combat.enemyBaseAtk+d,hunt:h,...(district===null?{}:{district})};beginBattleRecord(h,district??s.player.loc);log(h?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！')}function enemyTurn(){let b=s.battle;if(!b)return;ensureEquipment();let dmg=Math.max(1,rand(CONFIG.combat.enemyDamageMin,b.atk)-defenseBonus(s.player)-gearBonus(s.player,'defend'));s.player.hp=Math.max(0,s.player.hp-dmg);trainAbility(s.player,'defend');gearWear(s.player,'defend');battleMessage('匪徒反擊，'+(CONFIG.minuteLife.enabled?'生命':'體力')+' −'+dmg+'。',true);if(s.player.hp===0){endBattleRecord('dead','你在戰鬥中倒下，旅程結束。');s.dead=true;s.battle=null;closeNpcWorkOnDeath();log('你在戰鬥中倒下，旅程結束。','player',true)}}function battleActionTime(){if(!minuteNpcEnabled())return true;advancePlayerTime(5,'battle');if(s.dead){endBattleRecord('dead','你在戰鬥中因飢餓倒下。');s.battle=null;commit();return false;}return true;}
 function attack(){if(!s.battle||s.dead||!battleActionTime())return;ensureEquipment();let b=s.battle,dmg=rand(...CONFIG.combat.playerDamage)+Math.min(Number.MAX_SAFE_INTEGER-Math.max(...CONFIG.combat.playerDamage),attackBonus(s.player)+gearBonus(s.player,'attack'));b.hp=Math.max(0,b.hp-dmg);trainAbility(s.player,'attack');gearWear(s.player,'attack');battleMessage('你造成 '+dmg+' 點傷害。');if(!b.hp){let loot=rand(...CONFIG.combat.loot);grantBattleLoot(s,s.player,loot);const district=b.district??s.player.loc;s.towns[district].danger=Math.max(0,s.towns[district].danger-CONFIG.combat.dangerReduction);let q=s.quests.find(q=>q.type==='hunt'&&q.status==='active'&&q.from===district&&!q.done);if(q)q.done=true;if(minuteNpcEnabled())refreshHuntObjectives();equipmentDrop(s.player);endBattleRecord('victory','擊敗匪徒，獲得 '+loot+' G。');s.battle=null;gain(CONFIG.combat.victoryXp);log('擊敗匪徒，獲得 '+loot+' G。')}else enemyTurn();commit()}function flee(){if(!s.battle||s.dead||!battleActionTime())return;if(rng()<CONFIG.combat.fleeChance){endBattleRecord('fled','你成功脫離戰鬥。');s.battle=null;log('你成功脫離戰鬥。')}else{battleMessage('逃跑失敗。',true);enemyTurn()}commit()}
 function btn(text,action,disabled=false,cls=''){return `<button class="${cls}" onclick="${action}" ${disabled?'disabled':''}>${text}</button>`}function stat(n,v,sub=''){return `<div class="stat"><small>${n}</small><strong>${v}</strong>${sub}</div>`}
 // One management panel, and the same contract records in the person summary.
@@ -3864,7 +4001,7 @@ function townQuestReasons(q){
   }
   const reasons=[];
   if(q.type==='delivery'&&s.player[inventory(q.g)]<q.qty)reasons.push('尚缺'+goods[q.g]+' ×'+(q.qty-s.player[inventory(q.g)]));
-  if(s.v===6&&q.type==='delivery'&&s.towns[q.to].stock[q.g]+q.qty>marketCap(q.g,q.to))reasons.push('目的地庫存空間不足，保留原貨物');
+  if(s.v===6&&q.type==='delivery'&&s.towns[q.to].stock[q.g]+q.qty>reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to)))reasons.push('目的地庫存空間不足，保留原貨物');
   if(q.type==='hunt'&&!q.done)reasons.push('尚未討伐目標');
   if(q.to!==s.player.loc)reasons.push('尚未抵達'+towns[q.to].n);
   return reasons;
@@ -4822,6 +4959,7 @@ function valid(x,version=5){
   if(x.battle&&Object.hasOwn(x.battle,'district')&&(!town(x.battle.district)||x.battle.hunt||!x.playerRoad?.risk?.triggered||x.playerRoad.risk.district!==x.battle.district))return false;
   if(x.battle&&x.playerRoad&&!Object.hasOwn(x.battle,'district'))return false;
   if(version===6&&(!validEconomyState(x)||!x.quests.every(q=>q.status==='active'?q.escrow===q.reward&&q.reward>0:(q.escrow??0)===0)))return false;
+  if(!validWorkActivityLinks(x))return false;
   return validPlaceState(x)&&validGatherDecision(x)&&validNpcLife(x)&&validPlayerLife(p,x)&&validPlayerActivity(x)&&validJournal(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x)&&validRoadContacts(x);
 }
 
