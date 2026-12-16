@@ -37,6 +37,7 @@ function payableWorkSlots(i,actor=s.player){
   return Math.min(productionWorkSlots(i),Math.floor(account.marketGold/wage))+Math.min(serviceWorkSlots(i),Math.floor(account.backgroundGold/wage));
 }
 function playerWorkAvailable(i,actor=s.player){
+  if(s.v===6&&actor===s.player&&s.workDeniedAt===s.worldMinute)return false;
   return s.v===6&&workReservationFor(s,actor)?.loc===i||payableWorkSlots(i,actor)>0;
 }
 // At admission, reserve a premium only if its existing wear threshold can
@@ -149,6 +150,7 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
     const efficiency=lifeEfficiency(s.player.stamina),food=s.player.food,stamina=s.player.stamina;
     const playerGather=playerNeeds&&isGatherKind(kind)?gatherRate(s,s.player,kind,roadLifeEfficiency(efficiency),s.playerActivity):null;
     s.worldMinute+=step;
+    if(s.v===6)delete s.workDeniedAt;
     const healed=playerNeeds?settlePlayerNeeds(step,kind):0;
     const npcSteps=minuteNpcEnabled()?advanceNpcNeeds(step):[];
     const work=minuteNpcEnabled()?sharedWorkResults(npcSteps,step,playerNeeds?efficiency:0):null;
@@ -332,7 +334,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   if(s.v===6&&kind==='work'){
     s.player.lifeProgress.work=0;
     prepareNpcActivities(true);
-    if(!workReservationFor(s,s.player)){log('未獲聘僱，未開始工作。');commit();return false;}
+    if(!workReservationFor(s,s.player)){s.workDeniedAt=s.worldMinute;log('未獲聘僱，未開始工作。');commit();return false;}
   }
   if(resourceId){
     const q=s.playerRoad?.production??s.player.lifeProgress,previous=s.player.lifeProgress[kind+'Target'];
@@ -416,7 +418,7 @@ function advanceLifeActivity(minutes,liveFrame=false){
   if(!a||a.state!=='running'||s.gatherDecision||!Number.isSafeInteger(minutes)||minutes<1)return false;
   const end=a.startMinute+a.duration,target=Math.min(minutes,end-s.worldMinute);
   if(!CONFIG.minuteLife.enabled){advanceWorldTime(target,settleLegacyDay);if(s.dead)finishLifeActivity('failed');else if(s.worldMinute===end)finishLifeActivity('completed');commit();return true;}
-  if(a.kind==='work'&&(s.v===6?!workReservationFor(s,s.player):!playerWorkAvailable(a.loc))){s.player.lifeProgress.work=0;finishLifeActivity('stopped','未獲聘僱');commit();return true;}
+  if(a.kind==='work'&&(s.v===6?!workReservationFor(s,s.player):!playerWorkAvailable(a.loc))){s.player.lifeProgress.work=0;finishLifeActivity('stopped',s.v===6?'未獲聘僱':'工作需求已滿足');commit();return true;}
   if(gatherRulesEnabled()&&isGatherKind(a.kind)&&!resourceStock(s,a.resourceId)){observeKnownResource(s,s.player,a.resourceId);finishLifeActivity('stopped','資源已耗盡');commit();return true;}
   let reason=null,riskEncounter=false,reachedEntrance=false,localArrived=false,gatherTie=false;
   advancePlayerTime(target,a.kind==='travel'?'roadTravel':a.kind,{
@@ -461,7 +463,7 @@ function advanceLifeActivity(minutes,liveFrame=false){
       else if(reason)finishLifeActivity('stopped',reason);
       else if(a.kind==='hunt'&&s.towns[a.loc].danger===0)finishLifeActivity('stopped','當地匪患已被其他人物清除');
       else if(lifeGoalMet(a))finishLifeActivity('completed');
-      else if(a.kind==='work'&&(s.v===6?!workReservationFor(s,s.player):!playerWorkAvailable(a.loc))){s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end&&a.stop.mode==='time'?'completed':'stopped',s.worldMinute===end&&a.stop.mode==='time'?'':s.v===6?'未獲下一批聘僱':'工作需求已滿足');}
+      else if(a.kind==='work'&&(s.v===6?!workReservationFor(s,s.player):!playerWorkAvailable(a.loc))){if(s.v===6&&s.worldMinute<end)s.workDeniedAt=s.worldMinute;s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end&&a.stop.mode==='time'?'completed':'stopped',s.worldMinute===end&&a.stop.mode==='time'?'':s.v===6?'未獲下一批聘僱':'工作需求已滿足');}
       else if(a.stop.mode==='condition'&&a.stop.condition!=='stamina'&&s.player.hp<s.player.maxhp&&s.player.satiety===0&&s.player.food===0)finishLifeActivity('stopped','飢餓，無法恢復生命');
       else if(a.kind==='travel'?roadRemaining(a.road)===0:s.worldMinute===end){
         const adventure=['travel','hunt'].includes(a.kind);
