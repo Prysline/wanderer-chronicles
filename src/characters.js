@@ -46,6 +46,29 @@ function expireVisitors(){
     return false;
   });
 }
+// New visitors may respond to public opportunities at their arrival town.
+// This is not a remote market forecast, a role quota or a forced migration.
+// Every role retains one base ticket; competition dampens only the bonus.
+function visitorRoleWeights(i){
+  const t=s.towns[i],a=s.economy.accounts[i],local=s.npcs.filter(n=>n.loc===i&&workTownPosition(s,n));
+  const offers=s.quests.filter(q=>q.from===i&&q.type==='delivery'&&q.procurement===true&&q.status==='open'&&q.until>=s.day&&
+    a.backgroundGold>=q.reward&&publicDeliverySource(i,q.g)>=1);
+  const trade=Math.min(4,offers.reduce((v,q)=>v+Math.min(q.qty,publicDeliverySource(i,q.g)),0));
+  const herbSupply=resourceDefinitions.filter(d=>d.type==='ordinary'&&d.scope==='town-'+i&&d.kind==='herb')
+    .reduce((v,d)=>v+resourceStock(s,d.id),0);
+  const herbDemand=Math.max(0,marketTarget(i,1)-t.stock[1]-reservedTownDelivery(s,i,1));
+  const hunt=Math.min(4,t.danger,Math.floor(a.backgroundGold/CONFIG.npc.mercIncome));
+  const gather=Math.min(4,herbSupply,herbDemand,Math.floor(a.marketGold/sellPrice(i,1)));
+  const opportunities={'商人':trade,'獵人':gather,'傭兵':hunt};
+  return roles.map(role=>1+Math.ceil(opportunities[role]/(1+local.filter(n=>n.role===role).length)));
+}
+function visitorArrivalRole(i){
+  if(s.v!==6)return roles[rand(0,roles.length-1)];
+  const weights=visitorRoleWeights(i);
+  let ticket=rand(1,weights.reduce((sum,w)=>sum+w,0));
+  for(let k=0;k<roles.length;k++){ticket-=weights[k];if(ticket<=0)return roles[k];}
+  throw Error('invalid visitor opportunity weights');
+}
 function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter(isVisitor).length>=c.maxActive||s.npcs.some(n=>isVisitor(n)&&n.loc===loc)||s.nextCharacterId>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(s.day+c.stayDays))return;
   const eligible=dormantVisitors().filter(n=>eligibleForReunion(n,loc));
   if(eligible.length&&rng()<c.reunionChance){
@@ -58,7 +81,7 @@ function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc
     logPeople([n,'（訪客 #'+n.id+'）再次抵達'+towns[loc].n+'。']);
     return;
   }
-  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);recordEconomyBoundary(s,'visitorIn',n.gold);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);logPeople([n,'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。'])}
+  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:visitorArrivalRole(loc),bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);recordEconomyBoundary(s,'visitorIn',n.gold);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);logPeople([n,'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。'])}
 
 // Activity-based ability progression. Optional v:2 state; absent means a stable identity-derived initial profile.
 // Reading a profile (including old saves, arrivals and dormant records) never mutates state or world RNG.
