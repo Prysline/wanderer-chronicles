@@ -567,6 +567,32 @@ function exercise(assert){
     assert(finishContract(q,guest));assert(!contractActorHeld(guest.id));
     prepareNpcActivities();assert(!s.npcs.includes(guest));assert.equal(BigInt(s.economy.ledger.visitorOut)-boundary,BigInt(guestGold+3));assert(valid(s,6));
   }
+  {
+    newGame('委託成本效益','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    const p=s.player,n=s.npcs[0],issuer=s.npcs[1],i=p.loc,F=s.economy.accounts;
+    for(const a of s.npcs){a.loc=(i+1)%towns.length;a.npcProgress.loc=a.loc;a.food=6;a.cargo=[0,0];}
+    n.loc=issuer.loc=i;n.npcProgress.loc=issuer.npcProgress.loc=i;n.food=6;n.satiety=6000;n.stamina=6000;issuer.food=0;issuer.satiety=lifeConfig.mealAt;
+    assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:goldCell(issuer),amount:100}]));
+    const low=postPersonContract(issuer,{kind:'food',g:0,reward:1});assert(low);
+    s.towns[i].stock[0]=0;const before=JSON.stringify(s);
+    assert.equal(contractNpcPlan(low,n),null);assert.equal(JSON.stringify(s),before);
+    low.reward=30;const plan=contractNpcPlan(low,n);assert(plan);assert.equal(plan.kind,'gather');assert(plan.minutes>0&&plan.net>0);
+    const snapshot=JSON.stringify(s);assert.equal(contractNpcPlan(low,n).net,plan.net);assert.equal(JSON.stringify(s),snapshot);
+    n.food=0;n.satiety=0;assert.equal(contractNpcPlan(low,n),null);n.food=6;n.satiety=6000;
+    const clock=s.worldMinute;s.worldMinute=low.until*MINUTES_PER_DAY-2;assert.equal(contractNpcPlan(low,n),null);s.worldMinute=clock;
+    n.cargo[0]=1;const owned=contractNpcPlan(low,n);assert.equal(owned.kind,'owned');assert.equal(owned.minutes,0);
+    const g=n.gold;assert.equal(npcContractStep(n),false);assert.equal(n.gold,g+30);assert.equal(issuer.food,1);assert.equal(n.cargo[0],0);assert(valid(s,6));
+    // Choose the better of two orders rather than the first ID.
+    const other=s.npcs[2];other.loc=i;other.npcProgress.loc=i;other.food=0;other.satiety=lifeConfig.mealAt;
+    assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:goldCell(other),amount:100}]));
+    const a=postPersonContract(issuer,{kind:'food',g:0,reward:20}),b=postPersonContract(other,{kind:'food',g:0,reward:40});
+    n.cargo[0]=1;assert(contractNpcPlan(a,n));assert(contractNpcPlan(b,n));assert.equal(npcContractStep(n),false);assert(personalQuests().includes(a));assert(!personalQuests().includes(b));
+    // Feasible direct purchase costs less than work time, uses real funds.
+    s.towns[i].stock[0]=marketTarget(i,0);n.gold>=0;const purchase=contractNpcPlan(a,n);
+    assert(purchase);assert.equal(purchase.kind,'purchase');const cash=n.gold,stock=s.towns[i].stock[0];
+    assert.equal(npcContractStep(n),false);assert.equal(n.gold,cash+20-purchase.cost);assert.equal(s.towns[i].stock[0],stock-1);
+    assert(valid(s,6));
+  }
   return true;
 }
 const run=new Function('document','localStorage','confirm','alert','assert',source+'\nreturn ('+exercise.toString()+')(assert);');
