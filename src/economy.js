@@ -279,12 +279,14 @@ function workTownPosition(world,actor){
     !actor.npcLocal&&actor.npcActivity?.kind!=='travel'&&!actor.npcActivity?.roadStop;
 }
 function validWorkActivityLinks(world){
-  if(world.v!==6)return !Object.hasOwn(world,'workReservations');
+  if(world.v!==6)return !Object.hasOwn(world,'workReservations')&&!Object.hasOwn(world,'workDeniedAt');
+  if(Object.hasOwn(world,'workDeniedAt')&&(world.workDeniedAt!==world.worldMinute||world.playerActivity?.kind==='work'))return false;
+  if(world.dead&&workReservations(world).length)return false;
   for(const actor of [world.player,...world.npcs]){
     const pc=actor===world.player,a=pc?world.playerActivity:actor.npcActivity,
       progress=pc?actor.lifeProgress:actor.npcProgress,q=workReservationFor(world,actor);
     if((a?.kind==='work')!==!!q)return false;
-    if(q&&(!progress||progress.loc!==actor.loc||q.created<a.startMinute||q.created>world.worldMinute))return false;
+    if(q&&(!progress||progress.loc!==actor.loc||q.created<a.startMinute||!pc&&q.created!==a.startMinute||q.created>world.worldMinute))return false;
     if(!q&&progress?.work!==0)return false;
   }
   return true;
