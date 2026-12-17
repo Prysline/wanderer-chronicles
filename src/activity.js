@@ -81,7 +81,7 @@ function closeWorkActivity(actor){
 }
 function closeNpcWorkOnDeath(){
   if(s.v!==6||!s.dead)return;
-  for(const n of s.npcs)if(workReservationFor(s,n)){closeWorkActivity(n);delete n.npcActivity;}
+  for(const n of s.npcs){if(workReservationFor(s,n)){closeWorkActivity(n);delete n.npcActivity;}if(securityEnabled()&&securityJob(s,n)){finishSecurity(n);if(n.npcActivity?.kind==='guard')delete n.npcActivity;}}
 }
 // Production demand is filled first. Service work pays the same wage but creates no goods.
 function consumeTownWorkSlot(i){
@@ -302,9 +302,10 @@ function hydrateJourney(w){
   if(w.playerActivity)w.playerActivity.state='paused';
   return w;
 }
-function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelMode='steady',contactMode='passive',targetResource=null){
+function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelMode='steady',contactMode='passive',targetResource=null,securityType=null){
   if(!s||blocked()||kind==='localTravel'||!localTravelAllowed(kind)||!Object.hasOwn(lifeConfig.duration,kind)||!validLifeStop(kind,stop))return false;
   if(duration===null)duration=defaultActivityLimit(kind,stop);
+  if(kind==='guard'&&securityType!=='guard'||securityType&&(!securityEnabled()||!SECURITY_DUTIES[securityType]||kind!==({guard:'guard',search:'explore',patrol:'travel'}[securityType])||stop.mode!=='time'||securityType!=='patrol'&&duration!==SECURITY_DUTIES[securityType].minutes||securityType==='patrol'&&travelMode!=='steady'))return false;
   if(!Number.isSafeInteger(duration)||duration<1||!Number.isSafeInteger(s.worldMinute+duration))return false;
   if(stop.mode==='condition'&&lifeGoalMet({stop}))return false;
   if(kind==='inn'&&(duration!==lifeConfig.duration.inn||s.player.gold<CONFIG.survival.innCost))return false;
@@ -344,6 +345,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
     s.player.lifeProgress[kind+'Target']=resourceId;
     observeKnownResource(s,s.player,resourceId);
   }
+  if(securityType&&!reserveSecurity(s.player,securityType,road?.roadId??null))return false;
   if(!settleTownCash(s,s.player.loc,s.player,'background',true,cost))throw Error('service payment changed after validation');
   delete s.activityResult;
   s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,...(s.v===6&&kind==='work'?{workGoods:0}:{}),foodUsed:0,healed:0,staminaChange:0};
@@ -352,6 +354,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
 function finishLifeActivity(outcome,reason=''){
   if(s.v===6&&s.playerActivity.kind==='work')s.playerActivity.wage+=closeWorkActivity(s.player);
+  if(securityEnabled())s.playerActivity.wage+=finishSecurity(s.player,outcome==='completed');
   const {state,...a}=s.playerActivity;
   s.activityResult={...a,endMinute:s.worldMinute,outcome,reason};
   delete s.playerActivity;delete s.gatherDecision;

@@ -214,6 +214,7 @@ function npcRoadDetourEndpoint(id){
 function npcRoadDetourEligible(n,a){
   if(!explorationEnabled()||a?.kind!=='travel'||a.road.mode==='carriage'||n.npcLocal||n.personTradeRoute||contractActorHeld(n.id)||
     personalQuests().some(q=>q.issuer===n.id||q.carrier===n.id))return false;
+  if(securityEnabled()&&securityJob(s,n)?.type==='patrol')return false;
   if(a.goal===NPC_SUPPLY_GOAL)return !a.supplyChecked&&personalFood(n)<lifeConfig.npcBuyBelow;
   if(banditSearchEnabled()&&a.goal===BANDIT_SEARCH_GOAL)return banditSearchReady(n);
   const c=CONFIG.placeExploration,perception=CONFIG.ability.enabled?abilitiesFor(n).attrs[4]:CONFIG.ability.start;

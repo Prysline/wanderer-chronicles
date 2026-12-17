@@ -144,7 +144,7 @@ function validRoadRisk(risk,road){
 }
 function roadRiskRate(t){
   const danger=banditEnabled()?banditRoadDanger(s,t.road.roadId):s.towns[t.to].danger;
-  const p=clamp(danger*CONFIG.world.travelEncounterPerDanger,0,1);
+  const p=clamp(danger*CONFIG.world.travelEncounterPerDanger*securityRiskFactor(s,t.road.roadId),0,1);
   return p===1?t.risk.threshold:Math.round(-Math.log1p(-p)*ROAD_RISK_SCALE/ROAD_LENGTH);
 }
 function roadRiskNode(t,actor=s.player){

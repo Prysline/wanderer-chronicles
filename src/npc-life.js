@@ -27,7 +27,7 @@ function validNpcLife(w){
     if(Object.hasOwn(q,'herbAbilityDay')&&(!Number.isSafeInteger(q.herbAbilityDay)||q.herbAbilityDay<1||q.herbAbilityDay>w.day))return false;
     if(Object.hasOwn(n,'npcDayKind')&&!['hunt','labor'].includes(n.npcDayKind))return false;
     if(Object.hasOwn(n,'npcActivity')){
-      if(!a||!w.npcs.includes(n)||!['food','herb','work','rest','travel','localTravel','explore','hunt','wait'].includes(a.kind)||
+      if(!a||!w.npcs.includes(n)||!['food','herb','work','rest','travel','localTravel','explore','hunt','wait','guard'].includes(a.kind)||
         !validGatherTarget(w,n,a)||!int(a.startMinute,w.worldMinute)||!int(a.loc,towns.length-1)||a.loc!==n.loc||typeof a.goal!=='string')return false;
       if(LIFE_PRODUCTION.includes(a.kind)){if(Object.hasOwn(a,'endMinute')||Object.hasOwn(a,'to'))return false;}
       else if(!Number.isSafeInteger(a.endMinute)||a.endMinute<=w.worldMinute||a.endMinute<=a.startMinute)return false;
@@ -51,6 +51,7 @@ function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
   if(s.v===6&&npcWorkRequested(n))return kind==='work';
   if(s.v===6&&kind==='work'&&(rejectedWorkRequests?.has(n.id)||!playerWorkAvailable(n.loc,n)))return false;
   if(n.npcActivity||kind==='localTravel'||n.npcLocal&&!['food','herb','rest','wait','explore'].includes(kind)&&!(banditHuntEnabled()&&kind==='hunt')||kind==='explore'&&!n.npcLocal?.placeId)return false;
+  if(kind==='guard'&&(!securityEnabled()||securityJob(s,n)?.type!=='guard'))return false;
   const banditId=banditHuntEnabled()&&kind==='hunt'?banditKnownHere(s,n):null;if(banditHuntEnabled()&&kind==='hunt'&&!banditId)return false;
   const resourceId=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,n,kind,targetResource)?.id??null:null;
   if(resourceId)observeKnownResource(s,n,resourceId);
@@ -68,10 +69,11 @@ function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
     if(!reserveTownWork(s,n,workWage(n.loc,n),workActivityBonus(n)))return false;
   }
   if(s.v===6&&kind==='work')n.npcProgress.work=0;
+  if(securityEnabled()&&kind==='explore'&&goal===BANDIT_SEARCH_GOAL&&(minutes??lifeConfig.duration.explore)===120)reserveSecurity(n,'search');
   n.npcGoal=goal;
   n.npcActivity={kind,goal,loc:n.loc,startMinute:s.worldMinute,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{})};
   if(!LIFE_PRODUCTION.includes(kind))n.npcActivity.endMinute=s.worldMinute+(minutes??lifeConfig.duration[kind]);
-  const labels={explore:'探索野外場所',food:goal==='contract'?'採集委託糧食':'採集自用糧食',herb:goal==='contract'?'採集委託藥草':'採集藥草',work:'城鎮工作並補給',rest:'休息恢復體力',hunt:'準備清剿匪徒',wait:'等待／尋找機會',travel:'旅行途中'};
+  const labels={guard:'城鎮警戒勤務',explore:'探索野外場所',food:goal==='contract'?'採集委託糧食':'採集自用糧食',herb:goal==='contract'?'採集委託藥草':'採集藥草',work:'城鎮工作並補給',rest:'休息恢復體力',hunt:'準備清剿匪徒',wait:'等待／尋找機會',travel:'旅行途中'};
   n.action=labels[kind];return true;
 }
 // The same estimator used for the PC; no random choice or mutations while evaluating.
@@ -245,7 +247,9 @@ function chooseNpcActivity(n){
   }
   if(npcContractStep(n)&&(n.npcActivity||s.v===6&&npcWorkRequested(n)))return;
   if(s.v===6&&npcWorkRequested(n))return;
+  if(securityEnabled()&&startNpcSecurity(n,'guard'))return;
   if(banditSearchEnabled()&&n.role==='傭兵'&&startNpcActiveBanditSearch(n))return;
+  if(securityEnabled()&&startNpcSecurity(n,'patrol'))return;
   if(npcPrepareProvisionIncome(n))return;
   if(banditHuntEnabled()&&n.role==='傭兵'&&startNpcBanditExpedition(n))return;
   if((banditHuntEnabled()||!(n.role==='傭兵'&&s.towns[n.loc].danger>0))&&startNpcExpedition(n,'explore'))return;
@@ -352,7 +356,7 @@ function prepareNpcActivities(playerRequest=false){
     if(gatherRulesEnabled()&&isGatherKind(n.npcActivity?.kind)&&!resourceStock(s,n.npcActivity.resourceId)){const a=n.npcActivity;observeKnownResource(s,n,a.resourceId);n.npcProgress[a.kind]=0;if(a.roadStop)resumeNpcRoadGather(n,a);else delete n.npcActivity;}
     if(n.npcActivity?.kind==='hunt'&&!banditHuntEnabled()&&s.towns[n.loc].danger===0)delete n.npcActivity;
     if(npcWaitNeedsReview(n))delete n.npcActivity;
-    if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel','localTravel','wait'].includes(n.npcActivity.kind))delete n.npcActivity;
+    if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel','localTravel','wait'].includes(n.npcActivity.kind)){if(securityEnabled())finishSecurity(n);delete n.npcActivity;}
     if(n.npcActivity?.kind==='travel'&&!startNpcRoadDetour(n))startNpcRoadGather(n);
     if(!n.npcActivity)chooseNpcActivity(n);
   }
@@ -502,6 +506,7 @@ function settleNpcActivities(steps,work,gather){
     if(LIFE_PRODUCTION.includes(a.kind))complete=npcProduce(n,a,units,work,gather);
     else if(a.kind==='travel'?roadRemaining(a.road)===0:a.kind==='localTravel'?localRemaining(n.npcLocal.path)===0:s.worldMinute>=a.endMinute){
       complete=true;
+      if(securityEnabled())finishSecurity(n,true);
       if(a.kind==='travel'){
         const from=n.loc;n.loc=a.to;observePlace(s,n,'town-'+a.to);resetNpcLocationProduction(n);n.action='抵達'+towns[n.loc].n;
         delete n.npcActivity;delete n.banditRoadRisk;contractIssuerMoved(n,from);logPeople([n,'抵達'+towns[n.loc].n+'。']);if(s.v===6)finishNpcPublicDelivery(n);

@@ -137,6 +137,7 @@ function economyGoldTotal(world,accounts){
   }
   if(!validWorkReservations(world)||!validTownDeliveryCapacity(world))return null;
   for(const q of workReservations(world))total+=BigInt(q.escrow);
+  if(Object.hasOwn(world,'securityState')){if(!Array.isArray(world.securityState?.jobs))return null;for(const q of world.securityState.jobs){if(!q||!integer(q.escrow))return null;total+=BigInt(q.escrow);}}
   return total;
 }
 // Decimal-string cumulative counts avoid unsafe aggregate integer arithmetic
