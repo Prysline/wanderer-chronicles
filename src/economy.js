@@ -170,12 +170,12 @@ function initializeNewEconomy(world,opening){
 }
 
 // S3 outside-region boundary. No second cash account, no balance-based refill.
-function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11'].includes(w.banditState?.model);}
+function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12'].includes(w.banditState?.model);}
 const EXTERNAL_FIELDS=['revenue','maintenance','unmetMaintenance','importGold','exportGold','imports','exports'];
 function externalEmptyRow(){return {revenue:'0',maintenance:'0',unmetMaintenance:'0',importGold:['0','0'],exportGold:['0','0'],imports:['0','0'],exports:['0','0']};}
 // S4-2B: fixed national contribution to the existing local treasury.
 // No cash balance, current danger, occupancy or completion trigger.
-function defenseSupportEnabled(w=s){return w?.v===6&&['bandit-v10','bandit-v11'].includes(w.banditState?.model);}
+function defenseSupportEnabled(w=s){return w?.v===6&&['bandit-v10','bandit-v11','bandit-v12'].includes(w.banditState?.model);}
 function defenseSupportQuote(){
   const c=CONFIG.defenseSupport,g=GARRISON,cycles=c.periodDays/g.days;
   const wages=g.slots*g.days*g.wage*cycles,rations=g.slots*g.food*towns[c.rationReferenceTown].food*cycles;
@@ -524,7 +524,7 @@ function publicDeliveryDemand(i,g,except=null){
   return {stock,target,work,accepted,open,missing:Math.max(0,target-stock),uncommitted:Math.max(0,target-stock-work-accepted)};
 }
 // S4-2C: live public buy order, independent of contracts and ordinary retail.
-function publicPurchaseEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v11';}
+function publicPurchaseEnabled(w=s){return w?.v===6&&['bandit-v11','bandit-v12'].includes(w.banditState?.model);}
 function publicPurchaseQuote(i,g){
   if(!publicPurchaseEnabled()||!Number.isSafeInteger(i)||i<0||i>=towns.length||![0,1].includes(g))return null;
   const d=publicDeliveryDemand(i,g),stock=s.towns[i].stock[g],
@@ -582,9 +582,9 @@ function publicTransportFee(from,to){
   }
   visit(from,stamina,0,new Set([from]));return best;
 }
-function demandProcurementEnabled(w=s){return w?.v===6&&['bandit-v8','bandit-v9','bandit-v10','bandit-v11'].includes(w.banditState?.model);}
+function demandProcurementEnabled(w=s){return w?.v===6&&['bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12'].includes(w.banditState?.model);}
 // S4-2A: buyer-owned consignment; no commodity capital from carrier.
-function transportServiceEnabled(w=s){return w?.v===6&&['bandit-v9','bandit-v10','bandit-v11'].includes(w.banditState?.model);}
+function transportServiceEnabled(w=s){return w?.v===6&&['bandit-v9','bandit-v10','bandit-v11','bandit-v12'].includes(w.banditState?.model);}
 function transportQuest(q,w=s){return transportServiceEnabled(w)&&q?.type==='delivery'&&q.transportOnly===true;}
 function transportPurchaseCost(q){
   if(q.heldCargo===q.qty)return 0;

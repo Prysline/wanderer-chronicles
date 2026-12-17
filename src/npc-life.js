@@ -214,6 +214,23 @@ function npcPrepareProvisionIncome(n){
     n.gold<personReserve(n,npcFoodReserve())&&playerWorkAvailable(n.loc,n)&&
     startNpcActivity(n,'work','預備補給費');
 }
+// S5-A: turn already-owned cargo into usable income before voluntary new
+// work or exploration. Food kept for self-provision and commitments take priority.
+function livelihoodSaleEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v12';}
+function npcSellReadyPublicGoods(n){
+  if(!livelihoodSaleEnabled()||!['商人','獵人'].includes(n.role)||!contractOpenActor(n)||
+    n.npcActivity||!workTownPosition(s,n)||contractActorHeld(n.id)||n.personTradeRoute)return 0;
+  let sold=0;
+  for(const g of [0,1]){
+    if(g===0&&personalFood(n)<npcFoodReserve())continue;
+    for(let k=0;k<CONFIG.npc.tradeQty&&canPublicPurchase(n,g,'cargo');k++){
+      // Existing private buyers retain priority if they meet the local resale reference.
+      if(npcSellPersonalGood(n,g,'cargo',0)||settlePublicPurchase(n,g,'cargo'))sold++;
+      else break;
+    }
+  }
+  return sold;
+}
 function chooseNpcActivity(n){
   if(n.npcActivity)return;
   npcMeal(n);
@@ -236,6 +253,7 @@ function chooseNpcActivity(n){
     if(playerWorkAvailable(n.loc,n)&&startNpcActivity(n,'work','賺取履約補給費'))return;
     startNpcActivity(n,'wait','等待補給機會',60);return;
   }
+  if(livelihoodSaleEnabled()&&npcSellReadyPublicGoods(n))n.action='出售自有商品';
   if(CONFIG.life.enabled&&personHerbNeed(n))npcUseHerb(n,false);
   if(CONFIG.equipment.enabled)npcEquipmentDecision(n);
   if(s.v===6&&s.quests.some(q=>publicDeliveryNpcPlan(q,n))){
