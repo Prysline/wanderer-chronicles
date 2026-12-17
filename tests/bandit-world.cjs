@@ -13,3 +13,24 @@ function runBandit(assert,seed,days){
 }
 const run=new Function('document','localStorage','confirm','alert','assert','seed','days',source+'\n'+runBandit.toString()+'\nreturn runBandit(assert,seed,days);');
 for(const seed of [1,42,12345,20261208,4294967295])console.log(JSON.stringify(run({getElementById:()=>({innerHTML:''})},{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},()=>true,()=>{},assert,seed,Number(process.argv[2]||30))));
+
+function exerciseBanditRoad(assert){
+  const fresh=()=>{
+    commit=()=>{};newGame('B1 道路及群體結算','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));assert(initializeBandits(s));
+    let g=s.banditState.groups.find(g=>g.site===0);if(!g)g=formBandit(s,0,2);g.strength=2;syncBanditThreat(s);
+    for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+    assert(valid(s,6,'bandit-v1'));assert(banditRoadDanger(s,'road-0-1')===2);assert(banditRoadDanger(s,'road-0-2')===0);
+    assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'));s.playerActivity.risk.threshold=roadRiskRate(s.playerActivity)*120*ROAD_UNIT;
+    return g.id;
+  };
+  const id=fresh();advanceLifeActivity(120);
+  assert(s.battle?.banditId===id,'actual road target');assert(s.playerRoad.road.distance===120*ROAD_UNIT);assert(s.playerRoad.risk.banditId===id);assert(valid(s,6,'bandit-v1'));
+  assert(!banditTarget(s,banditRoadGroups(s,'road-0-1')),'group occupied by battle');const saved=JSON.stringify(s);
+  const invalid=JSON.parse(saved);invalid.battle.banditId=999999;assert(!valid(invalid,6,'bandit-v1'));
+  fresh();advanceLifeActivity(29);advanceLifeActivity(91);assert.equal(JSON.stringify(s),saved);
+  s=hydrateJourney(JSON.parse(saved));assert(valid(s,6,'bandit-v1'));const loot=BigInt(s.economy.ledger.lootIn),oldStrength=s.banditState.groups.find(g=>g.id===id).strength;
+  s.battle.hp=1;attack();assert(!s.battle);assert.equal(s.banditState.groups.find(g=>g.id===id).strength,oldStrength-1);assert(BigInt(s.economy.ledger.lootIn)>loot);assert(valid(s,6,'bandit-v1'));const after=JSON.stringify(s);attack();assert.equal(JSON.stringify(s),after);
+  assert(loseBanditStrength(s,id));assert(!loseBanditStrength(s,id));assert.equal(banditRoadDanger(s,'road-0-1'),0);assert.equal(s.banditState.availableDay[0],s.day+7);assert(valid(s,6,'bandit-v1'));
+  const oldId=s.banditState.nextId;assert(oldId>id);
+}
+new Function('document','localStorage','confirm','alert','assert',source+'\n'+exerciseBanditRoad.toString()+'\nreturn exerciseBanditRoad(assert);')({getElementById:()=>({innerHTML:''})},{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},()=>true,()=>{},assert);
