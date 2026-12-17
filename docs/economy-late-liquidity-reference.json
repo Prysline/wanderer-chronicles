@@ -1,0 +1,470 @@
+{
+  "commit": "2b74eeaf994f09caa7ac0a7632b2701a19eb733c",
+  "blob": "db2e078bb2c2b93a00ddd1c674084f3bbe10ad44",
+  "checkpointCommit": "3b479d04a431a1ffb644bed1be8f110e9148e758",
+  "checkpointBlob": "a57ce777ed2665676efa24d57b2f10592df694ca",
+  "scope": "Seed 1, 30 days after 1825-day checkpoint. Successful atomic transactions classified by first three named JavaScript stack frames. Net change per transaction per account; intra-transaction gross transfers can be offset. All ten account net changes reconcile exactly. Observed/plain final JSON equal. No player action; not representative of all seeds.",
+  "opening": [
+    {
+      "marketGold": 1,
+      "backgroundGold": 41740
+    },
+    {
+      "marketGold": 10153,
+      "backgroundGold": 64
+    },
+    {
+      "marketGold": 1,
+      "backgroundGold": 3926
+    },
+    {
+      "marketGold": 3001,
+      "backgroundGold": 42
+    },
+    {
+      "marketGold": 2766,
+      "backgroundGold": 32
+    }
+  ],
+  "closing": [
+    {
+      "marketGold": 0,
+      "backgroundGold": 42378
+    },
+    {
+      "marketGold": 10332,
+      "backgroundGold": 53
+    },
+    {
+      "marketGold": 15,
+      "backgroundGold": 3884
+    },
+    {
+      "marketGold": 2969,
+      "backgroundGold": 36
+    },
+    {
+      "marketGold": 2817,
+      "backgroundGold": 43
+    }
+  ],
+  "ledger": {
+    "opening": "5076",
+    "visitorIn": "64449",
+    "visitorOut": "7634",
+    "lootIn": "0"
+  },
+  "endingLedger": {
+    "opening": "5076",
+    "visitorIn": "65417",
+    "visitorOut": "7784",
+    "lootIn": "0"
+  },
+  "flows": [
+    {
+      "name": "青石鎮",
+      "market": {
+        "townMarketHerbUse > npcUseHerb > chooseNpcActivity": {
+          "in": 344,
+          "out": 0,
+          "calls": 23
+        },
+        "reserveTownWork > admitWorkRequests > prepareNpcActivities": {
+          "in": 0,
+          "out": 1512,
+          "calls": 227
+        },
+        "settleTownGoodTrade > townMarketGood > buyNpcFood": {
+          "in": 1690,
+          "out": 0,
+          "calls": 283
+        },
+        "settleBackgroundGood > settleRegionalBackground > updateWorld": {
+          "in": 454,
+          "out": 830,
+          "calls": 92
+        },
+        "settleTownGoodTrade > townMarketGood > npcFundedMerchant": {
+          "in": 0,
+          "out": 162,
+          "calls": 13
+        },
+        "townMarketHerbUse > npcUseHerb > updateWorld": {
+          "in": 89,
+          "out": 0,
+          "calls": 6
+        },
+        "settleTownGoodTrade > townMarketGood > npcSellHerbs": {
+          "in": 0,
+          "out": 138,
+          "calls": 10
+        },
+        "settleTownCash > Object.buy > npcEquipmentDecision": {
+          "in": 60,
+          "out": 0,
+          "calls": 3
+        },
+        "cancelReservedTownWork > closeWorkActivity > eval": {
+          "in": 4,
+          "out": 0,
+          "calls": 2
+        }
+      },
+      "background": {
+        "reserveTownWork > admitWorkRequests > prepareNpcActivities": {
+          "in": 0,
+          "out": 60,
+          "calls": 9
+        },
+        "settleBackgroundGood > settleRegionalBackground > updateWorld": {
+          "in": 830,
+          "out": 454,
+          "calls": 92
+        },
+        "settleTownCash > Object.repair > npcEquipmentDecision": {
+          "in": 122,
+          "out": 0,
+          "calls": 12
+        },
+        "settleTownCash > startNpcTravel > npcFundedMerchant": {
+          "in": 96,
+          "out": 0,
+          "calls": 12
+        },
+        "settleTownCash > settleNpcActivities > advancePlayerTime": {
+          "in": 0,
+          "out": 48,
+          "calls": 6
+        },
+        "settleTownCash > startNpcTravel > chooseNpcActivity": {
+          "in": 152,
+          "out": 0,
+          "calls": 19
+        }
+      }
+    },
+    {
+      "name": "白河港",
+      "market": {
+        "merchantPurchaseBatch > npcFundedMerchant > npcPersonalMerchant": {
+          "in": 91,
+          "out": 0,
+          "calls": 7
+        },
+        "settleBackgroundGood > settleRegionalBackground > updateWorld": {
+          "in": 863,
+          "out": 1318,
+          "calls": 104
+        },
+        "settleTownGoodTrade > townMarketGood > buyNpcFood": {
+          "in": 1086,
+          "out": 0,
+          "calls": 139
+        },
+        "reserveTownWork > admitWorkRequests > prepareNpcActivities": {
+          "in": 0,
+          "out": 895,
+          "calls": 123
+        },
+        "townMarketHerbUse > npcUseHerb > chooseNpcActivity": {
+          "in": 329,
+          "out": 0,
+          "calls": 39
+        },
+        "townMarketHerbUse > npcUseHerb > updateWorld": {
+          "in": 115,
+          "out": 0,
+          "calls": 14
+        },
+        "settleTownGoodTrade > townMarketGood > npcSellHerbs": {
+          "in": 0,
+          "out": 101,
+          "calls": 14
+        },
+        "acceptNpcPublicDelivery > chooseNpcActivity > prepareNpcActivities": {
+          "in": 42,
+          "out": 0,
+          "calls": 5
+        },
+        "settleTownCash > Object.buy > npcEquipmentDecision": {
+          "in": 20,
+          "out": 0,
+          "calls": 1
+        },
+        "settleTownGoodTrade > townMarketGood > npcFundedMerchant": {
+          "in": 0,
+          "out": 53,
+          "calls": 8
+        }
+      },
+      "background": {
+        "settleBackgroundGood > settleRegionalBackground > updateWorld": {
+          "in": 1318,
+          "out": 863,
+          "calls": 104
+        },
+        "settleTownCash > Object.repair > npcEquipmentDecision": {
+          "in": 82,
+          "out": 0,
+          "calls": 8
+        },
+        "reserveTownWork > admitWorkRequests > prepareNpcActivities": {
+          "in": 0,
+          "out": 529,
+          "calls": 71
+        },
+        "settleTownCash > startNpcTravel > chooseNpcActivity": {
+          "in": 136,
+          "out": 0,
+          "calls": 17
+        },
+        "acceptNpcPublicDelivery > chooseNpcActivity > prepareNpcActivities": {
+          "in": 0,
+          "out": 147,
+          "calls": 5
+        },
+        "settleTownCash > settleNpcActivities > advancePlayerTime": {
+          "in": 0,
+          "out": 16,
+          "calls": 2
+        },
+        "settleTownCash > startNpcTravel > npcFundedMerchant": {
+          "in": 8,
+          "out": 0,
+          "calls": 1
+        }
+      }
+    },
+    {
+      "name": "赤松村",
+      "market": {
+        "settleTownGoodTrade > townMarketGood > buyNpcFood": {
+          "in": 863,
+          "out": 0,
+          "calls": 170
+        },
+        "reserveTownWork > admitWorkRequests > prepareNpcActivities": {
+          "in": 0,
+          "out": 899,
+          "calls": 148
+        },
+        "settleBackgroundGood > settleRegionalBackground > updateWorld": {
+          "in": 317,
+          "out": 429,
+          "calls": 94
+        },
+        "settleTownGoodTrade > townMarketGood > npcSellHerbs": {
+          "in": 0,
+          "out": 298,
+          "calls": 55
+        },
+        "townMarketHerbUse > npcUseHerb > chooseNpcActivity": {
+          "in": 286,
+          "out": 0,
+          "calls": 42
+        },
+        "townMarketHerbUse > npcUseHerb > updateWorld": {
+          "in": 107,
+          "out": 0,
+          "calls": 16
+        },
+        "settleTownGoodTrade > townMarketGood > npcFundedMerchant": {
+          "in": 0,
+          "out": 5,
+          "calls": 1
+        },
+        "settleTownCash > Object.buy > npcEquipmentDecision": {
+          "in": 20,
+          "out": 0,
+          "calls": 1
+        },
+        "acceptNpcPublicDelivery > chooseNpcActivity > prepareNpcActivities": {
+          "in": 4,
+          "out": 0,
+          "calls": 1
+        },
+        "merchantPurchaseBatch > npcFundedMerchant > npcPersonalMerchant": {
+          "in": 48,
+          "out": 0,
+          "calls": 5
+        }
+      },
+      "background": {
+        "reserveTownWork > admitWorkRequests > prepareNpcActivities": {
+          "in": 0,
+          "out": 295,
+          "calls": 46
+        },
+        "settleTownCash > Object.repair > npcEquipmentDecision": {
+          "in": 136,
+          "out": 0,
+          "calls": 13
+        },
+        "settleBackgroundGood > settleRegionalBackground > updateWorld": {
+          "in": 429,
+          "out": 317,
+          "calls": 94
+        },
+        "settleTownCash > startNpcTravel > chooseNpcActivity": {
+          "in": 64,
+          "out": 0,
+          "calls": 8
+        },
+        "settleTownCash > startNpcTravel > npcFundedMerchant": {
+          "in": 40,
+          "out": 0,
+          "calls": 5
+        },
+        "settleTownCash > settleNpcActivities > advancePlayerTime": {
+          "in": 0,
+          "out": 40,
+          "calls": 5
+        },
+        "acceptNpcPublicDelivery > chooseNpcActivity > prepareNpcActivities": {
+          "in": 0,
+          "out": 59,
+          "calls": 1
+        }
+      }
+    },
+    {
+      "name": "灰岩城",
+      "market": {
+        "settleTownGoodTrade > townMarketGood > npcSellHerbs": {
+          "in": 0,
+          "out": 167,
+          "calls": 13
+        },
+        "settleTownGoodTrade > townMarketGood > buyNpcFood": {
+          "in": 630,
+          "out": 0,
+          "calls": 67
+        },
+        "settleBackgroundGood > settleRegionalBackground > updateWorld": {
+          "in": 905,
+          "out": 1420,
+          "calls": 91
+        },
+        "townMarketHerbUse > npcUseHerb > chooseNpcActivity": {
+          "in": 182,
+          "out": 0,
+          "calls": 13
+        },
+        "reserveTownWork > admitWorkRequests > prepareNpcActivities": {
+          "in": 0,
+          "out": 190,
+          "calls": 22
+        },
+        "townMarketHerbUse > npcUseHerb > updateWorld": {
+          "in": 14,
+          "out": 0,
+          "calls": 1
+        },
+        "acceptNpcPublicDelivery > chooseNpcActivity > prepareNpcActivities": {
+          "in": 14,
+          "out": 0,
+          "calls": 1
+        }
+      },
+      "background": {
+        "settleBackgroundGood > settleRegionalBackground > updateWorld": {
+          "in": 1420,
+          "out": 905,
+          "calls": 91
+        },
+        "reserveTownWork > admitWorkRequests > prepareNpcActivities": {
+          "in": 0,
+          "out": 582,
+          "calls": 67
+        },
+        "settleTownCash > startNpcTravel > chooseNpcActivity": {
+          "in": 32,
+          "out": 0,
+          "calls": 4
+        },
+        "settleTownCash > startNpcTravel > npcFundedMerchant": {
+          "in": 24,
+          "out": 0,
+          "calls": 3
+        },
+        "settleTownCash > Object.repair > npcEquipmentDecision": {
+          "in": 60,
+          "out": 0,
+          "calls": 6
+        },
+        "settleTownCash > settleNpcActivities > advancePlayerTime": {
+          "in": 0,
+          "out": 16,
+          "calls": 2
+        },
+        "acceptNpcPublicDelivery > chooseNpcActivity > prepareNpcActivities": {
+          "in": 0,
+          "out": 39,
+          "calls": 1
+        }
+      }
+    },
+    {
+      "name": "北境要塞",
+      "market": {
+        "settleTownGoodTrade > townMarketGood > buyNpcFood": {
+          "in": 455,
+          "out": 0,
+          "calls": 40
+        },
+        "settleBackgroundGood > settleRegionalBackground > updateWorld": {
+          "in": 624,
+          "out": 972,
+          "calls": 95
+        },
+        "townMarketHerbUse > npcUseHerb > chooseNpcActivity": {
+          "in": 164,
+          "out": 0,
+          "calls": 11
+        },
+        "settleTownGoodTrade > townMarketGood > npcFundedMerchant": {
+          "in": 0,
+          "out": 42,
+          "calls": 3
+        },
+        "reserveTownWork > admitWorkRequests > prepareNpcActivities": {
+          "in": 0,
+          "out": 178,
+          "calls": 18
+        }
+      },
+      "background": {
+        "reserveTownWork > admitWorkRequests > prepareNpcActivities": {
+          "in": 0,
+          "out": 427,
+          "calls": 45
+        },
+        "settleTownCash > Object.repair > npcEquipmentDecision": {
+          "in": 50,
+          "out": 0,
+          "calls": 5
+        },
+        "settleBackgroundGood > settleRegionalBackground > updateWorld": {
+          "in": 972,
+          "out": 624,
+          "calls": 95
+        },
+        "settleTownCash > startNpcTravel > npcFundedMerchant": {
+          "in": 24,
+          "out": 0,
+          "calls": 3
+        },
+        "settleTownCash > startNpcTravel > chooseNpcActivity": {
+          "in": 32,
+          "out": 0,
+          "calls": 4
+        },
+        "settleTownCash > settleNpcActivities > advancePlayerTime": {
+          "in": 0,
+          "out": 16,
+          "calls": 2
+        }
+      }
+    }
+  ]
+}
