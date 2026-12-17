@@ -15,7 +15,7 @@ function testSecurity(assert){
   // Direct test fixture resets only the player to town for the next independent route.
   s=hydrateJourney(JSON.parse(snap));s.playerActivity.state='running';advanceLifeActivity(60);
   assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid',null,'patrol'));
-  const initial=s.player.gold;advanceLifeActivity(s.playerActivity.duration);assert(!s.playerActivity);assert.equal(s.player.loc,1);assert.equal(s.player.gold,initial+6);assert.equal(s.securityState.totals.patrol,1);assert.equal(securityRiskFactor(s,'road-1-4'),.75);assert(valid(s,6,'bandit-v5'));
+  const initial=s.player.gold;assert(changeRoadMode('stopgo'));assert(valid(s,6,'bandit-v5'));advanceLifeActivity(s.playerActivity.duration);assert(!s.playerActivity);assert.equal(s.player.loc,1);assert.equal(s.player.gold,initial+6);assert.equal(s.securityState.totals.patrol,1);assert.equal(securityRiskFactor(s,'road-1-4'),.75);assert(valid(s,6,'bandit-v5'));
   const bad=JSON.parse(JSON.stringify(s));bad.securityState.used['patrol:road-1-4']=2;assert(!valid(bad,6,'bandit-v5'));
   const before=s.economy.accounts[1].gold;assert(settleAssetMoves([{from:townGoldCell(s.economy.accounts,1,'background'),to:townGoldCell(s.economy.accounts,4,'background'),amount:before}]));assert(!securityQuote(s.player,'guard'));assert(!startLifeActivity('guard',120,{mode:'time'},null,'steady','avoid',null,'guard'));assert(valid(s,6,'bandit-v5'));
 }

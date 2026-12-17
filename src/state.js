@@ -213,7 +213,7 @@ function securityRiskFactor(w,id){
   if(!securityEnabled(w))return 1;
   const r=roadById(id);if(!r)return 1;
   if(securityUsed(w,'patrol:'+id))return .75;
-  return securityUsed(w,'guard:'+r.a)||securityUsed(w,'guard:'+r.b)?.9:1;
+  return (securityUsed(w,'guard:'+r.a)||securityUsed(w,'guard:'+r.b)) ? .9 : 1;
 }
 function startNpcSecurity(n,type){
   if(!securityEnabled()||n.role!=='傭兵'||n.npcActivity||n.npcLocal||n.personTradeRoute||contractActorHeld(n.id)||personalQuests().some(q=>q.issuer===n.id||q.carrier===n.id))return false;
@@ -249,9 +249,9 @@ function validSecurityState(w,model){
     if(!q||Object.keys(q).length!==9||!SECURITY_DUTIES[q.type]||!int(q.loc,0,towns.length-1)||!int(q.created,0,w.worldMinute)||!int(q.actor,1)||ids.has(q.actor)||q.wage!==SECURITY_DUTIES[q.type].wage||q.escrow!==q.wage||q.key!==securityKey(q.type,q.loc,q.road))return false;
     const n=[w.player,...w.npcs].find(a=>a.id===q.actor),a=n===w.player?w.playerActivity:n?.npcActivity;
     if(!n||!a||a.startMinute!==q.created||a.loc!==q.loc||n.loc!==q.loc||workReservationFor(w,n)||w.dead)return false;
-    if(q.type==='guard'){if(a.kind!=='guard'||securityPosition(w,n,'guard')!==q.position||q.road!==null||(n===w.player?a.duration:a.endMinute-a.startMinute)!==120)return false;}
-    else if(q.type==='search'){if(a.kind!=='explore'||securityPosition(w,n,'search')!==q.position||q.road!==null||(n===w.player?a.duration:a.endMinute-a.startMinute)!==120)return false;}
-    else if(a.kind!=='travel'||a.road?.roadId!==q.road||a.road.mode!=='steady'&&a.road.mode!=='rest'||q.position!=='town-'+q.loc)return false;
+    if(q.type==='guard'){if(a.kind!=='guard'||securityPosition(w,n,'guard')!==q.position||q.position!=='town-'+q.loc||q.road!==null||(n===w.player?a.duration:a.endMinute-a.startMinute)!==120)return false;}
+    else if(q.type==='search'){if(a.kind!=='explore'||securityPosition(w,n,'search')!==q.position||typeof q.position!=='string'||q.road!==null||(n===w.player?a.duration:a.endMinute-a.startMinute)!==120)return false;}
+    else if(a.kind!=='travel'||a.road?.roadId!==q.road||!['steady','stopgo','rush'].includes(a.road.mode)||q.position!=='town-'+q.loc)return false;
     ids.add(q.actor);keys.add(q.key);
   }
   for(const k of keys)if(securityUsed(w,k)+b.jobs.filter(q=>q.key===k).length>securityCap(k))return false;
