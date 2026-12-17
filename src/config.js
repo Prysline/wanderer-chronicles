@@ -9,8 +9,8 @@ const CONFIG = {
   survival: { dailyFood: 1, hungerDamage: 4, innCost: 5, herbCost: 1, herbRecovery: 3 },
   // Minute-life prototype. The disabled mode is only for the immutable original baseline adapter.
   minuteLife: {enabled:true,npcEnabled:true,scale:6000,mealAt:2400,mealGain:2400,hungerPerMinute:5,starvationInterval:360,starvationDamage:1,
-    staminaRate:{guard:-5,wait:-2,explore:-4,food:-4,herb:-4,work:-5,travel:-4,hunt:-5,rest:8,inn:12},
-    duration:{guard:120,wait:60,explore:120,food:120,herb:240,work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,serviceJobs:2,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
+    staminaRate:{garrison:-5,barracks:10,guard:-5,wait:-2,explore:-4,food:-4,herb:-4,work:-5,travel:-4,hunt:-5,rest:8,inn:12},
+    duration:{garrison:240,barracks:120,guard:120,wait:60,explore:120,food:120,herb:240,work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,serviceJobs:2,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
   // Regional economy candidate, not enabled by the live v:5 game.
   // Size indices are relative modelling assumptions, not canonical population counts.
   // Seven days of liquidity: historical 200 G/day food spending, 186 G/day work income

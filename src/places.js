@@ -119,6 +119,7 @@ function startLocalJourney(id){
   const previous=s.playerRoad,returnRoad=s.playerLocal?.returnRoad;
   if(previous?.carriage&&!confirm('進入此通路須提前下車，已付車資不退。確定？'))return false;
   const path=localDeparture(position,id,known);
+  if(garrisonEnabled()&&!leaveGarrisonForTravel())return false;
   if(previous){
     if(previous.carriage)disembarkRoadTrip(previous);
     path.staminaRemainder=previous.road.staminaRemainder;

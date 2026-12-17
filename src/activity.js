@@ -22,7 +22,7 @@ function reconcileLifeProgress(){
   if(CONFIG.minuteLife.enabled&&!playerWorkAvailable(s.player.loc))q.work=0;
   if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;v.food=v.herb=v.work=0;}if(v&&!playerWorkAvailable(n.loc,n))v.work=0;}
 }
-function productionWorkSlots(i){return Math.max(0,Math.min(s.v===6?marketTarget(i,0):lifeConfig.workDemand,marketCap(0,i))-s.towns[i].stock[0]-reservedWorkCount(s,i,'production')-reservedTownDelivery(s,i,0));}
+function productionWorkSlots(i){return Math.max(0,Math.min(s.v===6?marketTarget(i,0):lifeConfig.workDemand,marketCap(0,i)-garrisonFoodHeld(s,i))-s.towns[i].stock[0]-reservedWorkCount(s,i,'production')-reservedTownDelivery(s,i,0));}
 function serviceWorkSlots(i){
   if(!minuteNpcEnabled())return 0;
   const q=s.towns[i].serviceWork;
@@ -94,6 +94,7 @@ function lifeEfficiency(stamina){return stamina>=3000?100:stamina>=1500?80:stami
 function lifePercent(value){return (Math.floor(value/60*10)/10).toFixed(1).replace(/\.0$/,'')+'%';}
 function settlePlayerMeal(){
   const p=s.player,c=lifeConfig;
+  if(garrisonEnabled())garrisonMeal(p);
   while(p.satiety<=c.mealAt&&p.food>0){p.food--;p.satiety=Math.min(c.scale,p.satiety+c.mealGain);p.starvationMinutes=0;p.foodShortage=false;log('自動進食：糧食 −1，飽食恢復。');}
   if(p.satiety<=c.mealAt&&!p.foodShortage){p.foodShortage=true;log('糧食不足，無法自動進食。','player',true);}
   else if(p.satiety>c.mealAt)p.foodShortage=false;
@@ -127,9 +128,9 @@ function settlePlayerNeeds(minutes,kind){
     if(p.starvationMinutes>=c.starvationInterval){p.starvationMinutes-=c.starvationInterval;p.hp=Math.max(0,p.hp-c.starvationDamage);log('持續飢餓，生命 −'+c.starvationDamage+'。','player',true);}
   }
   if(p.hp===0){p.recoveryRemainder=0;s.dead=true;log('你倒在旅途中，旅程結束。','player',true);return 0;}
-  if(wasFed&&(kind==='rest'||kind==='inn')&&p.hp<p.maxhp){
+  if(wasFed&&(kind==='rest'||kind==='inn'||kind==='barracks')&&p.hp<p.maxhp){
     // Denominator 720 preserves exact fractions for both free rest (1/h) and inn (max HP/12h).
-    const amount=BigInt(p.recoveryRemainder)+BigInt(kind==='rest'?12:p.maxhp)*BigInt(minutes);
+    const amount=BigInt(p.recoveryRemainder)+BigInt(kind==='rest'?12:kind==='barracks'?24:p.maxhp)*BigInt(minutes);
     const heal=Number(amount/720n);
     p.hp=Math.min(p.maxhp,p.hp+Math.min(heal,p.maxhp-p.hp));
     p.recoveryRemainder=p.hp===p.maxhp?0:Number(amount%720n);
@@ -145,7 +146,7 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
   if(minutes&&!s.dead&&minuteNpcEnabled())prepareNpcActivities();
   while(!s.dead&&s.worldMinute<end){
     const roadBefore=minuteNpcEnabled()?roadActors():[];
-    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,playerNeeds?nextNeedNode(kind):Infinity,nextExtra(),minuteNpcEnabled()?Math.min(nextNpcLifeNode(),roadMeetingNode(roadBefore)):Infinity);
+    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,nextGarrisonNode(),playerNeeds?nextNeedNode(kind):Infinity,nextExtra(),minuteNpcEnabled()?Math.min(nextNpcLifeNode(),roadMeetingNode(roadBefore)):Infinity);
     if(!Number.isSafeInteger(step)||step<1)throw Error('無效活動結算節點');
     const efficiency=lifeEfficiency(s.player.stamina),food=s.player.food,stamina=s.player.stamina;
     const playerGather=playerNeeds&&isGatherKind(kind)?gatherRate(s,s.player,kind,roadLifeEfficiency(efficiency),s.playerActivity):null;
@@ -158,7 +159,8 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
     after(step,efficiency,healed,food-s.player.food,s.player.stamina-stamina,work,gather);
     if(playerNeeds&&!s.dead){const stock=s.player.food;settlePlayerMeal();before(stock-s.player.food);}
     if(minuteNpcEnabled()){settleNpcActivities(npcSteps,work,gather);refreshHuntObjectives();}
-    if(s.dead)closeNpcWorkOnDeath();
+    expireGarrisons();
+    if(s.dead){closeNpcWorkOnDeath();if(garrisonEnabled()){for(const n of [s.player,...s.npcs])if(garrisonContract(s,n)){closeGarrison(n);if(n!==s.player&&['garrison','barracks'].includes(n.npcActivity?.kind))delete n.npcActivity;}}}
     if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();reconcileLifeProgress();}
     if(!s.dead&&minuteNpcEnabled()){settleRoadMeetings(roadBefore);prepareNpcActivities(s.v===6&&renewWork());}
     // Demand and location progress must be reconciled at every settlement, not
@@ -305,6 +307,7 @@ function hydrateJourney(w){
 function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelMode='steady',contactMode='passive',targetResource=null,securityType=null){
   if(!s||blocked()||kind==='localTravel'||!localTravelAllowed(kind)||!Object.hasOwn(lifeConfig.duration,kind)||!validLifeStop(kind,stop))return false;
   if(duration===null)duration=defaultActivityLimit(kind,stop);
+  if(kind==='garrison'&&(!garrisonEnabled()||duration!==GARRISON.shift||stop.mode!=='time'||!garrisonShiftAvailable(s.player))||kind==='barracks'&&(!garrisonEnabled()||stop.mode!=='time'||!garrisonBarracksAvailable(s.player,duration)))return false;
   if(kind==='guard'&&securityType!=='guard'||securityType&&(!securityEnabled()||!SECURITY_DUTIES[securityType]||kind!==({guard:'guard',search:'explore',patrol:'travel'}[securityType])||stop.mode!=='time'||securityType!=='patrol'&&duration!==SECURITY_DUTIES[securityType].minutes||securityType==='patrol'&&travelMode!=='steady'))return false;
   if(!Number.isSafeInteger(duration)||duration<1||!Number.isSafeInteger(s.worldMinute+duration))return false;
   if(stop.mode==='condition'&&lifeGoalMet({stop}))return false;
@@ -346,6 +349,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
     observeKnownResource(s,s.player,resourceId);
   }
   if(securityType&&!reserveSecurity(s.player,securityType,road?.roadId??null))return false;
+  if(kind==='travel'&&garrisonEnabled()&&!leaveGarrisonForTravel())return false;
   if(!settleTownCash(s,s.player.loc,s.player,'background',true,cost))throw Error('service payment changed after validation');
   delete s.activityResult;
   s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,...(s.v===6&&kind==='work'?{workGoods:0}:{}),foodUsed:0,healed:0,staminaChange:0};
@@ -355,6 +359,7 @@ function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeAc
 function finishLifeActivity(outcome,reason=''){
   if(s.v===6&&s.playerActivity.kind==='work')s.playerActivity.wage+=closeWorkActivity(s.player);
   if(securityEnabled())s.playerActivity.wage+=finishSecurity(s.player,outcome==='completed');
+  if(garrisonEnabled())s.playerActivity.wage+=finishGarrisonShift(s.player,s.playerActivity,outcome==='completed');
   const {state,...a}=s.playerActivity;
   s.activityResult={...a,endMinute:s.worldMinute,outcome,reason};
   delete s.playerActivity;delete s.gatherDecision;

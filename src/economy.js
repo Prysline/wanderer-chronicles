@@ -138,6 +138,7 @@ function economyGoldTotal(world,accounts){
   if(!validWorkReservations(world)||!validTownDeliveryCapacity(world))return null;
   for(const q of workReservations(world))total+=BigInt(q.escrow);
   if(Object.hasOwn(world,'securityState')){if(!Array.isArray(world.securityState?.jobs))return null;for(const q of world.securityState.jobs){if(!q||!integer(q.escrow))return null;total+=BigInt(q.escrow);}}
+  if(Object.hasOwn(world,'garrisonState')){if(!Array.isArray(world.garrisonState?.contracts))return null;for(const q of world.garrisonState.contracts){if(!q||!integer(q.escrow))return null;total+=BigInt(q.escrow);}}
   return total;
 }
 // Decimal-string cumulative counts avoid unsafe aggregate integer arithmetic
@@ -287,7 +288,8 @@ function reservedTownDelivery(world,i,g,except=null){
   return (world.quests??[]).filter(q=>q!==except&&q?.type==='delivery'&&q.status==='active'&&q.reward>0&&q.escrow===q.reward&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
 }
 function reservedMarketCapacity(world,i,g,capacity,except=null){
-  return capacity-(g===0?reservedWorkCount(world,i,'production'):0)-reservedTownDelivery(world,i,g,except);
+  const held=g===0?garrisonFoodHeld(world,i):0;
+  return (held?Math.min(capacity,marketCap(g,i,world)-held):capacity)-(g===0?reservedWorkCount(world,i,'production'):0)-reservedTownDelivery(world,i,g,except);
 }
 function validTownDeliveryCapacity(world){
   if(world.v!==6)return true;
@@ -310,7 +312,7 @@ function validWorkReservations(world){
     if(!a||a.loc!==q.loc||!workTownPosition(world,a))return false;
     ids.add(q.actor);
   }
-  return world.towns.every((t,i)=>t.stock[0]+reservedWorkCount(world,i,'production')+reservedTownDelivery(world,i,0)<=marketCap(0,i,world)&&
+  return world.towns.every((t,i)=>t.stock[0]+reservedWorkCount(world,i,'production')+reservedTownDelivery(world,i,0)+garrisonFoodHeld(world,i)<=marketCap(0,i,world)&&
     workServiceUsed(world,i)+reservedWorkCount(world,i,'service')<=regionalServiceJobs(i,world));
 }
 // Do not invoke travel geometry on untrusted save input.
@@ -345,7 +347,7 @@ function reserveTownWork(world,actor,wage,bonus=0){
      workReservationFor(world,actor)||!Number.isSafeInteger(wage)||wage<=0||!Number.isSafeInteger(bonus)||bonus<0||
      !Number.isSafeInteger(wage+bonus)||!Number.isSafeInteger(actor.gold+wage+bonus))return null;
   const i=actor.loc,total=wage+bonus,t=world.towns[i];
-  const production=t.stock[0]+reservedWorkCount(world,i,'production')+reservedTownDelivery(world,i,0)<Math.min(marketTarget(i,0,world),marketCap(0,i,world));
+  const production=t.stock[0]+reservedWorkCount(world,i,'production')+reservedTownDelivery(world,i,0)<Math.min(marketTarget(i,0,world),marketCap(0,i,world)-garrisonFoodHeld(world,i));
   const service=minuteNpcEnabled()&&workServiceUsed(world,i)+reservedWorkCount(world,i,'service')<regionalServiceJobs(i,world);
   const payer=service?servicePaymentAccount(world,i,total):null;
   const type=production&&townCashAvailable(world,i,actor,'market',false,total)?'production':
