@@ -5178,12 +5178,12 @@
         "roleUrgent_商人": 16246,
         "roleUrgent_獵人": 4609,
         "roleUrgent_傭兵": 13921,
-        "activeGroupDays": 0,
-        "townDangerDays": 0,
-        "roadDangerDays": 0,
-        "groupsFormed": 0,
-        "groupsDisbanded": 0,
-        "groupLosses": 0
+        "activeGroupDays": null,
+        "townDangerDays": null,
+        "roadDangerDays": null,
+        "groupsFormed": null,
+        "groupsDisbanded": null,
+        "groupLosses": null
       },
       "candidate": {
         "urgentMinutes": 53022,
@@ -5217,12 +5217,12 @@
         "roleUrgent_商人": 28879,
         "roleUrgent_獵人": 11224,
         "roleUrgent_傭兵": 24032,
-        "activeGroupDays": 0,
-        "townDangerDays": 0,
-        "roadDangerDays": 0,
-        "groupsFormed": 0,
-        "groupsDisbanded": 0,
-        "groupLosses": 0
+        "activeGroupDays": null,
+        "townDangerDays": null,
+        "roadDangerDays": null,
+        "groupsFormed": null,
+        "groupsDisbanded": null,
+        "groupLosses": null
       },
       "candidate": {
         "urgentMinutes": 84704,
