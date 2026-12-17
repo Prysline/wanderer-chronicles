@@ -1,5 +1,5 @@
 function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// v:5 uses its own storage key; old formats are never migrated or removed.
-function valid(x,version=5){
+function valid(x,version=5,securityModel='legacy'){
   const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
   const integer=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
   const town=v=>integer(v,0,towns.length-1), good=v=>integer(v,0,goods.length-1);
@@ -25,7 +25,7 @@ function valid(x,version=5){
   if(x.battle&&Object.hasOwn(x.battle,'district')&&(!town(x.battle.district)||x.battle.hunt||!x.playerRoad?.risk?.triggered||x.playerRoad.risk.district!==x.battle.district))return false;
   if(x.battle&&x.playerRoad&&!Object.hasOwn(x.battle,'district'))return false;
   if(version===6&&(!validEconomyState(x)||!x.quests.every(q=>q.status==='active'?q.escrow===q.reward&&q.reward>0:(q.escrow??0)===0)))return false;
-  if(!validWorkActivityLinks(x))return false;
+  if(!validWorkActivityLinks(x)||!validBanditState(x,securityModel))return false;
   return validPlaceState(x)&&validGatherDecision(x)&&validNpcLife(x)&&validPlayerLife(p,x)&&validPlayerActivity(x)&&validJournal(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x)&&validRoadContacts(x);
 }
 

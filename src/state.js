@@ -21,3 +21,61 @@ function settleLegacyDay(){if(s.player.food>0)s.player.food-=CONFIG.survival.dai
 function tick(kind='wait'){if(CONFIG.minuteLife.enabled)advancePlayerTime(MINUTES_PER_DAY,kind);else advanceWorldTime(MINUTES_PER_DAY,settleLegacyDay)}
 // 測試入口：只推進世界，不消耗玩家資源、不儲存或渲染。正常玩法仍由 tick() 控制。
 function advanceWorldDay(){if(minuteNpcEnabled())advancePlayerTime(MINUTES_PER_DAY,'wait',{playerNeeds:false});else advanceWorldTime(MINUTES_PER_DAY);reconcileLifeProgress()}
+// B1 candidate only: group strength is an abstract threat unit, not head count.
+const BANDIT_RULES=Object.freeze({initialChance:.5,initialStrength:2,maxStrength:5,formationChance:.14,growthChance:.14,recoveryDays:2,reformationDays:7});
+const BANDIT_SITES=[
+  {placeId:'cave-inner',roads:['road-0-1']},
+  {placeId:'riverbank',roads:['road-1-3']},
+  {placeId:'abandoned-mine',roads:['road-3-4']}
+];
+function banditEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v1';}
+function banditRoll(b){b.r=(Math.imul(b.r,1664525)+1013904223)>>>0;return b.r/4294967296;}
+function banditSiteTowns(site){return [...new Set(site.roads.flatMap(id=>{const road=roadById(id);return [road.a,road.b];}))];}
+function banditTownGroups(w,i){return w.banditState.groups.filter(g=>banditSiteTowns(BANDIT_SITES[g.site]).includes(i));}
+function banditRoadGroups(w,id){return w.banditState.groups.filter(g=>BANDIT_SITES[g.site].roads.includes(id));}
+function banditThreat(groups){return Math.min(CONFIG.world.dangerMax,groups.reduce((sum,g)=>sum+g.strength,0));}
+function banditRoadDanger(w,id){return banditThreat(banditRoadGroups(w,id));}
+function syncBanditThreat(w){for(let i=0;i<towns.length;i++)w.towns[i].danger=banditThreat(banditTownGroups(w,i));}
+function formBandit(w,site,strength){const b=w.banditState;if(b.nextId>=Number.MAX_SAFE_INTEGER)throw Error('bandit ID exhausted');const g={id:b.nextId++,site,strength,formedDay:w.day,lastActivityDay:w.day,recoverAfterDay:w.day};b.groups.push(g);b.formed++;return g;}
+function initializeBandits(w){
+  if(w!==s||w.v!==6||!validEconomyState(w)||!minuteNpcEnabled()||Object.hasOwn(w,'banditState')||w.worldMinute!==minuteAt(CONFIG.start.day,8)||w.playerActivity||w.battle||w.quests.some(q=>q.type==='hunt'&&q.status==='active'))return false;
+  w.banditState={model:'bandit-v1',r:(w.seed^0x9e3779b9)>>>0,nextId:1,lastDay:w.day,availableDay:BANDIT_SITES.map(()=>w.day),groups:[],formed:0,disbanded:0,losses:0};
+  for(let i=0;i<BANDIT_SITES.length;i++)if(banditRoll(w.banditState)<BANDIT_RULES.initialChance)formBandit(w,i,BANDIT_RULES.initialStrength);
+  syncBanditThreat(w);
+  w.quests=w.quests.filter(q=>q.type!=='hunt');
+  for(let i=0;i<towns.length;i++)if(w.towns[i].danger>=CONFIG.quest.huntMinDanger)w.quests.push({id:++w.qid,type:'hunt',from:i,to:i,reward:CONFIG.quest.huntBaseReward+w.towns[i].danger*CONFIG.quest.huntRewardPerDanger,until:w.day+CONFIG.quest.huntDays,status:'open',done:false});
+  return true;
+}
+function advanceBanditDay(w){
+  if(!banditEnabled(w)||w.day<=w.banditState.lastDay)return;
+  const b=w.banditState;if(w.day!==b.lastDay+1)throw Error('bandit clock skipped');b.lastDay=w.day;
+  for(let i=0;i<BANDIT_SITES.length;i++){
+    const g=b.groups.find(g=>g.site===i);
+    if(g){if(w.day>=g.recoverAfterDay){g.lastActivityDay=w.day;if(g.strength<BANDIT_RULES.maxStrength&&banditRoll(b)<BANDIT_RULES.growthChance)g.strength++;}}
+    else if(w.day>=b.availableDay[i]&&banditRoll(b)<BANDIT_RULES.formationChance)formBandit(w,i,1);
+  }
+  syncBanditThreat(w);
+}
+function banditTarget(w,groups){
+  const busy=w.battle?.banditId??w.playerActivity?.risk?.banditId;
+  return groups.filter(g=>g.id!==busy).sort((a,b)=>b.strength-a.strength||a.id-b.id)[0]??null;
+}
+function loseBanditStrength(w,id){
+  const b=w.banditState,g=b.groups.find(g=>g.id===id);if(!g)return false;
+  g.strength--;b.losses++;
+  if(g.strength===0){b.groups=b.groups.filter(x=>x!==g);b.availableDay[g.site]=w.day+BANDIT_RULES.reformationDays;b.disbanded++;}
+  else g.recoverAfterDay=w.day+BANDIT_RULES.recoveryDays;
+  syncBanditThreat(w);return true;
+}
+function validBanditState(w,model){
+  if(model==='legacy')return !Object.hasOwn(w,'banditState')&&!Object.hasOwn(w.battle??{},'banditId')&&[w.playerActivity,w.playerRoad,w.activityResult].every(t=>!Object.hasOwn(t?.risk??{},'banditId'));
+  const b=w.banditState,integer=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+  if(model!=='bandit-v1'||!banditEnabled(w)||!b||!integer(b.r,0,0xffffffff)||!integer(b.nextId,1)||!integer(b.lastDay,1,w.day)||(b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1))||!integer(b.formed)||!integer(b.disbanded)||!integer(b.losses)||b.nextId!==b.formed+1||!Array.isArray(b.groups)||b.formed-b.disbanded!==b.groups.length||!Array.isArray(b.availableDay)||b.availableDay.length!==BANDIT_SITES.length||!b.availableDay.every(d=>integer(d,1,w.day+BANDIT_RULES.reformationDays)))return false;
+  if(new Set(b.groups.map(g=>g?.id)).size!==b.groups.length||new Set(b.groups.map(g=>g?.site)).size!==b.groups.length)return false;
+  if(!b.groups.every(g=>g&&integer(g.id,1,b.nextId-1)&&integer(g.site,0,BANDIT_SITES.length-1)&&integer(g.strength,1,BANDIT_RULES.maxStrength)&&integer(g.formedDay,1,b.lastDay)&&integer(g.lastActivityDay,g.formedDay,b.lastDay)&&integer(g.recoverAfterDay,g.formedDay,w.day+BANDIT_RULES.recoveryDays)&&b.availableDay[g.site]<=g.formedDay))return false;
+  if(!w.towns.every((t,i)=>t.danger===banditThreat(banditTownGroups(w,i))))return false;
+  const trips=[w.playerActivity,w.playerRoad,w.activityResult].filter(t=>t?.risk);
+  if(!trips.every(t=>t.risk.triggered?integer(t.risk.banditId,1,b.nextId-1):!Object.hasOwn(t.risk,'banditId')))return false;
+  if(w.battle){const g=b.groups.find(g=>g.id===w.battle.banditId);if(!g)return false;if(w.battle.hunt){if(!banditSiteTowns(BANDIT_SITES[g.site]).includes(w.player.loc))return false;}else if(w.playerRoad?.risk?.banditId!==g.id||!BANDIT_SITES[g.site].roads.includes(w.playerRoad.road.roadId))return false;}
+  return true;
+}

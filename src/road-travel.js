@@ -143,7 +143,8 @@ function validRoadRisk(risk,road){
   return risk.units===risk.threshold&&[r.a,r.b].includes(risk.district)&&roadBoundedInt(risk.danger,1,CONFIG.world.dangerMax);
 }
 function roadRiskRate(t){
-  const p=clamp(s.towns[t.to].danger*CONFIG.world.travelEncounterPerDanger,0,1);
+  const danger=banditEnabled()?banditRoadDanger(s,t.road.roadId):s.towns[t.to].danger;
+  const p=clamp(danger*CONFIG.world.travelEncounterPerDanger,0,1);
   return p===1?t.risk.threshold:Math.round(-Math.log1p(-p)*ROAD_RISK_SCALE/ROAD_LENGTH);
 }
 function roadRiskNode(t){
@@ -159,7 +160,9 @@ function settleRoadRisk(t,distance){
   const rate=roadRiskRate(t);if(!rate)return false;
   const risk=t.risk;
   if(distance>=Math.ceil((risk.threshold-risk.units)/rate)){
-    risk.units=risk.threshold;risk.triggered=true;risk.district=t.to;risk.danger=s.towns[t.to].danger;return true;
+    const g=banditEnabled()?banditTarget(s,banditRoadGroups(s,t.road.roadId)):null;
+    if(banditEnabled()&&!g)return false;
+    risk.units=risk.threshold;risk.triggered=true;risk.district=t.to;risk.danger=g?.strength??s.towns[t.to].danger;if(g)risk.banditId=g.id;return true;
   }
   risk.units+=rate*distance;return false;
 }

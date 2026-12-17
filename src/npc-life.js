@@ -507,8 +507,8 @@ function settleNpcActivities(steps,work,gather){
         const l=n.npcLocal;if(l&&!l.surveyed.includes(l.placeId))l.surveyed.push(l.placeId);
       }else if(a.kind==='hunt'){
         n.npcDayKind='hunt';
-        const t=s.towns[n.loc];
-        if(t.danger>0&&rng()<mercChance(n)&&(s.v!==6||townOperatingBudget(n.loc).defense>=CONFIG.npc.mercIncome)&&settleTownCash(s,n.loc,n,'background',false,CONFIG.npc.mercIncome)){t.danger--;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
+        const t=s.towns[n.loc],g=banditEnabled()?banditTarget(s,banditTownGroups(s,n.loc)):null;
+        if(t.danger>0&&(!banditEnabled()||g)&&rng()<mercChance(n)&&(s.v!==6||townOperatingBudget(n.loc).defense>=CONFIG.npc.mercIncome)&&settleTownCash(s,n.loc,n,'background',false,CONFIG.npc.mercIncome)){if(g){if(!loseBanditStrength(s,g.id))throw Error('missing NPC group');}else t.danger--;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
       }
     }
     if(complete){if(n.npcActivity===a){if(a.roadStop)resumeNpcRoadGather(n,a);else delete n.npcActivity;}npcMeal(n);if(a.goal==='contract'||a.goal==='履行個人委託'){const q=personalQuests().find(q=>q.carrier===n.id);if(q&&finishContract(q,n)&&s.v===6&&a.kind==='food'&&a.goal==='contract')contractFoodSurplus(n);}}
