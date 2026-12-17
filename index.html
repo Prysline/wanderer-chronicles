@@ -1534,9 +1534,7 @@ function payableWorkSlots(i,actor=s.player){
   if(!CONFIG.life.enabled||!s.economy)return 0;
   const wage=workWage(i,actor)+workActivityBonus(actor),account=s.economy.accounts[i];
   if(!account||!wage||!Number.isSafeInteger(actor.gold+wage))return 0;
-  const production=Math.min(productionWorkSlots(i),Math.floor(account.marketGold/wage));
-  const remainingMarket=Math.max(0,marketServiceBudget(s,i)-production*wage);
-  return production+Math.min(serviceWorkSlots(i),Math.floor(account.backgroundGold/wage)+Math.floor(remainingMarket/wage));
+  return Math.min(townWorkSlots(i),Math.floor(account.gold/wage));
 }
 function playerWorkAvailable(i,actor=s.player){
   if(s.v===6&&actor===s.player&&s.workDeniedAt===s.worldMinute)return false;
@@ -3098,23 +3096,24 @@ function validCargoCosts(w,n){
     lots.reduce((sum,x)=>sum+BigInt(x.qty),0n)<=BigInt(n.cargo[g]));
 }
 
-// Five distinct market/background wallets. No default funding, implicit creation,
-// migration or global state lookup. Caller supplies the opening balances explicitly.
+// One finite wallet per town. Market/background are purpose labels at
+// existing call sites, never separate balances. No implicit funding or migration.
 function validTownAccounts(accounts){
   return Array.isArray(accounts)&&accounts.length===towns.length&&
-    new Set(accounts).size===accounts.length&&Array.from(accounts).every(a=>a&&typeof a==='object'&&!Array.isArray(a)&&
-      Object.keys(a).length===2&&['marketGold','backgroundGold'].every(k=>{
-        const d=Object.getOwnPropertyDescriptor(a,k);return !!d&&Object.hasOwn(d,'value')&&d.writable&&Number.isSafeInteger(d.value)&&d.value>=0;
-      }));
+    new Set(accounts).size===accounts.length&&Array.from(accounts).every(a=>{
+      if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).length!==1)return false;
+      const d=Object.getOwnPropertyDescriptor(a,'gold');
+      return !!d&&Object.hasOwn(d,'value')&&d.writable&&Number.isSafeInteger(d.value)&&d.value>=0;
+    });
 }
 function createTownAccounts(opening){
   if(!validTownAccounts(opening))return null;
-  return opening.map(a=>({marketGold:a.marketGold,backgroundGold:a.backgroundGold}));
+  return opening.map(a=>({gold:a.gold}));
 }
 function townGoldCell(accounts,i,kind){
   if(!validTownAccounts(accounts)||!Number.isSafeInteger(i)||i<0||i>=accounts.length||
     !['market','background'].includes(kind))return null;
-  return goldCell(accounts[i],kind+'Gold');
+  return goldCell(accounts[i]);
 }
 // The caller determines physical eligibility, price, demand and quantity.
 // This exact-quantity primitive neither chooses a partial fill nor creates stock,
@@ -3151,7 +3150,7 @@ function economyGoldTotal(world,accounts){
     if(!a||!integer(a.id)||!a.id||ids.has(a.id)||!integer(a.gold))return null;
     ids.add(a.id);total+=BigInt(a.gold);
   }
-  for(const a of accounts)total+=BigInt(a.marketGold)+BigInt(a.backgroundGold);
+  for(const a of accounts)total+=BigInt(a.gold);
   for(const q of world.personalQuests??[]){
     if(!q||!integer(q.escrow))return null;
     total+=BigInt(q.escrow);
@@ -3176,7 +3175,7 @@ function validEconomyMoneyLedger(ledger){
 }
 function validEconomyState(world,economy=world?.economy){
   if(!world||world.v!==6||!economy||typeof economy!=='object'||Array.isArray(economy)||
-     Object.keys(economy).length!==2||!Object.hasOwn(economy,'accounts')||
+     Object.keys(economy).length!==3||economy.model!=='town-fund'||!Object.hasOwn(economy,'accounts')||
      !Object.hasOwn(economy,'ledger')||!validEconomyMoneyLedger(economy.ledger))return false;
   const total=economyGoldTotal(world,economy.accounts),l=economy.ledger;
   if(total===null)return false;
@@ -3189,7 +3188,7 @@ function initializeNewEconomy(world,opening){
     world.dormantVisitors?.length||world.personalQuests?.length||Object.hasOwn(world,'workReservations'))return false;
   const accounts=createTownAccounts(opening),total=economyGoldTotal(world,accounts);
   if(total===null)return false;
-  const economy={accounts,ledger:{opening:String(total),visitorIn:'0',visitorOut:'0',lootIn:'0'}};
+  const economy={model:'town-fund',accounts,ledger:{opening:String(total),visitorIn:'0',visitorOut:'0',lootIn:'0'}};
   if(!validEconomyState(world,economy))return false;
   world.economy=economy;return true;
 }
@@ -3207,8 +3206,7 @@ function regionalEconomyProfiles(){
     const capacity=[scale(CONFIG.minuteLife.foodCap),scale(CONFIG.market.stockCap)];
     const stockValue=target[0]*t.food+target[1]*t.herb;
     return {size,target,capacity,opening:{
-      marketGold:stockValue+c.liquidityDays*Math.ceil(c.worldFoodSpending*size/weight),
-      backgroundGold:c.liquidityDays*Math.ceil(c.worldWorkIncome*size/weight)
+      gold:stockValue+c.liquidityDays*(Math.ceil(c.worldFoodSpending*size/weight)+Math.ceil(c.worldWorkIncome*size/weight))
     }};
   });
 }
@@ -3268,38 +3266,23 @@ function grantBattleLoot(world,actor,amount){
   recordEconomyBoundary(world,'lootIn',amount);actor.gold+=amount;
 }
 
-// Background residents buy actual available goods and pay the market; the
-// market then buys only newly produced units it has room and money for.
-// No stock is produced off-ledger and then discarded. Fixed base quotes are
-// provisional, pending the regional demand/price batch.
+// Background residents and industry are internal to the abstract town.
+// Physical flows retain the original daily capacity and replenishment bounds;
+// internal production/consumption does not pay the same wallet.
 function settleBackgroundGood(world,i,g,requested,production,capacity,target=capacity,wholesalePrice=null){
   const integer=x=>Number.isSafeInteger(x)&&x>=0;
   if(!fundedEconomy(world)||![0,1].includes(g)||![requested,production,capacity,target].every(integer)||target>capacity||wholesalePrice!==null&&(!integer(wholesalePrice)||!wholesalePrice))return null;
-  const market=townGoldCell(world.economy.accounts,i,'market'),background=townGoldCell(world.economy.accounts,i,'background');
-  const stock=world.towns[i]?.stock;
-  if(!market||!background||!stock||!integer(stock[g])||stock[g]>capacity)return null;
-  const base=g===0?towns[i].food:towns[i].herb,buy=base,sell=wholesalePrice??Math.max(1,base-CONFIG.market.spread);
-  const affordable=(from,to,price)=>Math.min(Math.floor(from.holder[from.key]/price),Math.floor((Number.MAX_SAFE_INTEGER-to.holder[to.key])/price));
-  const consumed=Math.min(requested,stock[g],affordable(background,market,buy));
-  if(consumed){
-    if(!settleAssetMoves([{from:background,to:market,amount:consumed*buy}]))throw Error('background consumption cash');
-    stock[g]-=consumed;
-  }
-  const produced=Math.min(production,Math.max(0,reservedMarketCapacity(world,i,g,target)-stock[g]),affordable(market,background,sell));
-  if(produced){
-    if(!settleAssetMoves([{from:market,to:background,amount:produced*sell}]))throw Error('background production cash');
-    stock[g]+=produced;
-  }
-  return {requested,consumed,production,produced,consumptionGold:consumed*buy,productionGold:produced*sell};
+  const wallet=townGoldCell(world.economy.accounts,i,'market'),stock=world.towns[i]?.stock;
+  if(!wallet||!stock||!integer(stock[g])||stock[g]>capacity)return null;
+  const consumed=Math.min(requested,stock[g]);
+  const produced=Math.min(production,Math.max(0,reservedMarketCapacity(world,i,g,target)-(stock[g]-consumed)));
+  stock[g]+=produced-consumed;
+  return {requested,consumed,production,produced,consumptionGold:0,productionGold:0};
 }
-// Preserve relative industry strengths; scale abstract flow by town size.
 function settleRegionalBackground(world,i,g,requested,production){
   const size=CONFIG.regionalEconomy.size[i],scaled=n=>Math.round(n*size/100);
-  // Provisional wholesale candidate: no retail markup inside the background
-  // exchange, and one day's productive capacity of replenishment buffer.
-  // The actual volume is still bounded by stock, need and both cash accounts.
-  const cap=marketCap(g,i,world),supply=scaled(production),base=g===0?towns[i].food:towns[i].herb;
-  return settleBackgroundGood(world,i,g,scaled(requested),supply,cap,Math.min(cap,marketTarget(i,g,world)+supply),base);
+  const cap=marketCap(g,i,world),supply=scaled(production);
+  return settleBackgroundGood(world,i,g,scaled(requested),supply,cap,Math.min(cap,marketTarget(i,g,world)+supply));
 }
 // Funded v6 work reservation kernel. Admission ordering and activity lifecycle
 // are callers' responsibilities. One contract reserves one base result.
@@ -3326,8 +3309,7 @@ function validWorkReservations(world){
   if(world.v!==6||!Array.isArray(list)||!list.length||!world.player||!Array.isArray(world.npcs)||!Array.isArray(world.towns))return false;
   const ids=new Set(),actors=[world.player,...world.npcs];
   for(const q of list){
-    if(!q||Object.keys(q).length!==(Object.hasOwn(q,'payer')?9:8)||!['actor','loc','type','wage','bonus','bonusPaid','escrow','created'].every(k=>Object.hasOwn(q,k))||
-       Object.hasOwn(q,'payer')&&(q.type!=='service'||q.payer!=='market')||
+    if(!q||Object.keys(q).length!==8||!['actor','loc','type','wage','bonus','bonusPaid','escrow','created'].every(k=>Object.hasOwn(q,k))||
        !integer(q.actor)||ids.has(q.actor)||!integer(q.loc)||q.loc>=towns.length||!['production','service'].includes(q.type)||
        !integer(q.wage)||!q.wage||!integer(q.bonus)||!Number.isSafeInteger(q.wage+q.bonus)||
        typeof q.bonusPaid!=='boolean'||q.bonusPaid&&!q.bonus||
@@ -3360,19 +3342,12 @@ function validWorkActivityLinks(world){
 function workReservationActor(world,actor){
   return fundedEconomy(world)&&actor&&(actor===world.player||world.npcs.includes(actor))&&validWorkReservations(world);
 }
-// Existing local service capacity can include market handling. A market
-// with goods and cash above its opening operating liquidity may fund an
-// ordinary service job when the background account cannot afford it.
-// No new job slots or goods are created.
-function marketServiceBudget(world,i){
-  if(!fundedEconomy(world)||!world.towns[i].stock.some(Boolean))return 0;
-  return Math.max(0,world.economy.accounts[i].marketGold-regionalEconomyProfiles()[i].opening.marketGold);
-}
+// Both existing work types draw from the same available town funds.
 function servicePaymentAccount(world,i,wage){
   const a=world.economy.accounts[i];
-  return a.backgroundGold>=wage?'background':marketServiceBudget(world,i)>=wage?'market':null;
+  return a.gold>=wage?'background':null;
 }
-function workPayer(q){return q.type==='production'?'market':q.payer??'background';}
+function workPayer(q){return q.type==='production'?'market':'background';}
 function reserveTownWork(world,actor,wage,bonus=0){
   if(!workReservationActor(world,actor)||!CONFIG.life.enabled||world.dead||!workTownPosition(world,actor)||
      workReservationFor(world,actor)||!Number.isSafeInteger(wage)||wage<=0||!Number.isSafeInteger(bonus)||bonus<0||
@@ -3385,7 +3360,6 @@ function reserveTownWork(world,actor,wage,bonus=0){
     service&&payer&&townCashAvailable(world,i,actor,payer,false,total)?'service':null;
   if(!type)return null;
   const q={actor:actor.id,loc:i,type,wage,bonus,bonusPaid:false,escrow:0,created:world.worldMinute};
-  if(type==='service'&&payer==='market')q.payer='market';
   if(!settleAssetMoves([{from:townGoldCell(world.economy.accounts,i,workPayer(q)),
     to:goldCell(q,'escrow',total),amount:total}]))return null;
   (world.workReservations??=[]).push(q);return q;
@@ -3504,7 +3478,7 @@ function publicTransportFee(from,to){
 function publicDeliveryTerms(from,to,g,limit){
   const stock=s.towns[from].stock[g],transportReward=publicTransportFee(from,to),
     // Retain funds for the source town's remaining ordinary service jobs.
-    budget=Math.max(0,s.economy.accounts[from].backgroundGold-serviceWorkSlots(from)*Math.max(1,Math.floor((price(from,0)+CONFIG.life.workWageExtra)/2)));
+    budget=Math.max(0,s.economy.accounts[from].gold-serviceWorkSlots(from)*Math.max(1,Math.floor((price(from,0)+CONFIG.life.workWageExtra)/2)));
   for(let qty=limit;qty>0;qty--){
     const unitReward=Math.max(price(from,g,stock-qty+1),price(to,g)),
       reward=transportReward+unitReward*qty;
@@ -3907,7 +3881,7 @@ function merchantObserveMarket(n){
     }
   }
   for(const a of bids)a.sort((a,b)=>b-a);
-  return (n.marketKnowledge??={})[i]={at:s.worldMinute,stock:t.stock.slice(),cash:s.economy.accounts[i].marketGold,bids,incoming:[0,1].map(g=>reservedTownDelivery(s,i,g)+(g===0?reservedWorkCount(s,i,'production'):0))};
+  return (n.marketKnowledge??={})[i]={at:s.worldMinute,stock:t.stock.slice(),cash:s.economy.accounts[i].gold,bids,incoming:[0,1].map(g=>reservedTownDelivery(s,i,g)+(g===0?reservedWorkCount(s,i,'production'):0))};
 }
 // Firsthand reports can be shared only during an actual local encounter.
 // Preserve the source and original timestamp; no relay or freshness reset.

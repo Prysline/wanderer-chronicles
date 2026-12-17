@@ -187,7 +187,7 @@ function merchantObserveMarket(n){
     }
   }
   for(const a of bids)a.sort((a,b)=>b-a);
-  return (n.marketKnowledge??={})[i]={at:s.worldMinute,stock:t.stock.slice(),cash:s.economy.accounts[i].marketGold,bids,incoming:[0,1].map(g=>reservedTownDelivery(s,i,g)+(g===0?reservedWorkCount(s,i,'production'):0))};
+  return (n.marketKnowledge??={})[i]={at:s.worldMinute,stock:t.stock.slice(),cash:s.economy.accounts[i].gold,bids,incoming:[0,1].map(g=>reservedTownDelivery(s,i,g)+(g===0?reservedWorkCount(s,i,'production'):0))};
 }
 // Firsthand reports can be shared only during an actual local encounter.
 // Preserve the source and original timestamp; no relay or freshness reset.

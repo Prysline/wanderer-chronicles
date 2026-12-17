@@ -5,7 +5,7 @@ function exercise(assert){
   commit=()=>{};newGame('資產原子結算','42');
   const p=s.player,n=s.npcs[0],t=s.towns[0];n.loc=p.loc;p.gold=20;p.food=6;n.gold=10;delete n.food;
   t.stock[0]=marketCap(0)-1;
-  // Synthetic account objects are not game/save fields; test the future two-account boundary.
+  // Synthetic wallets test the shared atomic asset transfer kernel.
   const market={gold:5},background={gold:9};
   const food=()=>goodCell(t.stock,0,0,marketCap(0)),wallet=()=>goldCell(p);
   const snap=()=>JSON.stringify({world:s,market,background});
@@ -44,34 +44,35 @@ function exercise(assert){
   assert.equal(s.worldMinute,oldMinute);assert.equal(s.r,oldR);assert(valid(s));
   const before=JSON.stringify(s);assert.equal(settlePersonGood(p,n,1,'personal','herb','bid'),false);assert.equal(JSON.stringify(s),before);
   // Account-only candidate: explicit opening values are fixture data, not gameplay parameters.
-  const opening=towns.map((_,i)=>({marketGold:10+i,backgroundGold:20+i})),accounts=createTownAccounts(opening);
+  const opening=towns.map((_,i)=>({gold:30+2*i})),accounts=createTownAccounts(opening);
   assert(accounts&&validTownAccounts(accounts));assert(accounts.every((a,i)=>a!==opening[i]));
   assert.equal(createTownAccounts(opening.slice(1)),null);
   const sparse=opening.slice();delete sparse[1];assert.equal(createTownAccounts(sparse),null);
   const alias=opening.map(()=>opening[0]);assert.equal(createTownAccounts(alias),null);
-  assert.equal(createTownAccounts(opening.map((a,i)=>i===1?{...a,marketGold:-1}:a)),null);
-  assert.equal(createTownAccounts(opening.map((a,i)=>i===1?{...a,backgroundGold:0.5}:a)),null);
+  assert.equal(createTownAccounts(opening.map((a,i)=>i===1?{...a,gold:-1}:a)),null);
+  assert.equal(createTownAccounts(opening.map((a,i)=>i===1?{...a,gold:0.5}:a)),null);
   assert.equal(townGoldCell(accounts,5,'market'),null);
   assert.equal(townGoldCell(accounts,0,'tax'),null);
-  const assetTotal=()=>accounts.reduce((a,x)=>a+x.marketGold+x.backgroundGold,0)+p.gold+n.gold;
+  const assetTotal=()=>accounts.reduce((a,x)=>a+x.gold,0)+p.gold+n.gold;
   const total=assetTotal(),snapshot=()=>JSON.stringify({s,accounts});
   const marketTrade=(i,who,buy,qty,price,cap,reserve=0)=>settleTownGoodTrade(s,accounts,i,who,0,goodCell(who,'food',0,Number.MAX_SAFE_INTEGER,true),buy,qty,price,cap,reserve);
   p.food=8;t.stock[0]=marketCap(0)-1;
   let prior=snapshot();
   assert.equal(marketTrade(0,p,false,2,3,marketCap(0)),false);assert.equal(snapshot(),prior);
-  assert(marketTrade(0,p,false,1,3,marketCap(0)));assert.equal(accounts[0].marketGold,7);
-  assert.equal(accounts[0].backgroundGold,20);assert.equal(accounts[1].marketGold,11);assert.equal(p.food,7);
+  assert(marketTrade(0,p,false,1,3,marketCap(0)));assert.equal(accounts[0].gold,27);
+  assert.equal(accounts[1].gold,32);assert.equal(p.food,7);
   prior=snapshot();assert.equal(marketTrade(0,p,true,1,p.gold+1,marketCap(0)),false);assert.equal(snapshot(),prior);
   assert.equal(marketTrade(0,p,true,1,1,marketCap(0),p.gold),false);assert.equal(snapshot(),prior);
-  assert(marketTrade(0,p,true,1,4,marketCap(0)));assert.equal(accounts[0].marketGold,11);assert.equal(p.food,8);
+  assert(marketTrade(0,p,true,1,4,marketCap(0)));assert.equal(accounts[0].gold,31);assert.equal(p.food,8);
   assert.equal(assetTotal(),total);
-  // Pay a real service, then circulate between the two accounts: no money is created.
+  // Real service income and goods payouts share one purse. Self-transfer rejected.
   assert(settleAssetMoves([{from:goldCell(p),to:townGoldCell(accounts,0,'background'),amount:2}]));
-  assert(settleAssetMoves([{from:townGoldCell(accounts,0,'background'),to:townGoldCell(accounts,0,'market'),amount:2}]));
-  assert.equal(assetTotal(),total);assert.equal(accounts[0].backgroundGold,20);
-  prior=snapshot();assert.equal(settleAssetMoves([{from:townGoldCell(accounts,0,'background'),to:goldCell(n),amount:21}]),false);assert.equal(snapshot(),prior);
+  prior=snapshot();assert.equal(settleAssetMoves([{from:townGoldCell(accounts,0,'background'),to:townGoldCell(accounts,0,'market'),amount:2}]),false);assert.equal(snapshot(),prior);
+  assert.equal(assetTotal(),total);assert.equal(accounts[0].gold,33);
+  prior=snapshot();assert.equal(settleAssetMoves([{from:townGoldCell(accounts,0,'background'),to:goldCell(n),amount:34}]),false);assert.equal(snapshot(),prior);
   assert(settleAssetMoves([{from:townGoldCell(accounts,0,'background'),to:goldCell(n),amount:5}]));
-  assert.equal(assetTotal(),total);assert.equal(accounts[0].backgroundGold,15);
+  assert.equal(assetTotal(),total);assert.equal(accounts[0].gold,28);
+  assert.equal(createTownAccounts(towns.map(()=>({marketGold:1,backgroundGold:2}))),null);
   // No fields were added to the world/save. Reloading these explicit accounts alone is exact.
   assert(valid(s));assert.equal(JSON.stringify(createTownAccounts(JSON.parse(JSON.stringify(accounts)))),JSON.stringify(accounts));
   // Verify that a caller cannot label a wallet or unrelated asset as market food.
@@ -108,20 +109,20 @@ function exercise(assert){
   resumed.economy.ledger.visitorOut='7';assert(validEconomyState(resumed));
   resumed.player.gold+=3;assert.equal(validEconomyState(resumed),false);
   resumed.economy.ledger.lootIn='3';assert(validEconomyState(resumed));
-  const bads=[x=>delete x.economy,x=>delete x.economy.accounts[0].marketGold,
-    x=>x.economy.accounts[0].backgroundGold=-1,x=>x.economy.ledger.opening='01',
+  const bads=[x=>delete x.economy,x=>delete x.economy.accounts[0].gold,x=>delete x.economy.model,x=>x.economy.model='dual-account',
+    x=>x.economy.accounts[0].gold=-1,x=>x.economy.ledger.opening='01',
     x=>x.economy.ledger.visitorIn=7,x=>x.economy.ledger.lootIn='4',x=>x.v=5,
     x=>x.npcs[0].id=x.player.id,x=>x.personalQuests[0].escrow=-1,x=>delete x.quests.at(-1).escrow,
-    x=>x.economy.accounts[0].marketGold++,
+    x=>x.economy.accounts[0].gold++,
     x=>x.economy.accounts.pop()];
   for(const mutate of bads){const invalid=JSON.parse(JSON.stringify(resumed));mutate(invalid);assert.equal(validEconomyState(invalid),false);}
   const later=JSON.parse(legacyBefore);later.v=6;later.worldMinute+=1;
   assert.equal(initializeNewEconomy(later,opening),false);
-  const hugeOpening=opening.map(()=>({marketGold:Number.MAX_SAFE_INTEGER,backgroundGold:Number.MAX_SAFE_INTEGER}));
+  const hugeOpening=opening.map(()=>({gold:Number.MAX_SAFE_INTEGER}));
   const hugeWorld=JSON.parse(legacyBefore);hugeWorld.v=6;assert(initializeNewEconomy(hugeWorld,hugeOpening));assert(validEconomyState(hugeWorld));
   assert(economyGoldTotal(hugeWorld,hugeWorld.economy.accounts)>BigInt(Number.MAX_SAFE_INTEGER));
   // Explicit funded candidate: exercise real entry points without enabling v6 saves.
-  newGame('雙帳戶實際入口','42');
+  newGame('城鎮資金實際入口','42');
   const profiles=regionalEconomyProfiles();
   assert.equal(profiles.length,5);assert(profiles.every(x=>x.target.every((q,g)=>q<x.capacity[g])));
   assert.equal(new Set(profiles.map(x=>x.capacity[0])).size,4);
@@ -129,29 +130,29 @@ function exercise(assert){
   const W=s.economy.accounts,P=s.player,T=s.towns[P.loc],N=s.npcs[0];
   let initialSum=economyGoldTotal(s,W);
   const conserved=()=>{assert(validEconomyState(s));assert.equal(economyGoldTotal(s,W),initialSum);};
-  const marketBefore=W[0].marketGold,priceBefore=price(0,0),foodBefore=P.food;
-  trade(0,true);assert.equal(P.food,foodBefore+1);assert.equal(W[0].marketGold,marketBefore+priceBefore);conserved();
+  const marketBefore=W[0].gold,priceBefore=price(0,0),foodBefore=P.food;
+  trade(0,true);assert.equal(P.food,foodBefore+1);assert.equal(W[0].gold,marketBefore+priceBefore);conserved();
   const marketSale=salePriceFor(P,0,0),cashBefore=P.gold;
-  trade(0,false);assert.equal(P.gold,cashBefore+marketSale);assert.equal(W[0].marketGold,marketBefore+priceBefore-marketSale);conserved();
+  trade(0,false);assert.equal(P.gold,cashBefore+marketSale);assert.equal(W[0].gold,marketBefore+priceBefore-marketSale);conserved();
   // NPC provisioning and instant herb consumption credit the market.
   N.loc=0;N.food=0;
-  const fundBefore=N.gold,marketBeforeFood=W[0].marketGold;
+  const fundBefore=N.gold,marketBeforeFood=W[0].gold;
   const purchased=buyNpcFood(N);assert(purchased>0);assert.equal(N.food,purchased);
-  assert.equal(W[0].marketGold-marketBeforeFood,fundBefore-N.gold);conserved();
-  const herbBefore=T.stock[1],herbPrice=price(0,1),marketBeforeHerb=W[0].marketGold;
+  assert.equal(W[0].gold-marketBeforeFood,fundBefore-N.gold);conserved();
+  const herbBefore=T.stock[1],herbPrice=price(0,1),marketBeforeHerb=W[0].gold;
   assert(townMarketHerbUse(s,P,herbPrice,0,marketCap(1)));assert.equal(T.stock[1],herbBefore-1);
-  assert.equal(W[0].marketGold,marketBeforeHerb+herbPrice);conserved();
+  assert.equal(W[0].gold,marketBeforeHerb+herbPrice);conserved();
   // Gear sales must preserve identity; repair costs belong to background services.
   const item=s.equipment.markets[0].find(i=>i.type==='huntingKnife'),cost=Equipment.buyPrice(item);
-  assert(P.gold>=cost);const prevMarket=W[0].marketGold;
-  assert(Equipment.buy(s,P,item.id));assert(P.gear.items.includes(item));assert.equal(W[0].marketGold,prevMarket+cost);conserved();
-  const value=Equipment.sellPrice(item);assert(Equipment.sell(s,P,item.id));assert(s.equipment.markets[0].includes(item));assert.equal(W[0].marketGold,prevMarket+cost-value);conserved();
+  assert(P.gold>=cost);const prevMarket=W[0].gold;
+  assert(Equipment.buy(s,P,item.id));assert(P.gear.items.includes(item));assert.equal(W[0].gold,prevMarket+cost);conserved();
+  const value=Equipment.sellPrice(item);assert(Equipment.sell(s,P,item.id));assert(s.equipment.markets[0].includes(item));assert.equal(W[0].gold,prevMarket+cost-value);conserved();
   const sword=P.gear.items.find(i=>i.type==='sword');sword.durability=20;
-  const repair=Equipment.repairPrice(sword),bg=W[0].backgroundGold;
-  assert(P.gold>=repair);assert(Equipment.repair(s,P,sword.id));assert.equal(W[0].backgroundGold,bg+repair);conserved();
-  const beforeInn=W[0].backgroundGold;assert(startLifeActivity('inn'));assert.equal(W[0].backgroundGold,beforeInn+CONFIG.survival.innCost);conserved();
+  const repair=Equipment.repairPrice(sword),bg=W[0].gold;
+  assert(P.gold>=repair);assert(Equipment.repair(s,P,sword.id));assert.equal(W[0].gold,bg+repair);conserved();
+  const beforeInn=W[0].gold;assert(startLifeActivity('inn'));assert.equal(W[0].gold,beforeInn+CONFIG.survival.innCost);conserved();
   // Empty the market by a real internal transfer: refusal cannot destroy goods or gold.
-  assert(settleAssetMoves([{from:townGoldCell(W,0,'market'),to:townGoldCell(W,0,'background'),amount:W[0].marketGold}]));
+  assert(settleAssetMoves([{from:townGoldCell(W,0,'market'),to:townGoldCell(W,1,'background'),amount:W[0].gold}]));
   const refused=JSON.stringify(s);assert.equal(townMarketGood(s,P,0,'personal',false,1,3,marketCap(0)),false);
   assert.equal(JSON.stringify(s),refused);conserved();
   // Actual visitor lifecycle and combat awards, no inferred residual accounting.
@@ -190,47 +191,45 @@ function exercise(assert){
   // Work and daily background production: actual paid quantities and funded wages.
   newGame('有限資金生產','42');s.v=6;assert(initializeNewEconomy(s,profiles.map(x=>x.opening)));
   const A=s.economy.accounts,worker=s.player,stock=s.towns[0].stock;
-  stock[0]=10;const w=workWage(0,worker),m0=A[0].marketGold,g0=worker.gold;
+  stock[0]=10;const w=workWage(0,worker),m0=A[0].gold,g0=worker.gold;
   assert.equal(settleFundedTownWork(0,worker,w),'production');assert.equal(stock[0],11);
-  assert.equal(A[0].marketGold,m0-w);assert.equal(worker.gold,g0+w);assert(validEconomyState(s));
-  const b0=A[0].backgroundGold;
+  assert.equal(A[0].gold,m0-w);assert.equal(worker.gold,g0+w);assert(validEconomyState(s));
+  const b0=A[0].gold;
   stock[0]=lifeConfig.workDemand;assert.equal(settleFundedTownWork(0,worker,w),'service');
-  assert.equal(stock[0],lifeConfig.workDemand);assert.equal(A[0].backgroundGold,b0-w);assert(validEconomyState(s));
-  assert(settleWorkToolBonus(0,worker,1,'service'));assert.equal(A[0].backgroundGold,b0-w-1);assert(validEconomyState(s));
+  assert.equal(stock[0],lifeConfig.workDemand);assert.equal(A[0].gold,b0-w);assert(validEconomyState(s));
+  assert(settleWorkToolBonus(0,worker,1,'service'));assert.equal(A[0].gold,b0-w-1);assert(validEconomyState(s));
   // All balances are moved, not overwritten, in refusal stress cases.
-  assert(settleAssetMoves([{from:townGoldCell(A,0,'market'),to:townGoldCell(A,1,'market'),amount:A[0].marketGold},
-    {from:townGoldCell(A,0,'background'),to:townGoldCell(A,1,'background'),amount:A[0].backgroundGold}]));
+  assert(settleAssetMoves([{from:townGoldCell(A,0,'market'),to:townGoldCell(A,1,'market'),amount:A[0].gold}]));
   stock[0]=10;const unfunded=JSON.stringify(s);
   assert.equal(settleFundedTownWork(0,worker,w),null);assert.equal(settleWorkToolBonus(0,worker,1),false);
   assert.equal(JSON.stringify(s),unfunded);assert(validEconomyState(s));
-  const none=settleBackgroundGood(s,0,0,4,4,marketCap(0));assert.equal(none.consumed,0);assert.equal(none.produced,0);
-  assert.equal(JSON.stringify(s),unfunded);
-  // A full store consumes first and produces only affordable available room.
-  const i=1,B=A[i],S=s.towns[i].stock;S[0]=marketCap(0);const c0=B.marketGold,d0=B.backgroundGold,unit=towns[i].food;
+  const none=settleBackgroundGood(s,0,0,4,4,marketCap(0));assert.equal(none.consumed,4);assert.equal(none.produced,4);
+  assert.equal(none.consumptionGold,0);assert.equal(none.productionGold,0);assert.equal(JSON.stringify(s),unfunded);
+  // A full store consumes first and produces only available room.
+  const i=1,B=A[i],S=s.towns[i].stock;S[0]=marketCap(0);const c0=B.gold,d0=B.gold,unit=towns[i].food;
   const result=settleBackgroundGood(s,i,0,2,8,marketCap(0));
   assert.equal(result.consumed,2);assert.equal(result.produced,2);assert.equal(S[0],marketCap(0));
-  assert.equal(B.marketGold,c0+2*unit-2*(unit-CONFIG.market.spread));
-  assert.equal(B.backgroundGold,d0-2*unit+2*(unit-CONFIG.market.spread));assert(validEconomyState(s));
+  assert.equal(B.gold,c0);assert.equal(result.consumptionGold,0);assert.equal(result.productionGold,0);assert(validEconomyState(s));
   // Actual player and NPC effective work completion nodes with paid stock.
   newGame('共同工作節點','42');s.v=6;assert(initializeNewEconomy(s,profiles.map(x=>x.opening)));
   const wp=s.player,wn=s.npcs[0],wa=s.economy.accounts;wn.loc=0;s.towns[0].stock[0]=10;
   wp.lifeProgress.work=lifeConfig.duration.work*100-100;
-  const act={kind:'work',wage:0,produced:0},beforeW=wa[0].marketGold;
+  const act={kind:'work',wage:0,produced:0},beforeW=wa[0].gold;
   assert(reserveTownWork(s,wp,workWage(0,wp)));
-  assert.equal(productionStep(act,1,100),null);assert.equal(act.produced,1);assert.equal(beforeW-wa[0].marketGold,act.wage);assert(validEconomyState(s));
+  assert.equal(productionStep(act,1,100),null);assert.equal(act.produced,1);assert.equal(beforeW-wa[0].gold,act.wage);assert(validEconomyState(s));
   wn.npcProgress.work=lifeConfig.duration.work*100-100;
   const beforeNpc=wn.gold;assert(reserveTownWork(s,wn,workWage(0,wn)));assert(npcProduce(wn,{kind:'work'},100,null,null));assert(wn.gold>beforeNpc);assert(validEconomyState(s));
   // Test a completed NPC hunt with a deterministic successful check.
   const savedMerc=mercChance;mercChance=()=>1;wn.npcActivity={kind:'hunt',endMinute:s.worldMinute};s.towns[0].danger=2;
-  const beforeHunt=wa[0].backgroundGold;settleNpcActivities([{n:wn,a:wn.npcActivity,units:0}],null,null);mercChance=savedMerc;
-  assert.equal(wa[0].backgroundGold,beforeHunt-CONFIG.npc.mercIncome);assert.equal(s.towns[0].danger,1);assert(validEconomyState(s));
+  const beforeHunt=wa[0].gold;settleNpcActivities([{n:wn,a:wn.npcActivity,units:0}],null,null);mercChance=savedMerc;
+  assert.equal(wa[0].gold,beforeHunt-CONFIG.npc.mercIncome);assert.equal(s.towns[0].danger,1);assert(validEconomyState(s));
   // Town obligations use real reserved money and exact delivery, never clamp away cargo.
   newGame('城鎮委託預留','42');s.v=6;assert(initializeNewEconomy(s,profiles.map(x=>x.opening)));
   const Q=s.quests.find(q=>q.from===0&&q.type==='delivery'),F=s.economy.accounts,pc=s.player;
-  const beforeAccept=F[0].backgroundGold,initialQGold=economyGoldTotal(s,F);
+  const beforeAccept=F[0].gold,initialQGold=economyGoldTotal(s,F);
   s.towns[Q.to].stock[Q.g]=Math.min(s.towns[Q.to].stock[Q.g],marketCap(Q.g,Q.to)-Q.qty);
   assert(canReserveTownQuest(Q));accept(Q.id);assert.equal(Q.status,'active');assert.equal(Q.escrow,Q.reward);
-  assert.equal(F[0].backgroundGold,beforeAccept-Q.reward);assert(validEconomyState(s));
+  assert.equal(F[0].gold,beforeAccept-Q.reward);assert(validEconomyState(s));
   const once=JSON.stringify(s);accept(Q.id);assert.equal(JSON.stringify(s),once);
   pc.loc=Q.to;pc[inventory(Q.g)]=Q.qty+1;s.towns[Q.to].stock[Q.g]=marketCap(Q.g,Q.to)-1;
   assert.equal(validEconomyState(s),false);
@@ -243,17 +242,17 @@ function exercise(assert){
   const completed=JSON.stringify(s);complete(Q.id);assert.equal(JSON.stringify(s),completed);
   const other=s.quests.find(q=>q.from===Q.to&&q.status==='open');assert(other);
   if(other.type==='delivery')s.towns[other.to].stock[other.g]=Math.min(s.towns[other.to].stock[other.g],marketCap(other.g,other.to)-other.qty);
-  const otherBudget=F[other.from].backgroundGold;accept(other.id);assert.equal(other.status,'active');
-  assert(abandonTown(other.id));assert.equal(other.escrow,0);assert.equal(F[other.from].backgroundGold,otherBudget);assert(validEconomyState(s));
+  const otherBudget=F[other.from].gold;accept(other.id);assert.equal(other.status,'active');
+  assert(abandonTown(other.id));assert.equal(other.escrow,0);assert.equal(F[other.from].gold,otherBudget);assert(validEconomyState(s));
   const exp=s.quests.find(q=>q.status==='open');assert(exp);pc.loc=exp.from;
   if(exp.type==='delivery')s.towns[exp.to].stock[exp.g]=Math.min(s.towns[exp.to].stock[exp.g],marketCap(exp.g,exp.to)-exp.qty);
-  const refund=F[exp.from].backgroundGold;accept(exp.id);assert.equal(exp.status,'active');
-  expireTownQuest(exp);assert.equal(exp.status,'expired');assert.equal(exp.escrow,0);assert.equal(F[exp.from].backgroundGold,refund);assert(validEconomyState(s));
+  const refund=F[exp.from].gold;accept(exp.id);assert.equal(exp.status,'active');
+  expireTownQuest(exp);assert.equal(exp.status,'expired');assert.equal(exp.escrow,0);assert.equal(F[exp.from].gold,refund);assert(validEconomyState(s));
   // A promised amount can never be accepted twice or borrow from another account.
   const blockedQuest=s.quests.find(q=>q.status==='open');assert(blockedQuest);pc.loc=blockedQuest.from;
   if(blockedQuest.type==='delivery')s.towns[blockedQuest.to].stock[blockedQuest.g]=Math.min(s.towns[blockedQuest.to].stock[blockedQuest.g],marketCap(blockedQuest.g,blockedQuest.to)-blockedQuest.qty);
   const srcTown=blockedQuest.from,dstTown=(srcTown+1)%towns.length;
-  assert(settleAssetMoves([{from:townGoldCell(F,srcTown,'background'),to:townGoldCell(F,dstTown,'background'),amount:F[srcTown].backgroundGold}]));
+  assert(settleAssetMoves([{from:townGoldCell(F,srcTown,'background'),to:townGoldCell(F,dstTown,'background'),amount:F[srcTown].gold}]));
   const noBudget=JSON.stringify(s);assert.equal(canReserveTownQuest(blockedQuest),false);accept(blockedQuest.id);
   assert.equal(JSON.stringify(s),noBudget);assert(townQuestReasons(blockedQuest).some(x=>x.includes('預算不足')));assert(validEconomyState(s));
   // Actual regional capacities, price normalization, local service limits and strict candidate validation.
@@ -273,13 +272,13 @@ function exercise(assert){
   const noOverfill=settleRegionalBackground(s,2,0,0,8);assert.equal(noOverfill.produced,0);assert.equal(rstock[0],beforeRegional);
   rstock[0]=rtarget+buffer-2;const replenish=settleRegionalBackground(s,2,0,0,8);
   assert.equal(replenish.produced,2);assert.equal(rstock[0],rtarget+buffer);
-  assert.equal(replenish.productionGold,2*towns[2].food);assert.equal(replenish.consumptionGold,0);
+  assert.equal(replenish.productionGold,0);assert.equal(replenish.consumptionGold,0);
   assert(valid(s,6));
   s.player.loc=2;rstock[0]=rcap-1;const saveP=s.player.food;
   assert(townMarketGood(s,s.player,0,'personal',false,1,1,rcap));assert.equal(rstock[0],rcap);assert.equal(s.player.food,saveP-1);
   const capped=JSON.stringify(s);assert.equal(townMarketGood(s,s.player,0,'personal',false,1,1,rcap),false);assert.equal(JSON.stringify(s),capped);
   const rw=workWage(2,s.player),fund=s.economy.accounts; rstock[0]=0;
-  assert(payableWorkSlots(2)>0);assert(settleAssetMoves([{from:townGoldCell(fund,2,'market'),to:townGoldCell(fund,1,'market'),amount:fund[2].marketGold},{from:townGoldCell(fund,2,'background'),to:townGoldCell(fund,1,'background'),amount:fund[2].backgroundGold}]));
+  assert(payableWorkSlots(2)>0);assert(settleAssetMoves([{from:townGoldCell(fund,2,'market'),to:townGoldCell(fund,1,'market'),amount:fund[2].gold}]));
   assert(townWorkSlots(2)>0);assert.equal(payableWorkSlots(2),0);assert.equal(playerWorkAvailable(2),false);assert.equal(settleFundedTownWork(2,s.player,rw),null);
   assert(validEconomyState(s));
   {
@@ -287,9 +286,9 @@ function exercise(assert){
   newGame('聘僱預留核心','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
   const A=s.npcs[0],B=s.player,I=B.loc,stock=s.towns[I].stock,F=s.economy.accounts;
   A.loc=I;stock[0]=marketTarget(I,0)-2;s.towns[I].serviceWork={day:s.day,used:regionalServiceJobs(I)};
-  assert(settleAssetMoves([{from:townGoldCell(F,I,'market'),to:townGoldCell(F,(I+1)%towns.length,'market'),amount:F[I].marketGold-6}]));
+  assert(settleAssetMoves([{from:townGoldCell(F,I,'market'),to:townGoldCell(F,(I+1)%towns.length,'market'),amount:F[I].gold-6}]));
   const goldA=A.gold,start=s.worldMinute,rngBefore=s.r,total=economyGoldTotal(s,F);
-  const first=reserveTownWork(s,A,6);assert(first);assert.equal(first.type,'production');assert.equal(first.escrow,6);assert.equal(F[I].marketGold,0);
+  const first=reserveTownWork(s,A,6);assert(first);assert.equal(first.type,'production');assert.equal(first.escrow,6);assert.equal(F[I].gold,0);
   const booked=JSON.stringify(s);assert.equal(reserveTownWork(s,B,4),null);assert.equal(reserveTownWork(s,A,1),null);assert.equal(JSON.stringify(s),booked);
   assert.equal(s.worldMinute,start);assert.equal(s.r,rngBefore);assert.equal(A.gold,goldA);assert(validEconomyState(s));assert.equal(valid(s,6),false);
   const saved=JSON.parse(booked);assert(validEconomyState(saved));assert.equal(economyGoldTotal(saved,saved.economy.accounts),total);
@@ -302,14 +301,14 @@ function exercise(assert){
   const stockBefore=stock[0];assert.equal(finishReservedTownWork(s,A),'production');assert.equal(A.gold,goldA+6);assert.equal(stock[0],stockBefore+1);
   assert.equal(finishReservedTownWork(s,A),null);assert.equal(s.workReservations,undefined);assert.equal(economyGoldTotal(s,F),total);assert(valid(s,6));
   s.towns[I].serviceWork={day:s.day,used:regionalServiceJobs(I)-1};
-  const serviceBudget=F[I].backgroundGold,actorGold=B.gold,serviceStock=stock[0];
-  const svc=reserveTownWork(s,B,4,2);assert(svc);assert.equal(svc.type,'service');assert.equal(F[I].backgroundGold,serviceBudget-6);
+  const serviceBudget=F[I].gold,actorGold=B.gold,serviceStock=stock[0];
+  const svc=reserveTownWork(s,B,4,2);assert(svc);assert.equal(svc.type,'service');assert.equal(F[I].gold,serviceBudget-6);
   assert.equal(serviceWorkSlots(I),0);assert.equal(reserveTownWork(s,A,1),null);
   assert(settleReservedWorkBonus(s,B));assert.equal(B.gold,actorGold+2);assert.equal(svc.escrow,4);assert.equal(settleReservedWorkBonus(s,B),false);
   assert.equal(finishReservedTownWork(s,B),'service');assert.equal(B.gold,actorGold+6);assert.equal(stock[0],serviceStock);assert.equal(workServiceUsed(s,I),regionalServiceJobs(I));
-  stock[0]=marketTarget(I,0)-2;const oldBudget=F[I].marketGold;
-  assert(reserveTownWork(s,A,4,2));assert(releaseUnstartedTownWork(s,A));assert.equal(F[I].marketGold,oldBudget);assert.equal(s.workReservations,undefined);
-  assert(reserveTownWork(s,A,4,2));assert.equal(finishReservedTownWork(s,A),'production');assert.equal(F[I].marketGold,oldBudget-4);
+  stock[0]=marketTarget(I,0)-2;const oldBudget=F[I].gold;
+  assert(reserveTownWork(s,A,4,2));assert(releaseUnstartedTownWork(s,A));assert.equal(F[I].gold,oldBudget);assert.equal(s.workReservations,undefined);
+  assert(reserveTownWork(s,A,4,2));assert.equal(finishReservedTownWork(s,A),'production');assert.equal(F[I].gold,oldBudget-4);
   assert(valid(s,6));assert.equal(economyGoldTotal(s,F),total);
   }
 
@@ -331,12 +330,12 @@ function exercise(assert){
       if(tie)rand=(lo,hi)=>lo===1&&hi===100?55:oldRand(lo,hi);
       try{
         const wa=workWage(i,n),wb=workWage(i,p);assert.equal(wa,6);assert.equal(wb,tie?6:4);
-        assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:townGoldCell(F,1,'market'),amount:F[i].marketGold-wa}]));
+        assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:townGoldCell(F,1,'market'),amount:F[i].gold-wa}]));
         const start=s.worldMinute,gold=p.gold,stamina=p.stamina;
         assert.equal(startLifeActivity('work',240),false);
         assert.equal(s.worldMinute,start);assert.equal(p.gold,gold);assert.equal(p.stamina,stamina);assert.equal(s.playerActivity,undefined);
-        if(tie){assert.equal(workReservations(s).length,0);assert.equal(F[i].marketGold,wa);assert.notEqual(n.npcActivity?.kind,'work');}
-        else{assert.equal(n.npcActivity?.kind,'work');assert.equal(workReservationFor(s,n).wage,wa);assert.equal(F[i].marketGold,0);}
+        if(tie){assert.equal(workReservations(s).length,0);assert.equal(F[i].gold,wa);assert.notEqual(n.npcActivity?.kind,'work');}
+        else{assert.equal(n.npcActivity?.kind,'work');assert.equal(workReservationFor(s,n).wage,wa);assert.equal(F[i].gold,0);}
         assert(valid(s,6));const state=JSON.stringify(s);assert.equal(startLifeActivity('work',240),false);assert.equal(JSON.stringify(s),state);
         if(!tie){
           const complete=finishReservedTownWork,results=[];
@@ -355,14 +354,14 @@ function exercise(assert){
     s=hydrateJourney(JSON.parse(snapshot));assert(valid(s,6));p=s.player;t=s.towns[i];F=s.economy.accounts;
     assert.equal(s.worldMinute,start+60);assert.equal(workReservationFor(s,p).wage,locked);
     t.stock[0]=marketCap(0,i)-1;t.serviceWork={day:s.day,used:regionalServiceJobs(i)};
-    assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:townGoldCell(F,1,'market'),amount:F[i].marketGold}]));
+    assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:townGoldCell(F,1,'market'),amount:F[i].gold}]));
     assert.notEqual(workWage(i,p),locked);
     assert(resumeWaitActivity());assert.equal(s.worldMinute,start+120);assert.equal(p.gold,initialGold+locked);assert.equal(t.stock[0],marketCap(0,i));
     assert.equal(s.activityResult.produced,1);assert.equal(s.activityResult.workGoods,1);assert.equal(s.activityResult.wage,locked);assert.equal(workReservations(s).length,0);assert(valid(s,6));
     freshWork();p=s.player;i=p.loc;t=s.towns[i];F=s.economy.accounts;
-    const cancelGold=p.gold,cancelCash=F[i].marketGold,cancelStock=t.stock[0];
+    const cancelGold=p.gold,cancelCash=F[i].gold,cancelStock=t.stock[0];
     assert(startLifeActivity('work',240));locked=workReservationFor(s,p).wage;assert(advanceLifeActivity(60));assert(endWaitActivity());
-    assert.equal(p.gold,cancelGold+Math.floor(locked/2));assert.equal(F[i].marketGold,cancelCash-Math.floor(locked/2));
+    assert.equal(p.gold,cancelGold+Math.floor(locked/2));assert.equal(F[i].gold,cancelCash-Math.floor(locked/2));
     assert.equal(t.stock[0],cancelStock);assert.equal(p.lifeProgress.work,0);assert.equal(s.activityResult.workGoods,0);assert(valid(s,6));
     freshWork();p=s.player;i=p.loc;t=s.towns[i];t.stock[0]=marketCap(0,i);
     const svcStock=t.stock[0];assert(startLifeActivity('work',120));assert.equal(workReservationFor(s,p).type,'service');
@@ -479,7 +478,7 @@ function exercise(assert){
     assert.equal(seller.cargo[0],c-1);assert.equal(buyer.food,1);assert.equal(s.worldMinute,clock);assert.equal(s.r,rng);assert(validEconomyState(s));
     town.stock[0]=marketTarget(i,0);buyer.food=0;buyer.satiety=lifeConfig.mealAt;
     assert.equal(personGoodWillingness(buyer,0,'food'),price(i,0));assert(personGoodResale(seller,0)>0);
-    const money=F[i].marketGold;assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:townGoldCell(F,1,'market'),amount:money}]));
+    const money=F[i].gold;assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:townGoldCell(F,1,'market'),amount:money}]));
     assert.equal(personGoodResale(seller,0),0);assert(validEconomyState(s));
     const q=personGoodQuote(seller,pc,0,'cargo','personal','ask');assert(q);assert.equal(q.cost,personGoodAsk(seller,0,'cargo'));
     assert(personTradeMarkup(seller).includes(String(q.cost)+' G'));
@@ -618,7 +617,7 @@ function exercise(assert){
     const plan=merchantMarketPlans(n,0)[0],before=JSON.stringify(s);
     assert.deepEqual(merchantMarketPlans(n,0)[0],plan);assert.equal(JSON.stringify(s),before);
     // Distant live values must not become new information.
-    s.towns[j].stock[0]=marketCap(0,j);const oldCash=F[j].marketGold;assert(settleAssetMoves([{from:townGoldCell(F,j,'market'),to:townGoldCell(F,0,'market'),amount:oldCash}]));
+    s.towns[j].stock[0]=marketCap(0,j);const oldCash=F[j].gold;assert(settleAssetMoves([{from:townGoldCell(F,j,'market'),to:townGoldCell(F,0,'market'),amount:oldCash}]));
     assert.deepEqual(merchantMarketPlans(n,0)[0],plan);
     const known=n.marketKnowledge[j];delete n.marketKnowledge[j];assert.equal(merchantMarketPlans(n,0).length,0);assert.equal(personMerchantPlan(n,0,1),null);n.marketKnowledge[j]=known;
     const minute=s.worldMinute;s.worldMinute+=2*MINUTES_PER_DAY+1;assert.equal(merchantMarketPlans(n,0).length,0);s.worldMinute=minute;
@@ -682,7 +681,7 @@ function exercise(assert){
     const q=makeFundedDeliveryQuest(i);assert(q);assert.equal(q.to,j);assert.equal(q.g,g);assert.equal(q.qty,2);assert.equal(q.procurement,true);
     const d=publicDeliveryDemand(j,g);assert.equal(d.missing,3);assert.equal(d.open,2);assert.equal(d.uncommitted,3);assert.equal(d.accepted,0);
     pc.loc=i;pc.lifeProgress.loc=i;
-    const cash=F[i].backgroundGold;accept(q.id);assert.equal(q.status,'active');assert.equal(F[i].backgroundGold,cash-q.reward);
+    const cash=F[i].gold;accept(q.id);assert.equal(q.status,'active');assert.equal(F[i].gold,cash-q.reward);
     assert.equal(reservedTownDelivery(s,j,g),2);assert.equal(publicDeliveryDemand(j,g).uncommitted,1);assert.equal(s.towns[j].stock[g],d.stock);
     const n=s.npcs.find(a=>a.role==='商人');n.loc=j;n.npcProgress.loc=j;observePlace(s,n,'town-'+j);const observation=merchantObserveMarket(n);
     assert.equal(observation.incoming[g],2);assert.equal(observation.stock[g],d.stock);
@@ -765,12 +764,12 @@ function exercise(assert){
     for(let k=0;k<towns.length;k++)for(const g of [0,1])s.towns[k].stock[g]=marketTarget(k,g);
     s.towns[i].stock[0]+=4;s.towns[j].stock[0]-=3;
     const q=makeFundedDeliveryQuest(i),F=s.economy.accounts;assert(q);assert.equal(q.to,j);
-    delete q.unitReward;delete q.transportReward;q.reward=Math.min(500,F[i].backgroundGold);const plan=publicDeliveryNpcPlan(q,n);assert(plan);
-    const cash=n.gold,stock=s.towns[i].stock[0],bg=F[i].backgroundGold,market=F[i].marketGold,rep=s.player.rep,id=q.id,nid=n.id,qty=q.qty,reward=q.reward;
-    const before=JSON.stringify(s);q.reward=F[i].backgroundGold+1;
+    delete q.unitReward;delete q.transportReward;q.reward=Math.min(500,F[i].gold);const plan=publicDeliveryNpcPlan(q,n);assert(plan);
+    const cash=n.gold,stock=s.towns[i].stock[0],bg=F[i].gold,market=F[i].gold,rep=s.player.rep,id=q.id,nid=n.id,qty=q.qty,reward=q.reward;
+    const before=JSON.stringify(s);q.reward=F[i].gold+1;
     const refused=JSON.stringify(s);assert.equal(acceptNpcPublicDelivery(q,n),false);assert.equal(JSON.stringify(s),refused);q.reward=reward;assert.equal(JSON.stringify(s),before);
     assert(acceptNpcPublicDelivery(q,n));assert.equal(q.carrier,n.id);assert.equal(q.status,'active');assert.equal(q.escrow,reward);
-    assert.equal(n.gold,cash-plan.cost);assert.equal(F[i].backgroundGold,bg-reward);assert.equal(F[i].marketGold,market+plan.cost);
+    assert.equal(n.gold,cash-plan.cost);assert.equal(F[i].gold,bg-reward+plan.cost);
     assert.equal(n.cargo[0],qty);assert.equal(s.towns[i].stock[0],stock-qty);assert.equal(reservedTownDelivery(s,j,0),qty);
     assert.equal(s.quests.filter(playerTownQuest).length,0);assert.equal(personGoodCount(n,0,'cargo'),0);assert(contractActorHeld(n.id));
     const locked=JSON.stringify(s);assert.equal(acceptNpcPublicDelivery(q,n),false);assert.equal(townMarketGood(s,n,0,'cargo',false,1,1,marketCap(0,i)),false);
@@ -809,14 +808,14 @@ function exercise(assert){
     assert(settleAssetMoves([{from:goldCell(n),to:townGoldCell(s.economy.accounts,i,'market'),amount:n.gold-cost}]));
     const before=JSON.stringify(s);let plan=publicDeliveryNpcPlan(q,n);
     assert(plan);assert.equal(plan.qty,2);assert(plan.qty<max);assert.equal(plan.revenue,fee+unit*plan.qty);assert.equal(JSON.stringify(s),before);
-    const source=s.towns[i].stock[0],account=s.economy.accounts[i],cash=account.backgroundGold;
+    const source=s.towns[i].stock[0],account=s.economy.accounts[i],cash=account.gold;
     assert(acceptNpcPublicDelivery(q,n));assert.equal(q.qty,plan.qty);assert.equal(q.reward,plan.revenue);
-    assert.equal(account.backgroundGold,cash-q.reward);assert.equal(q.escrow,q.reward);assert.equal(s.towns[i].stock[0],source-q.qty);
+    assert.equal(account.gold,cash-q.reward+(source-s.towns[i].stock[0]===q.qty?plan.cost:0));assert.equal(q.escrow,q.reward);assert.equal(s.towns[i].stock[0],source-q.qty);
     assert.equal(reservedTownDelivery(s,j,0),q.qty);assert(publicDeliveryHasTerms(q));assert(valid(s,6));
     const accepted=JSON.stringify(q);s.towns[j].stock[0]=marketTarget(j,0);refreshPublicDeliveryOffers();assert.equal(JSON.stringify(q),accepted);
     const bad=JSON.parse(JSON.stringify(s));bad.quests.find(x=>x.id===id).unitReward++;assert.equal(valid(bad,6),false);
-    const expiredReward=q.reward,expiredQty=q.qty,paid=account.backgroundGold;
-    expireTownQuest(q);assert.equal(account.backgroundGold,paid+expiredReward);assert.equal(n.cargo[0],expiredQty);assert.equal(reservedTownDelivery(s,j,0),0);assert(valid(s,6));
+    const expiredReward=q.reward,expiredQty=q.qty,paid=account.gold;
+    expireTownQuest(q);assert.equal(account.gold,paid+expiredReward);assert.equal(n.cargo[0],expiredQty);assert.equal(reservedTownDelivery(s,j,0),0);assert(valid(s,6));
   }
 
   {
@@ -829,33 +828,33 @@ function exercise(assert){
     s.towns[i].stock[0]=marketTarget(i,0)-2;
     n.food=npcFoodReserve();const full=JSON.stringify(s);assert.equal(npcPrepareProvisionIncome(n),false);assert.equal(JSON.stringify(s),full);
     n.food=3;n.cargo[1]=1;const cargo=JSON.stringify(s);assert.equal(npcPrepareProvisionIncome(n),false);assert.equal(JSON.stringify(s),cargo);
-    n.cargo[1]=0;const before=JSON.stringify(s),market=s.economy.accounts[i].marketGold;
+    n.cargo[1]=0;const before=JSON.stringify(s),market=s.economy.accounts[i].gold;
     chooseNpcActivity(n);
     const q=workReservationFor(s,n);assert(q);assert.equal(q.type,'production');assert.equal(n.npcActivity.kind,'work');assert.equal(n.npcActivity.goal,'預備補給費');
-    assert.equal(n.gold,0);assert.equal(s.economy.accounts[i].marketGold,market-q.escrow);assert(valid(s,6));
+    assert.equal(n.gold,0);assert.equal(s.economy.accounts[i].gold,market-q.escrow);assert(valid(s,6));
     s=hydrateJourney(JSON.parse(before));const actor=s.npcs.find(x=>x.id===n.id);
     const account=s.economy.accounts[i],other=(i+1)%towns.length;
-    const transfers=[{from:townGoldCell(s.economy.accounts,i,'market'),to:townGoldCell(s.economy.accounts,other,'market'),amount:account.marketGold},
-      {from:townGoldCell(s.economy.accounts,i,'background'),to:townGoldCell(s.economy.accounts,other,'background'),amount:account.backgroundGold}];
+    const transfers=[{from:townGoldCell(s.economy.accounts,i,'market'),to:townGoldCell(s.economy.accounts,other,'market'),amount:account.gold}];
     assert(settleAssetMoves(transfers));const noFunds=JSON.stringify(s);assert.equal(npcPrepareProvisionIncome(actor),false);assert.equal(JSON.stringify(s),noFunds);assert(valid(s,6));
   }
 
   {
-    // Shared service capacity, actual market operating surplus, correct refunds.
-    newGame('市集服務資金','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
+    // Shared funds cover either actual work type, without duplicate promises.
+    newGame('城鎮統一資金','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
     const n=s.npcs[0],i=n.loc,j=(i+1)%towns.length,A=s.economy.accounts;
     s.towns[i].stock[0]=marketTarget(i,0);
-    const base=A[i].marketGold,background=A[i].backgroundGold;
-    assert(settleAssetMoves([{from:townGoldCell(A,i,'background'),to:townGoldCell(A,j,'background'),amount:background}]));
-    const wage=workWage(i,n),before=JSON.stringify(s);assert.equal(reserveTownWork(s,n,wage),null);assert.equal(JSON.stringify(s),before);
+    const base=A[i].gold,wage=workWage(i,n);
+    assert(settleAssetMoves([{from:townGoldCell(A,i,'background'),to:townGoldCell(A,j,'background'),amount:base}]));
+    const before=JSON.stringify(s);assert.equal(reserveTownWork(s,n,wage),null);assert.equal(JSON.stringify(s),before);
     assert(settleAssetMoves([{from:townGoldCell(A,j,'market'),to:townGoldCell(A,i,'market'),amount:wage*3}]));
     assert(payableWorkSlots(i,n)>0);
-    const q=reserveTownWork(s,n,wage,1);assert(q);assert.equal(q.type,'service');assert.equal(q.payer,'market');
-    assert.equal(A[i].marketGold,base+wage*3-wage-1);assert.equal(A[i].backgroundGold,0);
+    const q=reserveTownWork(s,n,wage,1);assert(q);assert.equal(q.type,'service');assert.equal(q.payer,undefined);
+    assert.equal(A[i].gold,wage*3-wage-1);
     const gold=n.gold,stock=s.towns[i].stock[0],used=workServiceUsed(s,i);
-    const r=cancelReservedTownWork(s,n,lifeConfig.duration.work*50);assert(r);assert.equal(r.paid,Math.floor(wage/2));assert.equal(A[i].marketGold,base+wage*3-r.paid);assert.equal(n.gold,gold+r.paid);
-    const q2=reserveTownWork(s,n,wage);assert(q2);assert.equal(q2.payer,'market');assert.equal(finishReservedTownWork(s,n),'service');
-    assert.equal(s.towns[i].stock[0],stock);assert.equal(workServiceUsed(s,i),used+1);assert.equal(n.gold,gold+r.paid+wage);assert(validEconomyState(s));assert(valid(s,6));
+    const bad=JSON.parse(JSON.stringify(s));bad.workReservations[0].payer='market';assert.equal(validEconomyState(bad),false);
+    const r=cancelReservedTownWork(s,n,lifeConfig.duration.work*50);assert(r);assert.equal(r.paid,Math.floor(wage/2));assert.equal(A[i].gold,wage*3-r.paid);assert.equal(n.gold,gold+r.paid);
+    const q2=reserveTownWork(s,n,wage);assert(q2);assert.equal(finishReservedTownWork(s,n),'service');
+    assert.equal(s.towns[i].stock[0],stock);assert.equal(workServiceUsed(s,i),used+1);assert.equal(n.gold,gold+r.paid+wage);assert(valid(s,6));
   }
 
   return true;

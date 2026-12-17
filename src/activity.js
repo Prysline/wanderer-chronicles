@@ -34,9 +34,7 @@ function payableWorkSlots(i,actor=s.player){
   if(!CONFIG.life.enabled||!s.economy)return 0;
   const wage=workWage(i,actor)+workActivityBonus(actor),account=s.economy.accounts[i];
   if(!account||!wage||!Number.isSafeInteger(actor.gold+wage))return 0;
-  const production=Math.min(productionWorkSlots(i),Math.floor(account.marketGold/wage));
-  const remainingMarket=Math.max(0,marketServiceBudget(s,i)-production*wage);
-  return production+Math.min(serviceWorkSlots(i),Math.floor(account.backgroundGold/wage)+Math.floor(remainingMarket/wage));
+  return Math.min(townWorkSlots(i),Math.floor(account.gold/wage));
 }
 function playerWorkAvailable(i,actor=s.player){
   if(s.v===6&&actor===s.player&&s.workDeniedAt===s.worldMinute)return false;
