@@ -170,12 +170,12 @@ function initializeNewEconomy(world,opening){
 }
 
 // S3 outside-region boundary. No second cash account, no balance-based refill.
-function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18'].includes(w.banditState?.model);}
+function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 const EXTERNAL_FIELDS=['revenue','maintenance','unmetMaintenance','importGold','exportGold','imports','exports'];
 function externalEmptyRow(){return {revenue:'0',maintenance:'0',unmetMaintenance:'0',importGold:['0','0'],exportGold:['0','0'],imports:['0','0'],exports:['0','0']};}
 // S4-2B: fixed national contribution to the existing local treasury.
 // No cash balance, current danger, occupancy or completion trigger.
-function defenseSupportEnabled(w=s){return w?.v===6&&['bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18'].includes(w.banditState?.model);}
+function defenseSupportEnabled(w=s){return w?.v===6&&['bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function defenseSupportQuote(){
   const c=CONFIG.defenseSupport,g=GARRISON,cycles=c.periodDays/g.days;
   const wages=g.slots*g.days*g.wage*cycles,rations=g.slots*g.food*towns[c.rationReferenceTown].food*cycles;
@@ -187,6 +187,11 @@ function defenseSupportDue(w,i){
 }
 function defenseSupportTotal(w){return defenseSupportEnabled(w)?BigInt(w.externalEconomy.defenseSupport):0n;}
 function initializeExternalEconomy(w){w.externalEconomy={lastDay:w.day,rows:towns.map(externalEmptyRow),...(defenseSupportEnabled(w)?{defenseSupport:'0'}:{})};}
+// S6-D: Northbound freight quotes use the current ordinary wage.
+function northFreightEnabled(w=s){return w?.v===6&&['bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function northHerbFallback(w,i,g){return w?.v===6&&w.banditState?.model==='bandit-v21'&&i===GARRISON.loc&&g===1;}
+function externalImportLimit(w,i,g){return CONFIG.externalEconomy.imports[i][g]+Number(northHerbFallback(w,i,g));}
+function externalImportTarget(w,i,g,need){return northHerbFallback(w,i,g)?Math.max(need+1,Math.ceil(marketTarget(i,g,w)/2)):need+1;}
 function externalUnitPrice(i,g,buy){const base=g===0?towns[i].food:towns[i].herb;return buy?base+2:Math.max(1,base-1);}
 function externalAccess(w,i){
   const links=adj(i).map(j=>roadBetween(i,j)),b=w.securityState;let risk=0;
@@ -213,7 +218,7 @@ function validExternalEconomy(w){
   return b.rows.every((x,i)=>{
     if(!x||Object.keys(x).length!==EXTERNAL_FIELDS.length||!EXTERNAL_FIELDS.every(k=>Object.hasOwn(x,k))||!['revenue','maintenance','unmetMaintenance'].every(k=>dec(x[k]))||!['importGold','exportGold','imports','exports'].every(k=>Array.isArray(x[k])&&x[k].length===2&&x[k].every(dec)))return false;
     if(BigInt(x.revenue)>days*BigInt(c.revenue[i])||BigInt(x.maintenance)+BigInt(x.unmetMaintenance)!==days*BigInt(c.maintenance[i]))return false;
-    return [0,1].every(g=>BigInt(x.imports[g])<=days*BigInt(c.imports[i][g])&&BigInt(x.exports[g])<=days*BigInt(c.exports[i][g])&&BigInt(x.importGold[g])===BigInt(x.imports[g])*BigInt(externalUnitPrice(i,g,true))&&BigInt(x.exportGold[g])===BigInt(x.exports[g])*BigInt(externalUnitPrice(i,g,false)));
+    return [0,1].every(g=>BigInt(x.imports[g])<=days*BigInt(externalImportLimit(w,i,g))&&BigInt(x.exports[g])<=days*BigInt(c.exports[i][g])&&BigInt(x.importGold[g])===BigInt(x.imports[g])*BigInt(externalUnitPrice(i,g,true))&&BigInt(x.exportGold[g])===BigInt(x.exports[g])*BigInt(externalUnitPrice(i,g,false)));
   });
 }
 function externalTownPlan(w,i,access){
@@ -229,7 +234,7 @@ function externalTownPlan(w,i,access){
   }
   for(let g=0;g<2;g++){
     const pending=reservedTownDelivery(w,i,g)+(g===0?reservedWorkCount(w,i,'production'):0),cap=reservedMarketCapacity(w,i,g,marketCap(g,i,w));
-    const qty=row.exports[g]?0:Math.min(limit(c.imports[i][g]),Math.max(0,need[g]+1-stock[g]-pending),Math.max(0,cap-stock[g]),Math.floor(Math.max(0,gold-protectedGold)/externalUnitPrice(i,g,true)));
+    const qty=row.exports[g]?0:Math.min(limit(externalImportLimit(w,i,g)),Math.max(0,externalImportTarget(w,i,g,need[g])-stock[g]-pending),Math.max(0,cap-stock[g]),Math.floor(Math.max(0,gold-protectedGold)/externalUnitPrice(i,g,true)));
     const value=qty*externalUnitPrice(i,g,true);stock[g]+=qty;gold-=value;row.imports[g]=qty;row.importGold[g]=value;
   }
   // External administration / infrastructure inputs, not local paid services or defense.
@@ -257,11 +262,11 @@ function advanceExternalEconomy(w,access){
 function regionalScale(i,n){return Math.max(1,Math.ceil(n*CONFIG.regionalEconomy.size[i]/100));}
 // S6-C: separate market volume from daily abstract throughput.
 // These candidates do not scale the opening treasury, actor needs or natural resources.
-function marketVolumeScale(w=s){return w?.v===6&&['bandit-v17','bandit-v18'].includes(w.banditState?.model)?2:1;}
-function backgroundThroughputScale(w=s){return w?.v===6&&w.banditState?.model==='bandit-v18'?2:1;}
+function marketVolumeScale(w=s){return w?.v===6&&['bandit-v17','bandit-v18','bandit-v20'].includes(w.banditState?.model)?2:1;}
+function backgroundThroughputScale(w=s){return w?.v===6&&['bandit-v18','bandit-v20'].includes(w.banditState?.model)?2:1;}
 function marketTarget(i,g,world=s){const base=minuteNpcEnabled()&&g===0?lifeConfig.foodTarget:CONFIG.market.stockTarget;return world?.v===6?regionalScale(i,base)*marketVolumeScale(world):base;}
 // S6-B: trial additional abstract local service demand; same funded job kernel.
-function livelihoodServiceEnabled(w=s){return w?.v===6&&['bandit-v16','bandit-v17','bandit-v18'].includes(w.banditState?.model);}
+function livelihoodServiceEnabled(w=s){return w?.v===6&&['bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function regionalServiceJobs(i,world=s){
   const base=lifeConfig.serviceJobs*(livelihoodServiceEnabled(world)?2:1);
   return world?.v===6?Math.max(1,Math.round(base*CONFIG.regionalEconomy.size[i]/100)):lifeConfig.serviceJobs;
@@ -533,7 +538,7 @@ function publicDeliveryDemand(i,g,except=null){
   return {stock,target,work,accepted,open,missing:Math.max(0,target-stock),uncommitted:Math.max(0,target-stock-work-accepted)};
 }
 // S4-2C: live public buy order, independent of contracts and ordinary retail.
-function publicPurchaseEnabled(w=s){return w?.v===6&&['bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18'].includes(w.banditState?.model);}
+function publicPurchaseEnabled(w=s){return w?.v===6&&['bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function publicPurchaseQuote(i,g){
   if(!publicPurchaseEnabled()||!Number.isSafeInteger(i)||i<0||i>=towns.length||![0,1].includes(g))return null;
   const d=publicDeliveryDemand(i,g),stock=s.towns[i].stock[g],
@@ -569,7 +574,7 @@ function publicDeliverySource(i,g){
 // not any particular actor's wallet or private knowledge. Existing work
 // and meal costs are the units; a small existing labor bonus is the margin.
 function publicTransportFee(from,to){
-  const stamina=lifeConfig.npcRestTarget,wage=Math.max(1,Math.floor((price(from,0)+CONFIG.life.workWageExtra)/2));
+  const stamina=lifeConfig.npcRestTarget,wage=Math.max(1,northFreightEnabled()&&to===GARRISON.loc?baseTownWorkWage(price(from,0)):Math.floor((price(from,0)+CONFIG.life.workWageExtra)/2));
   let work=lifeConfig.duration.work;
   for(let k=0;k<5;k++){
     const next=Math.ceil(lifeConfig.duration.work*100/lifeEfficiency(Math.max(0,stamina+work*lifeConfig.staminaRate.work)));
@@ -591,9 +596,9 @@ function publicTransportFee(from,to){
   }
   visit(from,stamina,0,new Set([from]));return best;
 }
-function demandProcurementEnabled(w=s){return w?.v===6&&['bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18'].includes(w.banditState?.model);}
+function demandProcurementEnabled(w=s){return w?.v===6&&['bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 // S4-2A: buyer-owned consignment; no commodity capital from carrier.
-function transportServiceEnabled(w=s){return w?.v===6&&['bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18'].includes(w.banditState?.model);}
+function transportServiceEnabled(w=s){return w?.v===6&&['bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function transportQuest(q,w=s){return transportServiceEnabled(w)&&q?.type==='delivery'&&q.transportOnly===true;}
 function transportPurchaseCost(q){
   if(q.heldCargo===q.qty)return 0;
