@@ -5,7 +5,15 @@ function personalFood(n){return n.food??0}
 // identity/day phased, no additional RNG, same rule for player and hunter; no gathering failure.
 function gatherYield(g,n=s.player){const c=CONFIG.ability,base=g===0?CONFIG.life.gatherFood:CONFIG.life.gatherHerb;if(g===0)return base+abilityBonus(n,'food',c.gatherStep,c.gatherMax)+gearBonus(n,'food');return base+gearBonus(n,'herb')+Number(c.enabled&&abilityScore(n,'herb')>=c.start+c.herbBonusStep&&(s.day%c.herbBonusPeriod+n.id%c.herbBonusPeriod)%c.herbBonusPeriod===0)}
 function workAvailable(i,n=s.player){if(CONFIG.minuteLife.enabled&&(n===s.player||minuteNpcEnabled()))return playerWorkAvailable(i,n);const t=s.towns[i],c=CONFIG.life;return c.enabled&&t.workDay!==s.day&&t.stock[0]<=c.workStockLimit&&t.stock[0]+c.workOutput<=CONFIG.market.stockCap}
-function workWage(i,n=s.player){const c=CONFIG.ability;if(CONFIG.minuteLife.enabled&&(n===s.player||minuteNpcEnabled()))return Math.floor((price(i,0)+CONFIG.life.workWageExtra)/2)+abilityBonus(n,'work',c.wageStep,c.wageMax);return price(i,0)+CONFIG.life.workWageExtra+abilityBonus(n,'work',c.wageStep,c.wageMax)+gearBonus(n,'work')}
+// S6-A: independent wage candidate on S4-2C (no S5-A early sales).
+// Four two-hour effective work results cover three daily rations at the quote.
+// Preserve the legacy minimum and skill/tool bonuses; admission locks the wage.
+function livelihoodWageEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v15';}
+function baseTownWorkWage(foodPrice,w=s){
+  const legacy=Math.floor((foodPrice+CONFIG.life.workWageExtra)/2);
+  return livelihoodWageEnabled(w)?Math.max(legacy,Math.ceil(3*foodPrice/4)):legacy;
+}
+function workWage(i,n=s.player){const c=CONFIG.ability;if(CONFIG.minuteLife.enabled&&(n===s.player||minuteNpcEnabled()))return baseTownWorkWage(price(i,0))+abilityBonus(n,'work',c.wageStep,c.wageMax);return price(i,0)+CONFIG.life.workWageExtra+abilityBonus(n,'work',c.wageStep,c.wageMax)+gearBonus(n,'work')}
 function performTownWork(n){const i=n.loc,t=s.towns[i];if(!workAvailable(i,n)||n===s.player&&!Number.isSafeInteger(n.gold+workWage(i,n)))return 0;ensureEquipment();prepareNpcGear(n,'work');const w=workWage(i,n);if(!Number.isSafeInteger(n.gold+w))return 0;t.workDay=s.day;t.stock[0]+=CONFIG.life.workOutput;n.gold+=w;trainAbility(n,'work');gearWear(n,'work');return w}
 function buyNpcFood(n){
   const t=s.towns[n.loc];let bought=0,marketBought=0;
