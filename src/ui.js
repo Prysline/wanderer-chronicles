@@ -880,7 +880,7 @@ function lifeAdjustmentForm(){
 function externalEconomyPanel(){
   if(!externalEconomyEnabled()||playerOutsideTown())return '';
   const i=s.player.loc,x=s.externalEconomy.rows[i],sum=a=>a.reduce((v,k)=>v+BigInt(k),0n).toString();
-  return '<div class="panel"><h2>地方對外收支</h2><small>累計區域外交易（不含五城間交易與人物薪資）</small><div class="muted">抽象產業收入 '+x.revenue+' G · 外部維護 '+x.maintenance+' G · 未支付維護需求 '+x.unmetMaintenance+' G</div><div class="muted">出口 '+x.exports.join('／')+' 份（糧／藥） · '+sum(x.exportGold)+' G；進口 '+x.imports.join('／')+' 份 · '+sum(x.importGold)+' G</div></div>';
+  return '<div class="panel"><h2>地方對外收支</h2><small>累計區域外交易（不含五城間交易與人物薪資）</small><div class="muted">抽象產業收入 '+x.revenue+' G · 外部維護 '+x.maintenance+' G · 未支付維護需求 '+x.unmetMaintenance+' G</div>'+(defenseSupportEnabled()&&i===GARRISON.loc?'<div class="muted">國防撥款累計 '+s.externalEconomy.defenseSupport+' G · 每 '+defenseSupportQuote().period+' 日 '+defenseSupportQuote().amount+' G（編制薪資與補給補助）</div>':'')+'<div class="muted">出口 '+x.exports.join('／')+' 份（糧／藥） · '+sum(x.exportGold)+' G；進口 '+x.imports.join('／')+' 份 · '+sum(x.importGold)+' G</div></div>';
 }
 function garrisonPanel(){
   if(!garrisonEnabled()||s.player.loc!==GARRISON.loc||playerOutsideTown())return '';

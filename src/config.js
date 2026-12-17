@@ -22,6 +22,8 @@ const CONFIG = {
     defense:[100,100,75,100,150]
   },
   // S3 reversible daily outside-region capacity; NOT confirmed lore or final balance.
+  // National contribution per authorized garrison cycle, not a balance target.
+  defenseSupport:{periodDays:3,rationReferenceTown:2},
   externalEconomy:{
     revenue:[6,10,5,8,6],maintenance:[3,5,2,5,4],
     imports:[[0,1],[1,1],[0,0],[1,1],[2,1]],

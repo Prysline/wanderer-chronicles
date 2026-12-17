@@ -170,10 +170,23 @@ function initializeNewEconomy(world,opening){
 }
 
 // S3 outside-region boundary. No second cash account, no balance-based refill.
-function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8','bandit-v9'].includes(w.banditState?.model);}
+function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8','bandit-v9','bandit-v10'].includes(w.banditState?.model);}
 const EXTERNAL_FIELDS=['revenue','maintenance','unmetMaintenance','importGold','exportGold','imports','exports'];
 function externalEmptyRow(){return {revenue:'0',maintenance:'0',unmetMaintenance:'0',importGold:['0','0'],exportGold:['0','0'],imports:['0','0'],exports:['0','0']};}
-function initializeExternalEconomy(w){w.externalEconomy={lastDay:w.day,rows:towns.map(externalEmptyRow)};}
+// S4-2B: fixed national contribution to the existing local treasury.
+// No cash balance, current danger, occupancy or completion trigger.
+function defenseSupportEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v10';}
+function defenseSupportQuote(){
+  const c=CONFIG.defenseSupport,g=GARRISON,cycles=c.periodDays/g.days;
+  const wages=g.slots*g.days*g.wage*cycles,rations=g.slots*g.food*towns[c.rationReferenceTown].food*cycles;
+  return {period:c.periodDays,wages,rations,amount:wages+rations};
+}
+function defenseSupportDue(w,i){
+  const q=defenseSupportQuote(),elapsed=w.day-CONFIG.start.day;
+  return defenseSupportEnabled(w)&&i===GARRISON.loc&&elapsed>0&&elapsed%q.period===0?q.amount:0;
+}
+function defenseSupportTotal(w){return defenseSupportEnabled(w)?BigInt(w.externalEconomy.defenseSupport):0n;}
+function initializeExternalEconomy(w){w.externalEconomy={lastDay:w.day,rows:towns.map(externalEmptyRow),...(defenseSupportEnabled(w)?{defenseSupport:'0'}:{})};}
 function externalUnitPrice(i,g,buy){const base=g===0?towns[i].food:towns[i].herb;return buy?base+2:Math.max(1,base-1);}
 function externalAccess(w,i){
   const links=adj(i).map(j=>roadBetween(i,j)),b=w.securityState;let risk=0;
@@ -186,13 +199,17 @@ function externalAccess(w,i){
 }
 function externalNetGold(w){
   if(!externalEconomyEnabled(w))return 0n;
-  return w.externalEconomy.rows.reduce((sum,x)=>sum+BigInt(x.revenue)-BigInt(x.maintenance)+x.exportGold.reduce((a,b)=>a+BigInt(b),0n)-x.importGold.reduce((a,b)=>a+BigInt(b),0n),0n);
+  return w.externalEconomy.rows.reduce((sum,x)=>sum+BigInt(x.revenue)-BigInt(x.maintenance)+x.exportGold.reduce((a,b)=>a+BigInt(b),0n)-x.importGold.reduce((a,b)=>a+BigInt(b),0n),defenseSupportTotal(w));
 }
 function validExternalEconomy(w){
   if(!externalEconomyEnabled(w))return !Object.hasOwn(w,'externalEconomy');
   const b=w.externalEconomy,c=CONFIG.externalEconomy,dec=x=>typeof x==='string'&&/^(0|[1-9][0-9]*)$/.test(x)&&x.length<=32;
-  if(!b||Object.keys(b).length!==2||!Number.isSafeInteger(b.lastDay)||b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1)||b.lastDay<CONFIG.start.day||!Array.isArray(b.rows)||b.rows.length!==towns.length)return false;
+  if(!b||Object.keys(b).length!==(defenseSupportEnabled(w)?3:2)||!Number.isSafeInteger(b.lastDay)||b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1)||b.lastDay<CONFIG.start.day||!Array.isArray(b.rows)||b.rows.length!==towns.length)return false;
   const days=BigInt(b.lastDay-CONFIG.start.day);
+  if(defenseSupportEnabled(w)){
+    const q=defenseSupportQuote();
+    if(!Number.isSafeInteger(q.period)||q.period<1||!Number.isSafeInteger(q.amount)||q.amount<1||!dec(b.defenseSupport)||BigInt(b.defenseSupport)!==days/BigInt(q.period)*BigInt(q.amount))return false;
+  }else if(Object.hasOwn(b,'defenseSupport'))return false;
   return b.rows.every((x,i)=>{
     if(!x||Object.keys(x).length!==EXTERNAL_FIELDS.length||!EXTERNAL_FIELDS.every(k=>Object.hasOwn(x,k))||!['revenue','maintenance','unmetMaintenance'].every(k=>dec(x[k]))||!['importGold','exportGold','imports','exports'].every(k=>Array.isArray(x[k])&&x[k].length===2&&x[k].every(dec)))return false;
     if(BigInt(x.revenue)>days*BigInt(c.revenue[i])||BigInt(x.maintenance)+BigInt(x.unmetMaintenance)!==days*BigInt(c.maintenance[i]))return false;
@@ -203,7 +220,8 @@ function externalTownPlan(w,i,access){
   if(!externalEconomyEnabled(w)||w!==s||!Number.isSafeInteger(access)||access<50||access>100)return null;
   const c=CONFIG.externalEconomy,stock=w.towns[i].stock.slice(),a=w.economy.accounts[i],budget=townOperatingBudget(i);
   const row={revenue:Math.floor(c.revenue[i]*access/100),maintenance:0,unmetMaintenance:0,imports:[0,0],exports:[0,0],importGold:[0,0],exportGold:[0,0]};
-  let gold=a.gold+row.revenue;const protectedGold=budget.food+budget.service,limit=qty=>Math.ceil(qty*access/100);
+  const grant=defenseSupportDue(w,i);
+  let gold=a.gold+row.revenue+grant;const protectedGold=budget.food+budget.service,limit=qty=>Math.ceil(qty*access/100);
   const need=[Math.ceil(lifeConfig.foodConsumption[1]*CONFIG.regionalEconomy.size[i]/100),Math.ceil(CONFIG.market.consumption[1]*CONFIG.regionalEconomy.size[i]/100)];
   for(let g=0;g<2;g++){
     const qty=Math.min(limit(c.exports[i][g]),Math.max(0,stock[g]-marketTarget(i,g,w)-need[g]));
@@ -217,7 +235,7 @@ function externalTownPlan(w,i,access){
   // External administration / infrastructure inputs, not local paid services or defense.
   row.maintenance=Math.min(c.maintenance[i],Math.max(0,gold-protectedGold));row.unmetMaintenance=c.maintenance[i]-row.maintenance;gold-=row.maintenance;
   if(!Number.isSafeInteger(gold)||gold<0||!stock.every((v,g)=>Number.isSafeInteger(v)&&v>=0&&v<=reservedMarketCapacity(w,i,g,marketCap(g,i,w))))return null;
-  return {gold,stock,row};
+  return {gold,stock,row,...(defenseSupportEnabled(w)?{grant}:{})};
 }
 function advanceExternalEconomy(w,access){
   if(!externalEconomyEnabled(w))return false;
@@ -230,6 +248,7 @@ function advanceExternalEconomy(w,access){
     for(let g=0;g<2;g++)w.towns[i].stock[g]=p.stock[g];
     for(const k of EXTERNAL_FIELDS){if(Array.isArray(x[k]))for(let g=0;g<2;g++)x[k][g]=String(BigInt(x[k][g])+BigInt(p.row[k][g]));else x[k]=String(BigInt(x[k])+BigInt(p.row[k]));}
   }
+  if(defenseSupportEnabled(w))b.defenseSupport=String(BigInt(b.defenseSupport)+BigInt(plans[GARRISON.loc].grant));
   b.lastDay=w.day;return true;
 }
 
@@ -534,9 +553,9 @@ function publicTransportFee(from,to){
   }
   visit(from,stamina,0,new Set([from]));return best;
 }
-function demandProcurementEnabled(w=s){return w?.v===6&&['bandit-v8','bandit-v9'].includes(w.banditState?.model);}
+function demandProcurementEnabled(w=s){return w?.v===6&&['bandit-v8','bandit-v9','bandit-v10'].includes(w.banditState?.model);}
 // S4-2A: buyer-owned consignment; no commodity capital from carrier.
-function transportServiceEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v9';}
+function transportServiceEnabled(w=s){return w?.v===6&&['bandit-v9','bandit-v10'].includes(w.banditState?.model);}
 function transportQuest(q,w=s){return transportServiceEnabled(w)&&q?.type==='delivery'&&q.transportOnly===true;}
 function transportPurchaseCost(q){
   if(q.heldCargo===q.qty)return 0;
