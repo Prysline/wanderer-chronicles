@@ -121,7 +121,9 @@ function personGoodResale(n,g){
   const m=personGoodMarket(n,g);
   if(!m.inTown||s.towns[m.loc].stock[g]>=reservedMarketCapacity(s,m.loc,g,marketCap(g,m.loc)))return 0;
   const value=n===s.player?sellPrice(m.loc,g):salePriceFor(n,m.loc,g);
-  return townCashAvailable(s,m.loc,n,'market',false,value)?value:0;
+  const normal=townCashAvailable(s,m.loc,n,'market',false,value)?value:0;
+  const q=publicPurchaseQuote(m.loc,g);
+  return q?.qty>0?Math.max(normal,q.unitPrice):normal;
 }
 function personGoodSellerTerms(n,g,source,qty=personGoodCount(n,g,source)){
   const m=personGoodMarket(n,g),spread=CONFIG.market.spread,
@@ -358,6 +360,7 @@ function npcFundedMerchant(n){
     let sold=0;
     for(const g of [0,1])while(n.cargo[g]>0){
       if(npcSellPersonalGood(n,g,'cargo',0)){sold++;continue;}
+      if(settlePublicPurchase(n,g,'cargo')){sold++;continue;}
       if(!townMarketGood(s,n,g,'cargo',false,1,salePriceFor(n,n.loc,g),marketCap(g,n.loc)))break;
       sold++;trainAbility(n,'trade');
     }

@@ -156,6 +156,7 @@ function npcSellHerbs(n){
   for(let k=0;k<CONFIG.npc.tradeQty&&n.cargo[1]>0;k++){
     const value=salePriceFor(n,n.loc,1);
     if(npcSellPersonalGood(n,1,'cargo',t.stock[1]<marketCap(1,n.loc)?value:0)){sold++;continue;}
+    if(settlePublicPurchase(n,1,'cargo')){sold++;continue;}
     if(!townMarketGood(s,n,1,'cargo',false,1,value,marketCap(1,n.loc)))break;
     sold++;trainAbility(n,'trade');
   }

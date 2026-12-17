@@ -170,12 +170,12 @@ function initializeNewEconomy(world,opening){
 }
 
 // S3 outside-region boundary. No second cash account, no balance-based refill.
-function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8','bandit-v9','bandit-v10'].includes(w.banditState?.model);}
+function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11'].includes(w.banditState?.model);}
 const EXTERNAL_FIELDS=['revenue','maintenance','unmetMaintenance','importGold','exportGold','imports','exports'];
 function externalEmptyRow(){return {revenue:'0',maintenance:'0',unmetMaintenance:'0',importGold:['0','0'],exportGold:['0','0'],imports:['0','0'],exports:['0','0']};}
 // S4-2B: fixed national contribution to the existing local treasury.
 // No cash balance, current danger, occupancy or completion trigger.
-function defenseSupportEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v10';}
+function defenseSupportEnabled(w=s){return w?.v===6&&['bandit-v10','bandit-v11'].includes(w.banditState?.model);}
 function defenseSupportQuote(){
   const c=CONFIG.defenseSupport,g=GARRISON,cycles=c.periodDays/g.days;
   const wages=g.slots*g.days*g.wage*cycles,rations=g.slots*g.food*towns[c.rationReferenceTown].food*cycles;
@@ -523,6 +523,35 @@ function publicDeliveryDemand(i,g,except=null){
     accepted=reservedTownDelivery(s,i,g,except),open=s.quests.filter(q=>q!==except&&q.type==='delivery'&&q.status==='open'&&q.until>=s.day&&!(transportQuest(q)&&q.heldCargo===q.qty)&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
   return {stock,target,work,accepted,open,missing:Math.max(0,target-stock),uncommitted:Math.max(0,target-stock-work-accepted)};
 }
+// S4-2C: live public buy order, independent of contracts and ordinary retail.
+function publicPurchaseEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v11';}
+function publicPurchaseQuote(i,g){
+  if(!publicPurchaseEnabled()||!Number.isSafeInteger(i)||i<0||i>=towns.length||![0,1].includes(g))return null;
+  const d=publicDeliveryDemand(i,g),stock=s.towns[i].stock[g],
+    pricePerUnit=Math.max(1,price(i,g,stock+1)-1),budget=townOperatingBudget(i).procurement,
+    capacity=Math.max(0,reservedMarketCapacity(s,i,g,marketCap(g,i))-stock);
+  return {remaining:Math.min(d.uncommitted,capacity),unitPrice:pricePerUnit,
+    qty:Math.min(d.uncommitted,capacity,Math.floor(budget/pricePerUnit))};
+}
+function canPublicPurchase(n,g,source){
+  if(!publicPurchaseEnabled()||!n||!(n===s.player||s.npcs.includes(n))||s.dead||
+    !workTownPosition(s,n)||n===s.player&&townBlocked()||n!==s.player&&(n.npcActivity||n.personTradeRoute||contractActorHeld(n.id))||
+    (n===s.player?source!=='personal':source!=='cargo'))return false;
+  const q=publicPurchaseQuote(n.loc,g),held=source==='cargo'?n.cargo[g]:n[inventory(g)];
+  return !!q&&q.qty>0&&Number.isSafeInteger(held)&&held>0&&Number.isSafeInteger(n.gold+q.unitPrice);
+}
+function settlePublicPurchase(n,g,source){
+  if(!canPublicPurchase(n,g,source))return false;
+  const q=publicPurchaseQuote(n.loc,g);
+  if(!townMarketGood(s,n,g,source,false,1,q.unitPrice,marketCap(g,n.loc)))return false;
+  trainAbility(n,'trade');
+  if(n===s.player)log('公開收購：出售'+goods[g]+'，+'+q.unitPrice+' G。');
+  else logPeople([n,'向城鎮公開收購出售'+goods[g]+'，'+q.unitPrice+' G。']);
+  return true;
+}
+function sellPublicGood(g){
+  if(settlePublicPurchase(s.player,g,'personal'))commit();
+}
 function publicDeliverySource(i,g){
   // Do not advertise exporting rations already needed by the source town.
   return Math.max(0,s.towns[i].stock[g]-marketTarget(i,g));
@@ -553,9 +582,9 @@ function publicTransportFee(from,to){
   }
   visit(from,stamina,0,new Set([from]));return best;
 }
-function demandProcurementEnabled(w=s){return w?.v===6&&['bandit-v8','bandit-v9','bandit-v10'].includes(w.banditState?.model);}
+function demandProcurementEnabled(w=s){return w?.v===6&&['bandit-v8','bandit-v9','bandit-v10','bandit-v11'].includes(w.banditState?.model);}
 // S4-2A: buyer-owned consignment; no commodity capital from carrier.
-function transportServiceEnabled(w=s){return w?.v===6&&['bandit-v9','bandit-v10'].includes(w.banditState?.model);}
+function transportServiceEnabled(w=s){return w?.v===6&&['bandit-v9','bandit-v10','bandit-v11'].includes(w.banditState?.model);}
 function transportQuest(q,w=s){return transportServiceEnabled(w)&&q?.type==='delivery'&&q.transportOnly===true;}
 function transportPurchaseCost(q){
   if(q.heldCargo===q.qty)return 0;
