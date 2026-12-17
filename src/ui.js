@@ -15,10 +15,10 @@ function townQuestReasons(q){
     const reasons=s.quests.filter(playerTownQuest).length>=CONFIG.quest.activeMax?['城鎮委託名額已滿']:[];
     if(!townQuestCapacityAvailable(q))reasons.push('目的地無法預留交貨空間');
     else if(!publicDeliveryOfferAvailable(q))reasons.push('來源供應或目的地需求已改變');
-    else if(!canReserveTownQuest(q))reasons.push('城鎮委託預算不足');return reasons;
+    else if(!canReserveTownQuest(q))reasons.push(demandProcurementEnabled()&&q.type==='delivery'?'需求城鎮預算不足':'城鎮委託預算不足');return reasons;
   }
   const reasons=[];
-  if(q.type==='delivery'&&s.player[inventory(q.g)]<q.qty)reasons.push('尚缺'+goods[q.g]+' ×'+(q.qty-s.player[inventory(q.g)]));
+  if(q.type==='delivery'&&!demandProcurementEnabled()&&s.player[inventory(q.g)]<q.qty)reasons.push('尚缺'+goods[q.g]+' ×'+(q.qty-s.player[inventory(q.g)]));
   if(s.v===6&&q.type==='delivery'&&s.towns[q.to].stock[q.g]+q.qty>reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q))reasons.push('目的地庫存空間不足，保留原貨物');
   if(q.type==='hunt'&&!q.done)reasons.push('尚未討伐目標');
   if(q.to!==s.player.loc)reasons.push('尚未抵達'+towns[q.to].n);
@@ -109,7 +109,11 @@ function contractPlace(n){
 }
 function deliveryEtaMarkup(to){return '<span data-delivery-town="'+to+'">'+esc(deliveryDistance(to))+'</span>';}
 function contractEtaMarkup(n){return '<span data-delivery-person="'+n.id+'">'+esc(contractDistance(n))+'</span>';}
-function quest(q){const active=q.status==='active',reasons=townQuestReasons(q);return `<div class="quest" data-town-quest-id="${q.id}"><strong>${questName(q)}</strong><div class="muted">${q.type==='delivery'?goods[q.g]+' ×'+q.qty+'（自備） · '+(active?deliveryEtaMarkup(q.to):'最短移動 '+roadTimeText(roadDistance(q.from,q.to)))+' · ':''}${moneyText(q.reward)} · ${questDateHint(q)} ${q.done?'· 已討伐':''}</div>${banditClueText(q)?'<div class="muted">'+esc(banditClueText(q))+'</div>':''}${actionReasons(reasons)}<div class="actions">${active?btn('交付委託',`complete(${q.id})`,!!reasons.length)+btn('放棄',`abandonTown(${q.id})`,blocked()||q.until<s.day,'alt'):btn('接受',`accept(${q.id})`,!!reasons.length)}</div></div>`}
+function procurementActions(q,reasons){
+  const cost=playerProcurementCost(q),own=s.player[inventory(q.g)]>=q.qty;
+  return btn('採購貨物並承接'+(cost===null?'':' · '+cost+' G'),`accept(${q.id})`,!!reasons.length||cost===null||s.player.gold<cost)+btn('以自備貨物承接',`accept(${q.id},true)`,!!reasons.length||!own,'alt');
+}
+function quest(q){const active=q.status==='active',reasons=townQuestReasons(q);return `<div class="quest" data-town-quest-id="${q.id}"><strong>${questName(q)}</strong><div class="muted">${q.type==='delivery'?goods[q.g]+' ×'+q.qty+(demandProcurementEnabled()?(active?'（貨物已鎖定）':'（採購或自備）'):'（自備）')+' · '+(active?deliveryEtaMarkup(q.to):'最短移動 '+roadTimeText(roadDistance(q.from,q.to)))+' · ':''}${moneyText(q.reward)} · ${questDateHint(q)} ${q.done?'· 已討伐':''}</div>${demandProcurementEnabled()&&q.type==='delivery'?'<div class="muted">付款：'+towns[q.to].n+' · 貨款 '+q.unitReward*q.qty+' G · 運費 '+q.transportReward+' G'+(active?'':' · 承接時鎖定貨物；取消退回貨物，不退已支付採購價')+'</div>':''}${banditClueText(q)?'<div class="muted">'+esc(banditClueText(q))+'</div>':''}${actionReasons(reasons)}<div class="actions">${active?btn('交付委託',`complete(${q.id})`,!!reasons.length)+btn('放棄',`abandonTown(${q.id})`,blocked()||q.until<s.day,'alt'):demandProcurementEnabled()&&q.type==='delivery'?procurementActions(q,reasons):btn('接受',`accept(${q.id})`,!!reasons.length)}</div></div>`}
 // Date hints are presentation-only; all dates and countdowns derive from the current journey.
 function dateHint(label,detail,id,urgent=false){
   const tipId='date-tip-'+id;

@@ -170,7 +170,7 @@ function initializeNewEconomy(world,opening){
 }
 
 // S3 outside-region boundary. No second cash account, no balance-based refill.
-function externalEconomyEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v7';}
+function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8'].includes(w.banditState?.model);}
 const EXTERNAL_FIELDS=['revenue','maintenance','unmetMaintenance','importGold','exportGold','imports','exports'];
 function externalEmptyRow(){return {revenue:'0',maintenance:'0',unmetMaintenance:'0',importGold:['0','0'],exportGold:['0','0'],imports:['0','0'],exports:['0','0']};}
 function initializeExternalEconomy(w){w.externalEconomy={lastDay:w.day,rows:towns.map(externalEmptyRow)};}
@@ -534,14 +534,16 @@ function publicTransportFee(from,to){
   }
   visit(from,stamina,0,new Set([from]));return best;
 }
+function demandProcurementEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v8';}
+function townQuestPayer(q,w=s){return demandProcurementEnabled(w)&&q.type==='delivery'?q.to:q.from;}
 function publicDeliveryTerms(from,to,g,limit){
   const stock=s.towns[from].stock[g],transportReward=publicTransportFee(from,to),
-    // S2 retains the current source payer; S4 will evaluate destination payment.
-    budget=townOperatingBudget(from).procurement;
+    // S4 demand town pays; older candidates retain the original source payer.
+    budget=townOperatingBudget(demandProcurementEnabled()?to:from).procurement;
   for(let qty=limit;qty>0;qty--){
     const unitReward=Math.max(price(from,g,stock-qty+1),price(to,g)),
       reward=transportReward+unitReward*qty;
-    if(Number.isSafeInteger(reward)&&reward>0&&reward<=budget)return {qty,reward,unitReward,transportReward};
+    if(Number.isSafeInteger(reward)&&reward>0&&reward<=budget)return {qty,reward,unitReward,transportReward,...(demandProcurementEnabled()?{payer:to}:{})};
   }
   return null;
 }
@@ -550,8 +552,16 @@ function publicDeliveryHasTerms(q){
     q.reward===q.unitReward*q.qty+q.transportReward;
 }
 function validPublicDeliveryTerms(w){
-  return w.quests.every(q=>!Object.hasOwn(q,'unitReward')&&!Object.hasOwn(q,'transportReward')||
-    w.v===6&&q.type==='delivery'&&q.procurement===true&&publicDeliveryHasTerms(q));
+  return w.quests.every(q=>{
+    const enabled=demandProcurementEnabled(w),delivery=q.type==='delivery';
+    if(enabled&&delivery){
+      if(q.payer!==q.to||q.procurement!==true||!publicDeliveryHasTerms(q))return false;
+      if(q.status==='active'&&q.carrier===undefined)return q.heldCargo===q.qty;
+      return !Object.hasOwn(q,'heldCargo');
+    }
+    if(Object.hasOwn(q,'payer')||Object.hasOwn(q,'heldCargo'))return false;
+    return !Object.hasOwn(q,'unitReward')&&!Object.hasOwn(q,'transportReward')||w.v===6&&delivery&&q.procurement===true&&publicDeliveryHasTerms(q);
+  });
 }
 function publicDeliveryOfferAvailable(q){
   if(s.v!==6||!q.procurement)return true;
@@ -595,21 +605,45 @@ function canReserveTownQuest(q){
   if(s.v!==6)return true;
   if(!q||q.status!=='open'||!Number.isSafeInteger(q.reward)||q.reward<=0||
     (q.escrow??0)!==0||!s.economy)return false;
-  const cell=townGoldCell(s.economy.accounts,q.from,'background');
-  const budget=townOperatingBudget(q.from);
+  const payer=townQuestPayer(q),cell=townGoldCell(s.economy.accounts,payer,'background');
+  const budget=townOperatingBudget(payer);
   return !!cell&&!!budget&&(q.type==='hunt'?budget.defense:budget.procurement)>=q.reward&&townQuestCapacityAvailable(q)&&publicDeliveryOfferAvailable(q);
 }
 function reserveTownQuest(q){
   if(s.v!==6)return true;
-  if(!canReserveTownQuest(q))return false;
-  return settleAssetMoves([{from:townGoldCell(s.economy.accounts,q.from,'background'),
+  if(!canReserveTownQuest(q)||demandProcurementEnabled()&&q.type==='delivery')return false;
+  return settleAssetMoves([{from:townGoldCell(s.economy.accounts,townQuestPayer(q),'background'),
     to:assetCell(q,'escrow','gold',q.reward,true),amount:q.reward}]);
+}
+// Self-funded cargo purchase or explicitly supplied personal goods. Lock the
+// physical cargo separately from personal rations; return it to the carrier
+// on cancellation, never teleport it to the source or refund a completed sale.
+function playerProcurementCost(q){
+  if(!demandProcurementEnabled()||q.type!=='delivery'||q.status!=='open'||!Number.isSafeInteger(q.qty)||q.qty<=0||q.qty>publicDeliverySource(q.from,q.g))return null;
+  const stock=s.towns[q.from].stock[q.g];let cost=0;
+  for(let k=0;k<q.qty;k++)cost+=price(q.from,q.g,stock-k);
+  return Number.isSafeInteger(cost)&&cost>0?cost:null;
+}
+function reservePlayerProcurement(q,own=false){
+  if(!demandProcurementEnabled()||q.type!=='delivery'||q.payer!==q.to||!s.quests.includes(q)||!workTownPosition(s,s.player)||s.player.loc!==q.from||!canReserveTownQuest(q))return false;
+  const p=s.player,cost=playerProcurementCost(q);if(!own&&(cost===null||p.gold<cost)||own&&p[inventory(q.g)]<q.qty)return false;
+  const accounts=s.economy.accounts,stock=s.towns[q.from].stock;
+  const moves=[{from:townGoldCell(accounts,q.to,'background'),to:assetCell(q,'escrow','gold',q.reward,true),amount:q.reward},
+    {from:own?goodCell(p,inventory(q.g),q.g):goodCell(stock,q.g,q.g,reservedMarketCapacity(s,q.from,q.g,marketCap(q.g,q.from))),to:goodCell(q,'heldCargo',q.g,q.qty,true),amount:q.qty}];
+  if(!own)moves.push({from:goldCell(p),to:townGoldCell(accounts,q.from,'market'),amount:cost});
+  return settleAssetMoves(moves);
 }
 function refundTownQuest(q){
   if(s.v!==6||q.status==='open'&&!q.escrow)return true;
   if(q.status!=='active'||q.escrow!==q.reward||!s.economy)return false;
-  return settleAssetMoves([{from:goldCell(q,'escrow',q.reward),
-    to:townGoldCell(s.economy.accounts,q.from,'background'),amount:q.reward}]);
+  const moves=[{from:goldCell(q,'escrow',q.reward),to:townGoldCell(s.economy.accounts,townQuestPayer(q),'background'),amount:q.reward}];
+  if(demandProcurementEnabled()&&q.type==='delivery'&&q.carrier===undefined){
+    if(q.heldCargo!==q.qty)return false;
+    moves.push({from:goodCell(q,'heldCargo',q.g,q.qty),to:goodCell(s.player,inventory(q.g),q.g),amount:q.qty});
+  }
+  if(!settleAssetMoves(moves))return false;
+  if(Object.hasOwn(q,'heldCargo'))delete q.heldCargo;
+  return true;
 }
 function expireTownQuest(q){
   if(!refundTownQuest(q))throw Error('town quest refund failed');
@@ -621,11 +655,13 @@ function settleTownQuestReward(q,actor){
     (q.carrier===undefined?actor!==s.player:!s.npcs.includes(actor)||q.carrier!==actor.id||!workTownPosition(s,actor))||q.to!==actor.loc||q.until<s.day)return false;
   const moves=[{from:goldCell(q,'escrow',q.reward),to:goldCell(actor),amount:q.reward}];
   if(q.type==='delivery'){
-    moves.push({from:actor===s.player?goodCell(actor,inventory(q.g),q.g):goodCell(actor.cargo,q.g,q.g),
+    if(demandProcurementEnabled()&&actor===s.player&&q.heldCargo!==q.qty)return false;
+    moves.push({from:actor===s.player?(demandProcurementEnabled()?goodCell(q,'heldCargo',q.g,q.qty):goodCell(actor,inventory(q.g),q.g)):goodCell(actor.cargo,q.g,q.g),
       to:goodCell(s.towns[q.to].stock,q.g,q.g,reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q)),amount:q.qty});
   }else if(q.type!=='hunt'||!q.done||actor!==s.player)return false;
   if(!settleAssetMoves(moves))return false;
   if(actor!==s.player)cargoCostRemove(s,actor,q.g,q.qty);
+  if(Object.hasOwn(q,'heldCargo'))delete q.heldCargo;
   return true;
 }
 
@@ -677,7 +713,7 @@ function publicDeliveryNpcPlan(q,n){
     sources.push({market:true,order:qty-1,cost:unit});
     if(!flexible&&qty!==q.qty)continue;
     const reward=flexible?q.transportReward+q.unitReward*qty:q.reward;
-    if(!Number.isSafeInteger(cost)||cost>=reward)continue;
+    if(!Number.isSafeInteger(cost)||cost>=reward||demandProcurementEnabled()&&!canReserveTownQuest({...q,qty,reward}))continue;
     // Actual solvency and capacity are checked at acceptance as well.
     for(const trip of routes){
       const reserve=Math.max(personReserve(n),Math.max(0,lifeConfig.npcBuyBelow-(personalFood(n)-trip.meals))*price(i,0));
@@ -727,7 +763,7 @@ function acceptNpcPublicDelivery(q,n){
   const terms={...q,qty:p.qty,reward:p.revenue};
   if(!canReserveTownQuest(terms))return false;
   const stock=s.towns[q.from].stock,accounts=s.economy.accounts;
-  const moves=[{from:townGoldCell(accounts,q.from,'background'),to:assetCell(q,'escrow','gold',p.revenue,true),amount:p.revenue},
+  const moves=[{from:townGoldCell(accounts,townQuestPayer(q),'background'),to:assetCell(q,'escrow','gold',p.revenue,true),amount:p.revenue},
     {from:goldCell(n),to:townGoldCell(accounts,q.from,'market'),amount:p.cost},
     {from:goodCell(stock,q.g,q.g,reservedMarketCapacity(s,q.from,q.g,marketCap(q.g,q.from))),to:goodCell(n.cargo,q.g,q.g),amount:p.qty}];
   if(!settleAssetMoves(moves))return false;
