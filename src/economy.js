@@ -154,7 +154,8 @@ function validEconomyState(world,economy=world?.economy){
      !Object.hasOwn(economy,'ledger')||!validEconomyMoneyLedger(economy.ledger))return false;
   const total=economyGoldTotal(world,economy.accounts),l=economy.ledger;
   if(total===null)return false;
-  return total===BigInt(l.opening)+BigInt(l.visitorIn)+BigInt(l.lootIn)-BigInt(l.visitorOut);
+  if(!validExternalEconomy(world))return false;
+  return total===BigInt(l.opening)+BigInt(l.visitorIn)+BigInt(l.lootIn)-BigInt(l.visitorOut)+externalNetGold(world);
 }
 function initializeNewEconomy(world,opening){
   if(!world||world.v!==6||Object.hasOwn(world,'economy')||
@@ -166,6 +167,70 @@ function initializeNewEconomy(world,opening){
   const economy={model:'town-fund',accounts,ledger:{opening:String(total),visitorIn:'0',visitorOut:'0',lootIn:'0'}};
   if(!validEconomyState(world,economy))return false;
   world.economy=economy;return true;
+}
+
+// S3 outside-region boundary. No second cash account, no balance-based refill.
+function externalEconomyEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v7';}
+const EXTERNAL_FIELDS=['revenue','maintenance','unmetMaintenance','importGold','exportGold','imports','exports'];
+function externalEmptyRow(){return {revenue:'0',maintenance:'0',unmetMaintenance:'0',importGold:['0','0'],exportGold:['0','0'],imports:['0','0'],exports:['0','0']};}
+function initializeExternalEconomy(w){w.externalEconomy={lastDay:w.day,rows:towns.map(externalEmptyRow)};}
+function externalUnitPrice(i,g,buy){const base=g===0?towns[i].food:towns[i].herb;return buy?base+2:Math.max(1,base-1);}
+function externalAccess(w,i){
+  const links=adj(i).map(j=>roadBetween(i,j)),b=w.securityState;let risk=0;
+  for(const r of links){
+    const used=b?.day===w.day||b?.day===w.day-1?b.used:{};
+    const factor=used['patrol:'+r.id]?75:w.garrisonState?.coverageDay===b?.day&&[r.a,r.b].includes(4)?85:used['guard:'+r.a]||used['guard:'+r.b]?90:100;
+    risk+=banditRoadDanger(w,r.id)*factor;
+  }
+  return Math.max(50,100-Math.floor(risk/(Math.max(1,links.length)*CONFIG.world.dangerMax*2)));
+}
+function externalNetGold(w){
+  if(!externalEconomyEnabled(w))return 0n;
+  return w.externalEconomy.rows.reduce((sum,x)=>sum+BigInt(x.revenue)-BigInt(x.maintenance)+x.exportGold.reduce((a,b)=>a+BigInt(b),0n)-x.importGold.reduce((a,b)=>a+BigInt(b),0n),0n);
+}
+function validExternalEconomy(w){
+  if(!externalEconomyEnabled(w))return !Object.hasOwn(w,'externalEconomy');
+  const b=w.externalEconomy,c=CONFIG.externalEconomy,dec=x=>typeof x==='string'&&/^(0|[1-9][0-9]*)$/.test(x)&&x.length<=32;
+  if(!b||Object.keys(b).length!==2||!Number.isSafeInteger(b.lastDay)||b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1)||b.lastDay<CONFIG.start.day||!Array.isArray(b.rows)||b.rows.length!==towns.length)return false;
+  const days=BigInt(b.lastDay-CONFIG.start.day);
+  return b.rows.every((x,i)=>{
+    if(!x||Object.keys(x).length!==EXTERNAL_FIELDS.length||!EXTERNAL_FIELDS.every(k=>Object.hasOwn(x,k))||!['revenue','maintenance','unmetMaintenance'].every(k=>dec(x[k]))||!['importGold','exportGold','imports','exports'].every(k=>Array.isArray(x[k])&&x[k].length===2&&x[k].every(dec)))return false;
+    if(BigInt(x.revenue)>days*BigInt(c.revenue[i])||BigInt(x.maintenance)+BigInt(x.unmetMaintenance)!==days*BigInt(c.maintenance[i]))return false;
+    return [0,1].every(g=>BigInt(x.imports[g])<=days*BigInt(c.imports[i][g])&&BigInt(x.exports[g])<=days*BigInt(c.exports[i][g])&&BigInt(x.importGold[g])===BigInt(x.imports[g])*BigInt(externalUnitPrice(i,g,true))&&BigInt(x.exportGold[g])===BigInt(x.exports[g])*BigInt(externalUnitPrice(i,g,false)));
+  });
+}
+function externalTownPlan(w,i,access){
+  if(!externalEconomyEnabled(w)||w!==s||!Number.isSafeInteger(access)||access<50||access>100)return null;
+  const c=CONFIG.externalEconomy,stock=w.towns[i].stock.slice(),a=w.economy.accounts[i],budget=townOperatingBudget(i);
+  const row={revenue:Math.floor(c.revenue[i]*access/100),maintenance:0,unmetMaintenance:0,imports:[0,0],exports:[0,0],importGold:[0,0],exportGold:[0,0]};
+  let gold=a.gold+row.revenue;const protectedGold=budget.food+budget.service,limit=qty=>Math.ceil(qty*access/100);
+  const need=[Math.ceil(lifeConfig.foodConsumption[1]*CONFIG.regionalEconomy.size[i]/100),Math.ceil(CONFIG.market.consumption[1]*CONFIG.regionalEconomy.size[i]/100)];
+  for(let g=0;g<2;g++){
+    const qty=Math.min(limit(c.exports[i][g]),Math.max(0,stock[g]-marketTarget(i,g,w)-need[g]));
+    const value=qty*externalUnitPrice(i,g,false);stock[g]-=qty;gold+=value;row.exports[g]=qty;row.exportGold[g]=value;
+  }
+  for(let g=0;g<2;g++){
+    const pending=reservedTownDelivery(w,i,g)+(g===0?reservedWorkCount(w,i,'production'):0),cap=reservedMarketCapacity(w,i,g,marketCap(g,i,w));
+    const qty=row.exports[g]?0:Math.min(limit(c.imports[i][g]),Math.max(0,need[g]+1-stock[g]-pending),Math.max(0,cap-stock[g]),Math.floor(Math.max(0,gold-protectedGold)/externalUnitPrice(i,g,true)));
+    const value=qty*externalUnitPrice(i,g,true);stock[g]+=qty;gold-=value;row.imports[g]=qty;row.importGold[g]=value;
+  }
+  // External administration / infrastructure inputs, not local paid services or defense.
+  row.maintenance=Math.min(c.maintenance[i],Math.max(0,gold-protectedGold));row.unmetMaintenance=c.maintenance[i]-row.maintenance;gold-=row.maintenance;
+  if(!Number.isSafeInteger(gold)||gold<0||!stock.every((v,g)=>Number.isSafeInteger(v)&&v>=0&&v<=reservedMarketCapacity(w,i,g,marketCap(g,i,w))))return null;
+  return {gold,stock,row};
+}
+function advanceExternalEconomy(w,access){
+  if(!externalEconomyEnabled(w))return false;
+  const b=w.externalEconomy;if(b.lastDay===w.day)return false;
+  if(w.day!==b.lastDay+1||!Array.isArray(access)||access.length!==towns.length)throw Error('external economy clock skipped');
+  const plans=towns.map((_,i)=>externalTownPlan(w,i,access[i]));
+  if(plans.some(x=>!x))throw Error('external economy invalid plan');
+  for(let i=0;i<plans.length;i++){
+    const p=plans[i],x=b.rows[i];w.economy.accounts[i].gold=p.gold;
+    for(let g=0;g<2;g++)w.towns[i].stock[g]=p.stock[g];
+    for(const k of EXTERNAL_FIELDS){if(Array.isArray(x[k]))for(let g=0;g<2;g++)x[k][g]=String(BigInt(x[k][g])+BigInt(p.row[k][g]));else x[k]=String(BigInt(x[k])+BigInt(p.row[k]));}
+  }
+  b.lastDay=w.day;return true;
 }
 
 // Regional trial values derived from existing targets/capacities and relative scale.

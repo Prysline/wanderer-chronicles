@@ -21,6 +21,12 @@ const CONFIG = {
     industry:['agriculture','commerce','resources','consumption','supply'],
     defense:[100,100,75,100,150]
   },
+  // S3 reversible daily outside-region capacity; NOT confirmed lore or final balance.
+  externalEconomy:{
+    revenue:[6,10,5,8,6],maintenance:[3,5,2,5,4],
+    imports:[[0,1],[1,1],[0,0],[1,1],[2,1]],
+    exports:[[2,0],[1,1],[1,2],[0,0],[0,0]]
+  },
   // v0.4-C reversible initial resource / discovery parameters.
   placeExploration: {
     townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],
