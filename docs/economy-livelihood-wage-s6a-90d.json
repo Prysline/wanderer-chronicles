@@ -1,0 +1,709 @@
+{
+  "candidateCommit": "4caa3d21ad6cc413ad340436c0b376b92adfaef2",
+  "htmlBlob": "e31c49ee45a6d17c377cf807f258ce6f27d0ebc7",
+  "days": 90,
+  "baseline": {
+    "model": "bandit-v11",
+    "runs": [
+      {
+        "seed": 1,
+        "urgentMinutes": 3135,
+        "merchantUrgent": 1303,
+        "hunterUrgent": 614,
+        "mercUrgent": 1218,
+        "urgentNoCash": 3135,
+        "urgentNoStock": 0,
+        "urgentNoWork": 141,
+        "residentLowGoldDays": 582,
+        "residentLowFoodDays": 413,
+        "productionJobs": 2034,
+        "productionWage": 13108,
+        "serviceJobs": 565,
+        "serviceWage": 3472,
+        "purchaseFood": 1,
+        "purchaseHerb": 108,
+        "purchaseGold": 926,
+        "publicJobs": 43,
+        "freightPaid": 1018,
+        "garrisonShifts": 80,
+        "garrisonPaid": 560,
+        "externalUnmet": 0,
+        "externalNet": 2127,
+        "defenseSupport": 1830,
+        "visitorTotal": 67,
+        "town": [
+          {
+            "name": "青石鎮",
+            "endFund": 2817,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "白河港",
+            "endFund": 2470,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "赤松村",
+            "endFund": 1091,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "灰岩城",
+            "endFund": 1952,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "北境要塞",
+            "endFund": 1467,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 7
+          }
+        ]
+      },
+      {
+        "seed": 42,
+        "urgentMinutes": 2862,
+        "merchantUrgent": 1811,
+        "hunterUrgent": 429,
+        "mercUrgent": 622,
+        "urgentNoCash": 2862,
+        "urgentNoStock": 0,
+        "urgentNoWork": 150,
+        "residentLowGoldDays": 544,
+        "residentLowFoodDays": 346,
+        "productionJobs": 2143,
+        "productionWage": 13833,
+        "serviceJobs": 521,
+        "serviceWage": 3234,
+        "purchaseFood": 5,
+        "purchaseHerb": 89,
+        "purchaseGold": 678,
+        "publicJobs": 38,
+        "freightPaid": 1056,
+        "garrisonShifts": 90,
+        "garrisonPaid": 630,
+        "externalUnmet": 0,
+        "externalNet": 1632,
+        "defenseSupport": 1830,
+        "visitorTotal": 69,
+        "town": [
+          {
+            "name": "青石鎮",
+            "endFund": 2670,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 1
+          },
+          {
+            "name": "白河港",
+            "endFund": 2598,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "赤松村",
+            "endFund": 1067,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "灰岩城",
+            "endFund": 1960,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "北境要塞",
+            "endFund": 1565,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 12
+          }
+        ]
+      },
+      {
+        "seed": 12345,
+        "urgentMinutes": 2981,
+        "merchantUrgent": 2606,
+        "hunterUrgent": 7,
+        "mercUrgent": 368,
+        "urgentNoCash": 2981,
+        "urgentNoStock": 0,
+        "urgentNoWork": 997,
+        "residentLowGoldDays": 547,
+        "residentLowFoodDays": 401,
+        "productionJobs": 2072,
+        "productionWage": 13564,
+        "serviceJobs": 569,
+        "serviceWage": 3350,
+        "purchaseFood": 1,
+        "purchaseHerb": 106,
+        "purchaseGold": 952,
+        "publicJobs": 44,
+        "freightPaid": 1265,
+        "garrisonShifts": 86,
+        "garrisonPaid": 602,
+        "externalUnmet": 0,
+        "externalNet": 1639,
+        "defenseSupport": 1830,
+        "visitorTotal": 67,
+        "town": [
+          {
+            "name": "青石鎮",
+            "endFund": 2497,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "白河港",
+            "endFund": 2489,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "赤松村",
+            "endFund": 1214,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "灰岩城",
+            "endFund": 1964,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "北境要塞",
+            "endFund": 1213,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 8
+          }
+        ]
+      },
+      {
+        "seed": 20261208,
+        "urgentMinutes": 8639,
+        "merchantUrgent": 4574,
+        "hunterUrgent": 2339,
+        "mercUrgent": 1726,
+        "urgentNoCash": 8614,
+        "urgentNoStock": 0,
+        "urgentNoWork": 4931,
+        "residentLowGoldDays": 575,
+        "residentLowFoodDays": 392,
+        "productionJobs": 2212,
+        "productionWage": 14145,
+        "serviceJobs": 601,
+        "serviceWage": 3610,
+        "purchaseFood": 1,
+        "purchaseHerb": 80,
+        "purchaseGold": 636,
+        "publicJobs": 46,
+        "freightPaid": 1137,
+        "garrisonShifts": 78,
+        "garrisonPaid": 546,
+        "externalUnmet": 0,
+        "externalNet": 1750,
+        "defenseSupport": 1830,
+        "visitorTotal": 66,
+        "town": [
+          {
+            "name": "青石鎮",
+            "endFund": 2427,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "白河港",
+            "endFund": 2457,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "赤松村",
+            "endFund": 1058,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "灰岩城",
+            "endFund": 1935,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "北境要塞",
+            "endFund": 1529,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 5
+          }
+        ]
+      },
+      {
+        "seed": 4294967295,
+        "urgentMinutes": 2540,
+        "merchantUrgent": 510,
+        "hunterUrgent": 1415,
+        "mercUrgent": 615,
+        "urgentNoCash": 2540,
+        "urgentNoStock": 0,
+        "urgentNoWork": 572,
+        "residentLowGoldDays": 584,
+        "residentLowFoodDays": 427,
+        "productionJobs": 2026,
+        "productionWage": 13600,
+        "serviceJobs": 573,
+        "serviceWage": 3551,
+        "purchaseFood": 5,
+        "purchaseHerb": 74,
+        "purchaseGold": 664,
+        "publicJobs": 41,
+        "freightPaid": 1016,
+        "garrisonShifts": 90,
+        "garrisonPaid": 630,
+        "externalUnmet": 0,
+        "externalNet": 2068,
+        "defenseSupport": 1830,
+        "visitorTotal": 65,
+        "town": [
+          {
+            "name": "青石鎮",
+            "endFund": 2693,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 3,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "白河港",
+            "endFund": 2243,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "赤松村",
+            "endFund": 1101,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "灰岩城",
+            "endFund": 1931,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "北境要塞",
+            "endFund": 1698,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 4
+          }
+        ]
+      }
+    ],
+    "totals": {
+      "urgentMinutes": 20157,
+      "merchantUrgent": 10804,
+      "hunterUrgent": 4804,
+      "mercUrgent": 4549,
+      "urgentNoCash": 20132,
+      "urgentNoStock": 0,
+      "urgentNoWork": 6791,
+      "residentLowGoldDays": 2832,
+      "residentLowFoodDays": 1979,
+      "productionJobs": 10487,
+      "productionWage": 68250,
+      "serviceJobs": 2829,
+      "serviceWage": 17217,
+      "purchaseFood": 13,
+      "purchaseHerb": 457,
+      "purchaseGold": 3856,
+      "publicJobs": 212,
+      "freightPaid": 5492,
+      "garrisonShifts": 424,
+      "garrisonPaid": 2968,
+      "externalUnmet": 0,
+      "externalNet": 9216,
+      "defenseSupport": 9150,
+      "visitorTotal": 334
+    }
+  },
+  "candidate": {
+    "model": "bandit-v15",
+    "observerReloadExact": true,
+    "runs": [
+      {
+        "seed": 1,
+        "urgentMinutes": 535,
+        "merchantUrgent": 0,
+        "hunterUrgent": 0,
+        "mercUrgent": 535,
+        "urgentNoCash": 535,
+        "urgentNoStock": 0,
+        "urgentNoWork": 390,
+        "residentLowGoldDays": 480,
+        "residentLowFoodDays": 369,
+        "productionJobs": 2367,
+        "productionWage": 19454,
+        "serviceJobs": 497,
+        "serviceWage": 3773,
+        "purchaseFood": 4,
+        "purchaseHerb": 126,
+        "purchaseGold": 1060,
+        "publicJobs": 30,
+        "freightPaid": 888,
+        "garrisonShifts": 90,
+        "garrisonPaid": 630,
+        "externalUnmet": 0,
+        "externalNet": 1378,
+        "defenseSupport": 1830,
+        "visitorTotal": 73,
+        "town": [
+          {
+            "name": "青石鎮",
+            "endFund": 2698,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 3,
+            "emptyHerbDays": 1
+          },
+          {
+            "name": "白河港",
+            "endFund": 2300,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "赤松村",
+            "endFund": 1334,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "灰岩城",
+            "endFund": 1752,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "北境要塞",
+            "endFund": 1304,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 16
+          }
+        ]
+      },
+      {
+        "seed": 42,
+        "urgentMinutes": 4398,
+        "merchantUrgent": 3421,
+        "hunterUrgent": 977,
+        "mercUrgent": 0,
+        "urgentNoCash": 4398,
+        "urgentNoStock": 0,
+        "urgentNoWork": 2823,
+        "residentLowGoldDays": 474,
+        "residentLowFoodDays": 278,
+        "productionJobs": 2306,
+        "productionWage": 19792,
+        "serviceJobs": 472,
+        "serviceWage": 3569,
+        "purchaseFood": 1,
+        "purchaseHerb": 117,
+        "purchaseGold": 1035,
+        "publicJobs": 35,
+        "freightPaid": 961,
+        "garrisonShifts": 89,
+        "garrisonPaid": 623,
+        "externalUnmet": 0,
+        "externalNet": 1265,
+        "defenseSupport": 1830,
+        "visitorTotal": 71,
+        "town": [
+          {
+            "name": "青石鎮",
+            "endFund": 2574,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 5,
+            "emptyHerbDays": 1
+          },
+          {
+            "name": "白河港",
+            "endFund": 2553,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "赤松村",
+            "endFund": 1287,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 3
+          },
+          {
+            "name": "灰岩城",
+            "endFund": 2072,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "北境要塞",
+            "endFund": 913,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 15
+          }
+        ]
+      },
+      {
+        "seed": 12345,
+        "urgentMinutes": 4991,
+        "merchantUrgent": 544,
+        "hunterUrgent": 4337,
+        "mercUrgent": 110,
+        "urgentNoCash": 4991,
+        "urgentNoStock": 0,
+        "urgentNoWork": 3845,
+        "residentLowGoldDays": 487,
+        "residentLowFoodDays": 284,
+        "productionJobs": 2253,
+        "productionWage": 19057,
+        "serviceJobs": 500,
+        "serviceWage": 3866,
+        "purchaseFood": 1,
+        "purchaseHerb": 109,
+        "purchaseGold": 983,
+        "publicJobs": 31,
+        "freightPaid": 835,
+        "garrisonShifts": 82,
+        "garrisonPaid": 574,
+        "externalUnmet": 0,
+        "externalNet": 1570,
+        "defenseSupport": 1830,
+        "visitorTotal": 70,
+        "town": [
+          {
+            "name": "青石鎮",
+            "endFund": 2409,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 5,
+            "emptyHerbDays": 1
+          },
+          {
+            "name": "白河港",
+            "endFund": 2658,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "赤松村",
+            "endFund": 1274,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 2
+          },
+          {
+            "name": "灰岩城",
+            "endFund": 1915,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "北境要塞",
+            "endFund": 1208,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 21
+          }
+        ]
+      },
+      {
+        "seed": 20261208,
+        "urgentMinutes": 13507,
+        "merchantUrgent": 481,
+        "hunterUrgent": 1752,
+        "mercUrgent": 11274,
+        "urgentNoCash": 13485,
+        "urgentNoStock": 0,
+        "urgentNoWork": 3356,
+        "residentLowGoldDays": 519,
+        "residentLowFoodDays": 341,
+        "productionJobs": 2473,
+        "productionWage": 20454,
+        "serviceJobs": 539,
+        "serviceWage": 4166,
+        "purchaseFood": 0,
+        "purchaseHerb": 89,
+        "purchaseGold": 753,
+        "publicJobs": 31,
+        "freightPaid": 898,
+        "garrisonShifts": 88,
+        "garrisonPaid": 616,
+        "externalUnmet": 0,
+        "externalNet": 1476,
+        "defenseSupport": 1830,
+        "visitorTotal": 71,
+        "town": [
+          {
+            "name": "青石鎮",
+            "endFund": 2824,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 1,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "白河港",
+            "endFund": 2633,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "赤松村",
+            "endFund": 1172,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "灰岩城",
+            "endFund": 1713,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "北境要塞",
+            "endFund": 993,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 15
+          }
+        ]
+      },
+      {
+        "seed": 4294967295,
+        "urgentMinutes": 708,
+        "merchantUrgent": 144,
+        "hunterUrgent": 0,
+        "mercUrgent": 564,
+        "urgentNoCash": 708,
+        "urgentNoStock": 0,
+        "urgentNoWork": 293,
+        "residentLowGoldDays": 492,
+        "residentLowFoodDays": 340,
+        "productionJobs": 2227,
+        "productionWage": 18379,
+        "serviceJobs": 496,
+        "serviceWage": 3570,
+        "purchaseFood": 2,
+        "purchaseHerb": 96,
+        "purchaseGold": 804,
+        "publicJobs": 26,
+        "freightPaid": 603,
+        "garrisonShifts": 80,
+        "garrisonPaid": 560,
+        "externalUnmet": 0,
+        "externalNet": 1409,
+        "defenseSupport": 1830,
+        "visitorTotal": 71,
+        "town": [
+          {
+            "name": "青石鎮",
+            "endFund": 2788,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 2,
+            "emptyHerbDays": 2
+          },
+          {
+            "name": "白河港",
+            "endFund": 2442,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "赤松村",
+            "endFund": 1033,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "灰岩城",
+            "endFund": 2046,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 0
+          },
+          {
+            "name": "北境要塞",
+            "endFund": 1018,
+            "noDiscretionaryDays": 0,
+            "emptyFoodDays": 0,
+            "emptyHerbDays": 14
+          }
+        ]
+      }
+    ],
+    "totals": {
+      "urgentMinutes": 24139,
+      "merchantUrgent": 4590,
+      "hunterUrgent": 7066,
+      "mercUrgent": 12483,
+      "urgentNoCash": 24117,
+      "urgentNoStock": 0,
+      "urgentNoWork": 10707,
+      "residentLowGoldDays": 2452,
+      "residentLowFoodDays": 1612,
+      "productionJobs": 11626,
+      "productionWage": 97136,
+      "serviceJobs": 2504,
+      "serviceWage": 18944,
+      "purchaseFood": 8,
+      "purchaseHerb": 537,
+      "purchaseGold": 4635,
+      "publicJobs": 153,
+      "freightPaid": 4185,
+      "garrisonShifts": 429,
+      "garrisonPaid": 3003,
+      "externalUnmet": 0,
+      "externalNet": 7098,
+      "defenseSupport": 9150,
+      "visitorTotal": 356
+    }
+  },
+  "scope": "five fixed seeds V8; candidate and baseline instrumented; candidate uninstrumented reload exact; no long term or browser"
+}
