@@ -366,7 +366,7 @@ function settleNpcLocalArrival(n){
   }
   const place=placeById(arrival.placeId);observePlace(s,n,place.id);resetNpcLocationProduction(n);
   if(place.kind==='town'){
-    n.loc=place.town;delete n.npcLocal;n.npcProgress.loc=n.loc;n.action='返回城鎮';logPeople([n,'返回'+place.name+'。']);
+    n.loc=place.town;delete n.npcLocal;delete n.banditRoadRisk;n.npcProgress.loc=n.loc;n.action='返回城鎮';logPeople([n,'返回'+place.name+'。']);
   }else{
     const {path,...state}=l;n.npcLocal={...state,placeId:place.id,visited:[...new Set([...state.visited,place.id])]};
     n.action='抵達野外場所';

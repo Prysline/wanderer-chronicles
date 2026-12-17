@@ -41,7 +41,7 @@ function expireVisitors(){
     withdrawIssuerContracts(n);
     logPeople([n,'（訪客 #'+n.id+'）帶著 '+n.gold+' G、糧食 '+n.cargo[0]+'、藥草 '+n.cargo[1]+(CONFIG.life.enabled?'、自用糧食 '+personalFood(n):'')+' 離開地區。']);
     // 在休眠池中，visitorUntil 記錄原活動結束日（即離開日）。
-    if(n.followed===true){const frozen={...n,visitorUntil:s.day};if(frozen.npcActivity?.roadStop){frozen.npcProgress={...frozen.npcProgress};resetNpcLocationProduction(frozen);}delete frozen.npcActivity;(s.dormantVisitors??=[]).push(frozen);logPeople([n,'（訪客 #'+n.id+'）的資料已保留於人物名冊。'])}
+    if(n.followed===true){const frozen={...n,visitorUntil:s.day};if(frozen.npcActivity?.roadStop){frozen.npcProgress={...frozen.npcProgress};resetNpcLocationProduction(frozen);}delete frozen.npcActivity;delete frozen.banditRoadRisk;(s.dormantVisitors??=[]).push(frozen);logPeople([n,'（訪客 #'+n.id+'）的資料已保留於人物名冊。'])}
     if(n.followed!==true)recordEconomyBoundary(s,'visitorOut',n.gold);
     return false;
   });
@@ -53,7 +53,7 @@ function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc
     removeDormant(n.id);
     const returning={...n,loc,visitorUntil:s.day+c.stayDays,action:'再次抵達城鎮'};
     // A past local commercial plan is not a binding obligation; re-evaluate after reunion.
-    delete returning.personTradeRoute;delete returning.npcActivity;delete returning.npcLocal;if(returning.npcProgress)resetNpcLocationProduction(returning);
+    delete returning.personTradeRoute;delete returning.npcActivity;delete returning.npcLocal;delete returning.banditRoadRisk;if(returning.npcProgress)resetNpcLocationProduction(returning);
     observePlace(s,returning,'town-'+loc);s.npcs.push(returning);
     logPeople([n,'（訪客 #'+n.id+'）再次抵達'+towns[loc].n+'。']);
     return;

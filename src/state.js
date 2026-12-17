@@ -24,22 +24,30 @@ function advanceWorldDay(){if(minuteNpcEnabled())advancePlayerTime(MINUTES_PER_D
 // B1 candidate only: group strength is an abstract threat unit, not head count.
 const BANDIT_RULES=Object.freeze({initialChance:.5,initialStrength:2,maxStrength:5,formationChance:.14,growthChance:.14,recoveryDays:2,reformationDays:7});
 const BANDIT_SITES=[
-  {placeId:'cave-inner',roads:['road-0-1']},
-  {placeId:'riverbank',roads:['road-1-3']},
-  {placeId:'abandoned-mine',roads:['road-3-4']}
+  {placeId:'cave-inner',roads:['road-0-1','road-0-2'],segments:{'road-0-1':[120,360],'road-0-2':[360,480]}},
+  {placeId:'riverbank',roads:['road-1-3'],segments:{'road-1-3':[120,360]}},
+  {placeId:'abandoned-mine',roads:['road-3-4'],segments:{'road-3-4':[120,360]}}
 ];
-function banditEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v1';}
+function banditEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v2';}
 function banditRoll(b){b.r=(Math.imul(b.r,1664525)+1013904223)>>>0;return b.r/4294967296;}
 function banditSiteTowns(site){return [...new Set(site.roads.flatMap(id=>{const road=roadById(id);return [road.a,road.b];}))];}
 function banditTownGroups(w,i){return w.banditState.groups.filter(g=>banditSiteTowns(BANDIT_SITES[g.site]).includes(i));}
 function banditRoadGroups(w,id){return w.banditState.groups.filter(g=>BANDIT_SITES[g.site].roads.includes(id));}
 function banditThreat(groups){return Math.min(CONFIG.world.dangerMax,groups.reduce((sum,g)=>sum+g.strength,0));}
 function banditRoadDanger(w,id){return banditThreat(banditRoadGroups(w,id));}
+// One configured interval per road in B1. Coordinates follow the canonical road direction.
+function banditRoadInterval(id){const site=BANDIT_SITES.find(x=>x.roads.includes(id));return site?site.segments[id].map(x=>x*ROAD_UNIT):null;}
+function banditExposure(road,distance){const interval=banditRoadInterval(road.roadId);if(!interval)return 0;const previous=road.distance-road.direction*distance;return Math.max(0,Math.min(Math.max(previous,road.distance),interval[1])-Math.max(Math.min(previous,road.distance),interval[0]));}
+function banditRiskDistance(t,rate){const interval=banditRoadInterval(t.road.roadId);if(!interval||!rate)return Infinity;const p=t.road,need=Math.ceil((t.risk.threshold-t.risk.units)/rate);const ahead=p.direction===1?Math.max(0,interval[0]-p.distance):Math.max(0,p.distance-interval[1]);const inside=p.direction===1?interval[1]-Math.max(p.distance,interval[0]):Math.min(p.distance,interval[1])-interval[0];return need<=inside?ahead+need:Infinity;}
+function newNpcBanditRisk(w,road){const b=w.banditState;b.roadR=(Math.imul(b.roadR,1664525)+1013904223)>>>0;return {roadId:road.roadId,threshold:Math.max(1,Math.ceil(-Math.log1p(-b.roadR/4294967296)*ROAD_RISK_SCALE)),units:0,triggered:false};}
+function npcBanditTrip(n){return n.npcActivity?.kind==='travel'?n.npcActivity:n.npcActivity?.roadStop??n.npcLocal?.returnRoad??null;}
+function npcBanditRiskNode(n,a){return banditEnabled()?roadRiskNode({...a,risk:n.banditRoadRisk},n):Infinity;}
+function settleNpcBanditRisk(n,a,distance){if(!banditEnabled()||!settleRoadRisk({...a,risk:n.banditRoadRisk},distance,true))return false;const before=n.stamina,total=Math.max(0,n.stamina*ROAD_STAMINA_UNIT+a.road.staminaRemainder-600*ROAD_STAMINA_UNIT);n.stamina=Math.floor(total/ROAD_STAMINA_UNIT);a.road=roadResolveRest({...a.road,staminaRemainder:total%ROAD_STAMINA_UNIT},total);s.banditState.npcEncounters++;s.banditState.npcEncounterStamina+=before-n.stamina;logPeople([n,'在道路上遭遇盜匪，避險消耗體力。']);return true;}
 function syncBanditThreat(w){for(let i=0;i<towns.length;i++)w.towns[i].danger=banditThreat(banditTownGroups(w,i));}
 function formBandit(w,site,strength){const b=w.banditState;if(b.nextId>=Number.MAX_SAFE_INTEGER)throw Error('bandit ID exhausted');const g={id:b.nextId++,site,strength,formedDay:w.day,lastActivityDay:w.day,recoverAfterDay:w.day};b.groups.push(g);b.formed++;return g;}
 function initializeBandits(w){
   if(w!==s||w.v!==6||!validEconomyState(w)||!minuteNpcEnabled()||Object.hasOwn(w,'banditState')||w.worldMinute!==minuteAt(CONFIG.start.day,8)||w.playerActivity||w.battle||w.quests.some(q=>q.type==='hunt'&&q.status==='active'))return false;
-  w.banditState={model:'bandit-v1',r:(w.seed^0x9e3779b9)>>>0,nextId:1,lastDay:w.day,availableDay:BANDIT_SITES.map(()=>w.day),groups:[],formed:0,disbanded:0,losses:0};
+  w.banditState={model:'bandit-v2',r:(w.seed^0x9e3779b9)>>>0,roadR:(w.seed^0x85ebca6b)>>>0,npcEncounters:0,npcEncounterStamina:0,nextId:1,lastDay:w.day,availableDay:BANDIT_SITES.map(()=>w.day),groups:[],formed:0,disbanded:0,losses:0};
   for(let i=0;i<BANDIT_SITES.length;i++)if(banditRoll(w.banditState)<BANDIT_RULES.initialChance)formBandit(w,i,BANDIT_RULES.initialStrength);
   syncBanditThreat(w);
   w.quests=w.quests.filter(q=>q.type!=='hunt');
@@ -68,12 +76,13 @@ function loseBanditStrength(w,id){
   syncBanditThreat(w);return true;
 }
 function validBanditState(w,model){
-  if(model==='legacy')return !Object.hasOwn(w,'banditState')&&!Object.hasOwn(w.battle??{},'banditId')&&[w.playerActivity,w.playerRoad,w.activityResult].every(t=>!Object.hasOwn(t?.risk??{},'banditId'));
+  if(model==='legacy')return ![...w.npcs,...dormantVisitors(w)].some(n=>Object.hasOwn(n,'banditRoadRisk'))&&!Object.hasOwn(w,'banditState')&&!Object.hasOwn(w.battle??{},'banditId')&&[w.playerActivity,w.playerRoad,w.activityResult].every(t=>!Object.hasOwn(t?.risk??{},'banditId'));
   const b=w.banditState,integer=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
-  if(model!=='bandit-v1'||!banditEnabled(w)||!b||!integer(b.r,0,0xffffffff)||!integer(b.nextId,1)||!integer(b.lastDay,1,w.day)||(b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1))||!integer(b.formed)||!integer(b.disbanded)||!integer(b.losses)||b.nextId!==b.formed+1||!Array.isArray(b.groups)||b.formed-b.disbanded!==b.groups.length||!Array.isArray(b.availableDay)||b.availableDay.length!==BANDIT_SITES.length||!b.availableDay.every(d=>integer(d,1,w.day+BANDIT_RULES.reformationDays)))return false;
+  if(model!=='bandit-v2'||!banditEnabled(w)||!b||!integer(b.roadR,0,0xffffffff)||!integer(b.npcEncounters)||!integer(b.npcEncounterStamina)||b.npcEncounterStamina>b.npcEncounters*600||!integer(b.r,0,0xffffffff)||!integer(b.nextId,1)||!integer(b.lastDay,1,w.day)||(b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1))||!integer(b.formed)||!integer(b.disbanded)||!integer(b.losses)||b.nextId!==b.formed+1||!Array.isArray(b.groups)||b.formed-b.disbanded!==b.groups.length||!Array.isArray(b.availableDay)||b.availableDay.length!==BANDIT_SITES.length||!b.availableDay.every(d=>integer(d,1,w.day+BANDIT_RULES.reformationDays)))return false;
   if(new Set(b.groups.map(g=>g?.id)).size!==b.groups.length||new Set(b.groups.map(g=>g?.site)).size!==b.groups.length)return false;
   if(!b.groups.every(g=>g&&integer(g.id,1,b.nextId-1)&&integer(g.site,0,BANDIT_SITES.length-1)&&integer(g.strength,1,BANDIT_RULES.maxStrength)&&integer(g.formedDay,1,b.lastDay)&&integer(g.lastActivityDay,g.formedDay,b.lastDay)&&integer(g.recoverAfterDay,g.formedDay,w.day+BANDIT_RULES.recoveryDays)&&b.availableDay[g.site]<=g.formedDay))return false;
   if(!w.towns.every((t,i)=>t.danger===banditThreat(banditTownGroups(w,i))))return false;
+  for(const n of [...w.npcs,...dormantVisitors(w)]){const trip=w.npcs.includes(n)?npcBanditTrip(n):null,risk=n.banditRoadRisk;if(!trip){if(Object.hasOwn(n,'banditRoadRisk'))return false;continue;}if(!risk||risk.roadId!==trip.road.roadId||!validRoadRisk(risk,trip.road)||!(risk.triggered?integer(risk.banditId,1,b.nextId-1):!Object.hasOwn(risk,'banditId')))return false;if(risk.triggered){const group=b.groups.find(g=>g.id===risk.banditId);if(!banditRoadInterval(risk.roadId)||group&&!BANDIT_SITES[group.site].roads.includes(risk.roadId))return false;}}
   const trips=[w.playerActivity,w.playerRoad,w.activityResult].filter(t=>t?.risk);
   if(!trips.every(t=>t.risk.triggered?integer(t.risk.banditId,1,b.nextId-1):!Object.hasOwn(t.risk,'banditId')))return false;
   if(w.battle){const g=b.groups.find(g=>g.id===w.battle.banditId);if(!g)return false;if(w.battle.hunt){if(!banditSiteTowns(BANDIT_SITES[g.site]).includes(w.player.loc))return false;}else if(w.playerRoad?.risk?.banditId!==g.id||!BANDIT_SITES[g.site].roads.includes(w.playerRoad.road.roadId))return false;}

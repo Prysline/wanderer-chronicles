@@ -143,7 +143,7 @@ function startNpcTravel(n,to,goal,context={}){
   if(choice.fare&&!townCashAvailable(s,n.loc,n,'background',true,choice.fare))return false;
   if(!startNpcActivity(n,'travel',goal,choice.minutes))return false;
   resetNpcLocationProduction(n);
-  const a=n.npcActivity;a.to=to;a.road=choice.road;
+  const a=n.npcActivity;a.to=to;a.road=choice.road;if(banditEnabled())n.banditRoadRisk=newNpcBanditRisk(s,a.road);
   if(choice.fare){if(!settleTownCash(s,n.loc,n,'background',true,choice.fare))throw Error('carriage payment changed after validation');a.carriagePaid=choice.fare;}
   n.action='前往'+towns[to].n+'途中（'+goal+'）';return true;
 }
@@ -394,7 +394,7 @@ function nextNpcLifeNode(){
         else if(st>=1500)next=Math.min(next,Math.floor((st-1500)/loss)+1);
         else if(st>0)next=Math.min(next,Math.ceil(st/loss));
       }
-    }else if(a.kind==='travel')next=Math.min(next,roadNextSegment(a.road,n.stamina,...actorRoadStats(n)).minutes,roadPracticeNode(n,a.road),npcRoadEntranceNode(n,a),npcRoadSupplyNode(n,a));
+    }else if(a.kind==='travel')next=Math.min(next,roadNextSegment(a.road,n.stamina,...actorRoadStats(n)).minutes,roadPracticeNode(n,a.road),npcRoadEntranceNode(n,a),npcRoadSupplyNode(n,a),npcBanditRiskNode(n,a));
     else if(a.kind==='localTravel')next=Math.min(next,localTravelStep(n.npcLocal.path,n.stamina,...actorRoadStats(n)).minutes,roadPracticeNode(n,n.npcLocal.path));
     else{
       next=Math.min(next,a.endMinute-s.worldMinute);
@@ -417,8 +417,9 @@ function advanceNpcNeeds(step){
       if(points.length){x.distance=Math.abs(points[0]-a.road.distance);x.position.distance=points[0];}
       settleExplorationTravel(n,a.road,x.position,x.distance);
       a.road=x.position;n.stamina=x.stamina;
+      const encountered=settleNpcBanditRisk(n,a,x.distance);
       const grew=settleRoadPractice(n,x.walkingMinutes);
-      if(grew||points.length)a.endMinute=s.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStats(n)).minutes;
+      if(grew||points.length||encountered)a.endMinute=s.worldMinute+roadEstimate(a.road,n.stamina,...actorRoadStats(n)).minutes;
     }else if(a.kind==='localTravel'){
       const p=n.npcLocal.path,x=localTravelStep(p,n.stamina,...actorRoadStats(n),step);
       if(x.minutes!==step)throw Error('NPC 通路結算節點不一致');
@@ -500,7 +501,7 @@ function settleNpcActivities(steps,work,gather){
       complete=true;
       if(a.kind==='travel'){
         const from=n.loc;n.loc=a.to;observePlace(s,n,'town-'+a.to);resetNpcLocationProduction(n);n.action='抵達'+towns[n.loc].n;
-        delete n.npcActivity;contractIssuerMoved(n,from);logPeople([n,'抵達'+towns[n.loc].n+'。']);if(s.v===6)finishNpcPublicDelivery(n);
+        delete n.npcActivity;delete n.banditRoadRisk;contractIssuerMoved(n,from);logPeople([n,'抵達'+towns[n.loc].n+'。']);if(s.v===6)finishNpcPublicDelivery(n);
       }else if(a.kind==='localTravel'){
         settleNpcLocalArrival(n);
       }else if(a.kind==='explore'){

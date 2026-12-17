@@ -147,20 +147,21 @@ function roadRiskRate(t){
   const p=clamp(danger*CONFIG.world.travelEncounterPerDanger,0,1);
   return p===1?t.risk.threshold:Math.round(-Math.log1p(-p)*ROAD_RISK_SCALE/ROAD_LENGTH);
 }
-function roadRiskNode(t){
+function roadRiskNode(t,actor=s.player){
   if(t.risk.triggered)return Infinity;
   const rate=roadRiskRate(t);
-  const speed=roadRates(t.road,s.player.stamina*ROAD_STAMINA_UNIT+t.road.staminaRemainder,...actorRoadStats(s.player)).speed;
+  const speed=roadRates(t.road,actor.stamina*ROAD_STAMINA_UNIT+t.road.staminaRemainder,...actorRoadStats(actor)).speed;
   if(!rate||!speed)return Infinity;
-  const distance=Math.ceil((t.risk.threshold-t.risk.units)/rate);
+  const distance=banditEnabled()?banditRiskDistance(t,rate):Math.ceil((t.risk.threshold-t.risk.units)/rate);
   return distance>roadRemaining(t.road)?Infinity:Math.max(1,Math.ceil(distance/speed));
 }
-function settleRoadRisk(t,distance){
+function settleRoadRisk(t,distance,npc=false){
+  if(banditEnabled())distance=banditExposure(t.road,distance);
   if(!distance||t.risk.triggered)return false;
   const rate=roadRiskRate(t);if(!rate)return false;
   const risk=t.risk;
   if(distance>=Math.ceil((risk.threshold-risk.units)/rate)){
-    const g=banditEnabled()?banditTarget(s,banditRoadGroups(s,t.road.roadId)):null;
+    const g=banditEnabled()?(npc?banditRoadGroups(s,t.road.roadId)[0]:banditTarget(s,banditRoadGroups(s,t.road.roadId))):null;
     if(banditEnabled()&&!g)return false;
     risk.units=risk.threshold;risk.triggered=true;risk.district=t.to;risk.danger=g?.strength??s.towns[t.to].danger;if(g)risk.banditId=g.id;return true;
   }
