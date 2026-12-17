@@ -109,7 +109,7 @@ function contractPlace(n){
 }
 function deliveryEtaMarkup(to){return '<span data-delivery-town="'+to+'">'+esc(deliveryDistance(to))+'</span>';}
 function contractEtaMarkup(n){return '<span data-delivery-person="'+n.id+'">'+esc(contractDistance(n))+'</span>';}
-function quest(q){const active=q.status==='active',reasons=townQuestReasons(q);return `<div class="quest" data-town-quest-id="${q.id}"><strong>${questName(q)}</strong><div class="muted">${q.type==='delivery'?goods[q.g]+' ×'+q.qty+'（自備） · '+(active?deliveryEtaMarkup(q.to):'最短移動 '+roadTimeText(roadDistance(q.from,q.to)))+' · ':''}${moneyText(q.reward)} · ${questDateHint(q)} ${q.done?'· 已討伐':''}</div>${actionReasons(reasons)}<div class="actions">${active?btn('交付委託',`complete(${q.id})`,!!reasons.length)+btn('放棄',`abandonTown(${q.id})`,blocked()||q.until<s.day,'alt'):btn('接受',`accept(${q.id})`,!!reasons.length)}</div></div>`}
+function quest(q){const active=q.status==='active',reasons=townQuestReasons(q);return `<div class="quest" data-town-quest-id="${q.id}"><strong>${questName(q)}</strong><div class="muted">${q.type==='delivery'?goods[q.g]+' ×'+q.qty+'（自備） · '+(active?deliveryEtaMarkup(q.to):'最短移動 '+roadTimeText(roadDistance(q.from,q.to)))+' · ':''}${moneyText(q.reward)} · ${questDateHint(q)} ${q.done?'· 已討伐':''}</div>${banditClueText(q)?'<div class="muted">'+esc(banditClueText(q))+'</div>':''}${actionReasons(reasons)}<div class="actions">${active?btn('交付委託',`complete(${q.id})`,!!reasons.length)+btn('放棄',`abandonTown(${q.id})`,blocked()||q.until<s.day,'alt'):btn('接受',`accept(${q.id})`,!!reasons.length)}</div></div>`}
 // Date hints are presentation-only; all dates and countdowns derive from the current journey.
 function dateHint(label,detail,id,urgent=false){
   const tipId='date-tip-'+id;

@@ -245,6 +245,7 @@ function chooseNpcActivity(n){
   }
   if(npcContractStep(n)&&(n.npcActivity||s.v===6&&npcWorkRequested(n)))return;
   if(s.v===6&&npcWorkRequested(n))return;
+  if(banditSearchEnabled()&&n.role==='傭兵'&&startNpcActiveBanditSearch(n))return;
   if(npcPrepareProvisionIncome(n))return;
   if(banditHuntEnabled()&&n.role==='傭兵'&&startNpcBanditExpedition(n))return;
   if((banditHuntEnabled()||!(n.role==='傭兵'&&s.towns[n.loc].danger>0))&&startNpcExpedition(n,'explore'))return;
@@ -511,7 +512,7 @@ function settleNpcActivities(steps,work,gather){
       }else if(a.kind==='hunt'){
         n.npcDayKind='hunt';
         const t=s.towns[n.loc],g=banditEnabled()&&!banditHuntEnabled()?banditTarget(s,banditTownGroups(s,n.loc)):null;
-        if(banditHuntEnabled())resolveNpcBanditHunt(n,a);
+        if(banditHuntEnabled()){resolveNpcBanditHunt(n,a);if(banditSearchEnabled()&&n.npcLocal?.banditSearch)n.npcLocal.returning=true;}
         else if(t.danger>0&&(!banditEnabled()||g)&&rng()<mercChance(n)&&(s.v!==6||townOperatingBudget(n.loc).defense>=CONFIG.npc.mercIncome)&&settleTownCash(s,n.loc,n,'background',false,CONFIG.npc.mercIncome)){if(g){if(!loseBanditStrength(s,g.id))throw Error('missing NPC group');}else t.danger--;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
       }
     }
