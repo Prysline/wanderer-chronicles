@@ -727,7 +727,7 @@ function lifeActionReason(kind,resourceId=null){
   if(s.playerRoad&&kind!=='heal'&&!roadLifeAllowed(s.playerRoad,kind))return '道路上無此活動';
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return '生活活動未啟用';
   if(kind==='work'&&!workAvailable(s.player.loc))return s.v===6?(s.workDeniedAt===s.worldMinute?'本次未獲聘僱，需待下一時間節點':'無可聘僱名額或預算不足'):'工作名額已滿';
-  if(kind==='hunt'&&s.towns[s.player.loc].danger===0)return '當地無討伐目標';
+  if(kind==='hunt'&&(banditHuntEnabled()?!banditKnownHere(s,s.player):s.towns[s.player.loc].danger===0))return banditHuntEnabled()?'須前往據點並搜索目標':'當地無討伐目標';
   if(kind==='inn'&&s.player.gold<CONFIG.survival.innCost)return '資金不足';
   if(kind==='heal'&&!s.player.herb)return '缺少藥草';
   if(kind==='heal'&&s.player.hp===s.player.maxhp)return '生命已滿';

@@ -11,7 +11,7 @@ function createCharacter(world,name,loc,gold,extra={}){
 function newGame(name,seed){let v=Number(seed);s=attachWorldClock({v:5,r:Number.isFinite(v)&&seed!==''?v>>>0:(Date.now()>>>0),seed:0,worldMinute:minuteAt(CONFIG.start.day,8),player:null,towns:[],npcs:[],nextCharacterId:1,quests:[],qid:0,log:[],battle:null,dead:false});s.placeState=initialResourceState(s.day);s.player=createCharacter(s,name.trim()||'無名旅人',CONFIG.start.loc,CONFIG.start.gold,{hp:CONFIG.start.hp,maxhp:CONFIG.start.hp,food:CONFIG.start.food,herb:CONFIG.start.herb,xp:CONFIG.start.xp,level:CONFIG.start.level,rep:CONFIG.start.rep,...initialPlayerLife(CONFIG.start.loc)});s.seed=s.r;s.towns=towns.map(()=>({stock:[rand(...(minuteNpcEnabled()?lifeConfig.foodStock:CONFIG.market.foodStock)),rand(...CONFIG.market.herbStock)],danger:rand(...CONFIG.world.initialDanger)}));s.npcs=names.map((n,i)=>createCharacter(s,n,rand(0,towns.length-1),rand(...CONFIG.npc.initialGold),{role:roles[i%roles.length],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'準備出發'}));for(let i=0;i<towns.length;i++)makeQuests(i);if(CONFIG.equipment.enabled)Equipment.initialize(s);log('你帶著少量旅費抵達青石鎮。往後的人生由你決定。');commit()}
 function marketCap(g,i=0,world=s){const base=minuteNpcEnabled()&&g===0?lifeConfig.foodCap:CONFIG.market.stockCap;return world?.v===6?regionalScale(i,base):base;}
 function price(i,g,stock=s.towns[i].stock[g]){let base=g===0?towns[i].food:towns[i].herb,food=minuteNpcEnabled()&&g===0;const target=marketTarget(i,g),step=(food?lifeConfig.foodPriceStep:CONFIG.market.priceStockStep)*(s.v===6?CONFIG.regionalEconomy.size[i]/100:1);return clamp(base+Math.floor((target-stock)/step),CONFIG.market.buyMin,CONFIG.market.buyMax)}function sellPrice(i,g){return Math.max(CONFIG.market.sellMin,price(i,g)-CONFIG.market.spread)}function inventory(g){return g===0?'food':'herb'}
-function makeQuests(i){let t=s.towns[i];if(s.v===6)makeFundedDeliveryQuest(i);else if(!s.quests.some(q=>q.from===i&&['open','active'].includes(q.status)&&q.type==='delivery')){let targets=CONFIG.quest.longDistance?towns.map((_,j)=>j).filter(j=>j!==i&&Number.isFinite(roadDistance(i,j))):adj(i);if(targets.length){let to=targets[rand(0,targets.length-1)],extra=roadDistance(i,to)-1;let g=s.towns[to].stock[0]<s.towns[to].stock[1]?0:1;s.quests.push({id:++s.qid,type:'delivery',from:i,to,g,qty:CONFIG.quest.deliveryQty,reward:price(to,g)*CONFIG.quest.deliveryQty+rand(...CONFIG.quest.deliveryBonus)+extra*CONFIG.quest.extraRoadReward,until:s.day+CONFIG.quest.deliveryDays+extra*CONFIG.quest.extraRoadDays,status:'open'})}}if(t.danger>=CONFIG.quest.huntMinDanger&&!s.quests.some(q=>q.from===i&&['open','active'].includes(q.status)&&q.type==='hunt'))s.quests.push({id:++s.qid,type:'hunt',from:i,to:i,reward:CONFIG.quest.huntBaseReward+t.danger*CONFIG.quest.huntRewardPerDanger,until:s.day+CONFIG.quest.huntDays,status:'open',done:false})}
+function makeQuests(i){let t=s.towns[i];if(s.v===6)makeFundedDeliveryQuest(i);else if(!s.quests.some(q=>q.from===i&&['open','active'].includes(q.status)&&q.type==='delivery')){let targets=CONFIG.quest.longDistance?towns.map((_,j)=>j).filter(j=>j!==i&&Number.isFinite(roadDistance(i,j))):adj(i);if(targets.length){let to=targets[rand(0,targets.length-1)],extra=roadDistance(i,to)-1;let g=s.towns[to].stock[0]<s.towns[to].stock[1]?0:1;s.quests.push({id:++s.qid,type:'delivery',from:i,to,g,qty:CONFIG.quest.deliveryQty,reward:price(to,g)*CONFIG.quest.deliveryQty+rand(...CONFIG.quest.deliveryBonus)+extra*CONFIG.quest.extraRoadReward,until:s.day+CONFIG.quest.deliveryDays+extra*CONFIG.quest.extraRoadDays,status:'open'})}}if(banditHuntEnabled()){makeBanditHuntOffer(i);return;}if(t.danger>=CONFIG.quest.huntMinDanger&&!s.quests.some(q=>q.from===i&&['open','active'].includes(q.status)&&q.type==='hunt'))s.quests.push({id:++s.qid,type:'hunt',from:i,to:i,reward:CONFIG.quest.huntBaseReward+t.danger*CONFIG.quest.huntRewardPerDanger,until:s.day+CONFIG.quest.huntDays,status:'open',done:false})}
 // All elapsed time goes through the absolute minute clock. The old actions
 // still consume 24 hours until their individual activity conversion.
 function advanceWorldTime(minutes,onBoundary=updateWorld){
@@ -28,7 +28,7 @@ const BANDIT_SITES=[
   {placeId:'riverbank',roads:['road-1-3'],segments:{'road-1-3':[120,360]}},
   {placeId:'abandoned-mine',roads:['road-3-4'],segments:{'road-3-4':[120,360]}}
 ];
-function banditEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v2';}
+function banditEnabled(w=s){return w?.v===6&&['bandit-v2','bandit-v3'].includes(w.banditState?.model);}
 function banditRoll(b){b.r=(Math.imul(b.r,1664525)+1013904223)>>>0;return b.r/4294967296;}
 function banditSiteTowns(site){return [...new Set(site.roads.flatMap(id=>{const road=roadById(id);return [road.a,road.b];}))];}
 function banditTownGroups(w,i){return w.banditState.groups.filter(g=>banditSiteTowns(BANDIT_SITES[g.site]).includes(i));}
@@ -45,13 +45,13 @@ function npcBanditRiskNode(n,a){return banditEnabled()?roadRiskNode({...a,risk:n
 function settleNpcBanditRisk(n,a,distance){if(!banditEnabled()||!settleRoadRisk({...a,risk:n.banditRoadRisk},distance,true))return false;const before=n.stamina,total=Math.max(0,n.stamina*ROAD_STAMINA_UNIT+a.road.staminaRemainder-600*ROAD_STAMINA_UNIT);n.stamina=Math.floor(total/ROAD_STAMINA_UNIT);a.road=roadResolveRest({...a.road,staminaRemainder:total%ROAD_STAMINA_UNIT},total);s.banditState.npcEncounters++;s.banditState.npcEncounterStamina+=before-n.stamina;logPeople([n,'在道路上遭遇盜匪，避險消耗體力。']);return true;}
 function syncBanditThreat(w){for(let i=0;i<towns.length;i++)w.towns[i].danger=banditThreat(banditTownGroups(w,i));}
 function formBandit(w,site,strength){const b=w.banditState;if(b.nextId>=Number.MAX_SAFE_INTEGER)throw Error('bandit ID exhausted');const g={id:b.nextId++,site,strength,formedDay:w.day,lastActivityDay:w.day,recoverAfterDay:w.day};b.groups.push(g);b.formed++;return g;}
-function initializeBandits(w){
-  if(w!==s||w.v!==6||!validEconomyState(w)||!minuteNpcEnabled()||Object.hasOwn(w,'banditState')||w.worldMinute!==minuteAt(CONFIG.start.day,8)||w.playerActivity||w.battle||w.quests.some(q=>q.type==='hunt'&&q.status==='active'))return false;
-  w.banditState={model:'bandit-v2',r:(w.seed^0x9e3779b9)>>>0,roadR:(w.seed^0x85ebca6b)>>>0,npcEncounters:0,npcEncounterStamina:0,nextId:1,lastDay:w.day,availableDay:BANDIT_SITES.map(()=>w.day),groups:[],formed:0,disbanded:0,losses:0};
+function initializeBandits(w,model='bandit-v2'){
+  if(!['bandit-v2','bandit-v3'].includes(model)||w!==s||w.v!==6||!validEconomyState(w)||!minuteNpcEnabled()||Object.hasOwn(w,'banditState')||w.worldMinute!==minuteAt(CONFIG.start.day,8)||w.playerActivity||w.battle||w.quests.some(q=>q.type==='hunt'&&q.status==='active'))return false;
+  w.banditState={model,r:(w.seed^0x9e3779b9)>>>0,roadR:(w.seed^0x85ebca6b)>>>0,npcEncounters:0,npcEncounterStamina:0,nextId:1,lastDay:w.day,availableDay:BANDIT_SITES.map(()=>w.day),groups:[],formed:0,disbanded:0,losses:0};
   for(let i=0;i<BANDIT_SITES.length;i++)if(banditRoll(w.banditState)<BANDIT_RULES.initialChance)formBandit(w,i,BANDIT_RULES.initialStrength);
   syncBanditThreat(w);
   w.quests=w.quests.filter(q=>q.type!=='hunt');
-  for(let i=0;i<towns.length;i++)if(w.towns[i].danger>=CONFIG.quest.huntMinDanger)w.quests.push({id:++w.qid,type:'hunt',from:i,to:i,reward:CONFIG.quest.huntBaseReward+w.towns[i].danger*CONFIG.quest.huntRewardPerDanger,until:w.day+CONFIG.quest.huntDays,status:'open',done:false});
+  for(let i=0;i<towns.length;i++)if(banditHuntEnabled(w))makeBanditHuntOffer(i);else if(w.towns[i].danger>=CONFIG.quest.huntMinDanger)w.quests.push({id:++w.qid,type:'hunt',from:i,to:i,reward:CONFIG.quest.huntBaseReward+w.towns[i].danger*CONFIG.quest.huntRewardPerDanger,until:w.day+CONFIG.quest.huntDays,status:'open',done:false});
   return true;
 }
 function advanceBanditDay(w){
@@ -75,16 +75,93 @@ function loseBanditStrength(w,id){
   else g.recoverAfterDay=w.day+BANDIT_RULES.recoveryDays;
   syncBanditThreat(w);return true;
 }
+// B2: actors retain their own last observation, never a live remote target list.
+function banditHuntEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v3';}
+function banditGroupById(w,id){return w.banditState?.groups.find(g=>g.id===id)??null;}
+function banditLocalPlace(w,actor){return actor===w.player?w.playerLocal?.placeId:actor.npcLocal?.placeId;}
+function banditKnownHere(w,actor){const place=banditLocalPlace(w,actor);return actor.banditSeen?.[place]?.id??null;}
+function banditGroupAt(w,actor,id){const g=banditGroupById(w,id);return g&&BANDIT_SITES[g.site].placeId===banditLocalPlace(w,actor)?g:null;}
+function observeBanditSite(w,actor){
+  if(!banditHuntEnabled(w))return false;
+  const place=banditLocalPlace(w,actor),site=BANDIT_SITES.findIndex(x=>x.placeId===place);
+  if(site<0||!actor.placeKnowledge.places[place]?.visited)return false;
+  const id=w.banditState.groups.find(g=>g.site===site)?.id??null,prior=actor.banditSeen?.[place];
+  (actor.banditSeen??={})[place]={id,observedAt:w.worldMinute};
+  if(!prior||prior.id!==id){
+    const msg=id===null?'搜索後未發現盜匪。':'搜索後發現盜匪群體 #'+id+'。';
+    if(actor===w.player)log(placeById(place).name+'：'+msg);else logPeople([actor,'在'+placeById(place).name+msg]);
+  }
+  return id!==null;
+}
+function makeBanditHuntOffer(i){
+  if(s.quests.some(q=>q.type==='hunt'&&q.from===i&&['open','active'].includes(q.status)))return;
+  const g=banditTownGroups(s,i).filter(g=>g.strength>=CONFIG.quest.huntMinDanger&&!s.quests.some(q=>q.type==='hunt'&&q.banditId===g.id&&['open','active'].includes(q.status))).sort((a,b)=>b.strength-a.strength||a.id-b.id)[0];
+  if(!g)return;
+  s.quests.push({id:++s.qid,type:'hunt',from:i,to:i,banditId:g.id,banditSite:g.site,reward:CONFIG.quest.huntBaseReward+g.strength*CONFIG.quest.huntRewardPerDanger,until:s.day+CONFIG.quest.huntDays,status:'open',done:false});
+}
+function huntObjectiveGone(q){return banditHuntEnabled()?!banditGroupById(s,q.banditId):s.towns[q.from].danger===0;}
+function startNpcBanditExpedition(n){
+  if(n.npcActivity||n.npcLocal||n.personTradeRoute||contractActorHeld(n.id)||personalQuests().some(q=>q.issuer===n.id||q.carrier===n.id)||townOperatingBudget(n.loc).defense<CONFIG.npc.mercIncome)return false;
+  const home='town-'+n.loc;
+  for(const site of BANDIT_SITES){
+    if(!n.banditSeen?.[site.placeId]?.id||!banditSiteTowns(site).includes(n.loc))continue;
+    const route=npcKnownPlaceRoute(n,home,site.placeId),back=npcKnownPlaceRoute(n,site.placeId,home);
+    if(!route?.links.length||!back||!npcLocalBudget(n,home,route,home,'explore'))continue;
+    const out=npcLocalRouteEstimate(n,home,route.links),ret=npcLocalRouteEstimate(n,site.placeId,back.links,Math.max(0,out.stamina-1800)),minutes=out.minutes+lifeConfig.huntMinutes+ret.minutes;
+    if(roadMeals(n.satiety,minutes)>personalFood(n)||isVisitor(n)&&s.worldMinute+minutes>=n.visitorUntil*MINUTES_PER_DAY)continue;
+    const old=n.npcGoal;n.npcGoal='前往已發現的盜匪據點';
+    if(startNpcLocalTravel(n,route.links[0],{home:n.loc,purpose:'explore',returning:false,visited:[],surveyed:[],banditDestination:site.placeId}))return true;
+    n.npcGoal=old;
+  }
+  return false;
+}
+function resolveNpcBanditHunt(n,a){
+  const g=banditGroupAt(s,n,a.banditId);
+  if(!g){observeBanditSite(s,n);return false;}
+  if(!banditTarget(s,[g])||!banditSiteTowns(BANDIT_SITES[g.site]).includes(n.loc)||townOperatingBudget(n.loc).defense<CONFIG.npc.mercIncome)return false;
+  const success=rng()<mercChance(n);
+  trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');
+  if(!success){logPeople([n,'在盜匪據點討伐未成功。']);return false;}
+  if(!settleTownCash(s,n.loc,n,'background',false,CONFIG.npc.mercIncome))return false;
+  if(!loseBanditStrength(s,g.id))throw Error('missing NPC group');
+  n.wins++;equipmentDrop(n);observeBanditSite(s,n);logPeople([n,'在實際據點清剿匪徒 #'+g.id+'。']);return true;
+}
+function validBanditObjectives(w,model){
+  const actors=[w.player,...w.npcs,...dormantVisitors(w)],activities=[w.playerActivity,w.activityResult,...actors.slice(1).map(n=>n.npcActivity)].filter(Boolean);
+  if(model!=='bandit-v3')return actors.every(n=>!Object.hasOwn(n,'banditSeen')&&!Object.hasOwn(n.npcLocal??{},'banditDestination'))&&w.quests.every(q=>!Object.hasOwn(q,'banditId')&&!Object.hasOwn(q,'banditSite'))&&activities.every(a=>!Object.hasOwn(a,'banditId'));
+  const b=w.banditState,int=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max,idOK=id=>int(id,1,b.nextId-1);
+  for(const n of actors){
+    if(Object.hasOwn(n,'banditSeen')){
+      const seen=n.banditSeen;if(!seen||typeof seen!=='object'||Array.isArray(seen)||Object.keys(seen).length>BANDIT_SITES.length)return false;
+      for(const [place,e] of Object.entries(seen)){
+        const site=BANDIT_SITES.findIndex(x=>x.placeId===place);
+        if(site<0||!n.placeKnowledge?.places[place]?.visited||!e||Object.keys(e).length!==2||!int(e.observedAt,0,w.worldMinute)||!(e.id===null||idOK(e.id)))return false;
+        const g=banditGroupById(w,e.id);if(g&&g.site!==site)return false;
+      }
+    }
+    const a=n===w.player?w.playerActivity:n.npcActivity;
+    if(a?.kind==='hunt'&&(!idOK(a.banditId)||banditKnownHere(w,n)!==a.banditId||!banditLocalPlace(w,n)))return false;
+  }
+  if(!activities.every(a=>a.kind==='hunt'?idOK(a.banditId):!Object.hasOwn(a,'banditId')))return false;
+  const openIds=new Set();
+  for(const q of w.quests){
+    if(q.type!=='hunt'){if(Object.hasOwn(q,'banditId')||Object.hasOwn(q,'banditSite'))return false;continue;}
+    if(!idOK(q.banditId)||!int(q.banditSite,0,BANDIT_SITES.length-1)||!banditSiteTowns(BANDIT_SITES[q.banditSite]).includes(q.from))return false;
+    const g=banditGroupById(w,q.banditId);if(g&&g.site!==q.banditSite||q.done&&g||q.status==='done'&&!q.done||q.status==='open'&&q.done)return false;
+    if(['open','active'].includes(q.status)&&!q.done){if(!g||openIds.has(q.banditId))return false;openIds.add(q.banditId);}
+  }
+  return true;
+}
 function validBanditState(w,model){
-  if(model==='legacy')return ![...w.npcs,...dormantVisitors(w)].some(n=>Object.hasOwn(n,'banditRoadRisk'))&&!Object.hasOwn(w,'banditState')&&!Object.hasOwn(w.battle??{},'banditId')&&[w.playerActivity,w.playerRoad,w.activityResult].every(t=>!Object.hasOwn(t?.risk??{},'banditId'));
+  if(model==='legacy')return validBanditObjectives(w,model)&&![...w.npcs,...dormantVisitors(w)].some(n=>Object.hasOwn(n,'banditRoadRisk'))&&!Object.hasOwn(w,'banditState')&&!Object.hasOwn(w.battle??{},'banditId')&&[w.playerActivity,w.playerRoad,w.activityResult].every(t=>!Object.hasOwn(t?.risk??{},'banditId'));
   const b=w.banditState,integer=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
-  if(model!=='bandit-v2'||!banditEnabled(w)||!b||!integer(b.roadR,0,0xffffffff)||!integer(b.npcEncounters)||!integer(b.npcEncounterStamina)||b.npcEncounterStamina>b.npcEncounters*600||!integer(b.r,0,0xffffffff)||!integer(b.nextId,1)||!integer(b.lastDay,1,w.day)||(b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1))||!integer(b.formed)||!integer(b.disbanded)||!integer(b.losses)||b.nextId!==b.formed+1||!Array.isArray(b.groups)||b.formed-b.disbanded!==b.groups.length||!Array.isArray(b.availableDay)||b.availableDay.length!==BANDIT_SITES.length||!b.availableDay.every(d=>integer(d,1,w.day+BANDIT_RULES.reformationDays)))return false;
+  if(!['bandit-v2','bandit-v3'].includes(model)||!banditEnabled(w)||!b||b.model!==model||!integer(b.roadR,0,0xffffffff)||!integer(b.npcEncounters)||!integer(b.npcEncounterStamina)||b.npcEncounterStamina>b.npcEncounters*600||!integer(b.r,0,0xffffffff)||!integer(b.nextId,1)||!integer(b.lastDay,1,w.day)||(b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1))||!integer(b.formed)||!integer(b.disbanded)||!integer(b.losses)||b.nextId!==b.formed+1||!Array.isArray(b.groups)||b.formed-b.disbanded!==b.groups.length||!Array.isArray(b.availableDay)||b.availableDay.length!==BANDIT_SITES.length||!b.availableDay.every(d=>integer(d,1,w.day+BANDIT_RULES.reformationDays)))return false;
   if(new Set(b.groups.map(g=>g?.id)).size!==b.groups.length||new Set(b.groups.map(g=>g?.site)).size!==b.groups.length)return false;
   if(!b.groups.every(g=>g&&integer(g.id,1,b.nextId-1)&&integer(g.site,0,BANDIT_SITES.length-1)&&integer(g.strength,1,BANDIT_RULES.maxStrength)&&integer(g.formedDay,1,b.lastDay)&&integer(g.lastActivityDay,g.formedDay,b.lastDay)&&integer(g.recoverAfterDay,g.formedDay,w.day+BANDIT_RULES.recoveryDays)&&b.availableDay[g.site]<=g.formedDay))return false;
-  if(!w.towns.every((t,i)=>t.danger===banditThreat(banditTownGroups(w,i))))return false;
+  if(!w.towns.every((t,i)=>t.danger===banditThreat(banditTownGroups(w,i)))||!validBanditObjectives(w,model))return false;
   for(const n of [...w.npcs,...dormantVisitors(w)]){const trip=w.npcs.includes(n)?npcBanditTrip(n):null,risk=n.banditRoadRisk;if(!trip){if(Object.hasOwn(n,'banditRoadRisk'))return false;continue;}if(!risk||risk.roadId!==trip.road.roadId||!validRoadRisk(risk,trip.road)||!(risk.triggered?integer(risk.banditId,1,b.nextId-1):!Object.hasOwn(risk,'banditId')))return false;if(risk.triggered){const group=b.groups.find(g=>g.id===risk.banditId);if(!banditRoadInterval(risk.roadId)||group&&!BANDIT_SITES[group.site].roads.includes(risk.roadId))return false;}}
   const trips=[w.playerActivity,w.playerRoad,w.activityResult].filter(t=>t?.risk);
   if(!trips.every(t=>t.risk.triggered?integer(t.risk.banditId,1,b.nextId-1):!Object.hasOwn(t.risk,'banditId')))return false;
-  if(w.battle){const g=b.groups.find(g=>g.id===w.battle.banditId);if(!g)return false;if(w.battle.hunt){if(!banditSiteTowns(BANDIT_SITES[g.site]).includes(w.player.loc))return false;}else if(w.playerRoad?.risk?.banditId!==g.id||!BANDIT_SITES[g.site].roads.includes(w.playerRoad.road.roadId))return false;}
+  if(w.battle){const g=b.groups.find(g=>g.id===w.battle.banditId);if(!g)return false;if(w.battle.hunt){if(banditHuntEnabled(w)?!banditGroupAt(w,w.player,g.id)||banditKnownHere(w,w.player)!==g.id:!banditSiteTowns(BANDIT_SITES[g.site]).includes(w.player.loc))return false;}else if(w.playerRoad?.risk?.banditId!==g.id||!BANDIT_SITES[g.site].roads.includes(w.playerRoad.road.roadId))return false;}
   return true;
 }

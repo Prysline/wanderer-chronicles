@@ -281,7 +281,7 @@ function settleExplorationTime(actor,kind,minutes){
   if(!mode||!minutes)return 0;
   const key=positionScope(position),c=CONFIG.placeExploration,limit=mode==='active'?c.activeMinutes:c.passiveMinutes,map=actor.placeKnowledge.remainders[mode];
   let total=(map[key]??0)+minutes,count=visiblePlaceLinks(s,actor,position);
-  while(total>=limit){total-=limit;count+=explorationRolls(s,actor,position,mode);}
+  while(total>=limit){total-=limit;count+=explorationRolls(s,actor,position,mode);if(mode==='active'&&banditHuntEnabled())observeBanditSite(s,actor);}
   map[key]=total;return count;
 }
 function explorationTravelNode(actor,path,profile=roadById(path.roadId)){

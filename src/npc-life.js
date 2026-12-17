@@ -50,7 +50,8 @@ function npcWorkRequested(n){return !!pendingWorkRequests?.some(x=>x.actor===n);
 function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
   if(s.v===6&&npcWorkRequested(n))return kind==='work';
   if(s.v===6&&kind==='work'&&(rejectedWorkRequests?.has(n.id)||!playerWorkAvailable(n.loc,n)))return false;
-  if(n.npcActivity||kind==='localTravel'||n.npcLocal&&!['food','herb','rest','wait','explore'].includes(kind)||kind==='explore'&&!n.npcLocal?.placeId)return false;
+  if(n.npcActivity||kind==='localTravel'||n.npcLocal&&!['food','herb','rest','wait','explore'].includes(kind)&&!(banditHuntEnabled()&&kind==='hunt')||kind==='explore'&&!n.npcLocal?.placeId)return false;
+  const banditId=banditHuntEnabled()&&kind==='hunt'?banditKnownHere(s,n):null;if(banditHuntEnabled()&&kind==='hunt'&&!banditId)return false;
   const resourceId=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,n,kind,targetResource)?.id??null:null;
   if(resourceId)observeKnownResource(s,n,resourceId);
   if(gatherRulesEnabled()&&isGatherKind(kind)&&(!resourceId||!resourceStock(s,resourceId)))return false;
@@ -68,7 +69,7 @@ function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
   }
   if(s.v===6&&kind==='work')n.npcProgress.work=0;
   n.npcGoal=goal;
-  n.npcActivity={kind,goal,loc:n.loc,startMinute:s.worldMinute,...(resourceId?{resourceId}:{})};
+  n.npcActivity={kind,goal,loc:n.loc,startMinute:s.worldMinute,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{})};
   if(!LIFE_PRODUCTION.includes(kind))n.npcActivity.endMinute=s.worldMinute+(minutes??lifeConfig.duration[kind]);
   const labels={explore:'探索野外場所',food:goal==='contract'?'採集委託糧食':'採集自用糧食',herb:goal==='contract'?'採集委託藥草':'採集藥草',work:'城鎮工作並補給',rest:'休息恢復體力',hunt:'準備清剿匪徒',wait:'等待／尋找機會',travel:'旅行途中'};
   n.action=labels[kind];return true;
@@ -245,7 +246,8 @@ function chooseNpcActivity(n){
   if(npcContractStep(n)&&(n.npcActivity||s.v===6&&npcWorkRequested(n)))return;
   if(s.v===6&&npcWorkRequested(n))return;
   if(npcPrepareProvisionIncome(n))return;
-  if(!(n.role==='傭兵'&&s.towns[n.loc].danger>0)&&startNpcExpedition(n,'explore'))return;
+  if(banditHuntEnabled()&&n.role==='傭兵'&&startNpcBanditExpedition(n))return;
+  if((banditHuntEnabled()||!(n.role==='傭兵'&&s.towns[n.loc].danger>0))&&startNpcExpedition(n,'explore'))return;
   if(n.role==='商人'&&CONFIG.personTrade.enabled){
     npcPersonalMerchant(n);
     if(n.npcActivity||s.v===6&&npcWorkRequested(n))return;
@@ -256,7 +258,7 @@ function chooseNpcActivity(n){
     if(!n.cargo[1]&&s.towns[n.loc].stock[1]<marketCap(1,n.loc)&&(startNpcActivity(n,'herb','出售藥草')||startNpcExpedition(n,'herb')))return;
     if(n.cargo[1]||s.towns[n.loc].stock[1]>=marketCap(1,n.loc)||gatherRulesEnabled()){const a=adj(n.loc);startNpcTravel(n,a[rand(0,a.length-1)],'尋找藥草銷路');return;}
   }else if(n.role==='傭兵'){
-    if(s.towns[n.loc].danger>0){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend');startNpcActivity(n,'hunt','清剿匪徒',lifeConfig.huntMinutes);return;}
+    if(!banditHuntEnabled()&&s.towns[n.loc].danger>0){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend');startNpcActivity(n,'hunt','清剿匪徒',lifeConfig.huntMinutes);return;}
     const a=adj(n.loc);if(rng()<CONFIG.npc.patrolMoveChance){startNpcTravel(n,a[rand(0,a.length-1)],'巡邏');return;}
   }
   startNpcActivity(n,'wait','尋找機會',60);
@@ -347,7 +349,7 @@ function prepareNpcActivities(playerRequest=false){
   for(const n of s.npcs.slice().sort((a,b)=>a.id-b.id)){
     if(n.npcActivity?.kind==='work'&&!playerWorkAvailable(n.loc,n)){delete n.npcActivity;n.npcProgress.work=0;}
     if(gatherRulesEnabled()&&isGatherKind(n.npcActivity?.kind)&&!resourceStock(s,n.npcActivity.resourceId)){const a=n.npcActivity;observeKnownResource(s,n,a.resourceId);n.npcProgress[a.kind]=0;if(a.roadStop)resumeNpcRoadGather(n,a);else delete n.npcActivity;}
-    if(n.npcActivity?.kind==='hunt'&&s.towns[n.loc].danger===0)delete n.npcActivity;
+    if(n.npcActivity?.kind==='hunt'&&!banditHuntEnabled()&&s.towns[n.loc].danger===0)delete n.npcActivity;
     if(npcWaitNeedsReview(n))delete n.npcActivity;
     if(n.npcActivity&&n.satiety===0&&!personalFood(n)&&!['food','work','rest','travel','localTravel','wait'].includes(n.npcActivity.kind))delete n.npcActivity;
     if(n.npcActivity?.kind==='travel'&&!startNpcRoadDetour(n))startNpcRoadGather(n);
@@ -508,8 +510,9 @@ function settleNpcActivities(steps,work,gather){
         const l=n.npcLocal;if(l&&!l.surveyed.includes(l.placeId))l.surveyed.push(l.placeId);
       }else if(a.kind==='hunt'){
         n.npcDayKind='hunt';
-        const t=s.towns[n.loc],g=banditEnabled()?banditTarget(s,banditTownGroups(s,n.loc)):null;
-        if(t.danger>0&&(!banditEnabled()||g)&&rng()<mercChance(n)&&(s.v!==6||townOperatingBudget(n.loc).defense>=CONFIG.npc.mercIncome)&&settleTownCash(s,n.loc,n,'background',false,CONFIG.npc.mercIncome)){if(g){if(!loseBanditStrength(s,g.id))throw Error('missing NPC group');}else t.danger--;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
+        const t=s.towns[n.loc],g=banditEnabled()&&!banditHuntEnabled()?banditTarget(s,banditTownGroups(s,n.loc)):null;
+        if(banditHuntEnabled())resolveNpcBanditHunt(n,a);
+        else if(t.danger>0&&(!banditEnabled()||g)&&rng()<mercChance(n)&&(s.v!==6||townOperatingBudget(n.loc).defense>=CONFIG.npc.mercIncome)&&settleTownCash(s,n.loc,n,'background',false,CONFIG.npc.mercIncome)){if(g){if(!loseBanditStrength(s,g.id))throw Error('missing NPC group');}else t.danger--;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
       }
     }
     if(complete){if(n.npcActivity===a){if(a.roadStop)resumeNpcRoadGather(n,a);else delete n.npcActivity;}npcMeal(n);if(a.goal==='contract'||a.goal==='履行個人委託'){const q=personalQuests().find(q=>q.carrier===n.id);if(q&&finishContract(q,n)&&s.v===6&&a.kind==='food'&&a.goal==='contract')contractFoodSurplus(n);}}

@@ -316,7 +316,8 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
     if(travelMode==='carriage'&&s.player.gold<roadFare(roadBetween(s.player.loc,to).length))return false;
     duration=roadEstimate(road,s.player.stamina,...actorRoadStats(s.player)).minutes;
   }
-  if(kind==='hunt'&&(duration!==lifeConfig.huntMinutes||s.towns[s.player.loc].danger===0))return false;
+  const banditId=kind==='hunt'&&banditHuntEnabled()?banditKnownHere(s,s.player):null;
+  if(kind==='hunt'&&(duration!==lifeConfig.huntMinutes||(banditHuntEnabled()?!banditId:s.towns[s.player.loc].danger===0)))return false;
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return false;
   if(kind==='work'&&!playerWorkAvailable(s.player.loc))return false;
   if(kind==='explore'&&!playerExplorationAvailable())return false;
@@ -345,7 +346,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   }
   if(!settleTownCash(s,s.player.loc,s.player,'background',true,cost))throw Error('service payment changed after validation');
   delete s.activityResult;
-  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,...(s.v===6&&kind==='work'?{workGoods:0}:{}),foodUsed:0,healed:0,staminaChange:0};
+  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,...(s.v===6&&kind==='work'?{workGoods:0}:{}),foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
@@ -410,7 +411,8 @@ function settleAdventureActivity(a){
     s.player.loc=a.to;observePlace(s,s.player,'town-'+a.to);reconcileLifeProgress();log('抵達'+towns[a.to].n+'。');
     // Distance-based risk was already settled on the road; no arrival reroll.
   }else if(a.kind==='hunt'){
-    if(s.towns[a.loc].danger>0)startBattle(true);
+    if(banditHuntEnabled()){startBattle(true,null,null,a.banditId);if(!s.battle){observeBanditSite(s,s.player);s.activityResult.outcome='stopped';s.activityResult.reason='原目標已不存在';}}
+    else if(s.towns[a.loc].danger>0)startBattle(true);
     else log('當地匪患已被其他冒險者清除，未找到敵人。');
   }
 }
@@ -462,7 +464,7 @@ function advanceLifeActivity(minutes,liveFrame=false){
         a.state='paused';clearLifePlayback();
       }
       else if(reason)finishLifeActivity('stopped',reason);
-      else if(a.kind==='hunt'&&s.towns[a.loc].danger===0)finishLifeActivity('stopped','當地匪患已被其他人物清除');
+      else if(a.kind==='hunt'&&!banditHuntEnabled()&&s.towns[a.loc].danger===0)finishLifeActivity('stopped','當地匪患已被其他人物清除');
       else if(lifeGoalMet(a))finishLifeActivity('completed');
       else if(a.kind==='work'&&(s.v===6?!workReservationFor(s,s.player):!playerWorkAvailable(a.loc))){if(s.v===6&&s.worldMinute<end)s.workDeniedAt=s.worldMinute;s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end&&a.stop.mode==='time'?'completed':'stopped',s.worldMinute===end&&a.stop.mode==='time'?'':s.v===6?'未獲下一批聘僱':'工作需求已滿足');}
       else if(a.stop.mode==='condition'&&a.stop.condition!=='stamina'&&s.player.hp<s.player.maxhp&&s.player.satiety===0&&s.player.food===0)finishLifeActivity('stopped','飢餓，無法恢復生命');
