@@ -20,6 +20,21 @@ function testTransport(assert){
   accept(active.id);assert.equal(active.status,'active');assert.equal(s.economy.accounts[0].gold,source+cost);assert.equal(s.economy.accounts[1].gold,dest-cost-active.reward);assert(valid(s,6,'bandit-v9'),'reassigned');
   assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'));advanceLifeActivity(30);assert(parkPlayerRoad('測試中斷'));assert(abandonTown(active.id));assert(active.returning);assert.equal(active.status,'active');assert.equal(active.escrow,0);assert.equal(active.heldCargo,active.qty);assert(!handoffTransport(active,s.player));assert(valid(s,6,'bandit-v9'),'road return');
   const roadSnap=JSON.stringify(s);s=hydrateJourney(JSON.parse(roadSnap));active=s.quests.find(x=>x.id===q.id);assert(active.returning);assert(!returnTransport(active));assert.equal(reservedTownDelivery(s,1,0),active.qty);
+  // Actually continue to the destination and surrender, without a wage.
+  assert(startRoadContinuation());if(s.playerActivity)advanceLifeActivity(s.playerActivity.duration);
+  assert.equal(s.player.loc,1);const handoffStock=s.towns[1].stock[0];complete(active.id);
+  assert.equal(active.status,'abandoned');assert(!Object.hasOwn(active,'heldCargo'));assert.equal(s.player.gold,0);assert.equal(s.towns[1].stock[0],handoffStock+active.qty);assert(valid(s,6,'bandit-v9'));
+  // Actual midnight expiry on a parked road keeps ownership and destination
+  // capacity; one refund and one reputation consequence, never repeated.
+  s=hydrateJourney(JSON.parse(snap));active=s.quests.find(x=>x.id===q.id);active.until=s.day;
+  assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'));advanceLifeActivity(30);assert(parkPlayerRoad('逾期測試'));
+  const rep0=s.player.rep;advancePlayerTime(nextWorldMidnight(s.worldMinute)-s.worldMinute,'wait',{playerNeeds:false});
+  assert(active.returning);assert.equal(active.escrow,0);assert.equal(active.heldCargo,active.qty);assert.equal(s.player.rep,rep0-CONFIG.quest.expiryRepLoss);assert(valid(s,6,'bandit-v9'),'expiry road');
+  advancePlayerTime(MINUTES_PER_DAY,'wait',{playerNeeds:false});assert.equal(s.player.rep,rep0-CONFIG.quest.expiryRepLoss);assert(active.returning);assert(valid(s,6,'bandit-v9'));
+  // Reverse on the actual road, hand over at original source; no repurchase.
+  assert(turnRoadTrip());assert(startRoadContinuation());if(s.playerActivity)advanceLifeActivity(s.playerActivity.duration);
+  assert.equal(s.player.loc,0);complete(active.id);assert.equal(active.status,'open');assert.equal(active.heldCargo,active.qty);assert.equal(transportPurchaseCost(active),0);assert.equal(active.origin,0);assert(valid(s,6,'bandit-v9'),'expiry handoff');
+  const walletBefore=s.economy.accounts[0].gold;accept(active.id);assert.equal(active.status,'active');assert.equal(s.economy.accounts[0].gold,walletBefore);assert(valid(s,6,'bandit-v9'));
   s=hydrateJourney(JSON.parse(initial));active=s.quests.find(x=>x.id===q.id);assert(settleAssetMoves([{from:townGoldCell(s.economy.accounts,1,'market'),to:townGoldCell(s.economy.accounts,0,'market'),amount:dest}]));const refused=JSON.stringify(s);assert(!canReserveTownQuest(active));accept(active.id);assert.equal(JSON.stringify(s),refused);
   s=hydrateJourney(JSON.parse(initial));active=s.quests.find(x=>x.id===q.id);const n=s.npcs.find(x=>x.role==='商人');delete n.npcActivity;n.loc=0;resetNpcLocationProduction(n);observePlace(s,n,'town-0');n.placeKnowledge.routes=roadProfiles.map(r=>r.id);n.food=30;n.stamina=6000;n.satiety=6000;assert(settleAssetMoves([{from:goldCell(n),to:townGoldCell(s.economy.accounts,0,'market'),amount:n.gold}]));
   const a0=s.economy.accounts[0].gold,a1=s.economy.accounts[1].gold;const plan=publicDeliveryNpcPlan(active,n);assert(plan,'NPC plan');assert.equal(plan.cost,0);assert(acceptNpcPublicDelivery(active,n));assert.equal(n.gold,0);assert.equal(n.cargo[0],0);assert.equal(s.economy.accounts[0].gold,a0+cost);assert.equal(s.economy.accounts[1].gold,a1-cost-active.reward);assert.equal(active.heldCargo,active.qty);assert(valid(s,6,'bandit-v9'));assert(!acceptNpcPublicDelivery(active,n));
