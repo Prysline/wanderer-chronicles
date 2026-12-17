@@ -170,7 +170,7 @@ function initializeNewEconomy(world,opening){
 }
 
 // S3 outside-region boundary. No second cash account, no balance-based refill.
-function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8'].includes(w.banditState?.model);}
+function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8','bandit-v9'].includes(w.banditState?.model);}
 const EXTERNAL_FIELDS=['revenue','maintenance','unmetMaintenance','importGold','exportGold','imports','exports'];
 function externalEmptyRow(){return {revenue:'0',maintenance:'0',unmetMaintenance:'0',importGold:['0','0'],exportGold:['0','0'],imports:['0','0'],exports:['0','0']};}
 function initializeExternalEconomy(w){w.externalEconomy={lastDay:w.day,rows:towns.map(externalEmptyRow)};}
@@ -350,7 +350,7 @@ function reservedWorkCount(world,i,type){return world.v===6?workReservations(wor
 // Funded public deliveries reserve receiving space, not physical stock.
 function reservedTownDelivery(world,i,g,except=null){
   if(world.v!==6)return 0;
-  return (world.quests??[]).filter(q=>q!==except&&q?.type==='delivery'&&q.status==='active'&&q.reward>0&&q.escrow===q.reward&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
+  return (world.quests??[]).filter(q=>q!==except&&q?.type==='delivery'&&(transportQuest(q,world)?['open','active'].includes(q.status)&&q.heldCargo===q.qty:q.status==='active'&&q.reward>0&&q.escrow===q.reward)&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
 }
 function reservedMarketCapacity(world,i,g,capacity,except=null){
   const held=g===0?garrisonFoodHeld(world,i):0;
@@ -501,7 +501,7 @@ function settleWorkToolBonus(i,actor,bonus,type=null){
 // and paid production cover forecast demand but never increase real stock.
 function publicDeliveryDemand(i,g,except=null){
   const stock=s.towns[i].stock[g],target=marketTarget(i,g),work=g===0?reservedWorkCount(s,i,'production'):0,
-    accepted=reservedTownDelivery(s,i,g,except),open=s.quests.filter(q=>q!==except&&q.type==='delivery'&&q.status==='open'&&q.until>=s.day&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
+    accepted=reservedTownDelivery(s,i,g,except),open=s.quests.filter(q=>q!==except&&q.type==='delivery'&&q.status==='open'&&q.until>=s.day&&!(transportQuest(q)&&q.heldCargo===q.qty)&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
   return {stock,target,work,accepted,open,missing:Math.max(0,target-stock),uncommitted:Math.max(0,target-stock-work-accepted)};
 }
 function publicDeliverySource(i,g){
@@ -534,13 +534,63 @@ function publicTransportFee(from,to){
   }
   visit(from,stamina,0,new Set([from]));return best;
 }
-function demandProcurementEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v8';}
+function demandProcurementEnabled(w=s){return w?.v===6&&['bandit-v8','bandit-v9'].includes(w.banditState?.model);}
+// S4-2A: buyer-owned consignment; no commodity capital from carrier.
+function transportServiceEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v9';}
+function transportQuest(q,w=s){return transportServiceEnabled(w)&&q?.type==='delivery'&&q.transportOnly===true;}
+function transportPurchaseCost(q){
+  if(q.heldCargo===q.qty)return 0;
+  if(!Number.isSafeInteger(q.qty)||q.qty<=0||publicDeliverySource(q.from,q.g)<q.qty)return null;
+  const stock=s.towns[q.from].stock[q.g];let total=0;
+  for(let k=0;k<q.qty;k++)total+=price(q.from,q.g,stock-k);
+  return Number.isSafeInteger(total)&&total>0?total:null;
+}
+function transportDeadline(from,to){return s.day+CONFIG.quest.deliveryDays+(roadDistance(from,to)-1)*CONFIG.quest.extraRoadDays;}
+function reserveTransport(q,n){
+  if(!transportQuest(q)||!s.quests.includes(q)||!workTownPosition(s,n)||q.from!==n.loc||!canReserveTownQuest(q)||q.until<s.day)return false;
+  const cost=transportPurchaseCost(q);if(cost===null)return false;
+  const accounts=s.economy.accounts,stock=s.towns[q.from].stock,payer=townGoldCell(accounts,q.to,'background');
+  const moves=[{from:payer,to:assetCell(q,'escrow','gold',q.reward,true),amount:q.reward}];
+  if(cost) moves.push({from:payer,to:townGoldCell(accounts,q.from,'market'),amount:cost},
+    {from:goodCell(stock,q.g,q.g,reservedMarketCapacity(s,q.from,q.g,marketCap(q.g,q.from))),to:goodCell(q,'heldCargo',q.g,q.qty,true),amount:q.qty});
+  if(!settleAssetMoves(moves))return false;
+  if(cost){q.goodsCost=cost;q.origin=q.from;}
+  return true;
+}
+function handoffTransport(q,n){
+  if(!transportQuest(q)||!s.quests.includes(q)||q.status!=='active'||q.returning!==true||q.escrow!==0||q.heldCargo!==q.qty||
+    (q.carrier===undefined?n!==s.player:q.carrier!==n.id||!s.npcs.includes(n))||!workTownPosition(s,n))return false;
+  const i=n.loc;
+  if(i===q.to){
+    if(!settleAssetMoves([{from:goodCell(q,'heldCargo',q.g,q.qty),to:goodCell(s.towns[i].stock,q.g,q.g,reservedMarketCapacity(s,i,q.g,marketCap(q.g,i),q)),amount:q.qty}]))return false;
+    delete q.heldCargo;q.status='abandoned';
+  }else{
+    q.from=i;q.reward=q.transportReward=publicTransportFee(i,q.to);q.until=transportDeadline(i,q.to);q.status='open';
+  }
+  delete q.returning;delete q.carrier;
+  if(n===s.player)log('已在'+towns[i].n+'交還委託貨物，未取得運費。');else logPeople([n,'交還委託貨物，未取得運費。']);
+  return true;
+}
+function returnTransport(q){
+  if(!transportQuest(q)||q.status!=='active'||q.returning||q.heldCargo!==q.qty||q.escrow!==q.reward)return false;
+  if(!settleAssetMoves([{from:goldCell(q,'escrow',q.reward),to:townGoldCell(s.economy.accounts,q.to,'background'),amount:q.reward}]))return false;
+  q.returning=true;
+  const n=q.carrier===undefined?s.player:s.npcs.find(n=>n.id===q.carrier);
+  if(n&&workTownPosition(s,n)&&!handoffTransport(q,n))throw Error('consignment handover failed');
+  return true;
+}
 function townQuestPayer(q,w=s){return demandProcurementEnabled(w)&&q.type==='delivery'?q.to:q.from;}
 function publicDeliveryTerms(from,to,g,limit){
   const stock=s.towns[from].stock[g],transportReward=publicTransportFee(from,to),
     // S4 demand town pays; older candidates retain the original source payer.
     budget=townOperatingBudget(demandProcurementEnabled()?to:from).procurement;
   for(let qty=limit;qty>0;qty--){
+    if(transportServiceEnabled()){
+      const goodsCost=transportPurchaseCost({from,to,g,qty});
+      if(goodsCost!==null&&Number.isSafeInteger(goodsCost+transportReward)&&goodsCost+transportReward<=budget)
+        return {qty,reward:transportReward,transportReward,goodsCost,payer:to,transportOnly:true};
+      continue;
+    }
     const unitReward=Math.max(price(from,g,stock-qty+1),price(to,g)),
       reward=transportReward+unitReward*qty;
     if(Number.isSafeInteger(reward)&&reward>0&&reward<=budget)return {qty,reward,unitReward,transportReward,...(demandProcurementEnabled()?{payer:to}:{})};
@@ -554,6 +604,17 @@ function publicDeliveryHasTerms(q){
 function validPublicDeliveryTerms(w){
   return w.quests.every(q=>{
     const enabled=demandProcurementEnabled(w),delivery=q.type==='delivery';
+    if(transportServiceEnabled(w)&&delivery){
+      const int=x=>Number.isSafeInteger(x)&&x>0,own=Object.hasOwn(q,'heldCargo'),origin=Object.hasOwn(q,'origin');
+      if(q.transportOnly!==true||q.payer!==q.to||q.procurement!==true||Object.hasOwn(q,'unitReward')||!int(q.goodsCost)||!int(q.transportReward)||q.reward!==q.transportReward)return false;
+      if(origin&&(!Number.isSafeInteger(q.origin)||q.origin<0||q.origin>=towns.length||q.origin===q.to))return false;
+      if(q.status==='active'&&(!own||!origin)||own&&(!['open','active'].includes(q.status)||q.heldCargo!==q.qty||!origin)||q.status==='open'&&own!==origin)return false;
+      if(Object.hasOwn(q,'returning')&&(q.status!=='active'||q.returning!==true||q.escrow!==0))return false;
+      if(q.status==='active'&&!q.returning&&q.escrow!==q.reward)return false;
+      if(q.status==='done'&&!origin)return false;
+      return true;
+    }
+    if(['transportOnly','goodsCost','origin','returning'].some(k=>Object.hasOwn(q,k)))return false;
     if(enabled&&delivery){
       if(q.payer!==q.to||q.procurement!==true||!publicDeliveryHasTerms(q))return false;
       if(q.status==='active'&&q.carrier===undefined)return q.heldCargo===q.qty;
@@ -565,6 +626,7 @@ function validPublicDeliveryTerms(w){
 }
 function publicDeliveryOfferAvailable(q){
   if(s.v!==6||!q.procurement)return true;
+  if(transportQuest(q)&&q.heldCargo===q.qty)return q.status==='open';
   const d=publicDeliveryDemand(q.to,q.g,q);
   return d.uncommitted>=q.qty&&publicDeliverySource(q.from,q.g)>=q.qty;
 }
@@ -576,6 +638,7 @@ function refreshPublicDeliveryOffers(){
   if(s.v!==6)return;
   const claimed=new Map(),usedSources=new Set();
   for(const q of s.quests.filter(q=>q.type==='delivery'&&q.status==='open').sort((a,b)=>a.id-b.id)){
+    if(transportQuest(q)&&q.heldCargo===q.qty){usedSources.add(q.from);continue;}
     const key=q.to+':'+q.g,already=claimed.get(key)??0,d=publicDeliveryDemand(q.to,q.g,q);
     const limit=publicDeliveryLimit(q.from,q.to,q.g,d.uncommitted-already,q);
     if(!q.procurement||usedSources.has(q.from)||!limit){expireTownQuest(q);continue;}
@@ -606,8 +669,8 @@ function canReserveTownQuest(q){
   if(!q||q.status!=='open'||!Number.isSafeInteger(q.reward)||q.reward<=0||
     (q.escrow??0)!==0||!s.economy)return false;
   const payer=townQuestPayer(q),cell=townGoldCell(s.economy.accounts,payer,'background');
-  const budget=townOperatingBudget(payer);
-  return !!cell&&!!budget&&(q.type==='hunt'?budget.defense:budget.procurement)>=q.reward&&townQuestCapacityAvailable(q)&&publicDeliveryOfferAvailable(q);
+  const budget=townOperatingBudget(payer),cost=transportQuest(q)?transportPurchaseCost(q):0;
+  return cost!==null&&!!cell&&!!budget&&(q.type==='hunt'?budget.defense:budget.procurement)>=q.reward+cost&&townQuestCapacityAvailable(q)&&publicDeliveryOfferAvailable(q);
 }
 function reserveTownQuest(q){
   if(s.v!==6)return true;
@@ -625,6 +688,7 @@ function playerProcurementCost(q){
   return Number.isSafeInteger(cost)&&cost>0?cost:null;
 }
 function reservePlayerProcurement(q,own=false){
+  if(transportQuest(q))return reserveTransport(q,s.player);
   if(!demandProcurementEnabled()||q.type!=='delivery'||q.payer!==q.to||!s.quests.includes(q)||!workTownPosition(s,s.player)||s.player.loc!==q.from||!canReserveTownQuest(q))return false;
   const p=s.player,cost=playerProcurementCost(q);if(!own&&(cost===null||p.gold<cost)||own&&p[inventory(q.g)]<q.qty)return false;
   const accounts=s.economy.accounts,stock=s.towns[q.from].stock;
@@ -634,6 +698,7 @@ function reservePlayerProcurement(q,own=false){
   return settleAssetMoves(moves);
 }
 function refundTownQuest(q){
+  if(transportQuest(q)&&q.status==='active')return returnTransport(q);
   if(s.v!==6||q.status==='open'&&!q.escrow)return true;
   if(q.status!=='active'||q.escrow!==q.reward||!s.economy)return false;
   const moves=[{from:goldCell(q,'escrow',q.reward),to:townGoldCell(s.economy.accounts,townQuestPayer(q),'background'),amount:q.reward}];
@@ -646,6 +711,10 @@ function refundTownQuest(q){
   return true;
 }
 function expireTownQuest(q){
+  if(transportQuest(q)&&q.heldCargo===q.qty){
+    if(q.status==='open'){q.until=transportDeadline(q.from,q.to);return;}
+    if(q.status==='active'){if(!q.returning&&!returnTransport(q))throw Error('transport expiry failed');return;}
+  }
   if(!refundTownQuest(q))throw Error('town quest refund failed');
   if(q.carrier!==undefined){const n=contractActor(q.carrier);if(n)logPeople([n,'公共委託逾期：'+questName(q)+'，報酬退回。']);delete q.carrier;}
   q.status='expired';
@@ -653,6 +722,11 @@ function expireTownQuest(q){
 function settleTownQuestReward(q,actor){
   if(s.v!==6||!s.economy||!s.quests.includes(q)||q.status!=='active'||q.escrow!==q.reward||
     (q.carrier===undefined?actor!==s.player:!s.npcs.includes(actor)||q.carrier!==actor.id||!workTownPosition(s,actor))||q.to!==actor.loc||q.until<s.day)return false;
+  if(transportQuest(q)){
+    if(q.returning||q.heldCargo!==q.qty||!workTownPosition(s,actor))return false;
+    if(!settleAssetMoves([{from:goldCell(q,'escrow',q.reward),to:goldCell(actor),amount:q.reward},{from:goodCell(q,'heldCargo',q.g,q.qty),to:goodCell(s.towns[q.to].stock,q.g,q.g,reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q)),amount:q.qty}]))return false;
+    delete q.heldCargo;return true;
+  }
   const moves=[{from:goldCell(q,'escrow',q.reward),to:goldCell(actor),amount:q.reward}];
   if(q.type==='delivery'){
     if(demandProcurementEnabled()&&actor===s.player&&q.heldCargo!==q.qty)return false;
@@ -700,7 +774,13 @@ function publicDeliveryNpcPlan(q,n){
     !s.npcs.includes(n)||!workTownPosition(s,n)||n.npcActivity||n.personTradeRoute||
     contractActorHeld(n.id)||!contractOpenActor(n)||n.cargo.some(Boolean)||
     personalFood(n)<lifeConfig.npcBuyBelow||n.stamina<lifeConfig.npcRestBelow||
-    publicDeliverySource(n.loc,q.g)<1)return null;
+    (!transportQuest(q)||q.heldCargo!==q.qty)&&publicDeliverySource(n.loc,q.g)<1)return null;
+  if(transportQuest(q)){
+    if(!canReserveTownQuest(q))return null;
+    const deadline=Math.min((q.until+1)*MINUTES_PER_DAY-1,isVisitor(n)?n.visitorUntil*MINUTES_PER_DAY-1:Infinity);
+    const plans=publicDeliveryRoutes(n,q.to,deadline).map(trip=>({kind:'public',questId:q.id,g:q.g,to:q.to,qty:q.qty,cost:0,revenue:q.reward,net:q.reward-trip.mealCost-trip.timeCost,...trip})).filter(p=>p.net>0);
+    return plans.sort((a,b)=>b.net-a.net||a.minutes-b.minutes)[0]??null;
+  }
   const i=n.loc,stock=s.towns[i].stock[q.g],sources=[],flexible=publicDeliveryHasTerms(q);
   const limit=Math.min(q.qty,publicDeliverySource(i,q.g));
   if(!flexible&&limit<q.qty)return null;
@@ -750,7 +830,7 @@ function validNpcPublicDeliveries(w){
     if(!Object.hasOwn(q,'carrier'))continue;
     const n=w.npcs.find(n=>n.id===q.carrier);
     if(w.v!==6||q.status!=='active'||q.type!=='delivery'||q.procurement!==true||
-      !Number.isSafeInteger(q.carrier)||!n||seen.has(n.id)||n.cargo[q.g]<q.qty||
+      !Number.isSafeInteger(q.carrier)||!n||seen.has(n.id)||(transportQuest(q,w)?q.heldCargo!==q.qty:n.cargo[q.g]<q.qty)||
       n.personTradeRoute||personalQuests(w).some(p=>p.carrier===n.id||p.carrier!==null&&p.issuer===n.id&&p.kind==='cargo'))return false;
     seen.add(n.id);
   }
@@ -760,6 +840,10 @@ function validNpcPublicDeliveries(w){
 function acceptNpcPublicDelivery(q,n){
   const p=publicDeliveryNpcPlan(q,n);
   if(!p||!Number.isSafeInteger(n.gold-p.cost+p.revenue))return false;
+  if(transportQuest(q)){
+    if(!reserveTransport(q,n))return false;
+    q.carrier=n.id;q.status='active';logPeople([n,'承接公共運送：'+questName(q)+'，貨物由需求方提供，運費已預留。']);return true;
+  }
   const terms={...q,qty:p.qty,reward:p.revenue};
   if(!canReserveTownQuest(terms))return false;
   const stock=s.towns[q.from].stock,accounts=s.economy.accounts;
@@ -781,6 +865,7 @@ function finishNpcPublicDelivery(n){
 }
 function npcPublicDeliveryStep(n){
   const q=npcPublicDelivery(s,n.id);if(!q||!workTownPosition(s,n)||n.npcActivity)return false;
+  if(transportQuest(q)&&q.returning)return handoffTransport(q,n);
   if(finishNpcPublicDelivery(n))return true;
   if(n.loc===q.to)return false;
   const routes=publicDeliveryRoutes(n,q.to,(q.until+1)*MINUTES_PER_DAY-1).sort((a,b)=>
