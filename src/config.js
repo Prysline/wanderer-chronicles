@@ -15,7 +15,12 @@ const CONFIG = {
   // Size indices are relative modelling assumptions, not canonical population counts.
   // Seven days of liquidity: historical 200 G/day food spending, 186 G/day work income
   // across the five towns, rounded up from the five-seed five-year gross observations.
-  regionalEconomy:{size:[100,125,75,150,100],liquidityDays:7,worldFoodSpending:201,worldWorkIncome:186},
+  regionalEconomy:{size:[100,125,75,150,100],liquidityDays:7,worldFoodSpending:201,worldWorkIncome:186,
+    // Reversible S2 profile indices (not population, wealth or flow measurements).
+    wealth:[100,110,90,115,100],liquidity:[100,115,90,110,100],
+    industry:['agriculture','commerce','resources','consumption','supply'],
+    defense:[100,100,75,100,150]
+  },
   // v0.4-C reversible initial resource / discovery parameters.
   placeExploration: {
     townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],

@@ -178,12 +178,30 @@ function regionalEconomyProfiles(){
     const target=[scale(CONFIG.minuteLife.foodTarget),scale(CONFIG.market.stockTarget)];
     const capacity=[scale(CONFIG.minuteLife.foodCap),scale(CONFIG.market.stockCap)];
     const stockValue=target[0]*t.food+target[1]*t.herb;
-    return {size,target,capacity,opening:{
-      gold:stockValue+c.liquidityDays*(Math.ceil(c.worldFoodSpending*size/weight)+Math.ceil(c.worldWorkIncome*size/weight))
+    const wealth=c.wealth[i],liquidity=c.liquidity[i],industry=c.industry[i],defense=c.defense[i],
+      working=c.liquidityDays*(Math.ceil(c.worldFoodSpending*size/weight)+Math.ceil(c.worldWorkIncome*size/weight));
+    return {size,wealth,liquidity,industry,defense,target,capacity,opening:{
+      gold:Math.round(stockValue*wealth/100)+Math.round(working*wealth*liquidity/10000)
     }};
   });
 }
 function fundedEconomy(world){return world?.v===6&&!!world.economy;}
+// S2: reserve is a quote constraint, not another wallet or an actual deduction.
+// Protect at most one day of local basic food demand and remaining service slots
+// before NEW public commitments. Existing escrow has already left the wallet.
+// Production wages, commodity purchases and ordinary service wages can spend
+// the wallet normally. Until B3, defense shares the same residual as procurement.
+function townOperatingBudget(i){
+  if(!fundedEconomy(s)||!Number.isSafeInteger(i)||i<0||i>=towns.length)return null;
+  const gold=s.economy.accounts[i].gold,stock=s.towns[i].stock[0],unit=price(i,0),
+    pending=reservedWorkCount(s,i,'production')+reservedTownDelivery(s,i,0),
+    missing=Math.max(0,marketTarget(i,0)-stock-pending),
+    dayNeed=Math.ceil(lifeConfig.foodConsumption[1]*CONFIG.regionalEconomy.size[i]/100),
+    food=Math.min(missing,dayNeed)*unit,
+    service=serviceWorkSlots(i)*Math.max(1,Math.floor((unit+CONFIG.life.workWageExtra)/2)),
+    reserve=Math.min(gold,food+service),available=gold-reserve;
+  return {gold,food,service,reserve,available,procurement:available,defense:s.towns[i].danger>0?available:0};
+}
 // v:5 is deliberately preserved for existing builds and original regression.
 function townCashAvailable(world,i,actor,kind,pay,amount,reserve=0){
   if(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(reserve)||reserve<0||
@@ -450,8 +468,8 @@ function publicTransportFee(from,to){
 }
 function publicDeliveryTerms(from,to,g,limit){
   const stock=s.towns[from].stock[g],transportReward=publicTransportFee(from,to),
-    // Retain funds for the source town's remaining ordinary service jobs.
-    budget=Math.max(0,s.economy.accounts[from].gold-serviceWorkSlots(from)*Math.max(1,Math.floor((price(from,0)+CONFIG.life.workWageExtra)/2)));
+    // S2 retains the current source payer; S4 will evaluate destination payment.
+    budget=townOperatingBudget(from).procurement;
   for(let qty=limit;qty>0;qty--){
     const unitReward=Math.max(price(from,g,stock-qty+1),price(to,g)),
       reward=transportReward+unitReward*qty;
@@ -510,7 +528,8 @@ function canReserveTownQuest(q){
   if(!q||q.status!=='open'||!Number.isSafeInteger(q.reward)||q.reward<=0||
     (q.escrow??0)!==0||!s.economy)return false;
   const cell=townGoldCell(s.economy.accounts,q.from,'background');
-  return !!cell&&cell.holder[cell.key]>=q.reward&&townQuestCapacityAvailable(q)&&publicDeliveryOfferAvailable(q);
+  const budget=townOperatingBudget(q.from);
+  return !!cell&&!!budget&&(q.type==='hunt'?budget.defense:budget.procurement)>=q.reward&&townQuestCapacityAvailable(q)&&publicDeliveryOfferAvailable(q);
 }
 function reserveTownQuest(q){
   if(s.v!==6)return true;
