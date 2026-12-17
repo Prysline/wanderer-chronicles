@@ -48,8 +48,45 @@ function expireVisitors(){
     return false;
   });
 }
-function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter(isVisitor).length>=c.maxActive||s.npcs.some(n=>isVisitor(n)&&n.loc===loc)||s.nextCharacterId>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(s.day+c.stayDays))return;
-  const eligible=dormantVisitors().filter(n=>eligibleForReunion(n,loc));
+// S5-B: new visitors select a town and role from finite public opportunity
+// signals. These are attraction weights, not guaranteed income or a remote
+// knowledge grant. Reunions retain the old identity and player-town eligibility.
+function visitorOpportunityEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v13';}
+function visitorRoleWeights(i){
+  const local=s.npcs.filter(n=>n.loc===i&&workTownPosition(s,n)),budget=townOperatingBudget(i);
+  const buy=[0,1].map(g=>publicPurchaseQuote(i,g)?.qty??0);
+  const exportable=[0,1].reduce((sum,g)=>sum+publicDeliverySource(i,g),0);
+  const herbs=resourceDefinitions.filter(d=>d.type==='ordinary'&&d.scope==='town-'+i&&d.kind==='herb').reduce((sum,d)=>sum+resourceStock(s,d.id),0);
+  const openDuty=(type,road=null)=>{
+    const key=securityKey(type,i,road);
+    return budget.available>=SECURITY_DUTIES[type].wage&&securityUsed(s,key)+s.securityState.jobs.filter(q=>q.key===key).length<securityCap(key);
+  };
+  const shortDuty=openDuty('guard')||adj(i).some(j=>openDuty('patrol',roadBetween(i,j).id));
+  const hunt=s.quests.some(q=>q.type==='hunt'&&q.from===i&&q.status==='open'&&q.until>=s.day&&!huntObjectiveGone(q)&&canReserveTownQuest(q));
+  const signal={'商人':Math.min(3,exportable+buy[0]+buy[1]),'獵人':Math.min(3,herbs,buy[1]),'傭兵':Number(shortDuty)+2*Number(hunt)};
+  return roles.map(role=>(role==='傭兵'?1:2)+Math.ceil(signal[role]/(1+local.filter(n=>n.role===role).length)));
+}
+function visitorArrivalOptions(){
+  const result=[];
+  for(let i=0;i<towns.length;i++){
+    if(s.npcs.some(n=>isVisitor(n)&&n.loc===i))continue;
+    const weights=visitorRoleWeights(i);
+    for(let k=0;k<roles.length;k++)result.push({loc:i,role:roles[k],weight:weights[k]});
+  }
+  return result;
+}
+function chooseVisitorArrival(options){
+  if(!options.length)return null;
+  let ticket=rand(1,options.reduce((sum,x)=>sum+x.weight,0));
+  for(const x of options){ticket-=x.weight;if(ticket<=0)return x;}
+  throw Error('invalid visitor arrival weights');
+}
+function spawnVisitor(){
+  const worldArrival=visitorOpportunityEnabled(),c=CONFIG.visitor;let loc=s.player.loc,arrivalRole=null;
+  if(!worldArrival&&playerOutsideTown()||s.npcs.filter(isVisitor).length>=c.maxActive||s.nextCharacterId>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(s.day+c.stayDays))return;
+  const localFree=!s.npcs.some(n=>isVisitor(n)&&n.loc===loc);
+  if(!worldArrival&&!localFree)return;
+  const eligible=localFree&&!playerOutsideTown()?dormantVisitors().filter(n=>eligibleForReunion(n,loc)):[];
   if(eligible.length&&rng()<c.reunionChance){
     const n=eligible[rand(0,eligible.length-1)];
     removeDormant(n.id);
@@ -60,7 +97,8 @@ function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc
     logPeople([n,'（訪客 #'+n.id+'）再次抵達'+towns[loc].n+'。']);
     return;
   }
-  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);recordEconomyBoundary(s,'visitorIn',n.gold);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);logPeople([n,'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。'])}
+  if(worldArrival){const arrival=chooseVisitorArrival(visitorArrivalOptions());if(!arrival)return;loc=arrival.loc;arrivalRole=arrival.role;}
+  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:arrivalRole??roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);recordEconomyBoundary(s,'visitorIn',n.gold);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);logPeople([n,'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。'])}
 
 // Activity-based ability progression. Optional v:2 state; absent means a stable identity-derived initial profile.
 // Reading a profile (including old saves, arrivals and dormant records) never mutates state or world RNG.
