@@ -123,7 +123,7 @@ node -r ./tests/legacy-v5-preload.cjs tests/simulate.cjs simulation-results.json
 node -r ./tests/legacy-v5-preload.cjs tests/exploration-policy.cjs exploration-policy.json
 node -r ./tests/legacy-v5-preload.cjs tests/trade-observation.cjs
 ```
-歷史觀測見 [v0.1.1-C](docs/simulation-v0.1.1-c.md)、[v0.1.1-D](docs/stability-v0.1.1-d.md) 與各固定技術報告；輸出不納入版本控制，不修改實際玩家存檔。
+歷史報告中的直接 `node tests/...` 指令應在對應固定提交的獨立 worktree 執行，使用同版 HTML、測試程式及原始資料；不能以目前正式 v6 開局直接執行已撤回候選專項。歷史觀測見 [v0.1.1-C](docs/simulation-v0.1.1-c.md)、[v0.1.1-D](docs/stability-v0.1.1-d.md) 與各固定技術報告；輸出不納入版本控制，不修改實際玩家存檔。
 
 ## 發布方式
 GitHub Pages：Deploy from a branch，main / (root)。維持單一 HTML 遊戲入口，不需要額外部署 workflow。網站由 main 發布，下載或 checkout 的 HTML 以所在 commit 的版本為準；兩者不一定相同。

@@ -2281,7 +2281,8 @@ def selected_economy_ui(page, dialogs):
     expect(row.get_by_role("button",name="出售 1",exact=True)).to_be_disabled()
     shots("purchase-filled")
 
-    qid = page.evaluate("()=>{newGame('正式運送驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);s.quests=[];s.player.food=30;for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);s.towns[0].stock[0]+=4;s.towns[1].stock[0]-=3;const terms=publicDeliveryTerms(0,1,0,3);if(!terms)throw Error('transport terms');const q={type:'delivery',from:0,to:1,g:0,...terms,until:s.day+7,status:'open',procurement:true,id:++s.qid};s.quests.push(q);commit();if(!validRelease(s))throw Error('transport fixture');return q.id;}")
+    transport_setup = "()=>{newGame('正式運送驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);s.quests=[];s.player.food=30;for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);s.towns[0].stock[0]+=4;s.towns[1].stock[0]-=3;const terms=publicDeliveryTerms(0,1,0,3);if(!terms)throw Error('transport terms');const q={type:'delivery',from:0,to:1,g:0,...terms,until:s.day+7,status:'open',procurement:true,id:++s.qid};s.quests.push(q);commit();if(!validRelease(s))throw Error('transport fixture');return q.id;}"
+    qid = page.evaluate(transport_setup)
     quest = page.locator(f'[data-town-quest-id="{qid}"]')
     expect(quest.get_by_role("button",name="承接運送（無需商品本金）",exact=True)).to_be_enabled()
     shots("transport-offer")
@@ -2297,18 +2298,41 @@ def selected_economy_ui(page, dialogs):
     assert next(q for q in state(page)["quests"] if q["id"]==qid)["status"]=="done"
     shots("transport-paid")
 
+    qid = page.evaluate(transport_setup)
+    quest = page.locator(f'[data-town-quest-id="{qid}"]')
+    quest.get_by_role("button",name="承接運送（無需商品本金）",exact=True).click()
+    page.evaluate("""()=>{if(!startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'))throw Error('travel');advanceLifeActivity(30);if(!parkPlayerRoad('驗收中途停留'))throw Error('park');commit();}""")
+    quest.get_by_role("button",name="放棄",exact=True).click()
+    expect(quest).to_contain_text("待交還")
+    expect(quest.get_by_role("button",name="交還委託貨物",exact=True)).to_be_disabled()
+    shots("transport-return-road")
+    page.evaluate("""()=>{if(!startRoadContinuation())throw Error('resume');if(s.playerActivity)advanceLifeActivity(s.playerActivity.duration);commit();if(s.player.loc!==1||s.playerRoad||s.playerActivity)throw Error('return arrival');}""")
+    expect(quest.get_by_role("button",name="交還委託貨物",exact=True)).to_be_enabled()
+    shots("transport-return-town")
+    gold = state(page)["player"]["gold"]
+    quest.get_by_role("button",name="交還委託貨物",exact=True).click()
+    assert state(page)["player"]["gold"] == gold
+    assert next(q for q in state(page)["quests"] if q["id"]==qid)["status"]=="abandoned"
+    shots("transport-returned")
+
     page.evaluate("()=>{newGame('正式駐防驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}s.player.loc=4;s.player.food=0;observePlace(s,s.player,'town-4');reconcileLifeProgress();s.player.ability=abilityInitial(s.player);s.player.ability.attrs.fill(350);s.player.ability.skills.fill(350);s.player.ability.day=s.day;s.player.ability.uses[0]=1;commit();if(!validRelease(s)||!garrisonQuote(s.player))throw Error('garrison fixture');}")
     expect(button(page,"申請駐防")).to_be_enabled()
     shots("garrison-offer")
     button(page,"申請駐防").click()
     expect(button(page,"守備4小時 · 7 G")).to_be_visible()
     shots("garrison-contract")
+    button(page,"守備4小時 · 7 G").click()
+    page.wait_for_function("!s.playerActivity", timeout=20000)
+    expect(button(page,"守備4小時 · 7 G")).to_be_disabled()
+    shots("garrison-shift")
     button(page,"提前解約").click()
     expect(button(page,"申請駐防")).to_be_visible()
     shots("garrison-ended")
 
     page.evaluate("()=>{newGame('正式搜索驗收旅人','42');for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}let g=s.banditState.groups.find(g=>g.site===0)??formBandit(s,0,CONFIG.quest.huntMinDanger);g.strength=Math.max(2,CONFIG.quest.huntMinDanger);syncBanditThreat(s);makeBanditHuntOffer(0);let q=s.quests.find(x=>x.type==='hunt'&&x.banditId===g.id);if(!q)throw Error('hunt offer');s.player.loc=q.from;observePlace(s,s.player,'town-'+q.from);reconcileLifeProgress();accept(q.id);s.player.loc=2;s.player.food=30;observePlace(s,s.player,'town-2');reconcileLifeProgress();const go=id=>{if(!startLocalJourney(id))throw Error('path '+id);advanceLifeActivity(s.playerActivity.duration);};go('path-stream-village');go('path-woodland-stream');let chance=CONFIG.placeExploration.activeChance;CONFIG.placeExploration.activeChance=1;try{if(!startLifeActivity('explore',120))throw Error('explore');advanceLifeActivity(120);go('path-woodland-cave');go('path-cave-inner');}finally{CONFIG.placeExploration.activeChance=chance;}commit();if(!validRelease(s))throw Error('hunt fixture');}")
-    expect(button(page,"討伐匪徒")).to_be_disabled()
+    # Unknown targets are intentionally hidden, not displayed as disabled actions.
+    expect(button(page,"討伐匪徒")).to_have_count(0)
+    assert page.evaluate("!banditKnownHere(s,s.player)")
     shots("hunt-unknown")
     page.evaluate("""()=>{let chance=CONFIG.placeExploration.activeChance;CONFIG.placeExploration.activeChance=1;try{if(!startLifeActivity('explore',120))throw Error('search');advanceLifeActivity(120);}finally{CONFIG.placeExploration.activeChance=chance;}commit();if(!banditKnownHere(s,s.player))throw Error('unknown after search');}""")
     expect(button(page,"討伐匪徒")).to_be_enabled()

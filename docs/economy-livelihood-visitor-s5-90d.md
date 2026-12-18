@@ -40,8 +40,11 @@ V8環境使用實際遊戲核心及既有測試函數，S5-A 22項、S5-B 29項�
 ```sh
 git show 3e364721e5dcd4a7875ba91af72a9c673a8e70aa:index.html > /tmp/s5a.html
 git show a6681283cdeb315383703394fbf19a81f3349994:index.html > /tmp/s5b.html
-node tests/livelihood-sale.cjs
-node tests/visitor-opportunity-s5.cjs
+# 專項須在對應候選工作樹執行，不能使用現版 v6 開局。
+git worktree add --detach /tmp/wanderer-s5a 3e364721e5dcd4a7875ba91af72a9c673a8e70aa
+git worktree add --detach /tmp/wanderer-s5b a6681283cdeb315383703394fbf19a81f3349994
+(cd /tmp/wanderer-s5a && node tests/livelihood-sale.cjs)
+(cd /tmp/wanderer-s5b && node tests/visitor-opportunity-s5.cjs)
 node tests/livelihood-visitor-s5-reference.cjs /tmp/s5a.html bandit-v12 /tmp/s5a.json
 node tests/livelihood-visitor-s5-reference.cjs /tmp/s5b.html bandit-v13 /tmp/s5b.json
 ```

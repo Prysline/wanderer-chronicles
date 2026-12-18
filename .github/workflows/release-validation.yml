@@ -121,6 +121,7 @@ jobs:
       - name: Selected v6 annual and five-year world observation
         if: needs.candidate-gate.outputs.scope == 'full'
         run: |
+          mkdir -p acceptance-results
           node tests/release-v6.cjs 30 acceptance-results/selected-v6-30d.json
           node tests/release-v6.cjs 90 acceptance-results/selected-v6-90d.json
           node tests/release-v6.cjs 365 acceptance-results/selected-v6-365d.json
