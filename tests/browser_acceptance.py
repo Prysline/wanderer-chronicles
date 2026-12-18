@@ -102,7 +102,7 @@ def button(page, name):
     return page.get_by_role("button", name=name, exact=True)
 
 def storage(page):
-    return page.evaluate("JSON.parse(localStorage.getItem('wanderer_sandbox_v5'))")
+    return page.evaluate("JSON.parse(localStorage.getItem(KEY))")
 
 def start(page, seed=12345):
     if button(page, "新旅程").count():
@@ -2218,7 +2218,28 @@ def selected_release_checks(p, mode):
         assert page.evaluate("validRelease(s)")
         page.reload()
         assert state(page) == before == download(page)
-        for rejected in ({"v":5}, dict(before, banditState=dict(before["banditState"],model="bandit-v17"))):
+        # Import an actual exported v6 save (not just rejected saves).
+        accepted = copy.deepcopy(before)
+        accepted["player"]["name"] = "正式存檔驗收旅人"
+        upload(page, accepted, dialogs, accepted)
+        page.reload()
+        assert state(page) == accepted
+        upload(page, before, dialogs, before)
+        invalid = []
+        for modify in (
+            lambda x: x["economy"]["accounts"][0].update(gold=-1),
+            lambda x: x["economy"]["accounts"][0].update(gold=x["economy"]["accounts"][0]["gold"]+1),
+            lambda x: x["economy"]["ledger"].update(opening="01"),
+            lambda x: x.pop("externalEconomy"),
+            lambda x: x.pop("garrisonState"),
+            lambda x: x.pop("securityState"),
+            lambda x: x["player"].update(gold=-1),
+            lambda x: x["towns"][0]["stock"].__setitem__(0,100000),
+        ):
+            item = copy.deepcopy(before)
+            modify(item)
+            invalid.append(item)
+        for rejected in ({"v":5}, dict(before, banditState=dict(before["banditState"],model="bandit-v17")), *invalid):
             path = OUT / "selected-rejected-import.json"
             path.write_text(json.dumps(rejected, ensure_ascii=False), encoding="utf-8")
             dialogs["messages"].clear()
@@ -2230,9 +2251,61 @@ def selected_release_checks(p, mode):
             assert state(page)==before and page.evaluate("localStorage.getItem('wanderer_sandbox_v5')")=="legacy-v5"
             path.unlink()
         assert not errors, errors
-        passed("Selected v6 startup, model isolation, advance day, reload, export and rejected old/candidate imports; actual rendered screenshots")
+        passed("Selected v6 startup, actual compatible import/export/reload, old and invalid candidate imports; actual rendered screenshots")
+        if mode == "offline":
+            selected_economy_ui(page, dialogs)
+            assert not errors, errors
+            passed("Selected v6 public purchase, transport and garrison operation states")
     finally:
         browser.close()
+
+def selected_economy_ui(page, dialogs):
+    # Synthetic legal fixtures establish specific states, not a claimed normal
+    # player route. Real buttons and the release renderer execute the transactions.
+    def shots(name):
+        assert page.evaluate("validRelease(s)")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":800})
+            page.screenshot(path=OUT/f"selected-v6-{name}-{width}.png", full_page=True)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.set_viewport_size({"width":1280,"height":800})
+
+    page.evaluate("()=>{newGame('正式收購驗收旅人','42');s.quests=[];s.towns[s.player.loc].stock[1]=marketTarget(s.player.loc,1)-1;s.player.herb=1;commit();if(!validRelease(s)||!canPublicPurchase(s.player,1,'personal'))throw Error('public purchase fixture');}")
+    before = state(page)
+    row = page.locator(".goods-market-row").filter(has=button(page,"出售 1")).filter(has_text="藥草")
+    expect(row.get_by_role("button",name="出售 1",exact=True)).to_be_enabled()
+    shots("purchase-open")
+    row.get_by_role("button",name="出售 1",exact=True).click()
+    assert state(page)["player"]["herb"] == before["player"]["herb"]-1
+    assert state(page)["player"]["gold"] > before["player"]["gold"]
+    expect(row.get_by_role("button",name="出售 1",exact=True)).to_be_disabled()
+    shots("purchase-filled")
+
+    qid = page.evaluate("()=>{newGame('正式運送驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);s.quests=[];s.player.food=30;for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);s.towns[0].stock[0]+=4;s.towns[1].stock[0]-=3;const terms=publicDeliveryTerms(0,1,0,3);if(!terms)throw Error('transport terms');const q={type:'delivery',from:0,to:1,g:0,...terms,until:s.day+7,status:'open',procurement:true,id:++s.qid};s.quests.push(q);commit();if(!validRelease(s))throw Error('transport fixture');return q.id;}")
+    quest = page.locator(f'[data-town-quest-id="{qid}"]')
+    expect(quest.get_by_role("button",name="承接運送（無需商品本金）",exact=True)).to_be_enabled()
+    shots("transport-offer")
+    gold = state(page)["player"]["gold"]
+    quest.get_by_role("button",name="承接運送（無需商品本金）",exact=True).click()
+    assert state(page)["player"]["gold"] == gold
+    expect(quest).to_contain_text("貨款已付")
+    shots("transport-held")
+    page.evaluate("""()=>{if(!startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'))throw Error('travel');advanceLifeActivity(s.playerActivity.duration);commit();if(s.player.loc!==1||s.playerRoad||s.playerActivity)throw Error('arrival');}""")
+    expect(quest.get_by_role("button",name="交付委託",exact=True)).to_be_enabled()
+    shots("transport-arrival")
+    quest.get_by_role("button",name="交付委託",exact=True).click()
+    assert next(q for q in state(page)["quests"] if q["id"]==qid)["status"]=="done"
+    shots("transport-paid")
+
+    page.evaluate("()=>{newGame('正式駐防驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}s.player.loc=4;s.player.food=0;observePlace(s,s.player,'town-4');reconcileLifeProgress();s.player.ability=abilityInitial(s.player);s.player.ability.attrs.fill(350);s.player.ability.skills.fill(350);s.player.ability.day=s.day;s.player.ability.uses[0]=1;commit();if(!validRelease(s)||!garrisonQuote(s.player))throw Error('garrison fixture');}")
+    expect(button(page,"申請駐防")).to_be_enabled()
+    shots("garrison-offer")
+    button(page,"申請駐防").click()
+    expect(button(page,"守備4小時 · 7 G")).to_be_visible()
+    shots("garrison-contract")
+    button(page,"提前解約").click()
+    expect(button(page,"申請駐防")).to_be_visible()
+    shots("garrison-ended")
 
 if __name__ == "__main__":
     import sys
