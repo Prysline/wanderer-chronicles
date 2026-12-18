@@ -260,7 +260,22 @@ function testSelectedSaveAndPressure(assert){
   for(let d=0;d<7;d++){advanceWorldDay();assert(validRelease(s));if(d===2)s=hydrateJourney(JSON.parse(JSON.stringify(s)));}
   assert.equal(JSON.stringify(s),end);assert.equal(Number(defenseSupportTotal(s)),122);
 }
-for(const test of [testB2,testSearch,testSecurity,testGarrison,testTransport,testDefenseSupport,testPublic,testWage,testServiceOpportunity,testSelectedSaveAndPressure]){
+function testLocalScale(assert){
+  render=()=>{};commit=()=>{};newGame('局部背景倍率','42');
+  const initial=JSON.stringify(s);
+  for(let i=0;i<towns.length;i++){
+    s=hydrateJourney(JSON.parse(initial));
+    const stock=4;s.towns[i].stock[1]=stock;
+    const actual=settleRegionalBackground(s,i,1,1,2),after=s.towns[i].stock[1];
+    s=hydrateJourney(JSON.parse(initial));s.banditState.model='bandit-v17';s.towns[i].stock[1]=stock;
+    const baseline=settleRegionalBackground(s,i,1,1,2);
+    const factor=i===3?2:1;
+    assert.equal(actual.consumed,baseline.consumed*factor);assert.equal(actual.produced,baseline.produced*factor);
+    assert.equal(after,stock+(s.towns[i].stock[1]-stock)*factor);
+  }
+  s=hydrateJourney(JSON.parse(initial));assert(validRelease(s));
+}
+for(const test of [testB2,testSearch,testSecurity,testGarrison,testTransport,testDefenseSupport,testPublic,testWage,testServiceOpportunity,testSelectedSaveAndPressure,testLocalScale]){
  const run=new Function('document','localStorage','confirm','alert','assert',source+'\n'+test.toString()+'\nreturn '+test.name+'(assert);');
  run({getElementById:()=>({innerHTML:''})},{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},()=>true,()=>{},assert);
  console.log('PASS selected v6 '+test.name);

@@ -101,7 +101,7 @@ node -r ./tests/legacy-v5-preload.cjs tests/save-validation.cjs
 
 ## CI 驗收
 [Release validation](https://github.com/Prysline/wanderer-chronicles/actions/workflows/release-validation.yml) 自動區分候選與發布驗收：
-- PR 對 main 的遊戲、來源、建置腳本、相關換行設定、tests、原版基準或 CI workflow 變更觸發候選 CI（checkout PR head），檢查生成產物及建置安全，再驗證核心、存檔、身份、離線 Chromium 與原版基準保護。core 執行當版 v6 核心及新增制度專項，另保留明確隔離的 v5 歷史回歸；預設 full 額外執行 v6 30／365／1825日世界觀測及探索策略，並保留 v5 20情境、90日探索及貿易觀測與 v0.2-A 歷史參照；候選 job 上限45分鐘，保留完整原有測試。經開發者核對整個 PR diff、確認不影響相關世界運算時，在最新相關 commit 說明理由並加 Git trailer `CI-Scope: core-only`，只執行核心驗收。此 trailer 是對完整 diff 的人工／AI 審查宣告，並非 CI 自動判斷遊戲邏輯。`tests/simulate.cjs`、`tests/trade-observation.cjs` 或 `baseline/v0.1/**` 變更強制 full；新相關 commit 無 trailer 時恢復 full。未涉及 CI 監控路徑（index.html、src/**、build.cjs、.gitattributes、tests/**、baseline/v0.1/**、release-validation workflow）的一般文件 PR 不觸發；同一 PR 後續僅一般文件歸檔且相關檔案與驗收 scope 不變時，可沿用前一成功候選的對應證據，不重跑整套測試；證據不足時保守補驗（連續文件追加亦可能發生）。
+- PR 對 main 的遊戲、來源、建置腳本、相關換行設定、tests、原版基準或 CI workflow 變更觸發候選 CI（checkout PR head），檢查生成產物及建置安全，再驗證核心、存檔、身份、離線 Chromium 與原版基準保護。core 執行當版 v6 核心及新增制度專項，另保留明確隔離的 v5 歷史回歸；預設 full 額外執行 v6 30／90／365／1825日世界觀測、探索及商旅／委託策略，並保留 v5 20情境、90日探索及貿易觀測與 v0.2-A 歷史參照；候選 job 上限45分鐘，保留完整原有測試。經開發者核對整個 PR diff、確認不影響相關世界運算時，在最新相關 commit 說明理由並加 Git trailer `CI-Scope: core-only`，只執行核心驗收。此 trailer 是對完整 diff 的人工／AI 審查宣告，並非 CI 自動判斷遊戲邏輯。`tests/simulate.cjs`、`tests/trade-observation.cjs` 或 `baseline/v0.1/**` 變更強制 full；新相關 commit 無 trailer 時恢復 full。未涉及 CI 監控路徑（index.html、src/**、build.cjs、.gitattributes、tests/**、baseline/v0.1/**、release-validation workflow）的一般文件 PR 不觸發；同一 PR 後續僅一般文件歸檔且相關檔案與驗收 scope 不變時，可沿用前一成功候選的對應證據，不重跑整套測試；證據不足時保守補驗（連續文件追加亦可能發生）。
 - main 上述相關變更啟動發布驗收，等待該 commit 的 GitHub Pages 部署成功（最多約 6 分鐘），再檢查生成產物、比對線上 HTML 與 checkout 檔案並驗證真實瀏覽器核心操作、存檔；不重跑候選長期模擬。部署失敗、逾時或 HTML 不一致即驗收失敗。
 - 手動備援：Run workflow 選目標分支，scope `auto` 在 main 執行 Pages 驗收、其他分支執行完整候選驗收；`candidate` 執行完整候選驗收（手動候選不採 core-only trailer）。無排程或自動修復。
 
@@ -111,11 +111,13 @@ node -r ./tests/legacy-v5-preload.cjs tests/save-validation.cjs
 正式 v6 使用真實核心，固定五種子並於30日觀測加入額外校準種子：
 ```sh
 node tests/release-v6.cjs 30 selected-30d.json
+node tests/release-v6.cjs 90 selected-90d.json
 node tests/release-v6.cjs 365 selected-365d.json
 node tests/release-v6.cjs 1825 selected-1825d.json
 node tests/selected-v6-exploration.cjs selected-exploration.json
+node tests/selected-v6-policy.cjs selected-policy.json
 ```
-前者觀測合法性、地方預算、資產、商品與人物低現金／低口糧；後者使用實際遊戲行動觀測90日探索生活策略或死亡。固定策略並非最佳玩法，不保證生存。歷史 v5 使用：
+前者觀測合法性、地方預算、資產、商品與人物低現金／低口糧；後兩者使用實際遊戲行動觀測90日探索生活、商旅、委託及混合策略或死亡；商旅測試使用診斷性價格知識，非實際角色的遠端全知規則。固定策略並非最佳玩法，不保證生存。歷史 v5 使用：
 ```sh
 node -r ./tests/legacy-v5-preload.cjs tests/simulate.cjs simulation-results.json
 node -r ./tests/legacy-v5-preload.cjs tests/exploration-policy.cjs exploration-policy.json

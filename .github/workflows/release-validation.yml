@@ -122,9 +122,11 @@ jobs:
         if: needs.candidate-gate.outputs.scope == 'full'
         run: |
           node tests/release-v6.cjs 30 acceptance-results/selected-v6-30d.json
+          node tests/release-v6.cjs 90 acceptance-results/selected-v6-90d.json
           node tests/release-v6.cjs 365 acceptance-results/selected-v6-365d.json
           node tests/release-v6.cjs 1825 acceptance-results/selected-v6-1825d.json
           node tests/selected-v6-exploration.cjs acceptance-results/selected-v6-exploration.json
+          node tests/selected-v6-policy.cjs acceptance-results/selected-v6-policy.json
       - name: Candidate identity
         run: |
           git rev-parse HEAD

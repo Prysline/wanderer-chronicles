@@ -2307,6 +2307,16 @@ def selected_economy_ui(page, dialogs):
     expect(button(page,"申請駐防")).to_be_visible()
     shots("garrison-ended")
 
+    page.evaluate("()=>{newGame('正式搜索驗收旅人','42');for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}let g=s.banditState.groups.find(g=>g.site===0)??formBandit(s,0,CONFIG.quest.huntMinDanger);g.strength=Math.max(2,CONFIG.quest.huntMinDanger);syncBanditThreat(s);makeBanditHuntOffer(0);let q=s.quests.find(x=>x.type==='hunt'&&x.banditId===g.id);if(!q)throw Error('hunt offer');s.player.loc=q.from;observePlace(s,s.player,'town-'+q.from);reconcileLifeProgress();accept(q.id);s.player.loc=2;s.player.food=30;observePlace(s,s.player,'town-2');reconcileLifeProgress();const go=id=>{if(!startLocalJourney(id))throw Error('path '+id);advanceLifeActivity(s.playerActivity.duration);};go('path-stream-village');go('path-woodland-stream');let chance=CONFIG.placeExploration.activeChance;CONFIG.placeExploration.activeChance=1;try{if(!startLifeActivity('explore',120))throw Error('explore');advanceLifeActivity(120);go('path-woodland-cave');go('path-cave-inner');}finally{CONFIG.placeExploration.activeChance=chance;}commit();if(!validRelease(s))throw Error('hunt fixture');}")
+    expect(button(page,"討伐匪徒")).to_be_disabled()
+    shots("hunt-unknown")
+    page.evaluate("""()=>{let chance=CONFIG.placeExploration.activeChance;CONFIG.placeExploration.activeChance=1;try{if(!startLifeActivity('explore',120))throw Error('search');advanceLifeActivity(120);}finally{CONFIG.placeExploration.activeChance=chance;}commit();if(!banditKnownHere(s,s.player))throw Error('unknown after search');}""")
+    expect(button(page,"討伐匪徒")).to_be_enabled()
+    shots("hunt-known")
+    button(page,"討伐匪徒").click()
+    page.wait_for_function("!!s.battle", timeout=20000)
+    shots("hunt-battle")
+
 if __name__ == "__main__":
     import sys
     mode = sys.argv[1]

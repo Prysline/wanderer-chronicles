@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 const days=Number(process.argv[2]||7);
-const seeds=[1,42,12345,20261208,4294967295,...(days===30?[314159265]:[])];
+const seeds=[1,42,12345,20261208,4294967295,...(days===30?[77777,20261217,314159265]:[])];
 const tail=`
 render=()=>{};newGame('正式模型驗收',String(seed));
 assert.equal(KEY,'wanderer_sandbox_v6');assert.equal(s.v,6);assert.equal(s.banditState.model,RELEASE_MODEL);assert.equal(RELEASE_MODEL,'bandit-v22');
@@ -18,7 +18,7 @@ const observations={empty:towns.map(()=>[0,0]),noBudget:towns.map(()=>0),lowCash
 for(let d=0;d<days;d++){
  advanceWorldDay();assert(validRelease(s),'invalid day '+d);
  for(let i=0;i<towns.length;i++){const b=townOperatingBudget(i);assert.equal(b.reserve+b.available,b.gold);assert(b.available>=0);observations.noBudget[i]+=Number(b.available===0);for(let g=0;g<2;g++)observations.empty[i][g]+=Number(s.towns[i].stock[g]===0);}
- for(const n of s.npcs){observations.lowCash[n.role]=(observations.lowCash[n.role]||0)+Number(n.gold<5);observations.lowFood[n.role]=(observations.lowFood[n.role]||0)+Number(n.food<3);const k=n.role+':'+n.action;observations.actions[k]=(observations.actions[k]||0)+1;}
+ for(const n of s.npcs){observations.lowCash[n.role]=(observations.lowCash[n.role]||0)+Number(n.gold<5);observations.lowFood[n.role]=(observations.lowFood[n.role]||0)+Number((n.food??0)<3);const k=n.role+':'+n.action;observations.actions[k]=(observations.actions[k]||0)+1;}
  if(d===Math.floor(days/2)){const saved=JSON.stringify(s);s=hydrateJourney(JSON.parse(saved));assert.equal(JSON.stringify(s),saved);}
 }
 assert.equal(Number(defenseSupportTotal(s)),Math.floor(days/3)*61);
