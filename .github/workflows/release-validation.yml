@@ -90,9 +90,10 @@ jobs:
     needs: candidate-gate
     if: needs.candidate-gate.outputs.run == 'true'
     runs-on: ubuntu-24.04
-    # Full place/resource simulation has more minute-level events than v0.4-B.
-    # Keep every acceptance step and the original five-year horizon.
-    timeout-minutes: 45
+    # Full v6 world/strategy observation plus the complete historical v5 suite
+    # exceeded the previous 45-minute job limit (run 50210755396).
+    # Keep every acceptance step and both five-year horizons.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
