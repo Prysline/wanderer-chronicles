@@ -115,10 +115,16 @@ jobs:
           node -r ./tests/legacy-v5-preload.cjs tests/world-time.cjs
           node -r ./tests/legacy-v5-preload.cjs tests/road-travel.cjs
       - name: Selected v6 core and save checks
-        run: node tests/release-v6.cjs
-      - name: Selected v6 annual world observation
+        run: |
+          node tests/release-v6.cjs
+          node tests/selected-v6-scenarios.cjs
+      - name: Selected v6 annual and five-year world observation
         if: needs.candidate-gate.outputs.scope == 'full'
-        run: node tests/release-v6.cjs 365
+        run: |
+          node tests/release-v6.cjs 30 acceptance-results/selected-v6-30d.json
+          node tests/release-v6.cjs 365 acceptance-results/selected-v6-365d.json
+          node tests/release-v6.cjs 1825 acceptance-results/selected-v6-1825d.json
+          node tests/selected-v6-exploration.cjs acceptance-results/selected-v6-exploration.json
       - name: Candidate identity
         run: |
           git rev-parse HEAD
