@@ -7,7 +7,8 @@ import tempfile
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
-HTML = ROOT / "index.html"
+LIVE_HTML = ROOT / "index.html"
+HTML = LIVE_HTML
 FIX = ROOT / "baseline/v0.1/fixtures"
 OUT = ROOT / "acceptance-results"
 OUT.mkdir(exist_ok=True)
@@ -2189,13 +2190,63 @@ def pages_checks(p):
     finally:
         browser.close()
 
+def selected_release_checks(p, mode):
+    browser = p.chromium.launch()
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    errors = []
+    dialogs = {"accept": True, "messages": []}
+    attach(page, errors, dialogs)
+    try:
+        url = LIVE_HTML.as_uri() if mode == "offline" else "https://prysline.github.io/wanderer-chronicles/?acceptance=" + os.environ.get("GITHUB_SHA", "local")
+        response = page.goto(url, wait_until="load")
+        if mode == "pages":
+            assert response and response.ok and response.body() == LIVE_HTML.read_bytes()
+        page.evaluate("localStorage.setItem('wanderer_sandbox_v5','legacy-v5')")
+        page.reload()
+        expect(page.locator("#name")).to_be_visible()
+        start(page)
+        assert page.evaluate("s.v===6 && s.banditState.model==='bandit-v22' && validRelease(s)")
+        assert page.evaluate("localStorage.getItem('wanderer_sandbox_v5')") == "legacy-v5"
+        assert page.evaluate("JSON.parse(localStorage.getItem(KEY)).v") == 6
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":800})
+            page.screenshot(path=OUT/f"selected-v6-{mode}-{width}.png", full_page=True)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.set_viewport_size({"width":1280,"height":800})
+        wait_until_next_day(page)
+        before = state(page)
+        assert page.evaluate("validRelease(s)")
+        page.reload()
+        assert state(page) == before == download(page)
+        for rejected in ({"v":5}, dict(before, banditState=dict(before["banditState"],model="bandit-v17"))):
+            path = OUT / "selected-rejected-import.json"
+            path.write_text(json.dumps(rejected, ensure_ascii=False), encoding="utf-8")
+            dialogs["messages"].clear()
+            with page.expect_file_chooser() as fc:
+                button(page,"匯入").click()
+            with page.expect_event("dialog"):
+                fc.value.set_files(path)
+            assert dialogs["messages"] and dialogs["messages"][0][0]=="alert"
+            assert state(page)==before and page.evaluate("localStorage.getItem('wanderer_sandbox_v5')")=="legacy-v5"
+            path.unlink()
+        assert not errors, errors
+        passed("Selected v6 startup, model isolation, advance day, reload, export and rejected old/candidate imports; actual rendered screenshots")
+    finally:
+        browser.close()
+
 if __name__ == "__main__":
     import sys
     mode = sys.argv[1]
     assert mode in ("offline", "pages")
     try:
         with sync_playwright() as p:
+            selected_release_checks(p, mode)
             if mode == "offline":
+                # Preserve the original v5 assertions on an explicit test-only startup variant.
+                legacy = LIVE_HTML.read_text(encoding="utf-8")
+                assert legacy.count("const RELEASE_VERSION=6;")==1
+                HTML = OUT / "legacy-v5-fixture.html"
+                HTML.write_text(legacy.replace("const RELEASE_VERSION=6;","const RELEASE_VERSION=5;"),encoding="utf-8")
                 personal_trade_checks(p)
                 personal_contract_checks(p)
                 long_delivery_checks(p)
@@ -2207,7 +2258,5 @@ if __name__ == "__main__":
                 road_mode_ui_checks(p)
                 place_exploration_ui_checks(p)
                 offline_checks(p)
-            else:
-                pages_checks(p)
     finally:
         (OUT / (mode + "-results.json")).write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")

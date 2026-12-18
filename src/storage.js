@@ -1,4 +1,4 @@
-function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// v:5 uses its own storage key; old formats are never migrated or removed.
+function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// Release storage is isolated by version AND the selected model; older saves are untouched.
 function valid(x,version=5,securityModel='legacy'){
   const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
   const integer=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -29,7 +29,8 @@ function valid(x,version=5,securityModel='legacy'){
   return validPlaceState(x)&&validGatherDecision(x)&&validNpcLife(x)&&validPlayerLife(p,x)&&validPlayerActivity(x)&&validJournal(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x)&&validRoadContacts(x);
 }
 
+function validRelease(x){return valid(x,RELEASE_VERSION,RELEASE_VERSION===6?RELEASE_MODEL:'legacy');}
 function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}save();render()}
-function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&(x.v===1||x.v===2||x.v===3||x.v===4)){alert('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!valid(x))throw Error();if(s&&!confirm('以匯入存檔取代目前旅程？'))return;installJourney(x)}catch(e){alert('存檔無法讀取或格式不符。')}};f.click()}
+function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){alert('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!validRelease(x))throw Error();if(s&&!confirm('以匯入存檔取代目前旅程？'))return;installJourney(x)}catch(e){alert('存檔無法讀取或格式不符。')}};f.click()}
 function resetGame(){if(confirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
-try{let x=JSON.parse(localStorage.getItem(KEY));if(valid(x))s=hydrateJourney(x)}catch(e){}render();
+try{let x=JSON.parse(localStorage.getItem(KEY));if(validRelease(x))s=hydrateJourney(x)}catch(e){}render();

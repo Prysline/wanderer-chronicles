@@ -112,34 +112,39 @@ jobs:
         run: |
           node build.cjs --check
           node tests/build-test.cjs
-          node tests/world-time.cjs
-          node tests/road-travel.cjs
+          node -r ./tests/legacy-v5-preload.cjs tests/world-time.cjs
+          node -r ./tests/legacy-v5-preload.cjs tests/road-travel.cjs
+      - name: Selected v6 core and save checks
+        run: node tests/release-v6.cjs
+      - name: Selected v6 annual world observation
+        if: needs.candidate-gate.outputs.scope == 'full'
+        run: node tests/release-v6.cjs 365
       - name: Candidate identity
         run: |
           git rev-parse HEAD
           git hash-object index.html
           sha256sum index.html
       - name: Legacy regression with visitors, life and ability rules disabled (only historical D difference)
-        run: node tests/character-baseline.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/character-baseline.cjs
       - name: Save validation
         if: always()
-        run: node tests/save-validation.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/save-validation.cjs
       - name: Visitor lifecycle and save safety
-        run: node tests/visitor-lifecycle.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/visitor-lifecycle.cjs
       - name: Living cycle and supply observation
-        run: node tests/life-cycle.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/life-cycle.cjs
       - name: Ability growth, old journey and world observation
-        run: node tests/ability-growth.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/ability-growth.cjs
       - name: Equipment core and integrated lifecycle
-        run: node tests/equipment-core.cjs && node tests/equipment-integration.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/equipment-core.cjs && node -r ./tests/legacy-v5-preload.cjs tests/equipment-integration.cjs
       - name: Personal trade conservation, demand and autonomous lifecycle
         run: |
-          node tests/economy-settlement.cjs
-          node tests/person-trade.cjs
+          node -r ./tests/legacy-v5-preload.cjs tests/economy-settlement.cjs
+          node -r ./tests/legacy-v5-preload.cjs tests/person-trade.cjs
       - name: Personal procurement contracts, escrow and obligations
-        run: node tests/person-quest.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/person-quest.cjs
       - name: Journal and interaction polish
-        run: node tests/ui-polish.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/ui-polish.cjs
       - name: Verify immutable original baseline
         run: |
           git fetch --no-tags --depth=1 origin babb4fe17eb96fa59150b8338a3427c5fc2eaffe
@@ -154,14 +159,14 @@ jobs:
           cp "$RUNNER_TEMP/v0.4-c-economy-reference.html" acceptance-results/economy-reference.html
           cp tests/economy-baseline.cjs acceptance-results/economy-baseline-runner.cjs
           cp tests/economy-merchant-reference.cjs acceptance-results/economy-merchant-runner.cjs
-      - name: World and economy observation (B gameplay enabled)
+      - name: Historical v5 world and economy regression (explicit legacy startup)
         if: needs.candidate-gate.outputs.scope == 'full'
         run: |
-          node tests/simulate.cjs acceptance-results/visitor-simulation.json
-          node tests/exploration-policy.cjs acceptance-results/exploration-policy.json
+          node -r ./tests/legacy-v5-preload.cjs tests/simulate.cjs acceptance-results/visitor-simulation.json
+          node -r ./tests/legacy-v5-preload.cjs tests/exploration-policy.cjs acceptance-results/exploration-policy.json
           git show babb4fe17eb96fa59150b8338a3427c5fc2eaffe:index.html > "$RUNNER_TEMP/v2-a-reference.html"
           node tests/trade-observation.cjs "$RUNNER_TEMP/v2-a-reference.html" > acceptance-results/trade-a.json
-          node tests/trade-observation.cjs > acceptance-results/trade-b.json
+          node -r ./tests/legacy-v5-preload.cjs tests/trade-observation.cjs > acceptance-results/trade-b.json
           echo "PASS: B simulation and trade observations; differences expected, baseline unchanged"
       - name: Install real Chromium
         id: chromium

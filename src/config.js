@@ -1,6 +1,9 @@
 
 'use strict';
-const KEY='wanderer_sandbox_v5';
+// Only the explicit legacy regression fixture changes this release switch.
+const RELEASE_VERSION=6;
+const RELEASE_MODEL='bandit-v22';
+const KEY='wanderer_sandbox_v'+RELEASE_VERSION;
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {
   start: { day: 1, loc: 0, hp: 30, gold: 60, food: 6, herb: 1, xp: 0, level: 1, rep: 0 },
@@ -11,7 +14,7 @@ const CONFIG = {
   minuteLife: {enabled:true,npcEnabled:true,scale:6000,mealAt:2400,mealGain:2400,hungerPerMinute:5,starvationInterval:360,starvationDamage:1,
     staminaRate:{garrison:-5,barracks:10,guard:-5,wait:-2,explore:-4,food:-4,herb:-4,work:-5,travel:-4,hunt:-5,rest:8,inn:12},
     duration:{garrison:240,barracks:120,guard:120,wait:60,explore:120,food:120,herb:240,work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,serviceJobs:2,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
-  // Regional economy candidate, not enabled by the live v:5 game.
+  // Regional economy for the selected v:6 model; legacy v:5 is test-only.
   // Size indices are relative modelling assumptions, not canonical population counts.
   // Seven days of liquidity: historical 200 G/day food spending, 186 G/day work income
   // across the five towns, rounded up from the five-seed five-year gross observations.
