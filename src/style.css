@@ -272,8 +272,11 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
   html{scroll-padding-bottom:70px}
   #journey-status .player-hud,#journey-status .activity-panel{padding:5px 12px}
   #journey-status .player-hud{gap:3px 10px}
-  button.hud-name{order:-2;max-width:8em}button.hud-settings{order:-1}
-  #journey-status .hud-primary{flex-basis:100%}
+  /* Name and settings keep their own line; every value then shares the remaining lines,
+     so wider device fonts do not leave half-empty rows. */
+  button.hud-name{order:-3;max-width:8em}button.hud-settings{order:-2}
+  #journey-status .player-hud::before{content:'';order:-1;flex-basis:100%;margin-top:-3px}
+  #journey-status .hud-primary,#journey-status .hud-secondary{display:contents}
   .book{display:block;min-height:0;padding-bottom:62px}.book>.notice{padding:8px 12px}
   .page{padding:14px 12px 20px}.page:not(#page-trip){border:0;box-shadow:none}
   #page-tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:6;grid-template-columns:repeat(5,1fr);gap:0;margin:0;background:var(--paper2);border-top:1px solid var(--ink)}

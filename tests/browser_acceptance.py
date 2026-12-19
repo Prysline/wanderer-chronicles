@@ -110,6 +110,11 @@ def reveal(locator):
     """
     if not locator.count():
         return
+    # A resize reaches the page as an event; wait until the book has followed it.
+    locator.page.wait_for_function("""()=>{
+        const pages=[...document.querySelectorAll('.page')];
+        return !pages.length||pages.filter(p=>!p.hidden).length===(matchMedia('(min-width:821px)').matches?2:1);
+    }""")
     key = locator.first.evaluate("e=>document.querySelector('dialog[open]')?null:e.closest('.page[hidden]')?.dataset.page??null")
     if key:
         open_tab(locator.page, key)
