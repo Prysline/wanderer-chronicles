@@ -65,7 +65,7 @@ function workActivityStep(actor,units){
   }
   if(completed){
     type=finishReservedTownWork(s,actor);if(!type)throw Error('reserved work settlement failed');
-    p.work=0;wage+=q.wage;
+    p.work=0;wage+=q.wage;if(pc)countChronicle('works');
     logPeople([actor,'完成'+(type==='service'?'基礎服務':'零工')+'，+'+q.wage+' G'+(type==='production'?'；市集糧食 +1。':'。')]);
   }
   return {wage,completed,toolBroken,type};
@@ -302,7 +302,7 @@ function validPlayerActivity(w){
 function hydrateJourney(w){
   attachWorldClock(w);
   if(w.playerActivity)w.playerActivity.state='paused';
-  return w;
+  return ensureChronicle(w);
 }
 function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelMode='steady',contactMode='passive',targetResource=null,securityType=null,entryTarget=null){
   if(!s||blocked()||kind==='localTravel'||!localTravelAllowed(kind)||!Object.hasOwn(lifeConfig.duration,kind)||!validLifeStop(kind,stop))return false;
@@ -377,6 +377,7 @@ function finishLifeActivity(outcome,reason=''){
   const {state,...a}=s.playerActivity;
   s.activityResult={...a,endMinute:s.worldMinute,outcome,reason};
   delete s.playerActivity;delete s.gatherDecision;
+  recordSurvey(s.activityResult);
   const quiet=quietExplorationText(s.activityResult);if(quiet)log(quiet);
 }
 function disembarkRoadTrip(t){

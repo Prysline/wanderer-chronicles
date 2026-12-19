@@ -49,6 +49,7 @@ function battleMessage(t,warning=false){
 function endBattleRecord(outcome,t){
   if(!CONFIG.journal.categorized)return;
   battleMessage(t,outcome==='dead');s.battleRecord.outcome=outcome;
+  if(outcome==='victory')countChronicle('won');else if(outcome==='fled')countChronicle('fled');
 }
 function validJournal(w){
   const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
