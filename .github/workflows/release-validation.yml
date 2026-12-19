@@ -85,15 +85,23 @@ jobs:
             fi
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
-  candidate:
-    name: candidate-${{ needs.candidate-gate.outputs.scope }}
+  # Independent groups of the same acceptance steps, run at the same time.
+  # Every step names its group in `if`; add new steps to a group the same way.
+  candidate-part:
+    name: candidate-part-${{ matrix.part }}
     needs: candidate-gate
     if: needs.candidate-gate.outputs.run == 'true'
     runs-on: ubuntu-24.04
-    # Full v6 world/strategy observation plus the complete historical v5 suite
-    # exceeded the previous 45-minute job limit (run 50210755396).
-    # Keep every acceptance step and both five-year horizons.
-    timeout-minutes: 90
+    # Keep every acceptance step and both five-year horizons. The longest single
+    # script (tests/simulate.cjs) alone took about 14 minutes in run 50217339724.
+    timeout-minutes: 45
+    strategy:
+      # A failure in one group must not hide the results of the others.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.candidate-gate.outputs.scope == 'full'
+          && '["checks","visitors","life","ability","equipment","contracts","browser","v6-world","v6-policy","v5-simulate","v5-observation"]'
+          || '["checks","visitors","life","ability","equipment","contracts","browser"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -105,28 +113,35 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Prepare output folder
+        run: mkdir -p acceptance-results
       - name: Verify deployment wait helper
+        if: matrix.part == 'checks'
         run: |
           bash tests/wait-for-pages-test.sh
           bash tests/ci-scope-test.sh
       - name: Verify generated game and build safety
+        if: matrix.part == 'checks'
         run: |
           node build.cjs --check
           node tests/build-test.cjs
           node -r ./tests/legacy-v5-preload.cjs tests/world-time.cjs
           node -r ./tests/legacy-v5-preload.cjs tests/road-travel.cjs
       - name: Selected v6 core and save checks
+        if: matrix.part == 'checks'
         run: |
           node tests/release-v6.cjs
           node tests/selected-v6-scenarios.cjs
       - name: Selected v6 annual and five-year world observation
-        if: needs.candidate-gate.outputs.scope == 'full'
+        if: matrix.part == 'v6-world'
         run: |
-          mkdir -p acceptance-results
           node tests/release-v6.cjs 30 acceptance-results/selected-v6-30d.json
           node tests/release-v6.cjs 90 acceptance-results/selected-v6-90d.json
           node tests/release-v6.cjs 365 acceptance-results/selected-v6-365d.json
           node tests/release-v6.cjs 1825 acceptance-results/selected-v6-1825d.json
+      - name: Selected v6 exploration and commercial policies
+        if: matrix.part == 'v6-policy'
+        run: |
           node tests/selected-v6-exploration.cjs acceptance-results/selected-v6-exploration.json
           node tests/selected-v6-policy.cjs acceptance-results/selected-v6-policy.json
       - name: Candidate identity
@@ -135,32 +150,41 @@ jobs:
           git hash-object index.html
           sha256sum index.html
       - name: Legacy regression with visitors, life and ability rules disabled (only historical D difference)
+        if: matrix.part == 'checks'
         run: node -r ./tests/legacy-v5-preload.cjs tests/character-baseline.cjs
       - name: Save validation
-        if: always()
+        if: always() && matrix.part == 'checks'
         run: node -r ./tests/legacy-v5-preload.cjs tests/save-validation.cjs
       - name: Visitor lifecycle and save safety
+        if: matrix.part == 'visitors'
         run: node -r ./tests/legacy-v5-preload.cjs tests/visitor-lifecycle.cjs
       - name: Living cycle and supply observation
+        if: matrix.part == 'life'
         run: node -r ./tests/legacy-v5-preload.cjs tests/life-cycle.cjs
       - name: Ability growth, old journey and world observation
+        if: matrix.part == 'ability'
         run: node -r ./tests/legacy-v5-preload.cjs tests/ability-growth.cjs
       - name: Equipment core and integrated lifecycle
+        if: matrix.part == 'equipment'
         run: node -r ./tests/legacy-v5-preload.cjs tests/equipment-core.cjs && node -r ./tests/legacy-v5-preload.cjs tests/equipment-integration.cjs
       - name: Personal trade conservation, demand and autonomous lifecycle
+        if: matrix.part == 'contracts'
         run: |
           node -r ./tests/legacy-v5-preload.cjs tests/economy-settlement.cjs
           node -r ./tests/legacy-v5-preload.cjs tests/person-trade.cjs
       - name: Personal procurement contracts, escrow and obligations
+        if: matrix.part == 'contracts'
         run: node -r ./tests/legacy-v5-preload.cjs tests/person-quest.cjs
       - name: Journal and interaction polish
+        if: matrix.part == 'contracts'
         run: node -r ./tests/legacy-v5-preload.cjs tests/ui-polish.cjs
       - name: Verify immutable original baseline
+        if: matrix.part == 'checks'
         run: |
           git fetch --no-tags --depth=1 origin babb4fe17eb96fa59150b8338a3427c5fc2eaffe
           git diff --exit-code babb4fe17eb96fa59150b8338a3427c5fc2eaffe -- baseline/v0.1
       - name: Frozen v0.4-C economy baseline smoke (reference only)
-        if: needs.candidate-gate.outputs.scope == 'full'
+        if: matrix.part == 'checks' && needs.candidate-gate.outputs.scope == 'full'
         run: |
           git fetch --no-tags --depth=1 origin 09d34bd5884bbbd3e6fc9f04320f3e37ffa86d27
           git show 09d34bd5884bbbd3e6fc9f04320f3e37ffa86d27:index.html > "$RUNNER_TEMP/v0.4-c-economy-reference.html"
@@ -169,23 +193,26 @@ jobs:
           cp "$RUNNER_TEMP/v0.4-c-economy-reference.html" acceptance-results/economy-reference.html
           cp tests/economy-baseline.cjs acceptance-results/economy-baseline-runner.cjs
           cp tests/economy-merchant-reference.cjs acceptance-results/economy-merchant-runner.cjs
-      - name: Historical v5 world and economy regression (explicit legacy startup)
-        if: needs.candidate-gate.outputs.scope == 'full'
+      - name: Historical v5 world simulation (explicit legacy startup)
+        if: matrix.part == 'v5-simulate'
         run: |
           node -r ./tests/legacy-v5-preload.cjs tests/simulate.cjs acceptance-results/visitor-simulation.json
+      - name: Historical v5 exploration and trade observation (explicit legacy startup)
+        if: matrix.part == 'v5-observation'
+        run: |
+          git fetch --no-tags --depth=1 origin babb4fe17eb96fa59150b8338a3427c5fc2eaffe
           node -r ./tests/legacy-v5-preload.cjs tests/exploration-policy.cjs acceptance-results/exploration-policy.json
           git show babb4fe17eb96fa59150b8338a3427c5fc2eaffe:index.html > "$RUNNER_TEMP/v2-a-reference.html"
           node tests/trade-observation.cjs "$RUNNER_TEMP/v2-a-reference.html" > acceptance-results/trade-a.json
           node -r ./tests/legacy-v5-preload.cjs tests/trade-observation.cjs > acceptance-results/trade-b.json
-          echo "PASS: B simulation and trade observations; differences expected, baseline unchanged"
+          echo "PASS: B trade observations; differences expected, baseline unchanged"
       - name: Install real Chromium
-        id: chromium
-        if: always()
+        if: matrix.part == 'browser'
         run: |
           python -m pip install playwright==1.51.0
           python -m playwright install --with-deps chromium
       - name: Offline browser acceptance
-        if: always() && steps.chromium.outcome == 'success'
+        if: matrix.part == 'browser'
         run: python tests/browser_acceptance.py offline
       - name: Preserve original baseline and game
         if: always()
@@ -193,13 +220,37 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: release-validation
+          name: release-validation-${{ matrix.part }}
+          if-no-files-found: ignore
           path: |
             acceptance-results/*.json
             acceptance-results/*.png
             acceptance-results/economy-reference.html
             acceptance-results/economy-*-runner.cjs
           retention-days: 7
+  # Single verdict for the whole candidate. candidate-gate looks for this exact
+  # job name when deciding whether earlier evidence can be reused.
+  candidate:
+    name: candidate-${{ needs.candidate-gate.outputs.scope }}
+    needs: [candidate-gate, candidate-part]
+    if: ${{ !cancelled() && needs.candidate-gate.outputs.run == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Combine acceptance results
+        uses: actions/upload-artifact/merge@v4
+        with:
+          name: release-validation
+          pattern: release-validation-*
+          delete-merged: true
+          retention-days: 7
+      - name: Require every candidate group to succeed
+        if: always()
+        env:
+          RESULT: ${{ needs.candidate-part.result }}
+        run: |
+          echo "Candidate groups: $RESULT"
+          [[ "$RESULT" == success ]]
   pages:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'auto'))
     runs-on: ubuntu-24.04
