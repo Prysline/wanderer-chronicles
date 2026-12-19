@@ -1246,6 +1246,50 @@ def road_mode_ui_checks(p):
         assert not page.evaluate("playerRoadContacts().length") and "playerRoad" not in resumed and "activityResult" not in resumed
         assert page.evaluate("valid(s)") and resumed==storage(page)
         expect(page.get_by_role("button",name="繼續前進",exact=True)).to_have_count(0)
+        # A roadside activity broken off by an encounter offers itself again, not the journey.
+        for kind,label,stop in (("food","採集糧食",{"mode":"time"}),("food","採集糧食",{"mode":"amount","target":9}),("rest","一般休息",{"mode":"time"}),("rest","一般休息",{"mode":"condition","condition":"stamina"})):
+            start(page,123)
+            page.evaluate("""([kind,stop]) => {
+                CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
+                for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',20000);}
+                playLifeActivity=()=>true;
+                startLifeActivity('travel',lifeConfig.roadMinutes,{mode:'time'},1,'steady','active');
+                advanceLifeActivity(120);stopRoadTravel();
+                if(stop.mode==='condition')s.player.stamina=1000;
+                const n=s.npcs[0];delete n.npcActivity;n.loc=1;n.npcProgress.loc=1;n.food=6;n.cargo=[0,2];n.gold=100;
+                startNpcTravel(n,0,'巡邏',{deadline:s.worldMinute+5000});
+                if(!startLifeActivity(kind,600,stop))throw Error('roadside activity did not start');
+                advanceLifeActivity(600);
+            }""",[kind,stop])
+            broken=state(page)
+            outcome=broken["activityResult"]
+            assert (outcome["kind"],outcome["outcome"],outcome["reason"])==(kind,"interrupted","道路相遇"),outcome
+            spent=outcome["endMinute"]-outcome["startMinute"]
+            assert 0<spent<600
+            result=page.get_by_label("活動結果",exact=True)
+            expect(result.get_by_role("button",name="繼續前進",exact=True)).to_have_count(0)
+            resume=result.get_by_role("button",name="繼續"+label,exact=True)
+            for width in (1280,390,320):
+                page.set_viewport_size({"width":width,"height":600})
+                expect(resume).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.locator("#journey-status").screenshot(path=OUT/f"interrupted-{kind}-{stop['mode']}-320.png")
+            expect(button(page,"繼續旅行")).to_be_visible()
+            resume.click()
+            again=state(page)
+            activity=again["playerActivity"]
+            assert (activity["kind"],activity["duration"])==(kind,600-spent)
+            assert activity["stop"]=={**stop,**({"target":9-outcome["food"]} if stop["mode"]=="amount" else {})}
+            # Looking at the same resource again only refreshes when it was last seen.
+            for seen in (broken,again):
+                for x in seen["player"]["placeKnowledge"]["resources"].values(): x.pop("observedAt")
+            # Position, gathered progress, people, money and time are exactly as they were left.
+            assert again["playerRoad"]==broken["playerRoad"] and again["player"]==broken["player"] and again["npcs"]==broken["npcs"]
+            assert again["worldMinute"]==broken["worldMinute"] and again["r"]==broken["r"]
+            assert not page.evaluate("playerRoadContacts().length") and "activityResult" not in again
+            assert page.evaluate("valid(s)") and state(page)==storage(page)
+            page.evaluate("advanceLifeActivity(5)")
+            assert state(page)["playerActivity"]["kind"]==kind
         assert not errors,errors
         passed("road UI: rush, stopgo recovery, actual contact reload, physical trade conservation, refusal, direct continuation and compact screenshots")
     finally:
