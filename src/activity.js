@@ -304,7 +304,7 @@ function hydrateJourney(w){
   if(w.playerActivity)w.playerActivity.state='paused';
   return w;
 }
-function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelMode='steady',contactMode='passive',targetResource=null,securityType=null){
+function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelMode='steady',contactMode='passive',targetResource=null,securityType=null,entryTarget=null){
   if(!s||blocked()||kind==='localTravel'||!localTravelAllowed(kind)||!Object.hasOwn(lifeConfig.duration,kind)||!validLifeStop(kind,stop))return false;
   if(duration===null)duration=defaultActivityLimit(kind,stop);
   if(kind==='garrison'&&(!garrisonEnabled()||duration!==GARRISON.shift||stop.mode!=='time'||!garrisonShiftAvailable(s.player))||kind==='barracks'&&(!garrisonEnabled()||stop.mode!=='time'||!garrisonBarracksAvailable(s.player,duration)))return false;
@@ -313,10 +313,12 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   if(stop.mode==='condition'&&lifeGoalMet({stop}))return false;
   if(kind==='inn'&&(duration!==lifeConfig.duration.inn||s.player.gold<CONFIG.survival.innCost))return false;
   let road=null;
+  if(entryTarget&&(kind!=='travel'||securityType))return false;
   if(s.playerRoad&&!roadLifeAllowed(s.playerRoad,kind))return false;
   if(kind==='travel'){
     if(duration!==lifeConfig.roadMinutes||!adj(s.player.loc).includes(to)||!ROAD_MODES.includes(travelMode)||!ROAD_CONTACT_MODES.includes(contactMode)||stop.mode!=='time')return false;
     road=roadDeparture(s.player.loc,to,travelMode);
+    if(entryTarget&&!validRoadEntranceTarget(s,{road,entryTarget}))return false;
     if(travelMode==='carriage'&&s.player.gold<roadFare(roadBetween(s.player.loc,to).length))return false;
     duration=roadEstimate(road,s.player.stamina,...actorRoadStats(s.player)).minutes;
   }
@@ -352,7 +354,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   if(kind==='travel'&&garrisonEnabled()&&!leaveGarrisonForTravel())return false;
   if(!settleTownCash(s,s.player.loc,s.player,'background',true,cost))throw Error('service payment changed after validation');
   delete s.activityResult;
-  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,...(s.v===6&&kind==='work'?{workGoods:0}:{}),foodUsed:0,healed:0,staminaChange:0};
+  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{}),...(entryTarget?{entryTarget}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,...(s.v===6&&kind==='work'?{workGoods:0}:{}),foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}

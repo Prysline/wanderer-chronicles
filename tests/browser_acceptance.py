@@ -1347,10 +1347,13 @@ def map_ui_checks(p):
             assert not [x for x in hidden if x in markup]
             assert page.locator("#road-map .map-trail").count()==0
             expect(node("town-0")).to_have_class(re.compile(r"\bhere\b"))
-            assert node("town-3").get_attribute("role") is None
+            # A town without a direct road answers with the way there instead of starting a trip.
             before=state(page)
-            node("town-3").dispatch_event("click")
+            expect(node("town-3")).not_to_have_class(re.compile(r"\breachable\b"))
+            go("town-3")
+            expect(page.locator("#map-route")).to_have_text("灰岩城無法一次抵達，依已知的路要經過：白河港 → 灰岩城。")
             expect(page.locator(".road-setup")).to_have_count(0)
+            assert state(page)==before
             # Choosing a town opens the same setup as its text button and does not move yet.
             go("town-1")
             expect(page.locator(".road-setup")).to_contain_text("前往 白河港")
@@ -1397,7 +1400,7 @@ def map_ui_checks(p):
             assert "cave" not in page.evaluate(known)
             assert "洞穴" not in page.locator("#road-map").evaluate("e=>e.outerHTML")
             page.evaluate(learn,["path-woodland-cave","path-woodland-stream"])
-            assert node("town-0").get_attribute("role") is None
+            expect(node("town-0")).not_to_have_class(re.compile(r"\breachable\b"))
             fits="""() => {
                 const box=document.getElementById('road-map').getBoundingClientRect();
                 return [...document.querySelectorAll('#road-map .map-node')].filter(g=>{const r=g.querySelector('.map-mark').getBoundingClientRect(),x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
@@ -1435,6 +1438,106 @@ def map_ui_checks(p):
             context.close()
         assert not errors,errors
         passed("hand-drawn map: mouse, touch and keyboard travel, path stops and returns, live position, hidden places, readable names and pinned trip page")
+    finally:
+        browser.close()
+
+def road_entrance_checks(p):
+    """Known entrances on adjoining roads are chosen from a town just like the town at the far end."""
+    browser=p.chromium.launch()
+    errors=[]
+    try:
+        for width,way in ((1280,"keyboard"),(390,"touch"),(320,"touch")):
+            context=browser.new_context(viewport={"width":width,"height":760},has_touch=way=="touch")
+            page=context.new_page()
+            attach(page,errors,{"accept":True,"messages":[]})
+            page.goto(LIVE_HTML.as_uri())
+            page.evaluate("""()=>{
+                playLifeActivity=()=>true;newGame('入口驗收旅人','12345');CONFIG.world.travelEncounterPerDanger=0;
+                CONFIG.placeExploration.activeChance=0;CONFIG.placeExploration.passiveChance=0;
+                for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
+                s.player.loc=4;s.player.food=30;observePlace(s,s.player,'town-4');reconcileLifeProgress();commit();
+            }""")
+            learn=lambda ids:page.evaluate("""ids=>{for(const id of ids){const l=localLinkById(id);if(!s.player.placeKnowledge.routes.includes(id))s.player.placeKnowledge.routes.push(id);
+                for(const e of [l.a,l.b])if(e.kind==='place')s.player.placeKnowledge.places[e.placeId]??={located:true,visited:false,observedAt:null};}commit();}""",ids)
+            node=lambda key:page.locator(f'#road-map [data-map="{key}"]')
+            nav=page.locator("#road-navigation")
+            def go(key):
+                expect(node(key)).to_have_attribute("role","button")
+                if way=="touch":
+                    node(key).tap()
+                else:
+                    node(key).focus()
+                    page.keyboard.press("Enter")
+            def advance(minutes):
+                page.evaluate("m=>advanceLifeActivity(m)",minutes)
+                assert page.evaluate("validRelease(s)") and state(page)==storage(page)
+            # Nothing shows before the entrance is known.
+            assert "礦坑" not in nav.evaluate("e=>e.outerHTML")
+            learn(["path-mine-entry","path-woodland-entry","path-woodland-cave"])
+            before=state(page)
+            for key in ("abandoned-mine","entry-path-mine-entry"):
+                go(key)
+                expect(nav.locator(".road-setup")).to_contain_text("前往 廢棄礦坑入口")
+                expect(node("entry-path-mine-entry")).to_have_class(re.compile(r"\bchosen\b"))
+                button(page,"取消").click()
+            expect(button(page,"前往廢棄礦坑入口")).to_be_visible()
+            # Half a road: half the distance and the time shown is the time it takes.
+            button(page,"前往廢棄礦坑入口").click()
+            page.get_by_label("移動方式",exact=True).select_option("carriage")
+            expect(nav.locator(".road-setup")).to_contain_text("車資以全程計算，離開道路即結束搭乘")
+            page.get_by_label("移動方式",exact=True).select_option("steady")
+            page.get_by_label("接觸意願",exact=True).select_option("avoid")
+            full=page.evaluate("roadBetween(4,3).length/ROAD_UNIT")
+            at=page.evaluate("localLinks.find(l=>l.id==='path-mine-entry').a.distance/ROAD_UNIT")
+            expect(nav.locator(".road-setup")).to_contain_text(f"路程 {full-at:g} ")
+            assert state(page)==before
+            page.screenshot(path=OUT/f"entrance-setup-{width}.png")
+            minutes=page.evaluate("roadLegMinutes({road:roadDeparture(4,3,'steady'),entryTarget:'path-mine-entry'})")
+            button(page,"開始旅行").click()
+            assert state(page)["playerActivity"]["entryTarget"]=="path-mine-entry"
+            expect(page.locator(".hud-location")).to_have_text("北境要塞 → 廢棄礦坑入口（途中）")
+            # A meeting on the way resumes towards the entrance, also after a reload.
+            advance(30)
+            page.evaluate("()=>{parkPlayerRoad('道路相遇');commit();}")
+            page.reload()
+            page.evaluate("()=>{playLifeActivity=()=>true;CONFIG.world.travelEncounterPerDanger=0;CONFIG.placeExploration.activeChance=0;CONFIG.placeExploration.passiveChance=0;}")
+            button(page,"繼續前進").click()
+            assert state(page)["playerActivity"]["entryTarget"]=="path-mine-entry"
+            advance(9999)
+            stopped=state(page)
+            assert abs(stopped["worldMinute"]-before["worldMinute"]-minutes)<=2,(stopped["worldMinute"],minutes)
+            assert stopped["playerRoad"]["road"]["distance"]==page.evaluate("localLinks.find(l=>l.id==='path-mine-entry').a.distance")
+            # From the entrance the same mark leads inside.
+            go("abandoned-mine")
+            advance(9999)
+            expect(page.locator(".hud-location")).to_have_text("廢棄礦坑")
+            # Places farther away tell the known way, and the message leaves with the traveller.
+            if node("town-4").count():
+                go("town-4")
+                expect(page.locator("#map-route")).to_have_text("北境要塞無法一次抵達，依已知的路要經過：廢棄礦坑入口 → 北境要塞。")
+            go("entry-path-mine-entry")
+            advance(9999)
+            expect(page.locator("#map-route")).to_have_count(0)
+            go("town-4")
+            advance(9999)
+            assert state(page)["player"]["loc"]==4
+            go("cave")
+            expect(page.locator("#map-route")).to_have_text("洞穴無法一次抵達，依已知的路要經過：白河港 → 林地入口 → 林地 → 洞穴。")
+            page.screenshot(path=OUT/f"entrance-route-{width}.png")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            # Approached from the other end the entrance is the same point.
+            page.evaluate("()=>{s.player.loc=3;observePlace(s,s.player,'town-3');reconcileLifeProgress();commit();}")
+            go("abandoned-mine")
+            expect(nav.locator(".road-setup")).to_contain_text(f"路程 {at:g} ")
+            button(page,"開始旅行").click()
+            advance(9999)
+            assert state(page)["playerRoad"]["road"]["distance"]==stopped["playerRoad"]["road"]["distance"]
+            # Unknown entrances are refused even when called directly.
+            assert page.evaluate("""()=>{const a=JSON.stringify(s);s.playerRoad=null;delete s.playerRoad;s.player.loc=1;delete s.activityResult;
+                const r=startLifeActivity('travel',lifeConfig.roadMinutes,{mode:'time'},3,'steady','avoid',null,null,'path-riverbank-entry');installJourney(JSON.parse(a));return r===false;}""")
+            context.close()
+        assert not errors,errors
+        passed("road entrances chosen from towns: hidden until known, setup, time, resume after a meeting, both directions, entering and known-way messages")
     finally:
         browser.close()
 
@@ -3064,6 +3167,7 @@ if __name__ == "__main__":
                 book_shell_checks(p)
                 page_content_checks(p)
                 fight_page_checks(p)
+                road_entrance_checks(p)
                 map_ui_checks(p)
                 # Preserve the original v5 assertions on an explicit test-only startup variant.
                 legacy = LIVE_HTML.read_text(encoding="utf-8")

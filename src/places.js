@@ -163,6 +163,20 @@ function knownRoadEntrances(t){
     return p?[{id:l.id,distance:p.distance,to:p===l.a?l.b:l.a}]:[];
   });
 }
+// From a town, every known entrance on an adjoining road can be chosen like the town at its far end.
+function townRoadEntrances(){
+  if(!minuteNpcEnabled()||!s.player.placeKnowledge)return [];
+  return adj(s.player.loc).flatMap(i=>knownRoadEntrances({road:roadDeparture(s.player.loc,i)}).map(e=>({...e,town:i})));
+}
+// The part of a trip that is still ahead: up to the chosen entrance, or else the whole road.
+function roadLeg(t){
+  const r=roadById(t.road.roadId),l=t.entryTarget&&localLinkById(t.entryTarget);
+  if(!l)return {road:t.road,route:r};
+  const at=[l.a,l.b].find(x=>x.kind==='road').distance;
+  return t.road.direction===1?{road:t.road,route:{...r,length:at}}:{road:{...t.road,distance:t.road.distance-at},route:{...r,length:r.length-at}};
+}
+function roadLegMinutes(t){const l=roadLeg(t);return roadEstimate(l.road,s.player.stamina,...actorRoadStats(s.player),l.route).minutes;}
+function entranceName(id){const l=localLinkById(id);return endpointName(l.a.kind==='road'?l.b:l.a)+'入口';}
 function approachRoadEntrance(id){
   if(!s?.playerRoad||blocked())return false;
   const t=s.playerRoad,target=knownRoadEntrances(t).find(e=>e.id===id);
