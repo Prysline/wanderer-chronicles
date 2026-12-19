@@ -3046,7 +3046,7 @@ def blocked_dialog_checks(p):
     gold=frame.evaluate("s.player.gold")
     sell.click();ask.get_by_role("button",name="確定",exact=True).click()
     playwright_expect(sell).to_have_count(0)
-    assert frame.evaluate("[s.player.gold,s.player.gear.slots.weapon,confirmedMessage]")==[gold+value,None,None]
+    assert frame.evaluate("[s.player.gold,s.player.gear.slots.weapon,confirmedMessages.length]")==[gold+value,None,0]
     expect(frame.locator("#equipment-market")).to_be_visible()
     # A market without money says so instead of offering a button that does nothing.
     frame.evaluate("""saved=>{document.getElementById('person-dialog').close();installJourney(JSON.parse(saved));
@@ -3069,15 +3069,41 @@ def blocked_dialog_checks(p):
     playwright_expect(offer).to_have_count(0)
     assert frame.evaluate("s.player.gold")>gold and frame.evaluate("s.player.gear.slots.weapon") is None
     assert frame.evaluate("([id,i])=>s.npcs.find(n=>n.id===id).gear.items.some(x=>x.id===i)",[person,sword])
-    # Every other confirmation uses the same question, such as starting over.
     frame.evaluate("document.getElementById('person-dialog').close()")
+    # A carriage stopped at the woodland entrance: the button, the map symbol,
+    # the mode list, turning back and a long activity all ask, then really happen.
+    frame.evaluate("""()=>{newGame('馬車','42');s.player.gold=300;s.player.food=30;s.player.loc=1;observePlace(s,s.player,'town-1');reconcileLifeProgress();
+        for(const l of localLinks)if(!s.player.placeKnowledge.routes.includes(l.id))discoverLink(s,s.player,l);
+        for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);
+        const e=townRoadEntrances().find(e=>e.town===0);
+        if(!startLifeActivity('travel',480,{mode:'time'},0,'carriage','avoid',null,null,e.id))throw Error('carriage');
+        for(let k=0;s.playerActivity&&k<400;k++)advanceLifeActivity(30);commit();
+        if(s.playerRoad?.road.mode!=='carriage')throw Error('not stopped');window.stopped=JSON.stringify(s);}""")
+    again=lambda:frame.evaluate("()=>{installJourney(JSON.parse(window.stopped));}")
+    yes=lambda text:(expect(ask).to_contain_text(text),ask.get_by_role("button",name="確定",exact=True).click(),playwright_expect(ask).to_have_count(0))
+    again();frame.get_by_role("button",name="前往林地",exact=True).click()
+    page.screenshot(path=OUT/"page-confirm-carriage.png")
+    yes("提前下車");assert frame.evaluate("s.playerActivity?.kind")=="localTravel" and not frame.evaluate("!!s.playerRoad")
+    again();symbol=frame.get_by_role("button",name="在地圖上前往林地",exact=True)
+    symbol.focus();page.keyboard.press("Enter");yes("提前下車");assert frame.evaluate("s.playerActivity?.kind")=="localTravel"
+    again();frame.get_by_label("移動方式",exact=True).select_option("steady")
+    expect(ask).to_contain_text("改為徒步");ask.get_by_role("button",name="取消",exact=True).click()
+    expect(frame.get_by_label("移動方式",exact=True)).to_have_value("carriage")
+    frame.get_by_label("移動方式",exact=True).select_option("steady")
+    yes("改為徒步");assert frame.evaluate("[s.playerRoad.road.mode,!!s.playerRoad.carriage]")==["steady",False]
+    again();frame.get_by_role("button",name="原路折返",exact=True).click()
+    yes("馬車折返追加");assert frame.evaluate("s.playerRoad.to")==1
+    again();frame.locator("#life-actions .life-main").filter(has_text="等待").click()
+    yes("短停額度");assert frame.evaluate("s.playerActivity?.kind")=="wait" and not frame.evaluate("!!s.playerRoad?.carriage")
+    # Every other confirmation uses the same question, such as starting over.
+    frame.evaluate("()=>{clearLifePlayback();newGame('結束','42');commit();}")
     frame.evaluate("""()=>{const b=document.createElement('button');b.id='reset-probe';b.setAttribute('onclick','resetGame()');document.getElementById('app').append(b);b.click();}""")
     expect(ask).to_contain_text("建立新旅程")
     ask.get_by_role("button",name="確定",exact=True).click()
     assert frame.evaluate("s===null")
     assert not native and not errors,(native,errors)
     browser.close()
-    passed("A viewer that blocks native dialogs: equipped gear sale in market and person trade, refusal, poor market, new journey")
+    passed("A viewer that blocks native dialogs: equipped gear sale in market and person trade, refusal, poor market, leaving a carriage, new journey")
 
 def journey_stress_checks(p):
     """Keyboard-only play keeps its place; long names and full lists fit narrow phones."""
