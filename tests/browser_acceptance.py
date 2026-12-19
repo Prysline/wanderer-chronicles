@@ -3050,10 +3050,17 @@ def journey_stress_checks(p):
             for(let i=0;i<90;i++)log(long+'在漫長旅程中的第 '+i+' 則紀錄');
             p.gold=99999999;render();
         }""")
-        for width in (1280,390,320):
+        for width in (1280,985,830,390,320):
             page.set_viewport_size({"width":width,"height":740})
             for size in ("normal","large"):
                 page.evaluate("z=>setDisplay('size',z)",size)
+                page.evaluate("setTab('trip')")
+                # Action names stay on one line however narrow the facing page is.
+                grid=page.evaluate("""()=>{const g=document.querySelector('.life-actions-grid');return {
+                    columns:getComputedStyle(g).gridTemplateColumns.split(' ').length,
+                    wrapped:[...g.querySelectorAll('.life-main strong')].filter(e=>e.getBoundingClientRect().height>parseFloat(getComputedStyle(e).fontSize)*1.3*1.5*(document.documentElement.dataset.size==='large'?1.12:1)).map(e=>e.textContent)};}""")
+                assert grid["columns"]>=2 and not grid["wrapped"],(width,size,grid)
+                page.locator("#life-actions").screenshot(path=OUT/f"journey-actions-{size}-{width}.png")
                 for key in ("trip","town","people","self","diary"):
                     page.evaluate("k=>setTab(k)",key)
                     wide=page.evaluate("""()=>[document.documentElement.scrollWidth-innerWidth,...[...document.querySelectorAll('.page:not([hidden]) button')].filter(b=>b.getClientRects().length&&b.scrollWidth>b.clientWidth+1).map(b=>b.textContent)]""")
@@ -3077,7 +3084,7 @@ def journey_stress_checks(p):
                             page.screenshot(path=OUT/f"journey-stress-person-{person}-{i}.png")
                     page.evaluate("closePerson()")
         assert not errors,errors
-        passed("long names, full rosters, packs and journals at three widths and both text sizes")
+        passed("long names, full rosters, packs, journals and action names at five widths and both text sizes")
     finally:
         browser.close()
 
