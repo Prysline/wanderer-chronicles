@@ -275,7 +275,53 @@ function testLocalScale(assert){
   }
   s=hydrateJourney(JSON.parse(initial));assert(validRelease(s));
 }
-for(const test of [testB2,testSearch,testSecurity,testGarrison,testTransport,testDefenseSupport,testPublic,testWage,testServiceOpportunity,testSelectedSaveAndPressure,testLocalScale]){
+// UI hints: reasons must agree with the actual eligibility checks and the notice
+// may only repeat what the player personally observed.
+function testHintGaps(assert){
+  commit=()=>{};render=()=>{};save=()=>{};
+  const fresh=(loc=4)=>{newGame('提示','42');CONFIG.visitor.maxActive=0;for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}s.player.loc=loc;s.player.food=30;observePlace(s,s.player,'town-'+loc);reconcileLifeProgress();assert(validRelease(s));};
+  const drain=i=>assert(settleAssetMoves([{from:townGoldCell(s.economy.accounts,i,'background'),to:townGoldCell(s.economy.accounts,i===0?1:0,'background'),amount:s.economy.accounts[i].gold}]));
+  const agree=label=>{
+    const before=JSON.stringify(s),p=s.player;
+    for(const [type,road] of [['guard',null],['search',null],...adj(p.loc).map(to=>['patrol',roadBetween(p.loc,to).id])])
+      assert.equal(!securityReasons(type,road).length,!blocked()&&!!securityQuote(p,type,road),label+' '+type);
+    if(p.loc===GARRISON.loc&&!garrisonContract(s,p))assert.equal(!garrisonHireReasons().length,!!garrisonQuote(p),label+' hire');
+    if(garrisonContract(s,p)){assert.equal(!garrisonShiftReasons().length,!blocked()&&garrisonShiftAvailable(p),label+' shift');assert.equal(!garrisonBarracksReasons().length,!blocked()&&garrisonBarracksAvailable(p),label+' barracks');}
+    const html=securityPanel()+garrisonPanel();assert.equal(JSON.stringify(s),before,'hints are read only');
+    assert.equal(html.includes('action-reason'),/ disabled>/.test(html),label+' disabled actions carry a reason');return html;
+  };
+  const able=()=>{s.player.ability=abilityInitial(s.player);s.player.ability.attrs.fill(350);s.player.ability.skills.fill(350);};
+  fresh(1);assert(!agree('open').includes('action-reason'));
+  s.securityState.used['guard:1']=securityCap('guard:1');assert(agree('cap').includes('城鎮警戒：今日名額已滿'));
+  drain(1);assert(agree('budget').includes('城鎮預算不足'));
+  fresh(1);assert(startLifeActivity('wait',60));assert(agree('busy').includes('>活動進行中<'));
+  fresh(2);for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);
+  assert(startLocalJourney('path-stream-village'));advanceLifeActivity(s.playerActivity.duration);assert(s.playerLocal.placeId);assert(agree('no search').includes('當地目前沒有搜索需求'));
+  fresh();const weak=agree('ability');assert(weak.includes('攻擊能力不足')&&weak.includes('防禦能力不足'));
+  able();assert(!garrisonHireReasons().length);agree('hire');
+  const stock=s.towns[4].stock[0];s.towns[4].stock[0]=0;assert(agree('stock').includes('要塞糧食庫存不足'));s.towns[4].stock[0]=stock;
+  const rival=s.npcs.find(n=>n.role==='傭兵');s.garrisonState.contracts.push({actor:rival.id,started:s.worldMinute,until:s.worldMinute+4320,mask:0,escrow:0,food:0});assert(agree('slot').includes('駐防名額已滿'));s.garrisonState.contracts.pop();
+  assert(playerHireGarrison());assert(agree('contract').includes('駐防契約期間不能承接治安勤務'));assert(!garrisonShiftReasons().length);
+  const q=garrisonContract(s,s.player);
+  for(let i=0;i<GARRISON.days;i++){
+    const start=q.started+i*MINUTES_PER_DAY;if(s.worldMinute<start)advancePlayerTime(start-s.worldMinute,'wait',{playerNeeds:false});
+    assert(startLifeActivity('garrison',GARRISON.shift));agree('on duty');advanceLifeActivity(GARRISON.shift);
+    const text=agree('shift done '+i);assert(text.includes('守備：本日班次已完成'));
+    assert(text.includes(i<2?'下一班'+worldTimeLabel(start+MINUTES_PER_DAY)+' 起':'契約已無後續班次'));
+  }
+  advancePlayerTime(q.until-60-s.worldMinute,'wait',{playerNeeds:false});assert(agree('ending').includes('契約剩餘時間不足'));
+  fresh();able();assert(playerHireGarrison());advancePlayerTime(MINUTES_PER_DAY-120,'wait',{playerNeeds:false});assert(agree('late').includes('本日剩餘時間不足一班'));
+  // Notice knowledge: hidden until this exact group is seen by the player.
+  fresh(0);let g=s.banditState.groups.find(g=>g.site===0)??formBandit(s,0,2);g.strength=2;syncBanditThreat(s);makeBanditHuntOffer(0);
+  const hunt=s.quests.find(x=>x.type==='hunt'&&x.banditId===g.id),place=placeById('cave-inner').name,unknown=banditClueText(hunt);
+  assert(unknown.includes('據點未確認')&&!unknown.includes(place));
+  s.npcs[0].banditSeen={'cave-inner':{id:g.id,observedAt:s.worldMinute}};assert.equal(banditClueText(hunt),unknown,'others know');
+  for(const id of [null,g.id+999]){s.player.banditSeen={'cave-inner':{id,observedAt:s.worldMinute}};assert.equal(banditClueText(hunt),unknown,'other observation stays private');}
+  s.player.banditSeen={'cave-inner':{id:g.id,observedAt:s.worldMinute}};const known=banditClueText(hunt);
+  assert(known.includes('你於'+worldTimeLabel(s.worldMinute)+' 在'+place+'發現目標')&&!known.includes('據點未確認'));
+  hunt.done=true;assert.equal(banditClueText(hunt),'');
+}
+for(const test of [testB2,testSearch,testSecurity,testGarrison,testHintGaps,testTransport,testDefenseSupport,testPublic,testWage,testServiceOpportunity,testSelectedSaveAndPressure,testLocalScale]){
  const run=new Function('document','localStorage','confirm','alert','assert',source+'\n'+test.toString()+'\nreturn '+test.name+'(assert);');
  run({getElementById:()=>({innerHTML:''})},{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},()=>true,()=>{},assert);
  console.log('PASS selected v6 '+test.name);

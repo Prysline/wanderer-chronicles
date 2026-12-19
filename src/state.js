@@ -164,9 +164,14 @@ function startNpcActiveBanditSearch(n){
   return false;
 }
 function banditClueText(q){
-  if(!banditSearchEnabled()||q.type!=='hunt')return '';
+  if(!banditSearchEnabled()||q.type!=='hunt'||q.done)return '';
   const site=BANDIT_SITES[q.banditSite];if(!site)return '';
-  return '線索：'+site.roads.map(id=>{const r=roadById(id);return towns[r.a].n+'—'+towns[r.b].n;}).join('、')+' 周邊；據點未確認，須自行探索。';
+  const roads='線索：'+site.roads.map(id=>{const r=roadById(id);return towns[r.a].n+'—'+towns[r.b].n;}).join('、')+' 周邊；';
+  // Only the player's own sighting of this exact group names the site. An empty or
+  // different observation must not reveal which searched place the notice refers to.
+  const seen=s.player.banditSeen?.[site.placeId];
+  if(seen&&seen.id===q.banditId)return roads+'你於'+worldTimeLabel(seen.observedAt)+' 在'+placeById(site.placeId).name+'發現目標。';
+  return roads+'據點未確認，須自行探索。';
 }
 function validBanditSearch(w,model){
   for(const n of [w.player,...w.npcs,...dormantVisitors(w)]){
@@ -197,6 +202,19 @@ function securityQuote(actor,type,road=null){
   if(!position||type==='patrol'&&(!r||![r.a,r.b].includes(loc))||type==='search'&&!s.towns[loc].danger||
     securityUsed(s,key)+s.securityState.jobs.filter(q=>q.key===key).length>=securityCap(key)||townOperatingBudget(loc).available<wage)return null;
   return {actor:actor.id,type,loc,position,road,key,wage,escrow:0,created:s.worldMinute};
+}
+// Player-facing reasons mirror securityQuote; tests require both to agree.
+function securityReasons(type,road=null){
+  const p=s.player;
+  if(blocked())return [blockedReason()];
+  if(garrisonContract(s,p))return ['駐防契約期間不能承接治安勤務'];
+  if(securityJob(s,p)||workReservationFor(s,p))return ['已有工作安排'];
+  if(!securityPosition(s,p,type))return ['目前位置無法執行勤務'];
+  if(type==='search'&&!s.towns[p.loc].danger)return ['當地目前沒有搜索需求'];
+  const key=securityKey(type,p.loc,road),reasons=[];
+  if(securityUsed(s,key)+s.securityState.jobs.filter(q=>q.key===key).length>=securityCap(key))reasons.push('今日名額已滿');
+  if(townOperatingBudget(p.loc).available<SECURITY_DUTIES[type].wage)reasons.push('城鎮預算不足');
+  return reasons;
 }
 function reserveSecurity(actor,type,road=null){
   const q=securityQuote(actor,type,road);if(!q)return null;
@@ -275,6 +293,26 @@ function garrisonQuote(n){
   if(!Number.isSafeInteger(end)||abilityScore(n,'attack')<c.attack||abilityScore(n,'defend')<c.defend||townOperatingBudget(c.loc).available<c.wage*c.days||s.towns[c.loc].stock[0]<c.food+Math.ceil(lifeConfig.foodConsumption[1]*CONFIG.regionalEconomy.size[c.loc]/100)||isVisitor(n)&&end>=n.visitorUntil*MINUTES_PER_DAY)return null;
   return {actor:n.id,started:s.worldMinute,until:end,mask:0,escrow:0,food:0};
 }
+// Player-facing reasons mirror garrisonQuote and the shift/barracks checks.
+function garrisonHireReasons(){
+  const p=s.player,c=GARRISON,reasons=[];
+  if(blocked())return [blockedReason()];
+  if(securityJob(s,p)||workReservationFor(s,p))return ['已有工作安排'];
+  if(!workTownPosition(s,p))return ['目前位置無法申請'];
+  if(s.garrisonState.contracts.length>=c.slots)reasons.push('駐防名額已滿');
+  if(abilityScore(p,'attack')<c.attack)reasons.push('攻擊能力不足');
+  if(abilityScore(p,'defend')<c.defend)reasons.push('防禦能力不足');
+  if(townOperatingBudget(c.loc).available<c.wage*c.days)reasons.push('城鎮預算不足');
+  if(s.towns[c.loc].stock[0]<c.food+Math.ceil(lifeConfig.foodConsumption[1]*CONFIG.regionalEconomy.size[c.loc]/100))reasons.push('要塞糧食庫存不足');
+  return reasons;
+}
+function garrisonShiftReasons(){
+  if(blocked())return [blockedReason()];
+  if(garrisonShiftAvailable(s.player))return [];
+  const q=garrisonContract(s,s.player),i=garrisonWindow(q,s.worldMinute),next=q.started+(i+1)*MINUTES_PER_DAY;
+  return [(q.mask&(1<<i)?'本日班次已完成':'本日剩餘時間不足一班')+(i+1<GARRISON.days?'，下一班'+worldTimeLabel(next)+' 起':'，契約已無後續班次')];
+}
+function garrisonBarracksReasons(){return blocked()?[blockedReason()]:garrisonBarracksAvailable(s.player)?[]:['契約剩餘時間不足'];}
 function hireGarrison(n){
   const q=garrisonQuote(n);if(!q)return false;const c=GARRISON;
   if(!settleAssetMoves([{from:townGoldCell(s.economy.accounts,c.loc,'background'),to:goldCell(q,'escrow',c.wage*c.days),amount:c.wage*c.days},{from:goodCell(s.towns[c.loc].stock,0,0,reservedMarketCapacity(s,c.loc,0,marketCap(0,c.loc))),to:goodCell(q,'food',0,c.food),amount:c.food}]))return false;

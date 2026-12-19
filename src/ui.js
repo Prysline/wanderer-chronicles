@@ -7,6 +7,12 @@ function moneyText(value){return '<span class="money">'+esc(value)+' G</span>'}
 function moneyMarkup(t){return esc(t).replace(/([+−-]?\d+) G/g,'<span class="money">$1 G</span>')}
 function actionReasons(reasons){return reasons.length?'<div class="action-reason">'+esc(reasons.join(' · '))+'</div>':''}
 function blockedReason(){return s.dead?'旅程已結束':s.battle?'戰鬥中':s.playerActivity?'活動進行中':''}
+// Shared reasons appear once; partial ones name the affected actions.
+function groupedActionReasons(items){
+  const groups=new Map();
+  for(const {name,reasons} of items)for(const r of reasons)groups.set(r,[...(groups.get(r)??[]),name]);
+  return actionReasons([...groups].map(([r,names])=>names.length===items.length?r:names.join('、')+'：'+r));
+}
 function townQuestReasons(q){
   if(blocked())return [blockedReason()];
   if(playerOutsideTown())return [s.playerLocal?'尚未抵達城鎮':'尚在道路上，須抵達城鎮'];
@@ -892,17 +898,18 @@ function externalEconomyPanel(){
 }
 function garrisonPanel(){
   if(!garrisonEnabled()||s.player.loc!==GARRISON.loc||playerOutsideTown())return '';
-  const p=s.player,c=GARRISON,q=garrisonContract(s,p);
-  return '<div class="panel"><h2>北境要塞・駐防契約</h2>'+(q?'<small>三日契約 · 完成 '+garrisonCount(q.mask)+'/3 班 · 預留薪資 '+q.escrow+' G · 預留糧食 '+q.food+' 份 · 剩餘 '+durationText(q.until-s.worldMinute)+'</small><div class="actions">'+btn('守備4小時 · 7 G',"runLifeActivity('garrison')",blocked()||!garrisonShiftAvailable(p))+btn('營舍休息2小時',"runLifeActivity('barracks')",blocked()||!garrisonBarracksAvailable(p))+btn('提前解約','playerCancelGarrison()',blocked(),'alt')+'</div>':'<small>三日 · 每日守備4小時 · 每班7 G · 供餐與營舍 · 攻擊至少250、防禦至少210 · 名額 '+s.garrisonState.contracts.length+'/'+c.slots+'；目前能力 '+abilityScore(p,'attack')+'/'+abilityScore(p,'defend')+'</small><div class="actions">'+btn('申請駐防','playerHireGarrison()',!garrisonQuote(p))+'</div>')+'</div>';
+  const p=s.player,c=GARRISON,q=garrisonContract(s,p),hire=q?[]:garrisonHireReasons(),shift=q?garrisonShiftReasons():[],barracks=q?garrisonBarracksReasons():[];
+  return '<div class="panel"><h2>北境要塞・駐防契約</h2>'+(q?'<small>三日契約 · 完成 '+garrisonCount(q.mask)+'/3 班 · 預留薪資 '+q.escrow+' G · 預留糧食 '+q.food+' 份 · 剩餘 '+durationText(q.until-s.worldMinute)+'</small><div class="actions">'+btn('守備4小時 · 7 G',"runLifeActivity('garrison')",!!shift.length)+btn('營舍休息2小時',"runLifeActivity('barracks')",!!barracks.length)+btn('提前解約','playerCancelGarrison()',blocked(),'alt')+'</div>'+groupedActionReasons([{name:'守備',reasons:shift},{name:'營舍休息',reasons:barracks}]):'<small>三日 · 每日守備4小時 · 每班7 G · 供餐與營舍 · 攻擊至少250、防禦至少210 · 名額 '+s.garrisonState.contracts.length+'/'+c.slots+'；目前能力 '+abilityScore(p,'attack')+'/'+abilityScore(p,'defend')+'</small><div class="actions">'+btn('申請駐防','playerHireGarrison()',!!hire.length)+'</div>'+actionReasons(hire))+'</div>';
 }
 function securityPanel(){
   if(!securityEnabled())return '';
-  const p=s.player,items=[];
+  const p=s.player,items=[],notes=[];
+  const add=(name,detail,action,type,road=null)=>{const reasons=securityReasons(type,road);items.push(btn(name+detail,action,!!reasons.length));notes.push({name,reasons});};
   if(!playerOutsideTown()){
-    items.push(btn('城鎮警戒 · 2小時 · 3 G',"startPlayerSecurity('guard')",blocked()||!securityQuote(p,'guard')));
-    for(const to of adj(p.loc)){const id=roadBetween(p.loc,to).id;items.push(btn('巡邏至'+towns[to].n+' · 6 G',"startPlayerSecurity('patrol',"+to+")",blocked()||!securityQuote(p,'patrol',id)));}
-  }else if(s.playerLocal?.placeId)items.push(btn('受聘搜索 · 2小時 · 4 G',"startPlayerSecurity('search')",blocked()||!securityQuote(p,'search')));
-  return items.length?'<div class="panel"><h2>治安勤務</h2><small>有限每日名額；先預留報酬，完成才支付。巡邏或搜索中斷退回預留款。</small><div class="actions">'+items.join('')+'</div></div>':'';
+    add('城鎮警戒',' · 2小時 · 3 G',"startPlayerSecurity('guard')",'guard');
+    for(const to of adj(p.loc))add('巡邏至'+towns[to].n,' · 6 G',"startPlayerSecurity('patrol',"+to+")",'patrol',roadBetween(p.loc,to).id);
+  }else if(s.playerLocal?.placeId)add('受聘搜索',' · 2小時 · 4 G',"startPlayerSecurity('search')",'search');
+  return items.length?'<div class="panel"><h2>治安勤務</h2><small>有限每日名額；先預留報酬，完成才支付。巡邏或搜索中斷退回預留款。</small><div class="actions">'+items.join('')+'</div>'+groupedActionReasons(notes)+'</div>':'';
 }
 function lifeActionsPanel(){
   const specs=[
