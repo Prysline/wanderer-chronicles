@@ -115,7 +115,7 @@ function testTransport(assert){
   commit=()=>{};render=()=>{};save=()=>{};newGame('S4-2A 運送','42');assert(validRelease(s));CONFIG.visitor.maxActive=0;
   for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
   for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);
-  s.quests=[];s.player.loc=0;observePlace(s,s.player,'town-0');reconcileLifeProgress();s.player.food=30;
+  for(const q of s.quests)expireTownQuest(q);s.quests=[];s.player.loc=0;observePlace(s,s.player,'town-0');reconcileLifeProgress();s.player.food=30;
   for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);
   s.towns[0].stock[0]+=4;s.towns[1].stock[0]-=3;
   const terms=publicDeliveryTerms(0,1,0,3);assert(terms);const q={type:'delivery',from:0,to:1,g:0,...terms,until:s.day+7,status:'open',procurement:true,id:++s.qid};s.quests.push(q);
@@ -182,7 +182,7 @@ function testDefenseSupport(assert){
 function testPublic(assert){
   commit=()=>{};render=()=>{};save=()=>{};newGame('S4-2C','42');assert(validRelease(s));
   assert(validRelease(s));assert(!valid(s,6,'bandit-v10'));assert.equal(defenseSupportQuote().amount,61);
-  const i=s.player.loc,g=1;s.quests=[];s.towns[i].stock[g]=marketTarget(i,g)-2;s.player.herb=3;
+  const i=s.player.loc,g=1;for(const q of s.quests)expireTownQuest(q);s.quests=[];s.towns[i].stock[g]=marketTarget(i,g)-2;s.player.herb=3;
   const q=publicPurchaseQuote(i,g);assert.equal(q.remaining,2);assert(q.qty>=2);assert(q.unitPrice<=price(i,g));
   const gold=s.player.gold,town=s.economy.accounts[i].gold,stock=s.towns[i].stock[g],ledger=JSON.stringify(s.economy.ledger),total=economyGoldTotal(s,s.economy.accounts);
   assert(settlePublicPurchase(s.player,g,'personal'));assert.equal(s.player.herb,2);assert.equal(s.player.gold,gold+q.unitPrice);assert.equal(s.economy.accounts[i].gold,town-q.unitPrice);assert.equal(s.towns[i].stock[g],stock+1);assert.equal(economyGoldTotal(s,s.economy.accounts),total);assert.equal(JSON.stringify(s.economy.ledger),ledger);

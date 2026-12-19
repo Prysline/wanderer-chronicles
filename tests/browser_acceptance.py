@@ -3239,7 +3239,7 @@ def selected_release_checks(p, mode):
         expect(button(page, "打零工")).to_be_visible()
         # Saved NPC action keeps its identifier; only the displayed wording changes.
         assert page.evaluate("()=>{const n=structuredClone(s.npcs[0]);n.action='城鎮工作並補給';const t=npcRow(n,true);return t.includes('打零工並補給')&&!t.includes('城鎮工作')&&!t.includes('交談')}")
-        assert page.evaluate("s.v===6 && s.banditState.model==='bandit-v22' && validRelease(s)")
+        assert page.evaluate("s.v===6 && s.banditState.model==='bandit-v23' && validRelease(s)")
         assert page.evaluate("localStorage.getItem('wanderer_sandbox_v5')") == "legacy-v5"
         assert page.evaluate("JSON.parse(localStorage.getItem(KEY)).v") == 6
         for width in (1280,390,320):
