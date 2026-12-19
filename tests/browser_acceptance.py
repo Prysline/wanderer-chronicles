@@ -2721,12 +2721,19 @@ def fight_page_checks(p):
         assert shown()==["trip","diary"]
         expect(ending).to_contain_text("在戰鬥中倒下")
         expect(ending.get_by_role("heading",name="旅程結束",exact=True)).to_be_focused()
-        expect(page.locator("#recent-battle .battle-lines")).to_be_visible()
+        recap=page.locator("#diary-recap")
+        expect(recap).to_be_visible()
+        expect(recap).to_contain_text("在戰鬥中倒下")
         expect(page.locator("#life-actions,.end-notice:visible")).to_have_count(0)
         shots("death")
+        page.locator('[data-diary-view="log"]').click()
+        expect(page.locator("#recent-battle .battle-lines")).to_be_visible()
         page.set_viewport_size({"width":390,"height":760})
         open_tab(page,"trip")
         expect(page.locator(".end-notice")).to_be_hidden()
+        ending.get_by_role("button",name="人生回顧",exact=True).click()
+        assert shown()==["diary"]
+        expect(recap).to_be_visible()
         open_tab(page,"people")
         expect(page.locator(".end-notice")).to_be_visible()
         page.reload()
@@ -2876,6 +2883,108 @@ def page_content_checks(p):
         passed("town, people, own, road and place pages: no repeated money or people, duty reasons, equipment entry, known places only")
     except Exception:
         page.screenshot(path=OUT/"page-content-failure.png",full_page=True)
+        raise
+    finally:
+        browser.close()
+
+
+def journey_diary_checks(p):
+    """Goals, recap and surveys of the released game, including a save from before they existed."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    goals,recap=page.locator("#diary-goals"),page.locator("#diary-recap")
+    def view(key):
+        open_tab(page,"diary")
+        page.locator(f'[data-diary-view="{key}"]').click()
+        assert page.locator("[data-diary]:visible").evaluate_all("e=>e.map(x=>x.dataset.diary)")==[key]
+        assert page.locator('[data-diary-view][aria-pressed="true"]').get_attribute("data-diary-view")==key
+    def shots(name):
+        for width,height,theme,size in ((1280,800,"paper","normal"),(390,760,"paper","normal"),(320,640,"night","large")):
+            page.set_viewport_size({"width":width,"height":height})
+            page.evaluate("([t,s])=>{setDisplay('theme',t);setDisplay('size',s)}",[theme,size])
+            page.wait_for_function("n=>document.querySelectorAll('.page:not([hidden])').length===n",arg=2 if width>820 else 1)
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(name,width)
+            page.screenshot(path=OUT/f"diary-{name}-{width}.png",full_page=True)
+        page.evaluate("()=>{setDisplay('theme','paper');setDisplay('size','normal')}")
+        page.set_viewport_size({"width":1280,"height":800})
+    try:
+        page.goto(LIVE_HTML.as_uri())
+        start(page)
+        view("goals")
+        expect(goals.locator(".goal")).to_have_count(10)
+        expect(goals.locator(".goal-stamp.done")).to_have_count(0)
+        assert "野外場所" in goals.inner_text() and "洞穴" not in goals.inner_text()
+        view("recap")
+        expect(recap).to_contain_text("還沒有完成的旅程目標")
+        assert "*" not in recap.inner_text()
+        shots("new")
+        # Finish a real job; the open page follows the running activity, and views do not touch the journey.
+        view("goals")
+        page.evaluate("()=>{for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}if(!startLifeActivity('work'))throw Error('work');advanceLifeActivity(s.playerActivity.duration-1,true);}")
+        page.evaluate("()=>{advanceLifeActivity(1);}")
+        work=goals.locator(".goal").filter(has_text="第一次打零工")
+        expect(work).to_contain_text("第 1 日完成")
+        expect(goals.locator(".goal-stamp.done")).to_have_count(1)
+        before=state(page)
+        for key in ("log","goals","recap","log"):
+            view(key)
+        assert state(page)==before==storage(page)
+        expect(page.locator("#journey-journal .log").get_by_text("手札蓋上「零工」印章",exact=False)).to_be_visible()
+        page.reload()
+        assert state(page)==before
+        # Surveys at a wild place, shown where the traveller stands.
+        page.evaluate("""()=>{
+            playLifeActivity=()=>true;dismissActivityResult();
+            const id=placeDefinitions.find(p=>p.kind==='site').id;observePlace(s,s.player,id);s.playerLocal={placeId:id};
+            for(const l of localLinks)if([l.a,l.b].some(e=>e.placeId===id))discoverLink(s,s.player,l);
+            commit();}""")
+        survey=page.locator("#survey-record")
+        expect(survey).to_contain_text("還沒有在這裡探索過")
+        assert "更新前" not in survey.inner_text()
+        page.evaluate("""()=>{const keep=CONFIG.placeExploration.activeChance;
+            for(let i=0;i<6;i++){CONFIG.placeExploration.activeChance=i===3?1:0;s.player.satiety=s.player.stamina=6000;if(!startLifeActivity('explore',60))throw Error('explore');advanceLifeActivity(60);dismissActivityResult();}
+            CONFIG.placeExploration.activeChance=keep;}""")
+        assert page.evaluate("validRelease(s)")
+        expect(survey).to_contain_text("共 6 次")
+        expect(survey.locator(".row")).to_have_count(5)
+        assert "項新發現" in survey.locator(".row").nth(2).inner_text()
+        open_tab(page,"town")
+        shots("survey")
+        # A save from before the diary keeps everything and says where its tallies begin.
+        old=state(page)
+        old.pop("chronicle")
+        page.evaluate("x=>{localStorage.setItem(KEY,JSON.stringify(x))}",old)
+        page.reload()
+        opened=state(page)
+        assert opened.pop("chronicle")["stamps"]=={"wild":0} and opened==old
+        view("goals")
+        expect(goals.locator(".goal").filter(has_text="走進野外場所")).to_contain_text("更新前已達成")
+        view("recap")
+        expect(recap).to_contain_text("更新後開始累計")
+        shots("older-save")
+        open_tab(page,"town")
+        expect(survey).to_contain_text("更新前的探索沒有留下紀錄")
+        # Every stamp at once, with a long name.
+        page.evaluate("()=>{s.player.name='長名稱'.repeat(8);for(const [i,g] of JOURNEY_GOALS.entries())s.chronicle.stamps[g.id]=i%2?s.day:0;for(const p of placeDefinitions)observePlace(s,s.player,p.id);render();}")
+        view("goals")
+        expect(goals.locator(".goal-stamp.done")).to_have_count(10)
+        shots("goals-full")
+        view("recap")
+        expect(recap.get_by_role("img",name="走遍五城",exact=True)).to_be_visible()
+        shots("recap-full")
+        # A new journey starts with an empty page.
+        button(page,"新旅程").click()
+        page.locator("#name").fill("第二位旅人")
+        button(page,"踏上旅途").click()
+        assert state(page)["chronicle"]["stamps"]=={}
+        expect(page.locator("#diary-log")).to_have_count(1)
+        assert page.evaluate("diaryView")=="log"
+        assert not errors,errors
+        passed("journey goals, stamps, recap, survey records, older v6 save, reload and new journey")
+    except Exception:
+        page.screenshot(path=OUT/"diary-failure.png",full_page=True)
         raise
     finally:
         browser.close()
@@ -3167,6 +3276,7 @@ if __name__ == "__main__":
                 book_shell_checks(p)
                 page_content_checks(p)
                 fight_page_checks(p)
+                journey_diary_checks(p)
                 road_entrance_checks(p)
                 map_ui_checks(p)
                 # Preserve the original v5 assertions on an explicit test-only startup variant.

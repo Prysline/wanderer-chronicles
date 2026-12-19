@@ -186,7 +186,7 @@ function finishContract(q,n){
     if(!movePersonGood(n,issuer,q.g,source,need.purpose,need.route,[{from:goldCell(q,'escrow',q.reward),to:goldCell(n),amount:q.escrow}]))return false;
   }
   trainAbility(n,'trade');trainAbility(issuer,'trade');
-  if(n===s.player)s.player.rep+=CONFIG.quest.completeRep;
+  if(n===s.player){s.player.rep+=CONFIG.quest.completeRep;countChronicle('quests');}
   logPeople([n,'完成',issuer,'的個人委託：'+contractLabel(q)+'，+'+q.reward+' G。']);
   removeContract(q);return true;
 }

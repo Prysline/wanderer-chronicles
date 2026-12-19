@@ -266,7 +266,7 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
 .page{min-width:0;padding:20px 30px 40px;align-self:stretch}.page[hidden]{display:none}
 #page-trip{align-self:start;position:sticky;top:calc(var(--trip-top,0px)/var(--zoom))}
 .page:not(#page-trip){grid-column:2;border-left:1px solid var(--line);box-shadow:inset 24px 0 24px -22px var(--shade)}
-.page>.panel{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 0 16px;margin-bottom:16px}.page>.panel:last-child{border-bottom:0}
+.page>.panel,[data-diary]>.panel{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 0 16px;margin-bottom:16px}.page>.panel:last-child,[data-diary]>.panel{border-bottom:0}
 #page-tabs{grid-column:3;position:sticky;top:calc(var(--journey-status-height,60px)/var(--zoom) + 12px);display:grid;gap:8px;margin-top:20px}
 #page-tabs button{writing-mode:vertical-rl;padding:15px 9px;border:0;border-radius:0;letter-spacing:.16em;background:var(--paper2);font-family:var(--serif)}
 #page-tabs button[aria-current]{background:var(--seal);color:var(--onseal);padding-right:15px}#page-tabs [data-tab=trip]{display:none}
@@ -274,7 +274,7 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
 #self-summary h3,#self-gear h3,#place-intel h3{margin:14px 0 2px}
 #page-self .row,#outside-panel .row,#security-duties .row{flex-wrap:nowrap}.duty-info,.self-gear-row>div{flex:1 1 0;min-width:0;overflow-wrap:anywhere}#outside-panel .row small{text-align:right}
 .market-values{display:block}#external-economy summary{font-family:var(--serif);font-weight:700}
-.choice{display:flex;gap:6px;flex:none}.choice [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.choice{display:flex;gap:6px;flex:none}.choice [aria-pressed=true],.choice button[aria-pressed=true]:hover{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .quest-switch button:not(.alt),.journal-switch button:not(.alt){background:var(--ink);border-color:var(--ink);color:var(--paper)}
 #settings-panel .row>div:first-child{min-width:0;flex:1 1 180px}
 /* A fight and its result take the whole book: both sides and the moves, then the messages. */
@@ -289,7 +289,13 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
 /* The page shows the life of both sides, so the status bar leaves it out meanwhile. */
 #journey-status:has(+.book.fighting) .hud-primary .stat:first-of-type{display:none}
 #journey-end{border-bottom:1px solid var(--line)}
-@media(min-width:821px){.book.ended .end-notice{display:none}}
+/* The diary's three pages. The switch already names the open one, so its heading is kept for assistive technology only. */
+.diary-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:340px;margin-bottom:10px}.diary-switch button{padding:7px 4px;white-space:nowrap}[data-diary]>.panel>h2{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.goal-list,.recap-stamps{list-style:none;margin:8px 0 0;padding:0}.goal{display:flex;align-items:center;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}.goal strong{flex:1 1 auto;min-width:0}.goal small{flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.goal-stamp{flex:none;display:grid;place-items:center;width:46px;height:46px;text-align:center;font:700 16px/1.1 var(--serif);color:var(--dim);border:1px dashed var(--dim)}.goal-stamp.done{background:var(--seal);color:var(--onseal);border:0;transform:rotate(-3deg)}
+.recap{margin:8px 0 0}.recap .row{flex-wrap:nowrap;align-items:baseline}.recap dt{flex:none}.recap dd{margin:0;text-align:right;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.recap-stamps{display:flex;flex-wrap:wrap;gap:12px 16px}.recap-stamps li{display:grid;justify-items:center;gap:5px}
+@media(min-width:821px){.book.ended .end-notice,#journey-end .recap-link{display:none}}
 #title-screen{position:relative;overflow:hidden;min-height:calc(100vh/var(--zoom));display:grid;grid-template-columns:auto 1fr;background:var(--paper)}
 #title-screen .title-map{position:absolute;inset:0;width:100%;height:100%;background:none;opacity:.3}
 #title-screen h1{position:relative;writing-mode:vertical-rl;font-size:clamp(58px,11vh,104px);line-height:1;letter-spacing:.14em;white-space:nowrap;color:var(--ink);margin:9vh 0 0 9vw}

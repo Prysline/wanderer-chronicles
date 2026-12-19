@@ -412,7 +412,13 @@ function placeIntelMarkup(){
   });
   return '<h3>已知資源</h3>'+(resources.map(r=>line(r.name,r.state+(r.at?'，'+r.at+' 觀察':''))).join('')||'<small>還沒有發現可以採集的資源。</small>')+
     (seen?'<h3>盜匪情報</h3>'+line(seen.id===null?'沒有發現盜匪':'發現盜匪群體 #'+seen.id,worldTimeLabel(seen.observedAt)+' 查看',seen.id===null?'':'alert'):'')+
-    '<h3>已發現的去路</h3>'+(trails.join('')||'<small>還沒有在這裡發現小徑。</small>');
+    '<h3>已發現的去路</h3>'+(trails.join('')||'<small>還沒有在這裡發現小徑。</small>')+surveyMarkup(id);
+}
+function surveyMarkup(id){
+  if(!s.chronicle)return '';
+  const row=s.chronicle.surveys[id],n=row?.count??0;
+  return '<div id="survey-record"><h3>探索紀錄'+(n?'（共 '+n+' 次）':'')+'</h3>'+(n?row.recent.map(e=>'<div class="row"><span>'+worldTimeLabel(e.at)+'</span><small>'+durationText(e.minutes)+'，'+(e.found?e.found+' 項新發現':'沒有新的發現')+'</small></div>').join('')+(n>row.recent.length?'<small>只列出最近 '+row.recent.length+' 次。</small>':''):
+    '<small>還沒有在這裡探索過。'+(chronicleComplete(s)?'':'更新前的探索沒有留下紀錄。')+'</small>')+'</div>';
 }
 function outsidePanel(active){
   const p=actorPlacePosition(s,s.player),title=p.kind==='place'?placeById(p.placeId).name:p.kind==='path'?'小徑上':'道路上';
@@ -813,6 +819,41 @@ function journalMarkup(){
     (!s.battle&&s.battleRecord?.outcome!=='active'&&s.battleRecord?'<details id="recent-battle"><summary>最近一場戰鬥 · '+({victory:'勝利',fled:'逃脫',dead:'敗北'}[s.battleRecord.outcome])+' · 第 '+s.battleRecord.day+' 日</summary>'+battleLines(s.battleRecord)+'</details>':'')+'</div>';
 }
 
+let diaryView='log';
+const diaryViews={log:'旅程紀錄',goals:'旅程目標',recap:'人生回顧'};
+function setDiaryView(k){
+  if(!Object.hasOwn(diaryViews,k))return false;
+  diaryView=k;
+  document.querySelectorAll('[data-diary]').forEach(e=>{e.hidden=e.dataset.diary!==k;});
+  document.querySelectorAll('[data-diary-view]').forEach(e=>e.setAttribute('aria-pressed',String(e.dataset.diaryView===k)));
+  return true;
+}
+function openRecap(){setDiaryView('recap');return setTab('diary');}
+function goalStamp(g,done,label=''){return '<span class="goal-stamp'+(done?' done':'')+'" '+(label?'role="img" aria-label="'+label+'"':'aria-hidden="true"')+'>'+g.stamp[0]+'<br>'+g.stamp[1]+'</span>';}
+function stampDay(day){return day?'第 '+day+' 日':'更新前已達成';}
+function goalsMarkup(){
+  const c=s.chronicle;
+  return '<div class="panel"><h2>旅程目標</h2><small>想做就做，不做也沒有懲罰。蓋過的印章會留到這趟旅程結束。</small><ul class="goal-list">'+JOURNEY_GOALS.map(g=>{
+    const done=Object.hasOwn(c.stamps,g.id),value=Math.max(0,Math.min(g.need,g.value(s)));
+    return '<li class="goal">'+goalStamp(g,done)+'<strong>'+g.name+'</strong><small>'+(done?(c.stamps[g.id]?stampDay(c.stamps[g.id])+'完成':stampDay(0)):g.need>1?value+'／'+g.need+(g.unit??''):'尚未完成')+'</small></li>';
+  }).join('')+'</ul></div>';
+}
+function endingText(){return s.battleRecord?.outcome==='dead'?'在戰鬥中倒下':'因飢餓倒下';}
+function recapMarkup(){
+  const c=s.chronicle,n=c.counts,places=list=>list.map(p=>esc(p.name)).join('、'),row=(k,v)=>'<div class="row"><dt>'+k+'</dt><dd>'+v+'</dd></div>',
+    stamps=JOURNEY_GOALS.filter(g=>Object.hasOwn(c.stamps,g.id));
+  return '<div class="panel"><h2>人生回顧</h2><small>'+(s.dead?'這趟旅程已經結束。':'到目前為止的旅程。')+(chronicleComplete(s)?'':'標示 * 的次數從'+worldTimeLabel(c.since)+' 更新後開始累計。')+'</small><dl class="recap">'+
+    [['旅程','走到第 '+s.day+' 日'],...(s.dead?[['結局',endingText()]]:[]),['到過的城鎮',places(visitedTowns(s))],['到過的野外',places(visitedSites(s))||'還沒有'],
+      ...[['戰鬥','勝 '+n.won+' 場，逃脫 '+n.fled+' 次'],['完成委託',n.quests+' 件'],['打零工',n.works+' 次'],['治安勤務',n.duties+' 次'],['探索',n.explorations+' 次，'+n.finds+' 次有發現']].map(([k,v])=>[k+(chronicleComplete(s)?'':' *'),v])].map(r=>row(...r)).join('')+
+    '</dl><h3>印章（'+stamps.length+'／'+JOURNEY_GOALS.length+'）</h3>'+(stamps.length?'<ul class="recap-stamps">'+stamps.map(g=>'<li>'+goalStamp(g,true,g.name)+'<small>'+stampDay(c.stamps[g.id])+'</small></li>').join('')+'</ul>':'<small>還沒有完成的旅程目標。</small>')+'</div>';
+}
+function diaryMarkup(){
+  if(!s.chronicle)return journalMarkup();
+  const body={log:journalMarkup,goals:goalsMarkup,recap:recapMarkup};
+  return '<div class="choice diary-switch" role="group" aria-label="手札內容">'+Object.entries(diaryViews).map(([k,n])=>'<button type="button" data-diary-view="'+k+'" aria-pressed="'+(k===diaryView)+'" onclick="setDiaryView(\''+k+'\')">'+n+'</button>').join('')+'</div>'+
+    Object.keys(diaryViews).map(k=>'<div data-diary="'+k+'" id="diary-'+k+'" '+(k===diaryView?'':'hidden')+'>'+body[k]()+'</div>').join('');
+}
+
 let renderedJourney=null,renderedDead=false;
 // A fight, its result and the end of a journey start at the top, with the next action in focus.
 function showTurningPoint(ended){
@@ -873,7 +914,7 @@ function measureJourneyStatus(){
 }
 if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('toggle',measureJourneyStatus,true);
 if(typeof window!=='undefined')window.addEventListener('resize',measureJourneyStatus);
-function render(){const v=captureMainUI();if(renderedJourney!==s){localPeopleExpanded=true;lifeAdjust=null;roadSetup=null;}else if(s?.playerActivity){lifeAdjust=null;roadSetup=null;}const turned=trackFight(),ended=!!s?.dead&&renderedJourney===s&&!renderedDead;if(ended){uiPref.tab=!wideLayout||wideLayout.matches?'diary':'trip';saveUiPreference();}const heading=document.activeElement?.matches?.('.fight-head h2');renderPage();renderedJourney=s;renderedDead=!!s?.dead;measureJourneyStatus();restoreMainUI(v);const lines=document.querySelector?.('#page-lines .battle-lines');if(lines)lines.scrollTop=lines.scrollHeight;if(turned||ended)showTurningPoint(ended);else if(heading)document.querySelector('#page-fight h2,#journey-end h2')?.focus({preventScroll:true});if(s?.gatherDecision)showGatherDecision();}
+function render(){const v=captureMainUI();if(renderedJourney!==s){diaryView=s?.dead&&s.chronicle?'recap':'log';localPeopleExpanded=true;lifeAdjust=null;roadSetup=null;}else if(s?.playerActivity){lifeAdjust=null;roadSetup=null;}const turned=trackFight(),ended=!!s?.dead&&renderedJourney===s&&!renderedDead;if(ended){if(s.chronicle)diaryView='recap';uiPref.tab=!wideLayout||wideLayout.matches?'diary':'trip';saveUiPreference();}const heading=document.activeElement?.matches?.('.fight-head h2');renderPage();renderedJourney=s;renderedDead=!!s?.dead;measureJourneyStatus();restoreMainUI(v);const lines=document.querySelector?.('#page-lines .battle-lines');if(lines)lines.scrollTop=lines.scrollHeight;if(turned||ended)showTurningPoint(ended);else if(heading)document.querySelector('#page-fight h2,#journey-end h2')?.focus({preventScroll:true});if(s?.gatherDecision)showGatherDecision();}
 
 const lifeNames={garrison:'北境駐防',barracks:'營舍休息',guard:'城鎮警戒',explore:'探索',localTravel:'移動',travel:'旅行',wait:'等待',rest:'一般休息',inn:'旅館休息',food:'採集糧食',herb:'採集藥草',work:'打零工',hunt:'討伐匪徒',heal:'使用藥草'};
 const activityDisplayName=kind=>kind==='hunt'?'討伐準備':lifeNames[kind];
@@ -1161,7 +1202,7 @@ function renderLifeFrame(){
   from.forEach((e,i)=>{if(to[i]&&to[i].innerHTML!==e.innerHTML)to[i].innerHTML=e.innerHTML;});
   const self=document.getElementById('self-summary');
   if(self){scratch.innerHTML=selfSummary();if(self.innerHTML!==scratch.innerHTML)self.innerHTML=scratch.innerHTML;}
-  for(const [id,markup] of [['self-gear',selfGearMarkup],['place-intel',placeIntelMarkup]]){
+  for(const [id,markup] of [['self-gear',selfGearMarkup],['place-intel',placeIntelMarkup],...(s.chronicle?[['diary-goals',goalsMarkup],['diary-recap',recapMarkup]]:[])]){
     const el=document.getElementById(id);if(!el||el.contains(document.activeElement))continue;
     scratch.innerHTML=markup();if(el.innerHTML!==scratch.innerHTML)el.innerHTML=scratch.innerHTML;
   }
@@ -1356,9 +1397,8 @@ function fightPages(){
 function fightBack(){return fighting()?'<div class="fight-back">'+btn(s.battle?'回到戰鬥':'回到戰鬥結果',"setTab('fight')",false,'main')+'</div>':'';}
 // The end of a journey takes the place of the trip controls; the other tabs stay readable.
 function journeyEndMarkup(){
-  const fell=s.battleRecord?.outcome==='dead';
-  return '<div class="panel" id="journey-end"><div class="fight-head">'+fightStamp('終章')+'<div><h2 tabindex="-1">旅程結束</h2><small>'+worldTimeLabel(s.worldMinute)+'，'+esc(s.player.name)+(fell?'在戰鬥中倒下。':'因飢餓倒下。')+'</small></div></div><small>你可以翻閱各分頁回顧這趟旅程。建立新旅程會取代目前的進度，想保留請先匯出紀錄。</small><div class="actions">'+
-    btn('匯出紀錄','exportSave()')+btn('建立新旅程','resetGame()',false,'main')+'</div></div>';
+  return '<div class="panel" id="journey-end"><div class="fight-head">'+fightStamp('終章')+'<div><h2 tabindex="-1">旅程結束</h2><small>'+worldTimeLabel(s.worldMinute)+'，'+esc(s.player.name)+endingText()+'。'+'</small></div></div><small>你可以翻閱各分頁回顧這趟旅程。建立新旅程會取代目前的進度，想保留請先匯出紀錄。</small><div class="actions">'+
+    (s.chronicle?btn('人生回顧','openRecap()',false,'recap-link'):'')+btn('匯出紀錄','exportSave()')+btn('建立新旅程','resetGame()',false,'main')+'</div></div>';
 }
 function renderPage(){
   if(!s){if(uiPref.tab!=='trip'){uiPref.tab='trip';saveUiPreference();}app.innerHTML=titleMarkup();return;}
@@ -1369,6 +1409,6 @@ function renderPage(){
     pageMarkup('trip',(s.dead?journeyEndMarkup():'')+'<div class="panel" id="road-navigation"><h2>世界地圖</h2>'+map()+mapRouteMarkup()+knownPlacesMarkup()+(s.dead?'':roadNavigationMarkup())+'</div>'+(s.dead?'':lifeActionsPanel()))+
     pageMarkup('town',townPanel(open,active)+securityPanel()+garrisonPanel()+externalEconomyPanel())+
     pageMarkup('people',(playerOutsideTown()?'':localPeople())+`<div class="panel" id="world-people"><h2>各地人物的動向</h2><small>常駐人物依飽食、體力、補給與目標安排活動；與你同地或在道路上相遇時才能交易。${playerOutsideTown()?'目前遇見的人列在「'+(s.playerLocal?'場所':'道路')+'」。':''}</small><div id="world-people-list">${worldPeopleRows()}</div></div>`+roster())+
-    pageMarkup('self',fightBack()+selfPanel())+pageMarkup('diary',journalMarkup())+pageMarkup('set',fightBack()+settingsPanel())+(fighting()?'':tabsMarkup())+'</div>'+
+    pageMarkup('self',fightBack()+selfPanel())+pageMarkup('diary',diaryMarkup())+pageMarkup('set',fightBack()+settingsPanel())+(fighting()?'':tabsMarkup())+'</div>'+
     `${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}<dialog id="life-warning-dialog" aria-labelledby="life-warning-title" aria-describedby="life-warning-estimate" onclick="lifeWarningBackdrop(event)" oncancel="event.preventDefault();closeLifeWarning()"></dialog>`;
 }
