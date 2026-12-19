@@ -664,7 +664,7 @@ function captureMainUI(){
   if(typeof window==='undefined'||!document.querySelectorAll||renderedJourney!==s||!s)return null;
   const details=[...document.querySelectorAll('#equipment-market,#recent-battle,#known-places,#personal-quests .personal-contract details')].filter(e=>e.open).map(e=>e.id?'#'+e.id:'#personal-quests [data-contract-id="'+e.closest('[data-contract-id]').dataset.contractId+'"] details');
   const lists=[...document.querySelectorAll('#journey-journal .log')].map(e=>({scroll:e.scrollTop}));
-  const focus=document.activeElement,action=focus?.getAttribute?.('onclick'),scope=focus?.closest?.('#local-people,#equipment-market,#quest-management,#journey-journal,#player-hud,#person-dialog,aside,section');
+  const focus=document.activeElement,action=focus?.getAttribute?.('onclick'),scope=focus?.closest?.('#local-people,#equipment-market,#quest-management,#journey-journal,#journey-status,#page-tabs,#person-dialog,.page');
   let focusKey=null;
   if(action&&scope&&scope.id!=='person-dialog'){
     const root=scope.id?'#'+scope.id:scope.tagName.toLowerCase();
@@ -944,7 +944,15 @@ function lifeActionsPanel(){
   }).join('')+'</div>'+lifeAdjustmentForm()+'</div>';
 }
 function hudLocation(){if(s.playerLocal)return playerLocalLabel();const a=playerTrip();return a?roadRouteLabel(a)+(s.playerRoad?'（停留）':'（途中）'):towns[s.player.loc].n;}
-function journeyStatusMarkup(){const b=s.battle;return `<div id="journey-status"><div class="stats player-hud" id="player-hud"><div class="hud-primary"><span class="hud-clock" aria-label="${esc(hudLocation())} · ${worldTimeLabel(s.worldMinute)}"><span class="hud-location">${esc(hudLocation())}</span><span class="hud-time">${worldTimeLabel(s.worldMinute).replace('第 ','').replace(' 日','日')}</span></span>${stat('生命',s.player.hp+'/'+s.player.maxhp,`<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div>`)}${stat('飽食',lifePercent(s.player.satiety))}${stat('體力',lifePercent(s.player.stamina))}${s.player.foodShortage?'<small class="alert hud-food-warning">糧食不足</small>':''}</div><div class="hud-secondary">${CONFIG.ability.enabled?btn('人物能力','openPerson('+s.player.id+')',!!b,'player-ability-button'):''}${stat('財產',moneyText(s.player.gold))}${stat('糧食',s.player.food)}${stat('藥草',s.player.herb)}${CONFIG.ability.enabled?stat('聲望',s.player.rep):stat('等級 / 聲望',s.player.level+' / '+s.player.rep,`<small>經驗 ${s.player.xp}/${s.player.level*CONFIG.growth.xpPerLevel}</small>`)}</div></div>${activityPanel()}</div>`;}
+function journeyStatusMarkup(){
+  const p=s.player,current=k=>k===currentTab()?'aria-current="page"':'',place=hudLocation(),time=worldTimeLabel(s.worldMinute);
+  return '<header id="journey-status"><div class="stats player-hud" id="player-hud">'+
+    '<button type="button" class="hud-name" data-tab="self" aria-label="查看'+esc(p.name)+'的資料" onclick="setTab(\'self\')" '+current('self')+'>'+esc(p.name)+'</button>'+
+    '<div class="hud-primary"><span class="hud-clock" aria-label="'+esc(place)+' · '+time+'"><span class="hud-location">'+esc(place)+'</span><span class="hud-time">'+time.replace('第 ','').replace(' 日','日')+'</span></span>'+
+      stat('生命',p.hp+'/'+p.maxhp,'<div class="bar"><i style="width:'+p.hp/p.maxhp*100+'%"></i></div>')+stat('飽食',lifePercent(p.satiety))+stat('體力',lifePercent(p.stamina))+(p.foodShortage?'<small class="alert hud-food-warning">糧食不足</small>':'')+'</div>'+
+    '<div class="hud-secondary">'+stat('財產',moneyText(p.gold))+stat('糧食',p.food)+stat('藥草',p.herb)+'</div>'+
+    '<button type="button" class="hud-settings" data-tab="set" onclick="setTab(\'set\')" '+current('set')+'>設定</button></div>'+activityPanel()+'</header>';
+}
 function renderLifeFrame(){
   // Retain live controls and their focus while the real clock advances.
   const root=document.getElementById('journey-status');
@@ -958,8 +966,8 @@ function renderLifeFrame(){
   const modeSelect=document.querySelector('select[aria-label="移動方式"]');if(trip&&modeSelect&&document.activeElement!==modeSelect)modeSelect.value=trip.road.mode;
   const from=scratch.querySelectorAll('.hud-secondary .stat'),to=root.querySelectorAll('.hud-secondary .stat');
   from.forEach((e,i)=>{if(to[i]&&to[i].innerHTML!==e.innerHTML)to[i].innerHTML=e.innerHTML;});
-  const heading=document.getElementById('journey-clock');
-  if(heading)heading.textContent=journeyHeading();
+  const self=document.getElementById('self-summary');
+  if(self){scratch.innerHTML=selfSummary();if(self.innerHTML!==scratch.innerHTML)self.innerHTML=scratch.innerHTML;}
   // Refresh observations without replacing focused controls or open date hints.
   const safe=el=>el&&!el.contains(document.activeElement)&&!el.querySelector('.date-hint-trigger[aria-expanded="true"]')&&!el.matches(':hover');
   const deliveryCache=new Map();
@@ -994,5 +1002,85 @@ function renderLifeFrame(){
   }
   measureJourneyStatus();
 }
-function journeyHeading(){return worldTimeLabel(s.worldMinute)+' · '+hudLocation()+' · 世界種子 '+s.seed;}
-function renderPage(){if(!s){app.innerHTML=`<div class="intro panel"><div class="tag">離線沙盒 RPG · 0.4-C 試玩版</div><h1>旅人紀事</h1><p>沒有預言，沒有指定的英雄。你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label><label>世界種子（留空則隨機）<input id="seed" type="number" placeholder="例如 12345"></label><div class="actions">${btn('踏上旅途',"newGame(document.getElementById('name').value,document.getElementById('seed').value)")}${btn('匯入存檔','importSave()')}</div><small>活動、旅行和戰鬥都會花費時間，世界也會同時變化。</small><p class="muted">${RELEASE_VERSION===6?'本版無法讀取較舊版本的存檔，需要建立新旅程。瀏覽器中的舊存檔不會被刪除。':'本開發版使用獨立 v:5 存檔；不讀取或遷移 v:1／v:2／v:3／v:4，原儲存鍵不變。'}</p></div>`;return}let t=s.towns[s.player.loc],b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'&&q.until>=s.day),active=s.quests.filter(playerTownQuest);app.innerHTML=`<header><div><div class="tag">旅人紀事</div><div class="player-heading"><h1>${personName(s.player)}的旅程</h1></div><small id="journey-clock">${journeyHeading()}</small></div><div class="actions">${btn('匯出存檔','exportSave()')}${btn('匯入','importSave()')}${btn('新旅程','resetGame()',false,'alt')}</div></header>${s.dead?'<div class="panel alert">旅程已結束。你可以匯出紀錄或建立新旅程。</div>':''}${storageError?'<div class="panel alert">瀏覽器無法自動儲存，請使用匯出存檔。</div>':''}${journeyStatusMarkup()}<div class="layout"><section>${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人生命 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的生命 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div>${battleLines(s.battleRecord)}<div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。${minuteNpcEnabled()?'每次戰鬥操作耗時 5 分鐘。':''}</small></div>`:''}<div class="panel" id="road-navigation"><h2>世界地圖</h2>${map()}${knownPlacesMarkup()}${roadNavigationMarkup()}</div>${lifeActionsPanel()}${securityPanel()}${garrisonPanel()}${externalEconomyPanel()}${localPeople()}${playerOutsideTown()?roadQuestPanel(active):`<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><h3>市集 <small>· 財產 ${moneyText(s.player.gold)}</small></h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'} <small>持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i,s.player.loc)||(s.v===6&&!townCashAvailable(s,s.player.loc,s.player,'market',false,salePriceFor(s.player,s.player.loc,i))))}</div></div>`).join('')}${publicPurchaseMarkup()}${equipmentMarket()}${questManagement(open,active)}</div>`}</section><aside><div class="panel" id="world-people"><h2>世界中的人物</h2><small>各地常駐人物的動向。他們依飽食、體力、補給與目標安排活動；與你同地或在道路上相遇時才能交易。</small>${s.npcs.filter(n=>!isVisitor(n)).map(npcRow).join('')}</div>${roster()}${journalMarkup()}</aside></div><div class="bottom">進度自動存在這台裝置的瀏覽器中 · 試玩版，數值與內容可能調整<br>新版存檔無法在舊版遊戲中開啟；換版本前請先匯出備份。</div>${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}<dialog id="life-warning-dialog" aria-labelledby="life-warning-title" aria-describedby="life-warning-estimate" onclick="lifeWarningBackdrop(event)" oncancel="event.preventDefault();closeLifeWarning()"></dialog>`}
+// Display preferences only. They never enter the journey or its save.
+const UI_PREF_KEY='wanderer_ui_pref_v1',UI_TABS=['trip','town','people','self','diary','set'];
+const uiPref={tab:'trip',theme:'paper',size:'normal'};
+function readUiPreference(){
+  try{
+    const p=JSON.parse(localStorage.getItem(UI_PREF_KEY));
+    if(UI_TABS.includes(p?.tab))uiPref.tab=p.tab;
+    if(['paper','night'].includes(p?.theme))uiPref.theme=p.theme;
+    if(['normal','large'].includes(p?.size))uiPref.size=p.size;
+  }catch(e){}
+}
+function saveUiPreference(){try{localStorage.setItem(UI_PREF_KEY,JSON.stringify(uiPref));}catch(e){}}
+// The open book shows the trip page beside another tab; narrow screens show one page.
+const wideLayout=typeof window!=='undefined'&&window.matchMedia?window.matchMedia('(min-width:821px)'):null;
+function currentTab(){return uiPref.tab==='trip'&&(!wideLayout||wideLayout.matches)?'town':uiPref.tab;}
+function tabVisible(k){return k===currentTab()||k==='trip'&&(!wideLayout||wideLayout.matches);}
+function applyTab(){
+  closeDateHints();
+  document.querySelectorAll('.page').forEach(e=>{e.hidden=!tabVisible(e.dataset.page);});
+  document.querySelectorAll('[data-tab]').forEach(e=>{if(e.dataset.tab===currentTab())e.setAttribute('aria-current','page');else e.removeAttribute('aria-current');});
+}
+function setTab(k){
+  if(!UI_TABS.includes(k)||!s)return false;
+  uiPref.tab=k;saveUiPreference();applyTab();window.scrollTo(0,0);return true;
+}
+function applyDisplay(){
+  const root=document.documentElement;if(!root?.dataset)return;
+  root.dataset.theme=uiPref.theme;root.dataset.size=uiPref.size;
+  document.querySelectorAll('[data-pref]').forEach(e=>e.setAttribute('aria-pressed',String(uiPref[e.dataset.pref]===e.dataset.value)));
+  measureJourneyStatus();
+}
+function setDisplay(key,value){
+  if(!({theme:['paper','night'],size:['normal','large']}[key]?.includes(value)))return false;
+  uiPref[key]=value;saveUiPreference();applyDisplay();return true;
+}
+readUiPreference();applyDisplay();
+wideLayout?.addEventListener?.('change',()=>{if(s)applyTab();});
+function tabsMarkup(){
+  const names={trip:'旅途',town:s.playerLocal?'場所':playerOutsideTown()?'道路':'城鎮',people:'人物',self:'自己',diary:'手札'};
+  return '<nav id="page-tabs" aria-label="分頁">'+Object.entries(names).map(([k,n])=>'<button type="button" data-tab="'+k+'" onclick="setTab(\''+k+'\')" '+(k===currentTab()?'aria-current="page"':'')+'>'+n+'</button>').join('')+'</nav>';
+}
+function selfSummary(){
+  const p=s.player,rows=[['生命',p.hp+'/'+p.maxhp],['飽食',lifePercent(p.satiety)],['體力',lifePercent(p.stamina)],['聲望',p.rep],['財產',moneyText(p.gold)],['糧食',p.food],['藥草',p.herb]];
+  if(!CONFIG.ability.enabled)rows.push(['等級',p.level],['經驗',p.xp+'/'+p.level*CONFIG.growth.xpPerLevel]);
+  return rows.map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('');
+}
+function selfPanel(){
+  return '<div class="panel" id="self-panel"><h2>'+esc(s.player.name)+'</h2><div class="self-values" id="self-summary">'+selfSummary()+'</div>'+
+    (CONFIG.ability.enabled?'<div class="actions">'+btn('人物能力','openPerson('+s.player.id+')',!!s.battle,'player-ability-button')+'</div><small>查看基礎屬性、專業技能、裝備與物品。查看期間時間暫停。</small>':'')+'</div>';
+}
+function settingsPanel(){
+  const choice=(key,label,values)=>'<div class="row"><strong>'+label+'</strong><span class="choice" role="group" aria-label="'+label+'">'+values.map(([v,n])=>'<button type="button" data-pref="'+key+'" data-value="'+v+'" aria-pressed="'+(uiPref[key]===v)+'" onclick="setDisplay(\''+key+'\',\''+v+'\')">'+n+'</button>').join('')+'</span></div>';
+  return '<div class="panel" id="settings-panel"><h2>設定</h2><h3>顯示</h3>'+choice('theme','配色',[['paper','日間'],['night','夜間']])+choice('size','文字大小',[['normal','標準'],['large','大']])+
+    '<h3>存檔</h3><div class="row"><div><strong>自動存檔</strong><br><small>進度存在這台裝置的瀏覽器中。</small></div><span class="'+(storageError?'alert':'muted')+'">'+(storageError?'無法儲存':'已開啟')+'</span></div>'+
+    '<div class="row"><div><strong>備份</strong><br><small>換裝置或更新版本前，請先匯出。新版存檔無法在舊版遊戲中開啟。</small></div><div class="actions">'+btn('匯出存檔','exportSave()')+btn('匯入','importSave()')+'</div></div>'+
+    '<h3>這趟旅程</h3><div class="row"><strong>世界種子</strong><span id="world-seed">'+s.seed+'</span></div><div class="row"><div><strong>重新開始</strong><br><small>會取代目前的旅程，執行前會再確認一次。</small></div>'+btn('新旅程','resetGame()',false,'danger')+'</div>'+
+    '<h3>關於</h3><p class="muted">旅人紀事 0.4-C 試玩版。數值與內容可能調整。</p></div>';
+}
+function titleMarkup(){
+  const lines=roads.map(([a,b])=>'<line x1="'+towns[a].x+'" y1="'+towns[a].y+'" x2="'+towns[b].x+'" y2="'+towns[b].y+'"/>').join('')+towns.map(t=>'<circle cx="'+t.x+'" cy="'+t.y+'" r="7"/>').join('');
+  return '<div id="title-screen"><svg class="title-map" viewBox="0 0 560 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+lines+'</svg><h1>旅人紀事</h1>'+
+    '<form class="intro" onsubmit="startFromTitle();return false"><p class="title-lead">沒有預言，沒有指定的英雄。<br>你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label>'+
+    '<div class="actions"><button type="submit" class="main">踏上旅途</button><button type="button" onclick="importSave()">匯入存檔</button></div>'+
+    '<details id="title-advanced"><summary>進階設定</summary><label>世界種子<input id="seed" type="number" placeholder="留空則隨機"></label></details>'+
+    '<small>活動、旅行和戰鬥都會花費時間，世界也會同時變化。</small><small>'+(RELEASE_VERSION===6?'本版無法讀取較舊版本的存檔，需要建立新旅程。瀏覽器中的舊存檔不會被刪除。':'本開發版使用獨立 v:5 存檔；不讀取或遷移 v:1／v:2／v:3／v:4，原儲存鍵不變。')+'</small><small>0.4-C 試玩版</small></form></div>';
+}
+function startFromTitle(){newGame(document.getElementById('name').value,document.getElementById('seed').value);}
+function pageMarkup(k,html){return '<section class="page" id="page-'+k+'" data-page="'+k+'" '+(tabVisible(k)?'':'hidden')+'>'+html+'</section>';}
+function townPanel(open,active){const t=s.towns[s.player.loc];return `${playerOutsideTown()?roadQuestPanel(active):`<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><h3>市集 <small>· 財產 ${moneyText(s.player.gold)}</small></h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'} <small>持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i,s.player.loc)||(s.v===6&&!townCashAvailable(s,s.player.loc,s.player,'market',false,salePriceFor(s.player,s.player.loc,i))))}</div></div>`).join('')}${publicPurchaseMarkup()}${equipmentMarket()}${questManagement(open,active)}</div>`}`;}
+function battlePopup(){const b=s.battle;return `${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人生命 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的生命 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div>${battleLines(s.battleRecord)}<div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。${minuteNpcEnabled()?'每次戰鬥操作耗時 5 分鐘。':''}</small></div>`:''}`;}
+function renderPage(){
+  if(!s){if(uiPref.tab!=='trip'){uiPref.tab='trip';saveUiPreference();}app.innerHTML=titleMarkup();return;}
+  const b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'&&q.until>=s.day),active=s.quests.filter(playerTownQuest);
+  app.innerHTML=journeyStatusMarkup()+battlePopup()+'<div class="book">'+
+    (s.dead?'<div class="notice alert"><span>旅程已結束。你可以匯出紀錄或建立新旅程。</span><span class="actions">'+btn('匯出紀錄','exportSave()')+btn('建立新旅程','resetGame()')+'</span></div>':'')+
+    (storageError?'<div class="notice alert"><span>瀏覽器無法自動儲存，請到設定匯出存檔。</span>'+btn('開啟設定',"setTab('set')")+'</div>':'')+
+    pageMarkup('trip','<div class="panel" id="road-navigation"><h2>世界地圖</h2>'+map()+knownPlacesMarkup()+roadNavigationMarkup()+'</div>'+lifeActionsPanel())+
+    pageMarkup('town',townPanel(open,active)+securityPanel()+garrisonPanel()+externalEconomyPanel())+
+    pageMarkup('people',localPeople()+`<div class="panel" id="world-people"><h2>世界中的人物</h2><small>各地常駐人物的動向。他們依飽食、體力、補給與目標安排活動；與你同地或在道路上相遇時才能交易。</small>${s.npcs.filter(n=>!isVisitor(n)).map(npcRow).join('')}</div>`+roster())+
+    pageMarkup('self',selfPanel())+pageMarkup('diary',journalMarkup())+pageMarkup('set',settingsPanel())+tabsMarkup()+'</div>'+
+    `${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}<dialog id="life-warning-dialog" aria-labelledby="life-warning-title" aria-describedby="life-warning-estimate" onclick="lifeWarningBackdrop(event)" oncancel="event.preventDefault();closeLifeWarning()"></dialog>`;
+}
