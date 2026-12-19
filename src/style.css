@@ -179,8 +179,8 @@ html{scroll-padding-top:80px}
 }
 #person-gear .inventory-action button+button{margin-top:2px}
 #gear-picker{margin-top:5px;min-width:0}
-.gear-picker-heading{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:13px}
-.gear-picker-heading button{padding:3px 6px;font-size:12px}
+.gear-picker-heading{font-size:13px}
+#person-gear button[aria-expanded=true]{background:var(--sel);border-color:var(--good)}
 .journal-warning{color:var(--alert)}
 
 /* Minute-life status: group time and needs, then identity/possessions. */

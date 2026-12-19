@@ -486,14 +486,17 @@ function openGearPicker(slot){
   // Only a player gear panel has actionable slot buttons (never an NPC panel).
   if(!d.querySelector('#person-gear button[onclick="openGearPicker(\''+slot+'\')"]'))return false;
   const choices=gearChoices(s.player,slot);if(!choices.length)return false;
-  panel.dataset.slot=slot;
-  panel.innerHTML='<div class="gear-picker-heading"><strong>選擇'+gearSlotNames[slot]+'</strong>'+btn('返回','closeGearPicker()',false,'alt')+'</div><div class="inventory-list">'+inventoryHeading()+choices.map(i=>inventoryRow(esc(Equipment.types[i.type].name)+' <small>#'+i.id+'</small>',compactGearEffect(i),i.durability+'/'+i.maxDurability,btn('裝備',"chooseGear('"+slot+"',"+i.id+")"))).join('')+'</div>';
-  panel.hidden=false;panel.querySelector('button')?.focus();return true;
+  // The button that opened the list also folds it.
+  if(!panel.hidden&&panel.dataset.slot===slot){closeGearPicker();return false;}
+  closeGearPicker(false);panel.dataset.slot=slot;
+  panel.innerHTML='<div class="gear-picker-heading"><strong>選擇'+gearSlotNames[slot]+'</strong></div><div class="inventory-list">'+inventoryHeading()+choices.map(i=>inventoryRow(esc(Equipment.types[i.type].name)+' <small>#'+i.id+'</small>',compactGearEffect(i),i.durability+'/'+i.maxDurability,btn('裝備',"chooseGear('"+slot+"',"+i.id+")"))).join('')+'</div>';
+  panel.hidden=false;const opener=gearPickerButton(slot);opener.setAttribute('aria-expanded','true');opener.focus();panel.scrollIntoView?.({block:'nearest'});return true;
 }
+function gearPickerButton(slot){return document.querySelector('#person-gear button[onclick="openGearPicker(\''+slot+'\')"]');}
 function closeGearPicker(focus=true){
   const panel=document.getElementById('gear-picker');if(!panel||panel.hidden)return false;
   const slot=panel.dataset.slot;panel.hidden=true;panel.innerHTML='';
-  if(focus)document.querySelector('#person-gear button[onclick="openGearPicker(\''+slot+'\')"]')?.focus();return true;
+  const opener=gearPickerButton(slot);opener?.setAttribute('aria-expanded','false');if(focus)opener?.focus();return true;
 }
 function chooseGear(slot,id){
   const panel=document.getElementById('gear-picker');
@@ -506,7 +509,7 @@ function gearPanels(n){
   const slots=Object.keys(gearSlotNames),dash='—',readOnly=pc&&disabled?actionReasons([blockedReason()+'，僅可查看']):'';
   const equipRows=slots.map(slot=>{
     const i=g.items.find(i=>i.id===g.slots[slot]);
-    const options=gearChoices(n,slot),pick=btn(i?'更換':'裝備',"openGearPicker('"+slot+"')",disabled||!options.length,'alt');
+    const options=gearChoices(n,slot),pick=btn(i?'更換':'裝備',"openGearPicker('"+slot+"')",disabled||!options.length,'alt').replace('<button ','<button aria-expanded="false" aria-controls="gear-picker" ');
     const action=pc?(i?pick+btn('卸下',"playerGearAction('unequip','"+slot+"',2)",disabled,'alt'):pick):dash;
     return i?personGearRow(i,n,action,gearSlotNames[slot]):inventoryRow('未裝備',dash,dash,action,gearSlotNames[slot]);
   }).join('');
@@ -748,7 +751,7 @@ function openPerson(id){
   if(!n||!d||d.open)return;
   delete d._itemReturn;delete d._tradeReturn;d.setAttribute('aria-labelledby','person-title');d.innerHTML=personInfoMarkup(n);d.showModal();
 }
-function closePerson(){const d=document.getElementById('person-dialog');if(d?.open){if(d._itemReturn)backItemDetail();else if(d._tradeReturn)backPersonTrade();else if(!closeGearPicker())d.close()}}
+function closePerson(){const d=document.getElementById('person-dialog');if(d?.open){if(d._itemReturn)backItemDetail();else if(d._tradeReturn)backPersonTrade();else d.close()}}
 function personBackdrop(e){if(e.target!==e.currentTarget)return;const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePerson()}
 function personTab(i){
   const d=document.getElementById('person-dialog');if(!d?.open)return;
