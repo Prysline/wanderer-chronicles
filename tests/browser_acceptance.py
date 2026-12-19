@@ -2324,6 +2324,8 @@ def selected_economy_ui(page, dialogs):
     button(page,"守備4小時 · 7 G").click()
     page.wait_for_function("!s.playerActivity", timeout=20000)
     expect(button(page,"守備4小時 · 7 G")).to_be_disabled()
+    expect(page.get_by_text("守備：本日班次已完成，下一班")).to_be_visible()
+    expect(page.get_by_text("駐防契約期間不能承接治安勤務")).to_be_visible()
     shots("garrison-shift")
     button(page,"提前解約").click()
     expect(button(page,"申請駐防")).to_be_visible()
@@ -2333,9 +2335,14 @@ def selected_economy_ui(page, dialogs):
     # Unknown targets are intentionally hidden, not displayed as disabled actions.
     expect(button(page,"討伐匪徒")).to_have_count(0)
     assert page.evaluate("!banditKnownHere(s,s.player)")
+    assert page.evaluate("s.quests.filter(q=>q.type==='hunt'&&!q.done).every(q=>banditClueText(q).includes('據點未確認'))")
     shots("hunt-unknown")
     page.evaluate("""()=>{let chance=CONFIG.placeExploration.activeChance;CONFIG.placeExploration.activeChance=1;try{if(!startLifeActivity('explore',120))throw Error('search');advanceLifeActivity(120);}finally{CONFIG.placeExploration.activeChance=chance;}commit();if(!banditKnownHere(s,s.player))throw Error('unknown after search');}""")
     expect(button(page,"討伐匪徒")).to_be_enabled()
+    # Synthetic fixture: the searched cave group is the target of the accepted quest.
+    clue = page.evaluate("banditClueText(s.quests.find(q=>q.type==='hunt'&&q.banditId===banditKnownHere(s,s.player)))")
+    assert "發現目標" in clue and "據點未確認" not in clue, clue
+    expect(page.get_by_text(clue, exact=True)).to_be_visible()
     shots("hunt-known")
     button(page,"討伐匪徒").click()
     page.wait_for_function("!!s.battle", timeout=20000)
