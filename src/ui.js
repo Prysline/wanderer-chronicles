@@ -544,28 +544,39 @@ function marketReasons(i){
 }
 // Some embedded viewers silently refuse the native dialog and answer "no" at
 // once, which no person can do. Ask inside the page instead, then repeat the
-// original action, which checks all of its own conditions again.
+// original click, choice or form, which checks all of its own conditions again.
 const BLOCKED_DIALOG_MS=150;
-let confirmedMessage=null;
+let confirmedMessages=[];
 function askConfirm(message,again=null){
-  if(confirmedMessage===message){confirmedMessage=null;return true;}
+  if(confirmedMessages.includes(message))return true;
   const asked=Date.now();if(confirm(message))return true;
   if(Date.now()-asked<BLOCKED_DIALOG_MS)openPageConfirm(message,again);
   return false;
 }
+// The page may have been drawn again meanwhile, so find the control by its action.
+function repeatableAction(event){
+  const type=event?.type,name='on'+type,source=['click','change','submit'].includes(type)?event.target?.closest?.('['+name+']'):null;
+  if(!source)return null;
+  const action=source.getAttribute(name),value=source.value;
+  return ()=>{
+    const target=source.isConnected?source:[...document.querySelectorAll('['+name+']')].find(e=>e.getAttribute(name)===action);
+    if(!target||target.disabled)return;
+    if(type==='change')target.value=value;
+    target.dispatchEvent(new Event(type,{bubbles:true,cancelable:true}));
+  };
+}
 function openPageConfirm(message,again){
-  const action=again?null:globalThis.event?.target?.closest?.('[onclick]')?.getAttribute('onclick');
-  if(!again&&!action||!document.body?.append)return false;
+  const repeat=again??repeatableAction(globalThis.event);
+  if(!repeat||!document.body?.append)return false;
+  const agreed=[...confirmedMessages,message];
   document.getElementById('page-confirm')?.remove();
   const d=document.createElement('dialog');d.id='page-confirm';d.setAttribute('aria-labelledby','page-confirm-text');
   d.innerHTML='<p id="page-confirm-text">'+esc(message)+'</p><div class="actions"><button type="button" data-answer="yes">確定</button><button type="button" class="alt" data-answer="no">取消</button></div>';
   d.addEventListener('close',()=>d.remove());
   d.querySelector('[data-answer=no]').addEventListener('click',()=>d.close());
   d.querySelector('[data-answer=yes]').addEventListener('click',()=>{
-    d.close();
-    if(again){again();return;}
-    const target=[...document.querySelectorAll('[onclick]')].find(e=>e.getAttribute('onclick')===action&&!e.disabled);
-    confirmedMessage=message;try{target?.click();}finally{confirmedMessage=null;}
+    d.close();d.remove();
+    confirmedMessages=agreed;try{repeat();}finally{confirmedMessages=[];}
   });
   document.body.append(d);d.showModal();d.querySelector('[data-answer=no]').focus();return true;
 }
