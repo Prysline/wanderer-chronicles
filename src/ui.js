@@ -809,16 +809,19 @@ function activityGoal(a){
   return '';
 }
 function activitySummary(x){
-  const parts=[];
+  const parts=[],quiet=quietExplorationText(x);
   if(x.discoveries)parts.push('新發現 '+x.discoveries+' 項');
+  else if(x.kind==='explore'&&!quiet&&!(banditHuntEnabled()&&banditKnownHere(s,s.player)))parts.push('尚無新發現');
   if(x.kind==='food')parts.push('糧食 +'+x.food);
   if(x.kind==='herb')parts.push('藥草 +'+x.herb);
   if(x.wage&&x.kind!=='work')parts.push('勤務報酬 '+x.wage+' G');
   if(x.kind==='work')parts.push('工作 '+x.produced+' 次','市集糧食 +'+(s.v===6?x.workGoods:x.produced)+' 份','報酬 '+x.wage+' G'+(x.stop.mode==='income'&&x.endMinute!==undefined?'（目標至少 '+x.stop.target+' G）':''));
   if(['rest','inn','barracks'].includes(x.kind))parts.push('恢復生命 '+x.healed);
   if(x.foodUsed)parts.push('進食 −'+x.foodUsed+' 糧食');
-  parts.push('體力 '+(x.staminaChange>0?'+':'')+(x.staminaChange/60).toFixed(1).replace(/\.0$/,'')+'%');
+  // A search without finds states its cost in the same sentence.
+  if(!quiet)parts.push(staminaChangeText(x));
   if(x.cost)parts.push('已付 '+x.cost+' G（中斷不退）');
+  if(quiet)parts.push(quiet);
   return parts.join(' · ');
 }
 // A roadside activity broken off by an encounter resumes with only its remaining time and goal.

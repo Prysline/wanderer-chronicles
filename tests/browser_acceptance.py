@@ -1475,7 +1475,37 @@ def place_exploration_ui_checks(p):
         expect(button(page,"打零工")).to_have_count(0)
         expect(button(page,"前往洞穴")).to_have_count(0)
         expect(page.locator(".goods-market-row")).to_have_count(0)
-        page.evaluate("CONFIG.placeExploration.activeChance=1")
+        # A search without finds still tells the player what happened, without hinting at what is left.
+        arrived=state(page)
+        page.evaluate("CONFIG.placeExploration.activeChance=0")
+        button(page,"探索").click()
+        page.evaluate("advanceLifeActivity(60)")
+        expect(page.get_by_label("目前活動")).to_contain_text("尚無新發現")
+        rolls=state(page)
+        button(page,"略過進度").click()
+        cost=page.evaluate("(s.activityResult.staminaChange/60).toFixed(1).replace(/\\.0$/,'')")
+        assert float(cost)<0
+        quiet=f"你在林間來回走了一陣，只見樹影與落葉，沒有新的發現，體力 {cost}%。"
+        result=page.get_by_label("活動結果",exact=True)
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            expect(result).to_contain_text(quiet)
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.locator("#journey-status").screenshot(path=OUT/f"place-quiet-{width}.png")
+        expect(result).not_to_contain_text("洞穴")
+        assert result.inner_text().count("體力")==1
+        assert sum(x["t"]==quiet for x in state(page)["log"])==1
+        assert state(page)["player"]["placeKnowledge"]["routes"]==rolls["player"]["placeKnowledge"]["routes"]
+        assert page.evaluate("valid(s)") and state(page)==storage(page)
+        # Every wilderness place and the roadside have their own words; finds and early stops have none.
+        texts=page.evaluate("""() => {
+            const keep=s.playerLocal,r={kind:'explore',outcome:'completed',staminaChange:-480};
+            const all=DATA.placeSites.map(p=>{s.playerLocal={placeId:p.id};return quietExplorationText(r);});
+            delete s.playerLocal;all.push(quietExplorationText(r));s.playerLocal=keep;
+            return {all,none:[{...r,discoveries:1},{...r,outcome:'interrupted'},{...r,outcome:'failed'},{...r,kind:'wait'}].map(quietExplorationText)};
+        }""")
+        assert len(set(texts["all"]))==7 and all(x.endswith("沒有新的發現，體力 -8%。") for x in texts["all"]) and not any(texts["none"])
+        page.evaluate("saved=>{installJourney(saved);playLifeActivity=()=>true;CONFIG.placeExploration.activeChance=1;commit();}",arrived)
         button(page,"探索").click()
         assert state(page)["playerActivity"]["kind"]=="explore"
         page.evaluate("advanceLifeActivity(60)")
