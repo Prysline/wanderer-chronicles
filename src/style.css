@@ -237,6 +237,7 @@ html{scroll-padding-top:var(--journey-status-height,98px)}
 .map-node text{font:700 21px var(--serif);fill:var(--ink);stroke:var(--paper);stroke-width:5;paint-order:stroke}.map-node.site text{font-size:19px}.map-node.unvisited text{fill:var(--dim)}
 .map-hit{fill:transparent}.map-ring{fill:none;stroke:var(--ink);stroke-width:2.2;opacity:0}
 .map-node.here .map-ring{stroke:var(--seal);opacity:1}.map-node.reachable{cursor:pointer}.map-node.reachable .map-ring{opacity:.55;stroke-dasharray:3 4}
+.map-node.asking{cursor:help}.map-node.asking:hover .map-ring{opacity:.4}#map-route{margin:8px 0 0}
 .map-node.reachable:hover .map-ring,.map-node.chosen .map-ring{opacity:1;stroke-dasharray:none}
 .map-node:focus{outline:none}.map-node:focus-visible .map-ring{opacity:1;stroke:var(--seal);stroke-width:5;stroke-dasharray:none}
 #road-player-dot{fill:var(--seal);stroke:var(--paper);stroke-width:2.5}
