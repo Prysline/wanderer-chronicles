@@ -16,7 +16,7 @@ function toggleFollow(id){
     }
   }else{
     const d=dormantVisitors().find(n=>n.id===id);
-    if(!d||!confirm('解除關注後，此已離開人物的保留資料將永久移除，無法恢復。確定？'))return;
+    if(!d||!askConfirm('解除關注後，此已離開人物的保留資料將永久移除，無法恢復。確定？'))return;
     recordEconomyBoundary(s,'visitorOut',d.gold);
     removeDormant(id);
   }
