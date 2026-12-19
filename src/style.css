@@ -33,7 +33,9 @@ button.person-name:focus-visible{outline:2px solid var(--good);outline-offset:3p
 .gear-row{display:flex;align-items:center;gap:5px;padding:3px 0;flex-wrap:wrap}
 .gear-row>.gear-line{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) auto;gap:5px;align-items:baseline;flex:1 1 185px;font-size:14px;min-width:0}
 .gear-name,.gear-effect{min-width:0;overflow-wrap:anywhere}.gear-name small{font-size:11px}.gear-status{color:var(--good)}.gear-value{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;overflow-wrap:normal}
-button.item-name{border:0;background:none;padding:0;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:2px;text-align:left;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+button.item-name{border:0;background:none;padding:0;position:relative;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:2px;text-align:left;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+/* A larger touch area without changing the row layout. */
+button.item-name::after{content:'';position:absolute;inset:-4px 0}
 button.item-name:hover:not(:disabled){background:none;color:var(--ink)}
 .gear-row>button,.gear-row>.actions>button{font-size:12px;padding:4px 6px;white-space:nowrap}
 .gear-row>.actions{margin:0;gap:4px;max-width:100%}.gear-price{white-space:nowrap}
@@ -86,10 +88,17 @@ button.item-name:hover:not(:disabled){background:none;color:var(--ink)}
   #person-dialog .inventory-list{--inventory-cols:minmax(80px,1.25fr) minmax(0,1fr) 4em 3.1em;--inventory-gap:4px;scrollbar-width:thin;padding-right:4px}
   #person-dialog .inventory-row .inventory-value{white-space:nowrap;overflow-wrap:normal}
 }
+/* The narrowest phones with large text: tab names stay inside their buttons and effects on one line. */
+@media(max-width:360px){
+  #person-dialog .person-tabs.gear-tabs{gap:3px}#person-dialog .gear-tabs button{font-size:13px;padding:6px 0}
+  #person-dialog .inventory-list{--inventory-cols:minmax(73px,1.1fr) minmax(0,1fr) 3.8em 2.9em;font-size:13px}
+  #person-dialog .equip-list{--inventory-cols:minmax(73px,1.1fr) minmax(0,1fr) 3.8em 2.9em}
+  #person-dialog .inventory-head{font-size:13px}#person-dialog .inventory-effect{white-space:nowrap}
+}
 
 /* Relative event text stays inline; the exact date is shown only on demand. */
 .date-hint{display:inline-block;max-width:100%;vertical-align:baseline}
-button.date-hint-trigger{display:inline-block;max-width:100%;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;line-height:inherit;text-align:left;white-space:normal;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+button.date-hint-trigger{display:inline-block;max-width:100%;min-height:24px;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;line-height:inherit;text-align:left;white-space:normal;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
 button.date-hint-trigger.alert{color:var(--alert)}
 button.date-hint-trigger:hover:not(:disabled){background:none;text-decoration-style:solid}
 button.date-hint-trigger:focus-visible{outline:2px solid var(--good);outline-offset:2px}
@@ -131,7 +140,7 @@ button.date-hint-trigger:focus-visible{outline:2px solid var(--good);outline-off
 .person-contracts h3{font-size:14px;margin:4px 0}
 
 /* Compact history and combat detail; historical names never act as links. */
-.journal-switch{gap:4px;margin:4px 0 6px}.journal-switch button{font-size:12px;padding:3px 6px;white-space:nowrap}.historical-person{color:var(--dim)}.battle-lines{max-height:112px;overflow:auto;font-size:13px;margin:6px 0}.battle-lines>div{padding:2px 0}#recent-battle{margin-top:6px;font-size:13px}#recent-battle summary{cursor:pointer}
+.journal-switch{gap:4px;margin:4px 0 6px}.journal-switch button{font-size:12px;padding:3px 6px;white-space:nowrap}.historical-person{color:var(--dim)}.battle-lines{max-height:112px;overflow:auto;font-size:13px;margin:6px 0}.battle-lines>div{padding:2px 0}#recent-battle{margin-top:6px;font-size:13px}#recent-battle summary{cursor:pointer;padding:3px 0}
 
 /* Keep reasons on a single additional line in the existing compact rows. */
 .money{white-space:nowrap}.action-reason{color:var(--alert);font-size:12px;line-height:1.4;margin:2px 0}.gear-row:has(>.action-reason){flex-wrap:wrap}.gear-row>.action-reason{flex-basis:100%}.contract-line .person-name{display:inline}

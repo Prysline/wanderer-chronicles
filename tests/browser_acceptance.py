@@ -2990,6 +2990,97 @@ def journey_diary_checks(p):
         browser.close()
 
 
+def journey_stress_checks(p):
+    """Keyboard-only play keeps its place; long names and full lists fit narrow phones."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    focused=lambda:page.evaluate("document.activeElement===document.body?null:(document.activeElement.getAttribute('aria-label')||document.activeElement.textContent).trim()")
+    def tab_to(name):
+        for _ in range(80):
+            page.keyboard.press("Tab")
+            if focused()==name:
+                return
+        raise AssertionError("Tab does not reach "+name)
+    uncovered="""()=>{const e=document.activeElement,r=e.getBoundingClientRect();
+        return [.2,.8].every(f=>e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height*f)));}"""
+    try:
+        page.goto(LIVE_HTML.as_uri())
+        start(page,42)
+        for width in (1280,390):
+            page.set_viewport_size({"width":width,"height":740})
+            page.evaluate("setTab('trip')")
+            tab_to("等待")
+            page.keyboard.press("Enter")
+            page.wait_for_function("s.playerActivity?.state==='running'")
+            tab_to("略過進度")
+            page.keyboard.press("Enter")
+            page.wait_for_function("!s.playerActivity")
+            assert focused()=="等待" and page.evaluate(uncovered),(width,focused())
+            # The same holds when the activity ends by itself.
+            page.keyboard.press("Enter")
+            page.wait_for_function("!!s.playerActivity")
+            page.wait_for_function("!s.playerActivity")
+            assert focused()=="等待" and page.evaluate(uncovered),(width,focused())
+            tab_to("收起結果")
+            page.keyboard.press("Enter")
+            assert focused()=="等待",(width,focused())
+            tab_to("前往白河港")
+            page.keyboard.press("Enter")
+            expect(button(page,"開始旅行")).to_be_visible()
+            tab_to("取消")
+            page.keyboard.press("Enter")
+            expect(button(page,"開始旅行")).to_have_count(0)
+            assert focused()=="前往白河港",(width,focused())
+            # A mouse or touch player is left alone.
+            button(page,"等待").click()
+            button(page,"略過進度").click()
+            page.wait_for_function("!s.playerActivity")
+            assert focused() is None,(width,focused())
+            button(page,"收起結果").click()
+        passed("keyboard play returns to the control used, also after the activity ends by itself, clear of the fixed bars")
+        # Synthetic display fixture: every list at or above its limit, never saved.
+        page.evaluate("""()=>{
+            const p=s.player,long='長名稱'.repeat(8);p.name=long;
+            for(const q of s.quests.filter(q=>q.from===p.loc&&q.status==='open').slice(0,CONFIG.questLimit??3))accept(q.id);
+            const g=p.gear.items[0];for(const type of Object.keys(Equipment.types))for(let i=0;i<5;i++)p.gear.items.push({...g,id:900+p.gear.items.length,type});
+            for(const n of s.npcs){n.followed=true;n.gear.items.push({...g,id:800+n.id,type:'labortool' in Equipment.types?'labortool':Object.keys(Equipment.types).at(-1)});}
+            s.dormantVisitors=Array.from({length:CONFIG.visitor.maxRetained},(_,i)=>({...structuredClone(s.npcs[i%s.npcs.length]),id:5000+i,visitorUntil:s.day,followed:true}));
+            for(let i=0;i<90;i++)log(long+'在漫長旅程中的第 '+i+' 則紀錄');
+            p.gold=99999999;render();
+        }""")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":740})
+            for size in ("normal","large"):
+                page.evaluate("z=>setDisplay('size',z)",size)
+                for key in ("trip","town","people","self","diary"):
+                    page.evaluate("k=>setTab(k)",key)
+                    wide=page.evaluate("""()=>[document.documentElement.scrollWidth-innerWidth,...[...document.querySelectorAll('.page:not([hidden]) button')].filter(b=>b.getClientRects().length&&b.scrollWidth>b.clientWidth+1).map(b=>b.textContent)]""")
+                    assert wide[0]<=0 and len(wide)==1,(width,size,key,wide)
+                    if width!=390:
+                        page.screenshot(path=OUT/f"journey-stress-{key}-{size}-{width}.png")
+                for person in (0,page.evaluate("s.npcs[0].id")):
+                    page.evaluate("id=>openPerson(id||s.player.id)",person)
+                    tabs=page.locator("#person-dialog [role=tab]")
+                    for i in range(tabs.count()):
+                        tabs.nth(i).click()
+                        bad=page.evaluate("""()=>{
+                            const d=document.querySelector('#person-dialog'),r=document.createRange(),out=[];
+                            for(const b of d.querySelectorAll('[role=tab]')){r.selectNodeContents(b);const t=r.getBoundingClientRect(),q=b.getBoundingClientRect();if(t.left<q.left||t.right>q.right)out.push(b.textContent);}
+                            for(const e of d.querySelectorAll('.inventory-row .inventory-effect')){
+                                if(!e.getClientRects().length)continue;r.selectNodeContents(e);const t=r.getBoundingClientRect(),v=e.nextElementSibling;
+                                const w=document.createRange();w.selectNodeContents(v);if(t.right>w.getBoundingClientRect().left||t.height>parseFloat(getComputedStyle(e).lineHeight)*1.6*(innerWidth<=360?1.12:2.3))out.push(e.textContent);}
+                            return [d.scrollWidth-d.clientWidth,...new Set(out)];}""")
+                        assert bad[0]<=0 and len(bad)==1,(width,size,person,i,bad)
+                        if width==320 and size=="large":
+                            page.screenshot(path=OUT/f"journey-stress-person-{person}-{i}.png")
+                    page.evaluate("closePerson()")
+        assert not errors,errors
+        passed("long names, full rosters, packs and journals at three widths and both text sizes")
+    finally:
+        browser.close()
+
 def book_shell_checks(p):
     """Tabs, settings and colours of the book layout, on the released game."""
     browser=p.chromium.launch()
@@ -3277,6 +3368,7 @@ if __name__ == "__main__":
                 page_content_checks(p)
                 fight_page_checks(p)
                 journey_diary_checks(p)
+                journey_stress_checks(p)
                 road_entrance_checks(p)
                 map_ui_checks(p)
                 # Preserve the original v5 assertions on an explicit test-only startup variant.

@@ -855,6 +855,27 @@ function diaryMarkup(){
 }
 
 let renderedJourney=null,renderedDead=false;
+// A control that starts or ends something is often gone or disabled after the redraw.
+// Keyboard players return to it, or to the control used before it, once it is back.
+let byKeyboard=false,focusTrail=[],focusLost=false;
+if(typeof document!=='undefined'&&document.addEventListener){
+  document.addEventListener('keydown',()=>{byKeyboard=true;},true);
+  document.addEventListener('pointerdown',()=>{byKeyboard=false;focusLost=false;},true);
+}
+function findControl(k){
+  const root=document.querySelector(k.root);
+  return root&&[...root.querySelectorAll('button,[data-map]')].filter(b=>b.getAttribute('onclick')===k.action)[k.index];
+}
+function keepFocus(k){
+  const ready=k=>{const b=findControl(k);return b&&!b.disabled&&b.getClientRects().length?b:null;};
+  if(k){
+    const b=findControl(k);if(b&&!b.disabled)b.focus({preventScroll:true});
+    focusTrail=[...focusTrail.filter(x=>x.root!==k.root||x.action!==k.action||x.index!==k.index),k].slice(-3);
+    focusLost=byKeyboard&&document.activeElement===document.body;
+  }else if(document.activeElement!==document.body)focusLost=false;
+  if(!focusLost||s?.playerActivity||document.querySelector('dialog[open]'))return;
+  for(const x of [...focusTrail].reverse()){const b=ready(x);if(b){b.focus({preventScroll:true});focusLost=false;return b;}}
+}
 // A fight, its result and the end of a journey start at the top, with the next action in focus.
 function showTurningPoint(ended){
   if(typeof window==='undefined'||!window.scrollTo)return;
@@ -879,8 +900,9 @@ function restoreMainUI(v){
   if(!v)return;
   for(const selector of v.details){const el=document.querySelector(selector);if(el)el.open=true}
   [...document.querySelectorAll('#journey-journal .log')].forEach((e,i)=>{if(v.lists[i])e.scrollTop=v.lists[i].scroll});
-  if(v.focusKey){const k=v.focusKey,root=document.querySelector(k.root),button=root&&[...root.querySelectorAll('button,[data-map]')].filter(b=>b.getAttribute('onclick')===k.action)[k.index];if(button&&!button.disabled)button.focus({preventScroll:true})}
+  const returned=keepFocus(v.focusKey);
   window.scrollTo(v.x,v.y);
+  returned?.scrollIntoView({block:'nearest'});
 }
 let lifeAdjust=null,roadSetup=null;
 const LIFE_ADJUST_PREF_KEY='wanderer_life_adjust_v1';
@@ -1173,7 +1195,7 @@ function lifeActionsPanel(){
         else if(est.zero)warning=est.short;
       }
     }
-    return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(mainReason?'disabled':'')+'><strong>'+esc(lifeNames[kind])+'</strong><small>'+esc(sub)+'</small>'+(mainReason?'<small class="alert">'+esc(mainReason)+'</small>':warning?'<small class="alert">'+esc(warning)+'</small>':'')+'</button>'+
+    return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(mainReason?'disabled':'')+'><strong>'+esc(lifeNames[kind])+'</strong><small>'+esc(sub)+'</small>'+(mainReason?'<small class="alert">'+moneyMarkup(mainReason)+'</small>':warning?'<small class="alert">'+moneyMarkup(warning)+'</small>':'')+'</button>'+
       (adjust?'<button class="alt life-adjust-button" type="button" aria-label="調整'+lifeNames[kind]+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(canAdjust?'':'disabled')+'>調整</button>':'')+'</div>';
   }).join('')+'</div>'+lifeAdjustmentForm()+'</div>';
 }
