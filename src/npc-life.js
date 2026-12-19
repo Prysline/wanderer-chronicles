@@ -473,7 +473,7 @@ function sharedWorkResults(steps,step,playerEfficiency){
     let cutoff=slots;
     if(cutoff>0&&cutoff<ranked.length&&ranked[cutoff-1].score===ranked[cutoff].score&&ranked[cutoff-1].roll===ranked[cutoff].roll){
       const tie=ranked[cutoff];while(cutoff>0&&ranked[cutoff-1].score===tie.score&&ranked[cutoff-1].roll===tie.roll)cutoff--;
-      log('城鎮工作競爭平手，未分配爭議名額。','world');
+      log('零工競爭平手，有爭議的名額未分配。','world');
     }
     for(let i=0;i<ranked.length;i++){const n=ranked[i].n;result.set(n.id,i<cutoff?workWage(loc,n):null);}
   }
@@ -499,7 +499,7 @@ function npcProduce(n,a,units,work,gather){
     if(k==='work'){
       const wage=work?.get(n.id)??workWage(n.loc,n);
       const type=!denied?settleFundedTownWork(n.loc,n,wage):null;workType=type;
-      if(type){logPeople([n,'完成'+(type==='service'?'基礎服務':'城鎮工作')+'，+'+wage+' G。']);}
+      if(type){logPeople([n,'完成'+(type==='service'?'基礎服務':'零工')+'，+'+wage+' G。']);}
       else{q.work=0;unpaid=true;}
     }else{
       const c=CONFIG.ability,bonus=k==='food'?abilityBonus(n,'food',c.gatherStep,c.gatherMax):Number(c.enabled&&abilityScore(n,'herb')>=c.start+c.herbBonusStep&&(s.day%c.herbBonusPeriod+n.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);const qty=claim?claim.baseGranted:1+bonus;if(k==='herb'&&bonus&&qty>1)q.herbAbilityDay=s.day;if(qty){give(qty);logPeople([n,'採集'+(k==='food'?'糧食':'藥草')+' ×'+qty+'。']);}

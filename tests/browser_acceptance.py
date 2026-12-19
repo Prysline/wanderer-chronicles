@@ -104,6 +104,11 @@ def button(page, name):
 def storage(page):
     return page.evaluate("JSON.parse(localStorage.getItem(KEY))")
 
+def assert_player_wording(page):
+    text = page.title() + page.locator("body").inner_text()
+    for old in ("城鎮工作", "交談", "原型", "開發版", "API", "NPC", "抽象", "v:"):
+        assert old not in text, old
+
 def start(page, seed=12345):
     if button(page, "新旅程").count():
         button(page, "新旅程").click()
@@ -890,7 +895,7 @@ def life_preference_ui_checks(p):
         expect(button(page,"採集糧食")).to_contain_text("2 小時")
         expect(page.get_by_label("停止方式")).to_have_value("time")
         page.evaluate("s.player.stamina=6000;s.towns[s.player.loc].stock[0]=20;commit()")
-        button(page,"調整城鎮工作").click()
+        button(page,"調整打零工").click()
         page.get_by_label("停止方式").select_option("amount")
         expect(page.get_by_label("停止方式").locator("option:checked")).to_have_text("指定工作次數")
         page.locator('#life-adjust input[name="target"]').fill("2")
@@ -936,13 +941,13 @@ def life_preference_ui_checks(p):
         assert done["activityResult"]["produced"]==3 and done["activityResult"]["wage"]==rate*3
         assert done["player"]["gold"]==gold+rate*3 and page.evaluate("valid(s)")
         expect(page.get_by_label("活動結果")).to_contain_text(f"報酬 {rate*3} G（目標至少 {goal} G）")
-        expect(button(page,"城鎮工作")).to_contain_text(f"收入至少 {goal} G")
+        expect(button(page,"打零工")).to_contain_text(f"收入至少 {goal} G")
         page.reload()
-        expect(button(page,"城鎮工作")).to_contain_text(f"收入至少 {goal} G")
-        button(page,"調整城鎮工作").click()
+        expect(button(page,"打零工")).to_contain_text(f"收入至少 {goal} G")
+        button(page,"調整打零工").click()
         expect(page.get_by_label("停止方式")).to_have_value("income")
         expect(page.locator('#life-adjust input[name="income"]')).to_have_value(str(goal))
-        button(page,"調整城鎮工作").click()
+        button(page,"調整打零工").click()
         page.evaluate("s.player.stamina=0;playLifeActivity=()=>true;commit()")
         button(page,"前往白河港").click()
         page.get_by_label("移動方式",exact=True).select_option("rush")
@@ -1247,7 +1252,7 @@ def place_exploration_ui_checks(p):
         button(page,"略過進度").click()
         expect(page.locator(".hud-location")).to_have_text("林地")
         expect(button(page,"探索")).to_be_visible()
-        expect(button(page,"城鎮工作")).to_have_count(0)
+        expect(button(page,"打零工")).to_have_count(0)
         expect(button(page,"前往洞穴")).to_have_count(0)
         expect(page.locator(".goods-market-row")).to_have_count(0)
         page.evaluate("CONFIG.placeExploration.activeChance=1")
@@ -1750,8 +1755,8 @@ def offline_checks(p):
             assert herbs["player"]["herb"] == herb_start["player"]["herb"] + 1
             start(page, 12345)
             prior_work = state(page)
-            assert button(page, "城鎮工作").is_enabled()
-            button(page, "城鎮工作").click()
+            assert button(page, "打零工").is_enabled()
+            button(page, "打零工").click()
             worked = state(page)
             assert worked["worldMinute"] == prior_work["worldMinute"] + 120
             assert worked["player"]["gold"] > prior_work["player"]["gold"]
@@ -2204,7 +2209,12 @@ def selected_release_checks(p, mode):
         page.evaluate("localStorage.setItem('wanderer_sandbox_v5','legacy-v5')")
         page.reload()
         expect(page.locator("#name")).to_be_visible()
+        assert_player_wording(page)
         start(page)
+        assert_player_wording(page)
+        expect(button(page, "打零工")).to_be_visible()
+        # Saved NPC action keeps its identifier; only the displayed wording changes.
+        assert page.evaluate("()=>{const n=structuredClone(s.npcs[0]);n.action='城鎮工作並補給';const t=npcRow(n,true);return t.includes('打零工並補給')&&!t.includes('城鎮工作')&&!t.includes('交談')}")
         assert page.evaluate("s.v===6 && s.banditState.model==='bandit-v22' && validRelease(s)")
         assert page.evaluate("localStorage.getItem('wanderer_sandbox_v5')") == "legacy-v5"
         assert page.evaluate("JSON.parse(localStorage.getItem(KEY)).v") == 6

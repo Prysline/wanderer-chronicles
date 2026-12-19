@@ -66,7 +66,7 @@ function workActivityStep(actor,units){
   if(completed){
     type=finishReservedTownWork(s,actor);if(!type)throw Error('reserved work settlement failed');
     p.work=0;wage+=q.wage;
-    logPeople([actor,'完成'+(type==='service'?'基礎服務':'城鎮工作')+'，+'+q.wage+' G'+(type==='production'?'；市集糧食 +1。':'。')]);
+    logPeople([actor,'完成'+(type==='service'?'基礎服務':'零工')+'，+'+q.wage+' G'+(type==='production'?'；市集糧食 +1。':'。')]);
   }
   return {wage,completed,toolBroken,type};
 }
@@ -205,7 +205,7 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
         else{const type=settleFundedTownWork(p.loc,p,wage);workType=type;
           if(!type){q.work=0;denied=s.v===6?'工作需求或支付資金不足':'工作需求已滿足';}
           else{a.wage+=wage;a.produced++;
-            log('完成'+(type==='service'?'基礎服務':'城鎮工作')+'，+'+wage+' G'+(type==='production'?'；市集糧食 +1。':'。'));}}
+            log('完成'+(type==='service'?'基礎服務':'零工')+'，+'+wage+' G'+(type==='production'?'；市集糧食 +1。':'。'));}}
       }
     }else{
       const c=CONFIG.ability;
