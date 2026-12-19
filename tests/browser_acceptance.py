@@ -114,8 +114,14 @@ def reveal(locator):
     # A resize reaches the page as an event; wait until the book has followed it.
     locator.page.wait_for_function("""()=>{
         const pages=[...document.querySelectorAll('.page')];
-        return !pages.length||pages.filter(p=>!p.hidden).length===(matchMedia('(min-width:821px)').matches?2:1);
+        const lines=document.querySelector('#page-fight:not([hidden])')?1:0;
+        return !pages.length||pages.filter(p=>!p.hidden).length===(matchMedia('(min-width:821px)').matches?2:1+lines);
     }""")
+    # A finished fight stays on screen until the player goes on with the journey.
+    if locator.first.evaluate("e=>!!document.querySelector('#fight-result')&&!!e.closest('.page[hidden]')&&!['self','set'].includes(e.closest('.page').dataset.page)"):
+        locator.page.locator("#fight-result button").dispatch_event("click")
+        if not locator.count():
+            return
     key = locator.first.evaluate("e=>document.querySelector('dialog[open]')?null:e.closest('.page[hidden]')?.dataset.page??null")
     if key:
         open_tab(locator.page, key)
@@ -578,9 +584,9 @@ def polish_checks(p):
         assert abandoned["day"]==raw["day"] and abandoned["r"]==raw["r"]
         expect(row).to_have_count(0)
         page.evaluate("startBattle(false);commit()")
-        popup=page.locator(".encounter-popup")
+        popup=page.locator("#page-fight")
         popup.get_by_role("button",name="攻擊",exact=True).click()
-        expect(popup.locator(".battle-lines").get_by_text("你造成",exact=False)).to_be_visible()
+        expect(page.locator("#page-lines .battle-lines").get_by_text("你造成",exact=False)).to_be_visible()
         combat=state(page);assert combat["battleRecord"]["outcome"]=="active"
         assert not any("你造成 " in x["t"] for x in combat["log"])
         for width in (1280,390,320):
@@ -734,9 +740,9 @@ def interaction_refinement_checks(p):
         page.keyboard.press("Escape")
         # Real battle action, not fabricated journal messages: wear out the equipped sword.
         page.evaluate("s.player.gear.items.find(i=>i.type==='sword').durability=1;startBattle(false);commit()")
-        popup=page.locator(".encounter-popup")
+        popup=page.locator("#page-fight")
         popup.get_by_role("button",name="攻擊",exact=True).click()
-        expect(popup.locator(".battle-lines .journal-warning").filter(has_text="短劍")).to_be_visible()
+        expect(page.locator("#page-lines .battle-lines .journal-warning").filter(has_text="短劍")).to_be_visible()
         for _ in range(2):
             if not state(page)["battle"]: break
             popup.get_by_role("button",name="攻擊",exact=True).click()
@@ -744,8 +750,10 @@ def interaction_refinement_checks(p):
         assert combat["battle"] and len(combat["battleRecord"]["lines"])>3
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
-            lines=popup.locator(".battle-lines")
-            assert lines.evaluate("el=>el.clientHeight<=60&&el.scrollHeight>el.clientHeight&&Math.abs(el.scrollTop+el.clientHeight-el.scrollHeight)<=1")
+            lines=page.locator("#page-lines .battle-lines")
+            # The newest message is in view: last on the facing page, first on a narrow screen.
+            assert lines.evaluate("""el=>{const r=el.lastElementChild.getBoundingClientRect(),m=document.querySelector('.fight-moves').getBoundingClientRect();
+                return r.top>=0&&r.bottom<=(innerWidth>820?innerHeight:m.top)}"""),width
             popup.screenshot(path=OUT / f"refinement-battle-{width}.png")
         page.reload()
         assert state(page)==storage(page)==combat
@@ -757,7 +765,7 @@ def interaction_refinement_checks(p):
         button(page,"我的旅程").click()
         expect(page.locator("#journey-journal .journal-warning").filter(has_text="短劍").first).to_be_visible()
         assert not errors,errors
-        passed("sticky compact HUD, market alignment, slot picker/filter/replacement and inventory unequip, named warnings and three visible battle lines")
+        passed("sticky compact HUD, market alignment, slot picker/filter/replacement and inventory unequip, named warnings and newest battle line in view")
     finally:
         browser.close()
 
@@ -1126,7 +1134,7 @@ def npc_life_ui_checks(p):
         button(page,"討伐匪徒").click()
         expect(page.get_by_label("目前活動")).to_contain_text("討伐準備")
         button(page,"略過進度").click()
-        expect(page.locator(".encounter-popup")).to_be_visible()
+        expect(page.locator("#page-fight")).to_be_visible()
         expect(page.get_by_label("活動結果")).to_contain_text("討伐準備完成")
         expect(page.get_by_label("活動結果")).to_contain_text("尚未取得戰果")
         expect(page.get_by_text("討伐匪徒完成",exact=True)).to_have_count(0)
@@ -1816,17 +1824,18 @@ def offline_checks(p):
             battle = state(page)
             assert battle["battle"], "No battle reached using fixed seeds"
             assert battle["battle"]["hunt"]
-            expect(page.locator("#local-people button.person-name").first).to_be_disabled()
+            assert page.locator("#local-people button.person-name").first.evaluate("b=>b.disabled&&!!b.closest('.page[hidden]')")
             expect(button(page, "人物能力")).to_be_disabled()
             assert page.locator("#person-dialog").count() == 0
             page.evaluate("openPerson(s.player.id)")
             assert state(page) == storage(page) == battle
-            popup = page.get_by_role("dialog", name="主動討伐匪徒")
-            expect(page.get_by_role("dialog")).to_have_count(1)
+            popup = page.locator("#page-fight")
+            button(page, "回到戰鬥").click()
             expect(popup).to_be_visible()
-            expect(popup.get_by_role("heading", name="討伐戰 · 匪徒")).to_be_visible()
+            expect(page.locator("#page-tabs")).to_have_count(0)
+            expect(popup.get_by_role("heading", name="討伐匪徒", exact=True)).to_be_visible()
             expect(popup.get_by_text("你找到一夥匪徒。", exact=True)).to_be_visible()
-            expect(popup.get_by_text(f'你的生命 {battle["player"]["hp"]}/{battle["player"]["maxhp"]}')).to_be_visible()
+            expect(popup.locator(".fight-name").nth(1)).to_contain_text(f'生命 {battle["player"]["hp"]}/{battle["player"]["maxhp"]}')
             popup.get_by_role("button", name="攻擊", exact=True).click()
             attacked = state(page)
             assert attacked["battle"] and attacked["battle"]["hp"] < battle["battle"]["hp"]
@@ -1860,23 +1869,20 @@ def offline_checks(p):
             passed("hunt popup, attack, herb, flee, reload/import and victory")
             # Fixed seed, real travel action: the same popup uses the travel context.
             start(page, 3)
-            expect(page.get_by_role("dialog", name="途中遭遇匪徒")).to_have_count(0)
+            expect(page.locator("#page-fight")).to_have_count(0)
             button(page, "前往白河港").click()
             travel_battle = state(page)
             assert travel_battle["day"] == 2 and travel_battle["player"]["loc"] == 1
             assert travel_battle["battle"] and not travel_battle["battle"]["hunt"]
-            popup = page.get_by_role("dialog", name="途中遭遇匪徒")
+            popup = page.locator("#page-fight")
             expect(popup).to_be_visible()
-            expect(page.get_by_role("dialog")).to_have_count(1)
-            expect(popup.get_by_role("heading", name="遭遇戰 · 匪徒")).to_be_visible()
+            expect(popup.get_by_role("heading", name="途中遭遇匪徒", exact=True)).to_be_visible()
             expect(popup.get_by_text("途中遭遇匪徒襲擊！", exact=True)).to_be_visible()
-            expect(popup.get_by_text("你的生命 30/30")).to_be_visible()
+            expect(popup.locator(".fight-name").nth(1)).to_contain_text("生命 30/30")
             page.set_viewport_size({"width": 390, "height": 844})
-            box = popup.bounding_box()
-            assert box and box["x"] >= 0 and box["x"] + box["width"] <= 390
-            assert box["y"] >= 0 and box["y"] + box["height"] <= 844
-            assert abs(box["x"] + box["width"] / 2 - 195) < 2
-            assert abs(box["y"] + box["height"] / 2 - 422) < 2
+            box = popup.locator(".fight-moves").bounding_box()
+            assert box and box["x"] == 0 and box["width"] == 390
+            assert abs(box["y"] + box["height"] - 844) <= 1
             assert state(page) == storage(page) == travel_battle
             page.reload()
             assert state(page) == travel_battle
@@ -1885,12 +1891,14 @@ def offline_checks(p):
             after_attack = state(page)
             assert after_attack["battle"] and after_attack["battle"]["hp"] < travel_battle["battle"]["hp"]
             assert after_attack["player"]["hp"] < travel_battle["player"]["hp"]
-            expect(popup.get_by_text(f'你的生命 {after_attack["player"]["hp"]}/{after_attack["player"]["maxhp"]}')).to_be_visible()
+            expect(popup.locator(".fight-name").nth(1)).to_contain_text(f'生命 {after_attack["player"]["hp"]}/{after_attack["player"]["maxhp"]}')
             for _ in range(12):
                 if not state(page)["battle"]:
                     break
                 popup.get_by_role("button", name="逃跑", exact=True).click()
             assert not state(page)["battle"] and not state(page)["dead"]
+            expect(popup.locator("#fight-result")).to_be_visible()
+            popup.get_by_role("button", name="繼續旅程", exact=True).click()
             expect(popup).to_have_count(0)
             page.set_viewport_size({"width": 1280, "height": 720})
             upload(page, travel_battle, dialogs, travel_battle)
@@ -1900,6 +1908,8 @@ def offline_checks(p):
                     break
                 popup.get_by_role("button", name="攻擊", exact=True).click()
             assert not state(page)["dead"] and not state(page)["battle"]
+            expect(popup.locator("#fight-result")).to_be_visible()
+            popup.get_by_role("button", name="繼續旅程", exact=True).click()
             expect(popup).to_have_count(0)
             assert state(page)["day"] == travel_battle["day"]
             passed("travel encounter popup, mobile bounds, reload/import, flee and victory")
@@ -2468,6 +2478,175 @@ def pages_checks(p):
     finally:
         browser.close()
 
+def fight_page_checks(p):
+    """Hunt, road encounter, reload, flight and death on the full-page fight of the released game."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    shown=lambda:page.locator(".page:visible").evaluate_all("e=>e.map(x=>x.dataset.page)")
+    fight=page.locator("#page-fight")
+    def shots(name):
+        for width,height,theme in ((1280,800,"paper"),(390,760,"paper"),(320,640,"night")):
+            page.set_viewport_size({"width":width,"height":height})
+            page.evaluate("t=>setDisplay('theme',t)",theme)
+            page.wait_for_function("n=>document.querySelector('.fight-moves')===null||(getComputedStyle(document.querySelector('.fight-moves')).position==='fixed')===n",arg=width<821)
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(name,width)
+            page.screenshot(path=OUT/f"fight-{name}-{width}.png")
+            if page.locator(".fight-moves").count():
+                page.evaluate("scrollTo(0,document.documentElement.scrollHeight)")
+                # The moves stay on screen and never cover the end of the messages.
+                assert page.evaluate("""()=>{const m=document.querySelector('.fight-moves').getBoundingClientRect(),l=document.querySelector('#page-lines').lastElementChild.getBoundingClientRect();
+                    return m.left>=0&&m.right<=innerWidth&&[...document.querySelectorAll('.fight-moves button')].every(b=>b.getBoundingClientRect().height>=44)&&
+                        (innerWidth>820||Math.abs(m.bottom-innerHeight)<=1&&l.bottom<=m.top+1)}"""),(name,width)
+                page.evaluate("scrollTo(0,0)")
+        page.evaluate("setDisplay('theme','paper')")
+        page.set_viewport_size({"width":1280,"height":800})
+        page.wait_for_function("!document.querySelector('.fight-moves')||getComputedStyle(document.querySelector('.fight-moves')).position==='static'")
+    def move(name):
+        before=state(page)
+        fight.get_by_role("button",name=name,exact=True).click()
+        after=state(page)
+        assert after["worldMinute"]==before["worldMinute"]+5 and after==storage(page) and page.evaluate("validRelease(s)"),name
+        return before,after
+    def hunt():
+        page.evaluate("()=>{if(!startLifeActivity('hunt',lifeConfig.huntMinutes))throw Error('hunt');advanceLifeActivity(s.playerActivity.duration);}")
+        assert state(page)["battle"]["hunt"]
+    try:
+        page.goto(LIVE_HTML.as_uri())
+        page.evaluate("""()=>{
+            playLifeActivity=()=>true;newGame('戰鬥驗收旅人','42');CONFIG.placeExploration.activeChance=1;
+            for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
+            const g=s.banditState.groups.find(g=>g.site===0)??formBandit(s,0,2);g.strength=2;syncBanditThreat(s);makeBanditHuntOffer(0);
+            const q=s.quests.find(x=>x.type==='hunt'&&x.banditId===g.id);s.player.loc=q.from;observePlace(s,s.player,'town-'+q.from);reconcileLifeProgress();accept(q.id);
+            s.player.loc=2;s.player.food=30;observePlace(s,s.player,'town-2');reconcileLifeProgress();
+            const go=id=>{if(!startLocalJourney(id))throw Error(id);advanceLifeActivity(s.playerActivity.duration);},look=()=>{if(!startLifeActivity('explore',120))throw Error('explore');advanceLifeActivity(120);};
+            go('path-stream-village');go('path-woodland-stream');look();go('path-woodland-cave');go('path-cave-inner');look();commit();
+            if(!validRelease(s)||!banditKnownHere(s,s.player))throw Error('fixture');
+        }""")
+        ready=state(page)
+        open_tab(page,"diary")
+        hunt()
+        # The fight takes the whole book: both sides and the moves beside the messages.
+        assert shown()==["fight","lines"]
+        left,right=fight.bounding_box(),page.locator("#page-lines").bounding_box()
+        assert left["x"]+left["width"]<=right["x"]+1 and abs(left["y"]-right["y"])<=1
+        expect(page.locator("#page-tabs")).to_have_count(0)
+        expect(fight.get_by_role("heading",name="討伐匪徒",exact=True)).to_be_focused()
+        expect(page.locator("#player-hud .stat").filter(has_text="生命")).to_be_hidden()
+        herb=fight.get_by_role("button",name="使用藥草",exact=True)
+        expect(herb).to_be_disabled()
+        expect(herb).to_contain_text("生命已滿")
+        shots("hunt")
+        fight.get_by_role("button",name="攻擊",exact=True).focus()
+        page.keyboard.press("Enter")
+        expect(fight.get_by_role("button",name="攻擊",exact=True)).to_be_focused()
+        hit=state(page)
+        assert hit["player"]["hp"]<30 and hit["battle"]["hp"]<hit["battle"]["max"]
+        before,after=move("使用藥草")
+        assert after["player"]["herb"]==before["player"]["herb"]-1
+        expect(herb).to_contain_text("藥草不足")
+        shots("exchange")
+        # Own page and settings open beside the fight, with a way back on a narrow screen.
+        page.set_viewport_size({"width":390,"height":760})
+        for key in ("self","set"):
+            open_tab(page,key)
+            assert shown()==[key]
+            expect(page.locator("#player-hud .stat").filter(has_text="生命")).to_be_visible()
+            button(page,"回到戰鬥").click()
+            assert shown()==["fight","lines"]
+        page.set_viewport_size({"width":1280,"height":800})
+        page.wait_for_function("getComputedStyle(document.querySelector('.fight-moves')).position==='static'")
+        open_tab(page,"set")
+        assert shown()==["fight","set"]
+        assert download(page)==state(page)
+        button(page,"回到戰鬥").click()
+        assert shown()==["fight","lines"]
+        # A reload resumes the same fight; the result then omits the unknown starting values.
+        middle=state(page)
+        page.reload()
+        assert state(page)==storage(page)==middle and shown()==["fight","lines"]
+        page.evaluate("()=>{playLifeActivity=()=>true;window.keepRng=rng;rng=()=>0;}")
+        while state(page)["battle"]:
+            move("攻擊")
+        page.evaluate("()=>{rng=window.keepRng;}")
+        result=page.locator("#fight-result")
+        expect(result.get_by_role("heading",name="擊敗匪徒",exact=True)).to_be_focused()
+        end=state(page)
+        expect(result).to_contain_text(f'{end["player"]["gold"]-middle["player"]["gold"]} G')
+        assert "→" not in result.locator(".row").first.inner_text() and "歷時" not in result.inner_text()
+        expect(result).to_contain_text("人數減少，尚未清除")
+        expect(result).to_contain_text("尚未完成")
+        result.get_by_role("button",name="繼續旅程",exact=True).click()
+        # The journey goes on where it was, on the tab chosen before the fight.
+        assert shown()==["trip","diary"] and state(page)==end
+        # Second fight in one go: the group is cleared and the notice can be handed in.
+        hunt()
+        start_state=state(page)
+        page.evaluate("()=>{window.keepRng=rng;rng=()=>0;}")
+        while state(page)["battle"]:
+            move("攻擊")
+        page.evaluate("()=>{rng=window.keepRng;}")
+        end=state(page)
+        rows=dict(result.locator(".row").evaluate_all("r=>r.map(x=>[x.querySelector('dt').textContent,x.querySelector('dd').textContent])"))
+        assert rows["生命"]==f'{start_state["player"]["hp"]} → {end["player"]["hp"]}／30',rows
+        sword=lambda j:next(i["durability"] for i in j["player"]["gear"]["items"] if i["type"]=="sword")
+        assert next(v for k,v in rows.items() if k.startswith("短劍"))==f"耐久 {sword(start_state)} → {sword(end)}／100",rows
+        assert rows["盜匪"]=="已清除" and "已完成討伐，回青石鎮交付" in rows["委託"],rows
+        expect(result).to_contain_text(f'戰鬥歷時 {end["worldMinute"]-start_state["worldMinute"]} 分鐘')
+        shots("victory")
+        # A fight on the road, left by fleeing; the hint about the group is not given away.
+        page.evaluate("""saved=>{installJourney(saved);playLifeActivity=()=>true;commit();}""",ready)
+        assert shown()==["trip","diary"]
+        page.evaluate("""()=>{s.player.hp=20;s.playerRoad=null;delete s.playerRoad;s.battle={hp:12,max:12,atk:2,hunt:false,banditId:s.banditState.groups[0].id};beginBattleRecord(false);render();window.keepRng=rng;rng=()=>0;}""")
+        expect(fight.get_by_role("heading",name="途中遭遇匪徒",exact=True)).to_be_visible()
+        fight.get_by_role("button",name="逃跑",exact=True).click()
+        page.evaluate("()=>{rng=window.keepRng;}")
+        expect(result.get_by_role("heading",name="成功脫離戰鬥",exact=True)).to_be_visible()
+        assert "盜匪" not in result.inner_text()
+        shots("fled")
+        result.get_by_role("button",name="繼續旅程",exact=True).click()
+        # Death: the ending replaces the trip controls, everything else can still be read.
+        page.evaluate("saved=>{installJourney(saved);playLifeActivity=()=>true;commit();}",ready)
+        hunt()
+        page.evaluate("()=>{s.player.hp=1;render();}")
+        expect(fight.locator(".bar.low")).to_have_count(1)
+        move("攻擊")
+        dead=state(page)
+        assert dead["dead"] and dead["battle"] is None
+        ending=page.locator("#journey-end")
+        assert shown()==["trip","diary"]
+        expect(ending).to_contain_text("在戰鬥中倒下")
+        expect(ending.get_by_role("heading",name="旅程結束",exact=True)).to_be_focused()
+        expect(page.locator("#recent-battle .battle-lines")).to_be_visible()
+        expect(page.locator("#life-actions,.end-notice:visible")).to_have_count(0)
+        shots("death")
+        page.set_viewport_size({"width":390,"height":760})
+        open_tab(page,"trip")
+        expect(page.locator(".end-notice")).to_be_hidden()
+        open_tab(page,"people")
+        expect(page.locator(".end-notice")).to_be_visible()
+        page.reload()
+        assert state(page)==storage(page)==dead
+        open_tab(page,"trip")
+        expect(ending).to_be_visible()
+        dialogs["accept"]=False
+        ending.get_by_role("button",name="建立新旅程",exact=True).click()
+        assert state(page)==dead
+        with page.expect_download():
+            ending.get_by_role("button",name="匯出紀錄",exact=True).click()
+        # Hunger is told apart from a fight.
+        page.evaluate("()=>{delete s.battleRecord;render();}")
+        expect(ending).to_contain_text("因飢餓倒下")
+        assert not errors,errors
+        passed("full-page hunt and road fight, herb reasons, side pages, reload, result rows, flight, death and hunger endings")
+    except Exception:
+        page.screenshot(path=OUT/"fight-page-failure.png",full_page=True)
+        raise
+    finally:
+        browser.close()
+
+
 def page_content_checks(p):
     """What each tab lists, from town to road to a wild place, on the released game."""
     browser=p.chromium.launch()
@@ -2682,12 +2861,14 @@ def book_shell_checks(p):
         # Backup stays reachable in a fight; failure and death notices show on every tab.
         page.evaluate("s.battle={hp:8,max:12,atk:2,hunt:true};render()")
         open_tab(page,"set")
-        expect(page.locator(".encounter-popup")).to_be_visible()
+        expect(page.locator("#page-fight")).to_be_visible()
         expect(button(page,"匯出存檔")).to_be_enabled()
         page.evaluate("s.battle=null;s.player.hp=0;s.dead=true;storageError=true;render()")
         for key in ("town","people","self","diary","set"):
             open_tab(page,key)
-            expect(page.get_by_text("旅程已結束。你可以匯出紀錄或建立新旅程。")).to_be_visible()
+            # The facing page already tells the ending; a narrow screen repeats it above the other tabs.
+            expect(page.locator("#journey-end")).to_be_visible()
+            expect(page.locator(".end-notice")).to_be_hidden()
             expect(page.get_by_text("瀏覽器無法自動儲存，請到設定匯出存檔。")).to_be_visible()
         open_tab(page,"diary")
         button(page,"開啟設定").click()
@@ -2882,6 +3063,7 @@ if __name__ == "__main__":
             if mode == "offline":
                 book_shell_checks(p)
                 page_content_checks(p)
+                fight_page_checks(p)
                 map_ui_checks(p)
                 # Preserve the original v5 assertions on an explicit test-only startup variant.
                 legacy = LIVE_HTML.read_text(encoding="utf-8")
