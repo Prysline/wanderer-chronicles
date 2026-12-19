@@ -777,7 +777,14 @@ function journalMarkup(){
     (!s.battle&&s.battleRecord?.outcome!=='active'&&s.battleRecord?'<details id="recent-battle"><summary>最近一場戰鬥 · '+({victory:'勝利',fled:'逃脫',dead:'敗北'}[s.battleRecord.outcome])+' · 第 '+s.battleRecord.day+' 日</summary>'+battleLines(s.battleRecord)+'</details>':'')+'</div>';
 }
 
-let renderedJourney=null;
+let renderedJourney=null,renderedDead=false;
+// A fight, its result and the end of a journey start at the top, with the next action in focus.
+function showTurningPoint(ended){
+  if(typeof window==='undefined'||!window.scrollTo)return;
+  window.scrollTo(0,0);
+  if(ended){const last=document.getElementById('recent-battle');if(last&&s.battleRecord?.outcome==='dead')last.open=true;}
+  document.querySelector(ended?'#journey-end h2':'#page-fight h2')?.focus({preventScroll:true});
+}
 function captureMainUI(){
   if(typeof window==='undefined'||!document.querySelectorAll||renderedJourney!==s||!s)return null;
   const details=[...document.querySelectorAll('#equipment-market,#recent-battle,#known-places,#external-economy,#personal-quests .personal-contract details')].filter(e=>e.open).map(e=>e.id?'#'+e.id:'#personal-quests [data-contract-id="'+e.closest('[data-contract-id]').dataset.contractId+'"] details');
@@ -830,7 +837,7 @@ function measureJourneyStatus(){
 }
 if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('toggle',measureJourneyStatus,true);
 if(typeof window!=='undefined')window.addEventListener('resize',measureJourneyStatus);
-function render(){const v=captureMainUI();if(renderedJourney!==s){localPeopleExpanded=true;lifeAdjust=null;roadSetup=null;}else if(s?.playerActivity){lifeAdjust=null;roadSetup=null;}renderPage();renderedJourney=s;measureJourneyStatus();restoreMainUI(v);const lines=document.querySelector?.('.encounter-popup .battle-lines');if(lines)lines.scrollTop=lines.scrollHeight;if(s?.gatherDecision)showGatherDecision();}
+function render(){const v=captureMainUI();if(renderedJourney!==s){localPeopleExpanded=true;lifeAdjust=null;roadSetup=null;}else if(s?.playerActivity){lifeAdjust=null;roadSetup=null;}const turned=trackFight(),ended=!!s?.dead&&renderedJourney===s&&!renderedDead;if(ended){uiPref.tab=!wideLayout||wideLayout.matches?'diary':'trip';saveUiPreference();}const heading=document.activeElement?.matches?.('.fight-head h2');renderPage();renderedJourney=s;renderedDead=!!s?.dead;measureJourneyStatus();restoreMainUI(v);const lines=document.querySelector?.('#page-lines .battle-lines');if(lines)lines.scrollTop=lines.scrollHeight;if(turned||ended)showTurningPoint(ended);else if(heading)document.querySelector('#page-fight h2,#journey-end h2')?.focus({preventScroll:true});if(s?.gatherDecision)showGatherDecision();}
 
 const lifeNames={garrison:'北境駐防',barracks:'營舍休息',guard:'城鎮警戒',explore:'探索',localTravel:'移動',travel:'旅行',wait:'等待',rest:'一般休息',inn:'旅館休息',food:'採集糧食',herb:'採集藥草',work:'打零工',hunt:'討伐匪徒',heal:'使用藥草'};
 const activityDisplayName=kind=>kind==='hunt'?'討伐準備':lifeNames[kind];
@@ -1162,14 +1169,17 @@ function readUiPreference(){
 function saveUiPreference(){try{localStorage.setItem(UI_PREF_KEY,JSON.stringify(uiPref));}catch(e){}}
 // The open book shows the trip page beside another tab; narrow screens show one page.
 const wideLayout=typeof window!=='undefined'&&window.matchMedia?window.matchMedia('(min-width:821px)'):null;
-function currentTab(){return uiPref.tab==='trip'&&(!wideLayout||wideLayout.matches)?'town':uiPref.tab;}
-function tabVisible(k){return k===currentTab()||k==='trip'&&(!wideLayout||wideLayout.matches);}
+function fighting(){return !!s&&(!!s.battle||!!fightView?.result);}
+function currentTab(){if(fighting())return fightView?.side??'fight';return uiPref.tab==='trip'&&(!wideLayout||wideLayout.matches)?'town':uiPref.tab;}
+function tabVisible(k){if(fighting())return k===currentTab()||k==='lines'&&!fightView?.side||k==='fight'&&(!wideLayout||wideLayout.matches);return k===currentTab()||k==='trip'&&(!wideLayout||wideLayout.matches);}
 function applyTab(){
-  closeDateHints();
+  closeDateHints();document.querySelector('.book')?.classList.toggle('fighting',fighting()&&tabVisible('fight'));
   document.querySelectorAll('.page').forEach(e=>{e.hidden=!tabVisible(e.dataset.page);});
   document.querySelectorAll('[data-tab]').forEach(e=>{if(e.dataset.tab===currentTab())e.setAttribute('aria-current','page');else e.removeAttribute('aria-current');});
 }
 function setTab(k){
+  // A fight keeps its own page; only the own page and the settings open beside it.
+  if(fighting()){if(!['fight','self','set'].includes(k))return false;fightView.side=k==='fight'?null:k;applyTab();window.scrollTo(0,0);return true;}
   if(!UI_TABS.includes(k)||!s)return false;
   uiPref.tab=k;saveUiPreference();applyTab();window.scrollTo(0,0);return true;
 }
@@ -1233,16 +1243,90 @@ function titleMarkup(){
 function startFromTitle(){newGame(document.getElementById('name').value,document.getElementById('seed').value);}
 function pageMarkup(k,html){return '<section class="page" id="page-'+k+'" data-page="'+k+'" '+(tabVisible(k)?'':'hidden')+'>'+html+'</section>';}
 function townPanel(open,active){const t=s.towns[s.player.loc];return `${playerOutsideTown()?outsidePanel(active):`<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><h3>市集</h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'}<small class="market-values">持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i,s.player.loc)||(s.v===6&&!townCashAvailable(s,s.player.loc,s.player,'market',false,salePriceFor(s.player,s.player.loc,i))))}</div></div>`).join('')}${publicPurchaseMarkup()}${equipmentMarket()}${questManagement(open,active)}</div>`}`;}
-function battlePopup(){const b=s.battle;return `${b?`<div class="panel combat encounter-popup" role="dialog" aria-label="${b.hunt?'主動討伐匪徒':'途中遭遇匪徒'}"><h2>${b.hunt?'討伐戰':'遭遇戰'} · 匪徒</h2><p class="alert encounter-message">${b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！'}</p>敵人生命 ${b.hp}/${b.max}<div class="bar"><i style="width:${b.hp/b.max*100}%"></i></div><div class="encounter-player">你的生命 ${s.player.hp}/${s.player.maxhp}<div class="bar"><i style="width:${s.player.hp/s.player.maxhp*100}%"></i></div></div>${battleLines(s.battleRecord)}<div class="actions">${btn('攻擊','attack()')}${btn('使用藥草','heal()',s.player.herb<CONFIG.survival.herbCost||s.player.hp===s.player.maxhp)}${btn('逃跑','flee()')}</div><small>每次攻擊未擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。${minuteNpcEnabled()?'每次戰鬥操作耗時 5 分鐘。':''}</small></div>`:''}`;}
+// Display-only memory of the fight on screen. The save keeps the battle and its messages,
+// so a reload resumes the fight; only the comparison with its start is then unknown.
+let fightView=null;
+const gearPlain=i=>Equipment.types[i.type].name+' #'+i.id;
+function trackFight(){
+  const b=s?.battle,p=s?.player;
+  if(b){
+    if(fightView?.world===s&&!fightView.result&&fightView.battle===b)return false;
+    fightView={world:s,battle:b,hunt:b.hunt,banditId:b.banditId??null,fresh:b.hp===b.max&&!s.battleRecord?.lines.length,minute:s.worldMinute,hp:p.hp,gold:p.gold,herb:p.herb,
+      gear:(p.gear?.items??[]).map(i=>({id:i.id,name:gearPlain(i),durability:i.durability,worn:Object.values(p.gear.slots).includes(i.id)})),
+      quests:s.quests.filter(q=>q.type==='hunt'&&q.status==='active'&&!q.done).map(q=>q.id),side:null,result:null};
+    return true;
+  }
+  if(!fightView)return false;
+  if(fightView.world!==s||s.dead){fightView=null;return false;}
+  if(fightView.result)return false;
+  const outcome=s.battleRecord?.outcome;
+  if(!['victory','fled'].includes(outcome)){fightView=null;return false;}
+  fightView.result=fightResult(fightView,outcome);fightView.side=null;return true;
+}
+function fightResult(f,outcome){
+  const p=s.player,rows=[],items=p.gear?.items??[],change=(a,b)=>f.fresh?a+' → '+b:String(b);
+  rows.push(['生命',change(f.hp,p.hp)+'／'+p.maxhp]);
+  if(p.gold>f.gold)rows.push(['獲得',(p.gold-f.gold)+' G']);
+  if(p.herb!==f.herb)rows.push(['藥草',f.herb+' → '+p.herb]);
+  for(const g of f.gear.filter(g=>g.worn)){
+    const now=items.find(i=>i.id===g.id);
+    if(!now)rows.push([g.name,'已永久損毀',true]);
+    else rows.push([g.name,'耐久 '+change(g.durability,now.durability)+'／'+now.maxDurability+(now.durability?'':'（已失效）'),!now.durability]);
+  }
+  for(const i of items)if(!f.gear.some(g=>g.id===i.id))rows.push(['取得裝備',gearPlain(i)]);
+  // Only a hunt shows the group itself; on the road the traveller cannot tell how many remain.
+  const gone=f.banditId!==null&&!banditGroupById(s,f.banditId);
+  if(f.hunt&&f.banditId!==null)rows.push(['盜匪',outcome==='fled'?'仍在原地':gone?'已清除':'人數減少，尚未清除']);
+  for(const id of f.quests){
+    const q=s.quests.find(q=>q.id===id);if(!q)continue;
+    if(q.done)rows.push(['委託',questName(q)+'：已完成討伐，回'+towns[q.to].n+'交付']);
+    else if(f.hunt&&f.banditId!==null&&q.banditId===f.banditId)rows.push(['委託',questName(q)+'：尚未完成']);
+  }
+  return {outcome,minutes:f.fresh?s.worldMinute-f.minute:null,rows};
+}
+function closeFightResult(){
+  if(!fightView?.result)return false;
+  fightView=null;render();window.scrollTo(0,0);return true;
+}
+function fightStamp(text,quiet=false){return '<span class="fight-stamp'+(quiet?' quiet':'')+'" aria-hidden="true">'+text[0]+'<br>'+text[1]+'</span>';}
+function fightBar(name,hp,max,cls,detail=''){
+  return '<div class="fight-side"><div class="fight-name"><strong>'+esc(name)+'</strong><span>生命 '+hp+'/'+max+'</span></div><div class="bar '+cls+'"><i style="width:'+hp/max*100+'%"></i></div>'+detail+'</div>';
+}
+function fightGear(){
+  const g=CONFIG.equipment.enabled?gearActorView(s.player).gear:null;if(!g)return '';
+  return '<small>'+['weapon','armor'].map(slot=>{const i=g.items.find(i=>i.id===g.slots[slot]);
+    return i?esc(Equipment.types[i.type].name)+' '+compactGearEffect(i)+' · 耐久 '+i.durability+'/'+i.maxDurability+(i.durability?'':'（失效）'):'未裝備'+gearSlotNames[slot];}).join('；')+'</small>';
+}
+function fightMarkup(){
+  const b=s.battle,r=fightView?.result;
+  if(r)return '<div id="fight-result"><div class="fight-head">'+fightStamp(r.outcome==='victory'?'勝利':'脫身',r.outcome!=='victory')+'<div><h2 tabindex="-1">'+(r.outcome==='victory'?'擊敗匪徒':'成功脫離戰鬥')+'</h2>'+(r.minutes?'<small>戰鬥歷時 '+durationText(r.minutes)+'</small>':'')+'</div></div><dl>'+
+    r.rows.map(([k,v,bad])=>'<div class="row"><dt>'+esc(k)+'</dt><dd'+(bad?' class="alert"':'')+'>'+esc(v)+'</dd></div>').join('')+'</dl><div class="fight-moves single"><button type="button" class="main" onclick="closeFightResult()">繼續旅程</button></div></div>';
+  const p=s.player,herb=p.hp===p.maxhp?'生命已滿':p.herb<CONFIG.survival.herbCost?'藥草不足':'';
+  const move=(name,action,note,reason='',cls='')=>'<button type="button" class="'+cls+'" aria-label="'+name+'" aria-describedby="fight-'+action+'" onclick="'+action+'()" '+(reason?'disabled':'')+'><strong>'+name+'</strong><small id="fight-'+action+'"'+(reason?' class="alert"':'')+'>'+(reason||note)+'</small></button>';
+  return '<div class="fight-head">'+fightStamp(b.hunt?'討伐':'遭遇')+'<div><h2 tabindex="-1">'+(b.hunt?'討伐匪徒':'途中遭遇匪徒')+'</h2><small>'+(b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！')+'</small></div></div>'+
+    fightBar('匪徒',b.hp,b.max,'foe')+fightBar(p.name,p.hp,p.maxhp,p.hp*3<=p.maxhp?'low':'',fightGear())+
+    '<div class="fight-moves">'+move('攻擊','attack',p.gear?.slots.weapon!=null?'消耗武器耐久':'未裝備武器','','main')+move('使用藥草','heal','生命 +'+CONFIG.survival.herbRecovery+'，剩 '+p.herb,herb)+move('逃跑','flee','可能失敗')+'</div>'+
+    '<small class="fight-hint">沒有擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。'+(minuteNpcEnabled()?'每次行動 5 分鐘。':'')+'</small>';
+}
+function fightPages(){
+  return pageMarkup('fight',fightMarkup())+pageMarkup('lines','<h2>戰鬥紀錄</h2>'+battleLines(s.battleRecord));
+}
+function fightBack(){return fighting()?'<div class="fight-back">'+btn(s.battle?'回到戰鬥':'回到戰鬥結果',"setTab('fight')",false,'main')+'</div>':'';}
+// The end of a journey takes the place of the trip controls; the other tabs stay readable.
+function journeyEndMarkup(){
+  const fell=s.battleRecord?.outcome==='dead';
+  return '<div class="panel" id="journey-end"><div class="fight-head">'+fightStamp('終章')+'<div><h2 tabindex="-1">旅程結束</h2><small>'+worldTimeLabel(s.worldMinute)+'，'+esc(s.player.name)+(fell?'在戰鬥中倒下。':'因飢餓倒下。')+'</small></div></div><small>你可以翻閱各分頁回顧這趟旅程。建立新旅程會取代目前的進度，想保留請先匯出紀錄。</small><div class="actions">'+
+    btn('匯出紀錄','exportSave()')+btn('建立新旅程','resetGame()',false,'main')+'</div></div>';
+}
 function renderPage(){
   if(!s){if(uiPref.tab!=='trip'){uiPref.tab='trip';saveUiPreference();}app.innerHTML=titleMarkup();return;}
   const b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'&&q.until>=s.day),active=s.quests.filter(playerTownQuest);
-  app.innerHTML=journeyStatusMarkup()+battlePopup()+'<div class="book">'+
-    (s.dead?'<div class="notice alert"><span>旅程已結束。你可以匯出紀錄或建立新旅程。</span><span class="actions">'+btn('匯出紀錄','exportSave()')+btn('建立新旅程','resetGame()')+'</span></div>':'')+
+  app.innerHTML=journeyStatusMarkup()+'<div class="book'+(fighting()?' spread'+(tabVisible('fight')?' fighting':''):'')+(s.dead?' ended':'')+'">'+(fighting()?fightPages():'')+
+    (s.dead?'<div class="notice alert end-notice"><span>旅程已結束。你可以匯出紀錄或建立新旅程。</span><span class="actions">'+btn('匯出紀錄','exportSave()')+btn('建立新旅程','resetGame()')+'</span></div>':'')+
     (storageError?'<div class="notice alert"><span>瀏覽器無法自動儲存，請到設定匯出存檔。</span>'+btn('開啟設定',"setTab('set')")+'</div>':'')+
-    pageMarkup('trip','<div class="panel" id="road-navigation"><h2>世界地圖</h2>'+map()+knownPlacesMarkup()+roadNavigationMarkup()+'</div>'+lifeActionsPanel())+
+    pageMarkup('trip',(s.dead?journeyEndMarkup():'')+'<div class="panel" id="road-navigation"><h2>世界地圖</h2>'+map()+knownPlacesMarkup()+(s.dead?'':roadNavigationMarkup())+'</div>'+(s.dead?'':lifeActionsPanel()))+
     pageMarkup('town',townPanel(open,active)+securityPanel()+garrisonPanel()+externalEconomyPanel())+
     pageMarkup('people',(playerOutsideTown()?'':localPeople())+`<div class="panel" id="world-people"><h2>各地人物的動向</h2><small>常駐人物依飽食、體力、補給與目標安排活動；與你同地或在道路上相遇時才能交易。${playerOutsideTown()?'目前遇見的人列在「'+(s.playerLocal?'場所':'道路')+'」。':''}</small><div id="world-people-list">${worldPeopleRows()}</div></div>`+roster())+
-    pageMarkup('self',selfPanel())+pageMarkup('diary',journalMarkup())+pageMarkup('set',settingsPanel())+tabsMarkup()+'</div>'+
+    pageMarkup('self',fightBack()+selfPanel())+pageMarkup('diary',journalMarkup())+pageMarkup('set',fightBack()+settingsPanel())+(fighting()?'':tabsMarkup())+'</div>'+
     `${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}<dialog id="life-warning-dialog" aria-labelledby="life-warning-title" aria-describedby="life-warning-estimate" onclick="lifeWarningBackdrop(event)" oncancel="event.preventDefault();closeLifeWarning()"></dialog>`;
 }

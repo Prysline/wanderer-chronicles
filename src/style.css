@@ -3,7 +3,6 @@
 :root{--bg:#cbbd9c;--paper:#e8dfc9;--paper2:#ddd1b5;--ink:#2b2620;--dim:#5f5341;--line:#c0b18d;--seal:#98362a;--onseal:#fff5e6;--river:#55707a;--btn:#f1ead9;--sel:#d3c49f;--good:#3f6238;--tag:#70501b;--alert:#98362a;--shade:#8d7a5a66;--zoom:1;--serif:'Noto Serif TC','Source Han Serif TC','PMingLiU',serif;color-scheme:light}
 :root[data-theme=night]{--bg:#111819;--paper:#1c2627;--paper2:#162021;--ink:#ebe3cf;--dim:#a8b1a6;--line:#3a4745;--seal:#b24c38;--onseal:#fff5e6;--river:#6fa0ab;--btn:#2a3635;--sel:#405049;--good:#a8c88e;--tag:#d6bb82;--alert:#efad91;--shade:#0009;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,'Microsoft JhengHei',sans-serif;font-size:15px;line-height:1.6}h1,h2,h3{margin:0;font-family:var(--serif);letter-spacing:.04em}h1{font-size:29px;color:var(--ink)}h2{font-size:20px;color:var(--ink);margin-bottom:10px}h3{font-size:16px;color:var(--ink);margin:12px 0 6px}small,.muted{color:var(--dim)}button,input{font:inherit}button{background:var(--btn);color:var(--ink);border:1px solid var(--dim);border-radius:4px;padding:7px 12px;cursor:pointer}button:hover:not(:disabled){background:var(--sel)}button:disabled{background:none;border-color:var(--line);color:var(--dim);cursor:default}button.alt{background:var(--btn)}button.danger{border-color:var(--seal)}input{background:var(--paper);color:var(--ink);border:1px solid var(--dim);padding:8px;width:100%;border-radius:4px}.panel{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:15px;margin-bottom:12px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.stat{background:var(--paper);border:1px solid var(--line);padding:9px;border-radius:4px}.stat strong{display:block;color:var(--ink);font-size:20px}.bar{height:6px;background:var(--paper2);border-radius:6px;overflow:hidden}.bar i{display:block;background:var(--good);height:100%}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:none}.actions{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.log{max-height:325px;overflow:auto;font-size:13px}.entry{border-bottom:1px solid var(--line);padding:6px 0}.tag{color:var(--tag);font-size:12px}.alert{color:var(--alert)}.quest{padding:9px 0;border-bottom:1px solid var(--line)}.quest:last-child{border-bottom:0}.pill{font-size:12px;color:var(--tag)}.combat{border-color:var(--seal)}
-.encounter-popup{position:fixed;z-index:10;top:50%;left:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;margin:0;padding:18px;box-shadow:0 0 0 2px #a86d5433,0 12px 48px #000b}.encounter-popup h2{margin-bottom:6px}.encounter-message{margin:0 0 10px}.encounter-player{margin-top:12px}.encounter-popup .actions{margin-top:16px}.encounter-popup .actions button{flex:1 1 auto}
 /* Character entries keep their information and action in separate grid columns. */
 .person-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}.person-info{min-width:0;overflow-wrap:anywhere}.person-assets{display:block}.person-row>button{width:6em;padding:7px 8px;white-space:nowrap;justify-self:end}
 @media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}.row{flex-wrap:wrap}}
@@ -173,8 +172,6 @@ html{scroll-padding-top:80px}
 #gear-picker{margin-top:5px;min-width:0}
 .gear-picker-heading{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:13px}
 .gear-picker-heading button{padding:3px 6px;font-size:12px}
-.encounter-popup .battle-lines{line-height:20px;max-height:60px;overflow-y:auto}
-.encounter-popup .battle-lines>div{padding:0}
 .journal-warning{color:var(--alert)}
 
 /* Minute-life status: group time and needs, then identity/possessions. */
@@ -208,7 +205,6 @@ html{scroll-padding-top:var(--journey-status-height,98px)}
 #person-dialog .person-modal-heading{position:sticky;top:0;z-index:3;flex-shrink:0;background:var(--paper);padding:4px 0 6px;border-bottom:1px solid var(--line)}
 #person-dialog .item-detail-view{flex-shrink:0}
 #person-dialog #equipment-market{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;padding-right:4px}
-.encounter-popup>h2{position:sticky;top:0;z-index:2;background:var(--paper);padding:4px 0}
 .hud-clock{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px 7px;white-space:normal;max-width:100%}.hud-location,.hud-time{white-space:nowrap}.hud-location{color:var(--ink);font-weight:600}
 @media(max-width:420px){.hud-clock{gap:2px 5px}.hud-location{white-space:normal}}
 
@@ -280,6 +276,19 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
 .choice{display:flex;gap:6px;flex:none}.choice [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .quest-switch button:not(.alt),.journal-switch button:not(.alt){background:var(--ink);border-color:var(--ink);color:var(--paper)}
 #settings-panel .row>div:first-child{min-width:0;flex:1 1 180px}
+/* A fight and its result take the whole book: both sides and the moves, then the messages. */
+.fight-head{display:flex;align-items:center;gap:18px;margin-bottom:8px}.fight-head h2{font-size:24px;margin:0}.fight-head h2:focus{outline:none}
+.fight-stamp{flex:none;display:grid;place-items:center;width:64px;height:64px;font:700 23px/1.1 var(--serif);background:var(--seal);color:var(--onseal);transform:rotate(-3deg)}.fight-stamp.quiet{background:none;color:var(--ink);border:1px solid var(--ink)}
+.fight-stamp{text-align:center}.fight-side{margin-top:18px}.fight-name{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-variant-numeric:tabular-nums}.fight-name strong{font-family:var(--serif);font-size:18px;overflow-wrap:anywhere;min-width:0}.fight-name span{flex:none}
+.fight-side .bar{height:14px;margin:5px 0 6px;border:1px solid var(--ink);border-radius:0;background:var(--paper2)}.fight-side .bar i{border-radius:0;background:var(--good)}.fight-side .bar.foe i,.fight-side .bar.low i{background:var(--seal)}
+.fight-moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:24px 0 8px}.fight-moves.single{grid-template-columns:minmax(0,220px)}.fight-moves button{min-height:56px;padding:8px 10px;line-height:1.35}.fight-moves small{display:block;color:inherit}.fight-moves button:disabled small.alert{color:var(--alert)}
+#fight-result dl{margin:14px 0 0}#fight-result .row{flex-wrap:nowrap;align-items:baseline}#fight-result dt{flex:none;max-width:45%}#fight-result dd{margin:0;text-align:right;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#page-lines .battle-lines{max-height:calc(100vh/var(--zoom) - 190px);font-size:15px}#page-lines .battle-lines>div{padding:7px 0;border-bottom:1px solid var(--line)}
+.book.spread{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.book.spread #page-fight{grid-column:1;border:0;box-shadow:none}.fight-back{margin-bottom:14px}
+/* The page shows the life of both sides, so the status bar leaves it out meanwhile. */
+#journey-status:has(+.book.fighting) .hud-primary .stat:first-of-type{display:none}
+#journey-end{border-bottom:1px solid var(--line)}
+@media(min-width:821px){.book.ended .end-notice{display:none}}
 #title-screen{position:relative;overflow:hidden;min-height:calc(100vh/var(--zoom));display:grid;grid-template-columns:auto 1fr;background:var(--paper)}
 #title-screen .title-map{position:absolute;inset:0;width:100%;height:100%;background:none;opacity:.3}
 #title-screen h1{position:relative;writing-mode:vertical-rl;font-size:clamp(58px,11vh,104px);line-height:1;letter-spacing:.14em;white-space:nowrap;color:var(--ink);margin:9vh 0 0 9vw}
@@ -301,5 +310,9 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
   #journey-status .activity-controls{flex-direction:column;align-items:stretch;margin:0}#journey-status .activity-controls button{min-height:30px}.page:not(#page-trip){border:0;box-shadow:none}
   #page-tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:6;grid-template-columns:repeat(5,1fr);gap:0;margin:0;background:var(--paper2);border-top:1px solid var(--ink)}
   #page-tabs button,#page-tabs button[aria-current]{writing-mode:horizontal-tb;padding:13px 0;letter-spacing:0}#page-tabs [data-tab=trip]{display:block}
+  .fight-head{gap:12px}.fight-stamp{width:52px;height:52px;font-size:19px}.fight-side{margin-top:12px}
+  .fight-moves{position:fixed;left:0;right:0;bottom:0;z-index:6;margin:0;padding:9px 12px;background:var(--paper2);border-top:1px solid var(--ink)}.fight-moves.single{grid-template-columns:minmax(0,1fr)}.fight-moves button{padding:8px 4px}
+  .book.spread{padding-bottom:80px}.book.spread #page-fight{padding-bottom:6px}.book.spread #page-lines,.book.spread #page-self,.book.spread #page-set{padding:8px 12px 12px}#page-lines .battle-lines{display:flex;flex-direction:column-reverse;max-height:none;overflow:visible}#page-lines .battle-lines>div:first-child{border-bottom:0}
+  .book.ended:has(#page-trip:not([hidden])) .end-notice{display:none}
   #title-screen{display:flex;flex-direction:column}#title-screen h1{font-size:60px;margin:40px 0 24px 32px;align-self:flex-start}#title-screen .intro{width:auto;margin:auto 20px 28px;place-self:auto}
 }
