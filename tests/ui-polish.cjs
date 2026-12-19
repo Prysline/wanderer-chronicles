@@ -6,10 +6,10 @@ function runPolish(src,fixture){
   const copy=x=>JSON.parse(JSON.stringify(x));
   // Historical exact daily outcomes run in explicit isolation; the multi-seed observations use default rules.
   function engine(seed=12345,initial,liveNpc=false){
-    let yes=true;const app={innerHTML:''},mem=new Map(initial?[['wanderer_sandbox_v4',JSON.stringify(initial)]]:[]);
-    const load=new Function('document','localStorage','confirm','alert',src+'\nreturn {newGame,valid,render,trade,log,logPeople,journalText,journalMarkup,logPersonalGoods,startBattle,attack,flee,heal,advanceWorldDay,spawnVisitor,expireVisitors,isVisitor,toggleFollow,accept,complete,abandonTown,quest,contractRow,contractReady,publishPersonContracts,personalQuests,playerContractAction,personTradeAction,playerGearAction,gearChoices,gearWear,battleMessage,roadDistance,Equipment,CONFIG,get s(){return s},get html(){return app.innerHTML}};');
+    let yes=true;const app={innerHTML:''},mem=new Map(initial?[['wanderer_sandbox_v5',JSON.stringify(initial)]]:[]);
+    const load=new Function('document','localStorage','confirm','alert',(liveNpc?src:src.replace("try{let x=JSON.parse(localStorage.getItem(KEY));","CONFIG.minuteLife.npcEnabled=false;try{let x=JSON.parse(localStorage.getItem(KEY));"))+'\nreturn {newGame,valid,render,trade,log,logPeople,journalText,journalMarkup,logPersonalGoods,startBattle,attack,flee,heal,advanceWorldDay,spawnVisitor,expireVisitors,isVisitor,toggleFollow,accept,complete,abandonTown,quest,contractRow,contractReady,publishPersonContracts,personalQuests,playerContractAction,personTradeAction,playerGearAction,gearChoices,gearWear,battleMessage,roadDistance,Equipment,CONFIG,get s(){return s},get html(){return app.innerHTML}};');
     const e=load({getElementById:()=>app},{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},()=>yes,()=>{});
-    if(!liveNpc)e.CONFIG.minuteLife.npcEnabled=false;if(!initial)e.newGame('紀錄測試',String(seed));e.answer=v=>yes=v;return e;
+    if(!initial)e.newGame('紀錄測試',String(seed));e.answer=v=>yes=v;return e;
   }
   const a=engine(),w=a.s,p=w.player;p.gold=200;w.towns[0].stock[0]=15;const gold=p.gold,food=p.food,day=w.day,rng=w.r;
   for(let i=0;i<4;i++)a.trade(0,true);

@@ -5,9 +5,9 @@ const root=path.resolve(__dirname,'..'),source=fs.readFileSync(path.join(root,'i
 const copy=x=>JSON.parse(JSON.stringify(x));
 // Focused legacy daily assertions isolate the old NPC/market rules; long runs use the actual default.
 function engine(seed=12345,initial,liveNpc=false){
-  const mem=new Map(initial?[['wanderer_sandbox_v4',JSON.stringify(initial)]]:[]),app={innerHTML:''};
+  const mem=new Map(initial?[['wanderer_sandbox_v5',JSON.stringify(initial)]]:[]),app={innerHTML:''};
   const c=vm.createContext({document:{getElementById:()=>app},localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},confirm:()=>true});
-  vm.runInContext(source,c);if(!liveNpc)vm.runInContext('CONFIG.minuteLife.npcEnabled=false',c);if(!initial)c.newGame('能力測試',String(seed));
+  vm.runInContext(liveNpc?source:source.replace("try{let x=JSON.parse(localStorage.getItem(KEY));","CONFIG.minuteLife.npcEnabled=false;try{let x=JSON.parse(localStorage.getItem(KEY));"),c);if(!initial)c.newGame('能力測試',String(seed));
   return {c,s:vm.runInContext('s',c),config:vm.runInContext('CONFIG',c),app};
 }
 const first=engine(),{c,s,config}=first,a=config.ability,initial=copy(c.abilitiesFor(s.player));

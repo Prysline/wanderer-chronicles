@@ -5,11 +5,21 @@ function runContractTests(src,fixture){
   fixture=clockFixture(fixture);
   const copy=x=>JSON.parse(JSON.stringify(x));
   // Historical exact daily outcomes run in explicit isolation; the multi-seed observations use default rules.
+  // Count actual completed core operations, not the rolling UI journal sampled at
+  // 08:00. A daily advance includes events from two calendar dates, and old log
+  // entries may be evicted. The wrappers neither change outcomes nor consume RNG.
+  const observeContracts=`
+const observedContracts={published:0,accepted:0,completed:0};
+const basePublish=publishPersonContracts,baseAccept=acceptContract,baseFinish=finishContract;
+publishPersonContracts=function(...args){const before=s.personalQuestId||0;const result=basePublish(...args);observedContracts.published+=(s.personalQuestId||0)-before;return result;};
+acceptContract=function(...args){const result=baseAccept(...args);if(result)observedContracts.accepted++;return result;};
+finishContract=function(...args){const result=baseFinish(...args);if(result)observedContracts.completed++;return result;};
+`;
   function engine(seed=12345,initial,liveNpc=false){
-    const memory=new Map(initial?[['wanderer_sandbox_v4',JSON.stringify(initial)]]:[]),app={innerHTML:''};
-    const load=new Function('document','localStorage','confirm','alert',src+'\nreturn {newGame,advanceWorldDay,valid,render,personalQuests,contractOffers,publishPersonContracts,acceptContract,finishContract,contractReady,contractById,refreshPersonContracts,contractActorHeld,contractIssuerMoved,canAcceptContract,npcContractStep,playerContractAction,personTradeAction,expireVisitors,spawnVisitor,toggleFollow,contractRow,personInfoMarkup,Equipment,CONFIG,isVisitor,get s(){return s}};');
+    const memory=new Map(initial?[['wanderer_sandbox_v5',JSON.stringify(initial)]]:[]),app={innerHTML:''};
+    const load=new Function('document','localStorage','confirm','alert',(liveNpc?src:src.replace("try{let x=JSON.parse(localStorage.getItem(KEY));","CONFIG.minuteLife.npcEnabled=false;try{let x=JSON.parse(localStorage.getItem(KEY));"))+'\n'+(liveNpc?observeContracts:'const observedContracts=null;')+'\nreturn {observedContracts,newGame,advanceWorldDay,valid,render,personalQuests,contractOffers,publishPersonContracts,acceptContract,finishContract,contractReady,contractById,refreshPersonContracts,contractActorHeld,contractIssuerMoved,canAcceptContract,npcContractStep,playerContractAction,personTradeAction,expireVisitors,spawnVisitor,toggleFollow,contractRow,personInfoMarkup,Equipment,CONFIG,isVisitor,get s(){return s}};');
     const e=load({getElementById:()=>app},{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},()=>true,()=>{});
-    if(!liveNpc)e.CONFIG.minuteLife.npcEnabled=false;if(!initial)e.newGame('委託測試',String(seed));return e;
+    if(!initial)e.newGame('委託測試',String(seed));return e;
   }
   function prepare(e,n=e.s.npcs[0]){
     const w=e.s,p=w.player;n.loc=p.loc;n.role='傭兵';n.action='巡邏';n.food=1;n.gold=200;p.food=6;
@@ -86,17 +96,15 @@ function runContractTests(src,fixture){
   assert(old.s.npcs.some(n=>n.personTradeRoute));assert(old.s.dormantVisitors.length);
   const reports=[];
   for(const seed of [1,42,12345,20261208,4294967295]){
-    const e=engine(seed,undefined,true),s=e.s;let published=0,accepted=0,completed=0;
+    const e=engine(seed,undefined,true),s=e.s;
     const p=copy(s.player);
     for(let day=0;day<365;day++){
       e.advanceWorldDay();assert(e.valid(s));
-      const logs=s.log.filter(l=>l.day===s.day).map(l=>l.t);
-      published+=logs.filter(t=>t.includes('發布個人委託')).length;
-      accepted+=logs.filter(t=>t.includes('報酬已預留')).length;
-      completed+=logs.filter(t=>t.includes('完成')&&t.includes('的個人委託：')).length;
+
     }
     // Frequencies are balance observations, not a fixed number of artificially generated contracts.
     assert.deepEqual(copy(s.player),p);
+    const {published,accepted,completed}=e.observedContracts;
     const next=engine(0,copy(s),true);for(let j=0;j<15;j++){e.advanceWorldDay();next.advanceWorldDay();assert.deepEqual(copy(e.s),copy(next.s))}
     reports.push({seed,published,accepted,completed});
   }

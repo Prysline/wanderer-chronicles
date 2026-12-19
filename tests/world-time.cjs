@@ -34,12 +34,12 @@ console.log('world-time: passed');
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function game(initial){
-  const memory=new Map(initial?[['wanderer_sandbox_v4',JSON.stringify(initial)]]:[]);
+  const memory=new Map(initial?[['wanderer_sandbox_v5',JSON.stringify(initial)]]:[]);
   const c=vm.createContext({document:{getElementById:()=>({innerHTML:''})},localStorage:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},confirm:()=>true});
   vm.runInContext(script,c);if(!initial)c.newGame('時鐘測試','12345');
   return {c,state:()=>JSON.parse(vm.runInContext('JSON.stringify(s)',c)),memory};
 }
-const g=game();const init=g.state();assert.equal(init.v,4);assert.equal(init.worldMinute,480);assert.equal(init.day,1);
+const g=game();const init=g.state();assert.equal(init.v,5);assert.equal(init.worldMinute,480);assert.equal(init.day,1);
 g.c.advanceWorldTime(959);assert.equal(g.state().worldMinute,1439);assert.equal(g.state().day,1);assert.equal(g.state().r,init.r);g.c.save();
 const reload=game(g.state());assert.deepEqual(reload.state(),g.state());reload.c.advanceWorldTime(1);g.c.advanceWorldTime(1);assert.deepEqual(reload.state(),g.state());assert.equal(g.state().day,2);
 const wholeGame=game(init);wholeGame.c.advanceWorldTime(960);assert.deepEqual(wholeGame.state(),g.state());
@@ -50,7 +50,7 @@ console.log('world-time integration: v4 start, minute state, midnight, determini
 // Real waiting uses the same clock and saves consistent nodes. A reload pauses, never catches up.
 const partial=game();partial.c.advanceWorldTime(930);const beforeWait=partial.state();assert.equal(beforeWait.worldMinute,1410);
 assert(partial.c.startWaitActivity(60));assert(partial.c.advanceWaitActivity(15));const checkpoint=partial.state();assert.equal(checkpoint.worldMinute,1425);assert(Number.isSafeInteger(checkpoint.r));assert(partial.c.valid(checkpoint));
-const paused=game(checkpoint);assert.equal(paused.state().playerActivity.state,'paused');assert.equal(paused.state().worldMinute,1425);assert.equal(paused.state().r,checkpoint.r);assert.equal(JSON.parse(paused.memory.get('wanderer_sandbox_v4')).playerActivity.state,'running');
+const paused=game(checkpoint);assert.equal(paused.state().playerActivity.state,'paused');assert.equal(paused.state().worldMinute,1425);assert.equal(paused.state().r,checkpoint.r);assert.equal(JSON.parse(paused.memory.get('wanderer_sandbox_v5')).playerActivity.state,'running');
 const noAction=paused.state();paused.c.trade(0,true);paused.c.toggleFollow(noAction.npcs[0].id);paused.c.heal();assert.deepEqual(paused.state(),noAction);assert(!paused.c.advanceWaitActivity(10));
 assert(paused.c.resumeWaitActivity());const done=paused.state();assert.equal(done.worldMinute,1470);assert.equal(done.activityResult.outcome,'completed');assert.equal(done.activityResult.endMinute-done.activityResult.startMinute,60);assert.equal(done.player.food,beforeWait.player.food);assert.equal(done.player.satiety,beforeWait.player.satiety-300);assert.equal(done.player.stamina,beforeWait.player.stamina-120);assert(!done.playerActivity);assert(paused.c.valid(done));
 const uninterrupted=game(beforeWait);uninterrupted.c.waitHour();assert.deepEqual(uninterrupted.state(),done);assert.deepEqual(game(done).state(),done);assert(paused.c.dismissActivityResult());assert(!paused.state().activityResult);
@@ -106,7 +106,7 @@ assert.deepEqual(incomeReload.state(),incomeDone);assert.equal(ir.outcome,'compl
 assert.equal(ir.wage,rate*3);assert.equal(incomeDone.player.gold,initialGold+ir.wage);assert(income.c.valid(incomeDone));assert.deepEqual(game(incomeDone).state(),incomeDone);
 const impossibleResult=JSON.parse(JSON.stringify(incomeDone));impossibleResult.activityResult.stop.target=ir.wage+1;assert(!income.c.valid(impossibleResult));
 const shortIncome=incomeGame();shortIncome.c.runLifeActivity('work',60,{mode:'income',target:goal});assert.equal(shortIncome.state().activityResult.outcome,'stopped');assert.equal(shortIncome.state().activityResult.wage,0);assert.equal(shortIncome.state().activityResult.reason,'已達時間上限');
-const demandIncome=incomeGame();vm.runInContext('s.towns[0].stock[0]=35',demandIncome.c);demandIncome.c.runLifeActivity('work',null,{mode:'income',target:100});assert.equal(demandIncome.state().activityResult.produced,1);assert.equal(demandIncome.state().activityResult.outcome,'stopped');assert.equal(demandIncome.state().activityResult.reason,'工作需求已滿足');
+const demandIncome=incomeGame();vm.runInContext('s.towns[0].stock[0]=35;s.towns[0].serviceWork={day:s.day,used:lifeConfig.serviceJobs}',demandIncome.c);demandIncome.c.runLifeActivity('work',null,{mode:'income',target:100});assert.equal(demandIncome.state().activityResult.produced,1);assert.equal(demandIncome.state().activityResult.outcome,'stopped');assert.equal(demandIncome.state().activityResult.reason,'工作需求已滿足');
 const toolIncome=incomeGame();vm.runInContext("const t=Equipment.grant(s,s.player,'workTool');Equipment.equip(s,s.player,t.id);t.lifeWearUnits=23900;s.player.lifeProgress.workPractice=23900;t.durability=8",toolIncome.c);toolIncome.c.runLifeActivity('work',120,{mode:'income',target:2});assert.equal(toolIncome.state().activityResult.produced,0);assert.equal(toolIncome.state().activityResult.wage,2);assert.equal(toolIncome.state().activityResult.outcome,'completed');assert.equal(toolIncome.state().activityResult.reason,'生活工具已失效');assert(toolIncome.c.valid(toolIncome.state()));
 console.log('PASS: income floor, excess full pay, paused reload, target validation, time and demand limits, and actual tool bonus');
 
@@ -121,7 +121,7 @@ const npcWorld=game();vm.runInContext(`CONFIG.visitor.maxActive=0;CONFIG.personQ
 const nw0=npcWorld.state();npcWorld.c.waitHour();const nw1=npcWorld.state();assert.equal(nw1.npcs[0].satiety,4505);assert.equal(nw1.npcs[0].stamina,1480);assert.equal(nw1.npcs[0].food,0);assert.equal(nw1.npcs[0].npcActivity.startMinute,nw0.worldMinute);assert(npcWorld.c.valid(nw1));
 const contest=game();vm.runInContext(`CONFIG.personQuest.enabled=false;CONFIG.equipment.enabled=false;CONFIG.personTrade.enabled=false;for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',1200);}
   const n=s.npcs[0];delete n.npcActivity;n.loc=0;n.npcProgress.loc=0;startNpcActivity(n,'work','工作');n.npcProgress.work=11900;
-  trainAbility(n,'work');n.ability.attrs.fill(CONFIG.ability.cap);n.ability.skills.fill(CONFIG.ability.cap);s.player.lifeProgress.work=11900;s.player.lifeProgress.workPractice=23900;s.towns[0].stock[0]=35;`,contest.c);
+  trainAbility(n,'work');n.ability.attrs.fill(CONFIG.ability.cap);n.ability.skills.fill(CONFIG.ability.cap);s.player.lifeProgress.work=11900;s.player.lifeProgress.workPractice=23900;s.towns[0].stock[0]=35;s.towns[0].serviceWork={day:s.day,used:lifeConfig.serviceJobs};`,contest.c);
 const cg=contest.state().player.gold,ng=contest.state().npcs[0].gold;contest.c.townWork();const won=contest.state();assert.equal(won.towns[0].stock[0],36);assert.equal(won.player.gold,cg);assert(won.npcs[0].gold>ng);assert.equal(won.activityResult.outcome,'stopped');assert.equal(won.player.lifeProgress.workPractice,0);assert(contest.c.valid(won));
 const road=game();vm.runInContext('CONFIG.world.travelEncounterPerDanger=0',road.c);assert(road.c.startLifeActivity('travel',480,{mode:'time'},1));road.c.advanceLifeActivity(240);const halfway=road.state();assert.equal(halfway.player.loc,0);assert.equal(halfway.playerActivity.to,1);assert(!road.c.endWaitActivity());const roadAgain=game(halfway);vm.runInContext('CONFIG.world.travelEncounterPerDanger=0',roadAgain.c);roadAgain.c.resumeWaitActivity();road.c.advanceLifeActivity(240);assert.deepEqual(roadAgain.state(),road.state());assert.equal(road.state().player.loc,1);assert.equal(road.state().worldMinute,960);
 const fightMinute=game();fightMinute.c.startBattle(false);const at=fightMinute.state().worldMinute;fightMinute.c.attack();assert.equal(fightMinute.state().worldMinute,at+5);assert(fightMinute.c.valid(fightMinute.state()));
@@ -150,3 +150,46 @@ for(const g of [worldOnly,fedTick]){vm.runInContext("newGame('模擬旅人','42'
 vm.runInContext("s.player.food=1000",fedTick.c);
 for(let i=0;i<30;i++){worldOnly.c.advanceWorldDay();fedTick.c.tick();assert.deepEqual(worldOnly.state().npcs,fedTick.state().npcs);}
 console.log('PASS: shared demand reconciliation at all settlement nodes, independent of caller and UI commits');
+
+// A starving supply wait is not cancelled by unrelated checkpoints. The NPC
+// crosses its own strict rest threshold at minute 39, regardless of caller.
+const supplyWait=game();vm.runInContext(`for(const n of s.npcs){delete n.npcActivity;n.food=6;n.stamina=6000;startNpcActivity(n,'rest','測試隔離',1200);}
+  const n=s.npcs[0];delete n.npcActivity;n.loc=3;observePlace(s,n,'town-3');resetNpcLocationProduction(n);n.food=0;n.gold=0;n.cargo=[0,0];n.satiety=0;n.stamina=1877;s.towns[3].stock[0]=37;s.towns[3].serviceWork={day:s.day,used:lifeConfig.serviceJobs};startNpcActivity(n,'wait','等待補給機會',60);`,supplyWait.c);
+const waitStart=supplyWait.state(),waitAt=waitStart.worldMinute;
+const splitSupply=game(waitStart);
+for(const step of [7,11,20])vm.runInContext("advancePlayerTime("+step+",'wait',{playerNeeds:false})",splitSupply.c);
+vm.runInContext("advancePlayerTime(38,'wait',{playerNeeds:false})",supplyWait.c);
+assert.deepEqual(splitSupply.state(),supplyWait.state());
+assert.equal(supplyWait.state().npcs[0].npcActivity.startMinute,waitAt);
+assert.equal(supplyWait.state().npcs[0].npcActivity.endMinute,waitAt+60);
+assert.equal(supplyWait.state().npcs[0].stamina,1801);
+const loadedSupply=game(supplyWait.state());
+for(const g of [supplyWait,splitSupply,loadedSupply])vm.runInContext("advancePlayerTime(1,'wait',{playerNeeds:false})",g.c);
+assert.deepEqual(loadedSupply.state(),supplyWait.state());assert.deepEqual(splitSupply.state(),supplyWait.state());
+assert.equal(supplyWait.state().npcs[0].npcActivity.kind,'rest');
+assert.equal(supplyWait.state().npcs[0].npcActivity.startMinute,waitAt+39);
+assert.equal(supplyWait.state().npcs[0].stamina,1799);assert(supplyWait.c.valid(supplyWait.state()));
+const workAppears=game(waitStart);vm.runInContext("advancePlayerTime(10,'wait',{playerNeeds:false});s.towns[3].stock[0]=35;prepareNpcActivities()",workAppears.c);
+assert.equal(workAppears.state().npcs[0].npcActivity.kind,'work');
+assert.equal(workAppears.state().npcs[0].npcActivity.startMinute,waitAt+10);
+assert.equal(workAppears.state().npcs[0].gold,0);assert(workAppears.c.valid(workAppears.state()));
+console.log('PASS: supply wait persists, rest threshold is independent of checkpoints and reload, actual work opportunity resumes action');
+
+// Service work is a shared, daily limited opportunity, not food production.
+const service=incomeGame();vm.runInContext('s.towns[0].stock[0]=60',service.c);
+const serviceBefore=service.state(),serviceWage=service.c.workWage(0);
+service.c.runLifeActivity('work',240,{mode:'amount',target:2});
+const serviceDone=service.state();
+assert.equal(serviceDone.activityResult.produced,2);assert.equal(serviceDone.player.gold,serviceBefore.player.gold+serviceWage*2);
+assert.equal(serviceDone.towns[0].stock[0],60);assert.equal(serviceDone.towns[0].serviceWork.used,2);
+assert(!service.c.workAvailable(0));assert(service.c.valid(serviceDone));
+const serviceReload=game(serviceDone);assert(!serviceReload.c.workAvailable(0));assert.deepEqual(serviceReload.state(),serviceDone);
+for(const mutate of [x=>x.towns[0].serviceWork.used=3,x=>x.towns[0].serviceWork.day=x.day+1]){const bad=JSON.parse(JSON.stringify(serviceDone));mutate(bad);assert(!service.c.valid(bad));}
+vm.runInContext('s.worldMinute=nextWorldMidnight(s.worldMinute);',service.c);assert.equal(vm.runInContext('serviceWorkSlots(0)',service.c),2);
+const serviceContest=incomeGame();vm.runInContext(`CONFIG.personTrade.enabled=false;CONFIG.equipment.enabled=false;s.towns[0].stock[0]=60;s.towns[0].serviceWork={day:s.day,used:1};
+  const n=s.npcs[0];delete n.npcActivity;n.loc=0;resetNpcLocationProduction(n);startNpcActivity(n,'work','工作');n.npcProgress.work=11900;
+  trainAbility(n,'work');n.ability.attrs.fill(CONFIG.ability.cap);n.ability.skills.fill(CONFIG.ability.cap);s.player.lifeProgress.work=11900;`,serviceContest.c);
+const sc0=serviceContest.state();serviceContest.c.townWork();const sc1=serviceContest.state();
+assert.equal(sc1.towns[0].stock[0],60);assert.equal(sc1.towns[0].serviceWork.used,2);
+assert.equal(sc1.player.gold,sc0.player.gold);assert(sc1.npcs[0].gold>sc0.npcs[0].gold);assert(serviceContest.c.valid(sc1));
+console.log('PASS: service work shared capacity, no food creation, wage, competition, reload and daily renewal');

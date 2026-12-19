@@ -90,7 +90,10 @@ jobs:
     needs: candidate-gate
     if: needs.candidate-gate.outputs.run == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Full v6 world/strategy observation plus the complete historical v5 suite
+    # exceeded the previous 45-minute job limit (run 50210755396).
+    # Keep every acceptance step and both five-year horizons.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -110,43 +113,70 @@ jobs:
         run: |
           node build.cjs --check
           node tests/build-test.cjs
-          node tests/world-time.cjs
-          node tests/road-travel.cjs
+          node -r ./tests/legacy-v5-preload.cjs tests/world-time.cjs
+          node -r ./tests/legacy-v5-preload.cjs tests/road-travel.cjs
+      - name: Selected v6 core and save checks
+        run: |
+          node tests/release-v6.cjs
+          node tests/selected-v6-scenarios.cjs
+      - name: Selected v6 annual and five-year world observation
+        if: needs.candidate-gate.outputs.scope == 'full'
+        run: |
+          mkdir -p acceptance-results
+          node tests/release-v6.cjs 30 acceptance-results/selected-v6-30d.json
+          node tests/release-v6.cjs 90 acceptance-results/selected-v6-90d.json
+          node tests/release-v6.cjs 365 acceptance-results/selected-v6-365d.json
+          node tests/release-v6.cjs 1825 acceptance-results/selected-v6-1825d.json
+          node tests/selected-v6-exploration.cjs acceptance-results/selected-v6-exploration.json
+          node tests/selected-v6-policy.cjs acceptance-results/selected-v6-policy.json
       - name: Candidate identity
         run: |
           git rev-parse HEAD
           git hash-object index.html
           sha256sum index.html
       - name: Legacy regression with visitors, life and ability rules disabled (only historical D difference)
-        run: node tests/character-baseline.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/character-baseline.cjs
       - name: Save validation
         if: always()
-        run: node tests/save-validation.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/save-validation.cjs
       - name: Visitor lifecycle and save safety
-        run: node tests/visitor-lifecycle.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/visitor-lifecycle.cjs
       - name: Living cycle and supply observation
-        run: node tests/life-cycle.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/life-cycle.cjs
       - name: Ability growth, old journey and world observation
-        run: node tests/ability-growth.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/ability-growth.cjs
       - name: Equipment core and integrated lifecycle
-        run: node tests/equipment-core.cjs && node tests/equipment-integration.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/equipment-core.cjs && node -r ./tests/legacy-v5-preload.cjs tests/equipment-integration.cjs
       - name: Personal trade conservation, demand and autonomous lifecycle
-        run: node tests/person-trade.cjs
+        run: |
+          node -r ./tests/legacy-v5-preload.cjs tests/economy-settlement.cjs
+          node -r ./tests/legacy-v5-preload.cjs tests/person-trade.cjs
       - name: Personal procurement contracts, escrow and obligations
-        run: node tests/person-quest.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/person-quest.cjs
       - name: Journal and interaction polish
-        run: node tests/ui-polish.cjs
+        run: node -r ./tests/legacy-v5-preload.cjs tests/ui-polish.cjs
       - name: Verify immutable original baseline
         run: |
           git fetch --no-tags --depth=1 origin babb4fe17eb96fa59150b8338a3427c5fc2eaffe
           git diff --exit-code babb4fe17eb96fa59150b8338a3427c5fc2eaffe -- baseline/v0.1
-      - name: World and economy observation (B gameplay enabled)
+      - name: Frozen v0.4-C economy baseline smoke (reference only)
         if: needs.candidate-gate.outputs.scope == 'full'
         run: |
-          node tests/simulate.cjs acceptance-results/visitor-simulation.json
+          git fetch --no-tags --depth=1 origin 09d34bd5884bbbd3e6fc9f04320f3e37ffa86d27
+          git show 09d34bd5884bbbd3e6fc9f04320f3e37ffa86d27:index.html > "$RUNNER_TEMP/v0.4-c-economy-reference.html"
+          node tests/economy-baseline.cjs "$RUNNER_TEMP/v0.4-c-economy-reference.html" 7 acceptance-results/economy-baseline-smoke.json 42
+          node tests/economy-merchant-reference.cjs "$RUNNER_TEMP/v0.4-c-economy-reference.html" 7 acceptance-results/economy-merchant-smoke.json 42
+          cp "$RUNNER_TEMP/v0.4-c-economy-reference.html" acceptance-results/economy-reference.html
+          cp tests/economy-baseline.cjs acceptance-results/economy-baseline-runner.cjs
+          cp tests/economy-merchant-reference.cjs acceptance-results/economy-merchant-runner.cjs
+      - name: Historical v5 world and economy regression (explicit legacy startup)
+        if: needs.candidate-gate.outputs.scope == 'full'
+        run: |
+          node -r ./tests/legacy-v5-preload.cjs tests/simulate.cjs acceptance-results/visitor-simulation.json
+          node -r ./tests/legacy-v5-preload.cjs tests/exploration-policy.cjs acceptance-results/exploration-policy.json
           git show babb4fe17eb96fa59150b8338a3427c5fc2eaffe:index.html > "$RUNNER_TEMP/v2-a-reference.html"
           node tests/trade-observation.cjs "$RUNNER_TEMP/v2-a-reference.html" > acceptance-results/trade-a.json
-          node tests/trade-observation.cjs > acceptance-results/trade-b.json
+          node -r ./tests/legacy-v5-preload.cjs tests/trade-observation.cjs > acceptance-results/trade-b.json
           echo "PASS: B simulation and trade observations; differences expected, baseline unchanged"
       - name: Install real Chromium
         id: chromium
@@ -167,6 +197,8 @@ jobs:
           path: |
             acceptance-results/*.json
             acceptance-results/*.png
+            acceptance-results/economy-reference.html
+            acceptance-results/economy-*-runner.cjs
           retention-days: 7
   pages:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'auto'))

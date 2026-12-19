@@ -1,0 +1,876 @@
+{
+  "htmlBlob": "7723c8a4ac7f530d58220b8b050c5ebceb247367",
+  "days": 365,
+  "seeds": [
+    1,
+    42,
+    12345,
+    20261208,
+    4294967295
+  ],
+  "base": "bandit-v17",
+  "testOnly": true,
+  "models": [
+    {
+      "factor": 1,
+      "totals": {
+        "urgentMinutes": 1392,
+        "residentLowGoldDays": 7335,
+        "residentLowFoodDays": 4075,
+        "cargoSaleGold_商人": 40124,
+        "cargoSaleGold_獵人": 30403,
+        "publicJobs": 352,
+        "procurementUnits_1": 317,
+        "externalUnmet": 1620,
+        "externalNet": 26410,
+        "productionWage": 480197,
+        "serviceWage": 98625,
+        "merchantBatchUnits": 2261,
+        "defenseSupport": 36905
+      },
+      "towns": [
+        {
+          "name": "青石鎮",
+          "opening": 3805,
+          "endFund": 40738,
+          "endRange": [
+            7769,
+            8997
+          ],
+          "minRange": [
+            571,
+            891
+          ],
+          "emptyFood": 22,
+          "emptyHerb": 7,
+          "noBudget": 0,
+          "externalNet": -1200,
+          "externalUnmet": 0,
+          "externalRevenue": 8237,
+          "externalMaintenance": 5475,
+          "externalImportGold": 3962,
+          "externalExportGold": 0,
+          "herbImports": 283,
+          "publicHerbReceived": 35,
+          "publicHerbShipped": 2,
+          "publicWage": 6013,
+          "purchaseGold": 11055,
+          "foodProduced": 7296,
+          "foodConsumed": 3550,
+          "herbProduced": 1824,
+          "herbConsumed": 1814,
+          "productionWage": 61891,
+          "serviceWage": 238,
+          "flows": {
+            "flowIn_actor": 133166,
+            "flowOut_otherEscrow": 5327,
+            "flowOut_workEscrow": 69071,
+            "flowOut_deliveryEscrow": 6013,
+            "flowOut_intertown": 2225,
+            "flowNet": 38133,
+            "flowOut_actor": 12710,
+            "flowIn_workEscrow": 261,
+            "flowIn_intertown": 22,
+            "flowIn_otherEscrow": 30
+          },
+          "perSeed": [
+            8166,
+            8006,
+            7769,
+            7800,
+            8997
+          ]
+        },
+        {
+          "name": "白河港",
+          "opening": 5840,
+          "endFund": 34039,
+          "endRange": [
+            6507,
+            7241
+          ],
+          "minRange": [
+            1162,
+            1316
+          ],
+          "emptyFood": 0,
+          "emptyHerb": 2,
+          "noBudget": 0,
+          "externalNet": 6654,
+          "externalUnmet": 0,
+          "externalRevenue": 16004,
+          "externalMaintenance": 9125,
+          "externalImportGold": 225,
+          "externalExportGold": 0,
+          "herbImports": 25,
+          "publicHerbReceived": 5,
+          "publicHerbShipped": 15,
+          "publicWage": 52,
+          "purchaseGold": 784,
+          "foodProduced": 5431,
+          "foodConsumed": 4887,
+          "herbProduced": 5426,
+          "herbConsumed": 2464,
+          "productionWage": 60728,
+          "serviceWage": 27382,
+          "flows": {
+            "flowIn_actor": 127080,
+            "flowOut_deliveryEscrow": 52,
+            "flowOut_intertown": 44,
+            "flowOut_workEscrow": 97785,
+            "flowOut_otherEscrow": 4884,
+            "flowNet": 21545,
+            "flowOut_actor": 3916,
+            "flowIn_intertown": 783,
+            "flowIn_workEscrow": 327,
+            "flowIn_otherEscrow": 36
+          },
+          "perSeed": [
+            7241,
+            6705,
+            6574,
+            7012,
+            6507
+          ]
+        },
+        {
+          "name": "赤松村",
+          "opening": 2055,
+          "endFund": 26019,
+          "endRange": [
+            4909,
+            5764
+          ],
+          "minRange": [
+            419,
+            513
+          ],
+          "emptyFood": 0,
+          "emptyHerb": 5,
+          "noBudget": 0,
+          "externalNet": 4925,
+          "externalUnmet": 0,
+          "externalRevenue": 7801,
+          "externalMaintenance": 3650,
+          "externalImportGold": 0,
+          "externalExportGold": 774,
+          "herbImports": 0,
+          "publicHerbReceived": 0,
+          "publicHerbShipped": 296,
+          "publicWage": 331,
+          "purchaseGold": 10886,
+          "foodProduced": 5447,
+          "foodConsumed": 2910,
+          "herbProduced": 2988,
+          "herbConsumed": 1808,
+          "productionWage": 40041,
+          "serviceWage": 3065,
+          "flows": {
+            "flowIn_actor": 88761,
+            "flowIn_intertown": 1338,
+            "flowOut_workEscrow": 49381,
+            "flowOut_actor": 16906,
+            "flowNet": 19039,
+            "flowOut_otherEscrow": 4535,
+            "flowIn_otherEscrow": 48,
+            "flowIn_workEscrow": 236,
+            "flowOut_deliveryEscrow": 331,
+            "flowOut_intertown": 191
+          },
+          "perSeed": [
+            4909,
+            5087,
+            5271,
+            4988,
+            5764
+          ]
+        },
+        {
+          "name": "灰岩城",
+          "opening": 8320,
+          "endFund": 284,
+          "endRange": [
+            11,
+            114
+          ],
+          "minRange": [
+            4,
+            6
+          ],
+          "emptyFood": 0,
+          "emptyHerb": 33,
+          "noBudget": 219,
+          "externalNet": -1138,
+          "externalUnmet": 1570,
+          "externalRevenue": 11160,
+          "externalMaintenance": 7555,
+          "externalImportGold": 4743,
+          "externalExportGold": 0,
+          "herbImports": 279,
+          "publicHerbReceived": 47,
+          "publicHerbShipped": 0,
+          "publicWage": 387,
+          "purchaseGold": 15807,
+          "foodProduced": 5466,
+          "foodConsumed": 5900,
+          "herbProduced": 3647,
+          "herbConsumed": 2804,
+          "productionWage": 108031,
+          "serviceWage": 48195,
+          "flows": {
+            "flowIn_actor": 184662,
+            "flowOut_otherEscrow": 2365,
+            "flowOut_workEscrow": 170745,
+            "flowNet": -6898,
+            "flowOut_actor": 19545,
+            "flowOut_deliveryEscrow": 387,
+            "flowOut_intertown": 193,
+            "flowIn_workEscrow": 514,
+            "flowIn_intertown": 1152,
+            "flowIn_otherEscrow": 9
+          },
+          "perSeed": [
+            83,
+            114,
+            39,
+            11,
+            37
+          ]
+        },
+        {
+          "name": "北境要塞",
+          "opening": 4645,
+          "endFund": 1377,
+          "endRange": [
+            46,
+            924
+          ],
+          "minRange": [
+            25,
+            882
+          ],
+          "emptyFood": 0,
+          "emptyHerb": 594,
+          "noBudget": 14,
+          "externalNet": 17169,
+          "externalUnmet": 50,
+          "externalRevenue": 7674,
+          "externalMaintenance": 7250,
+          "externalImportGold": 20160,
+          "externalExportGold": 0,
+          "herbImports": 1440,
+          "publicHerbReceived": 230,
+          "publicHerbShipped": 4,
+          "publicWage": 6236,
+          "purchaseGold": 2116,
+          "foodProduced": 3643,
+          "foodConsumed": 3598,
+          "herbProduced": 1821,
+          "herbConsumed": 871,
+          "productionWage": 168784,
+          "serviceWage": 11355,
+          "flows": {
+            "flowIn_actor": 199185,
+            "flowOut_otherEscrow": 15395,
+            "flowOut_workEscrow": 195393,
+            "flowNet": -20437,
+            "flowIn_workEscrow": 565,
+            "flowOut_deliveryEscrow": 6236,
+            "flowOut_intertown": 1081,
+            "flowOut_actor": 2521,
+            "flowIn_intertown": 439
+          },
+          "perSeed": [
+            46,
+            160,
+            924,
+            75,
+            172
+          ]
+        }
+      ],
+      "gray90": [
+        826,
+        1634
+      ],
+      "north90": [
+        978,
+        1771
+      ]
+    },
+    {
+      "factor": 1.5,
+      "totals": {
+        "urgentMinutes": 5130,
+        "residentLowGoldDays": 7226,
+        "residentLowFoodDays": 4205,
+        "cargoSaleGold_商人": 44461,
+        "cargoSaleGold_獵人": 30052,
+        "publicJobs": 404,
+        "procurementUnits_1": 325,
+        "externalUnmet": 359,
+        "externalNet": 25195,
+        "productionWage": 473679,
+        "serviceWage": 99021,
+        "merchantBatchUnits": 2598,
+        "defenseSupport": 36905
+      },
+      "towns": [
+        {
+          "name": "青石鎮",
+          "opening": 3805,
+          "endFund": 37407,
+          "endRange": [
+            7198,
+            7927
+          ],
+          "minRange": [
+            571,
+            891
+          ],
+          "emptyFood": 42,
+          "emptyHerb": 9,
+          "noBudget": 0,
+          "externalNet": -1332,
+          "externalUnmet": 0,
+          "externalRevenue": 7993,
+          "externalMaintenance": 5475,
+          "externalImportGold": 3850,
+          "externalExportGold": 0,
+          "herbImports": 275,
+          "publicHerbReceived": 36,
+          "publicHerbShipped": 1,
+          "publicWage": 9410,
+          "purchaseGold": 11452,
+          "foodProduced": 7296,
+          "foodConsumed": 3729,
+          "herbProduced": 1825,
+          "herbConsumed": 1809,
+          "productionWage": 60525,
+          "serviceWage": 143,
+          "flows": {
+            "flowIn_actor": 132825,
+            "flowOut_otherEscrow": 4792,
+            "flowOut_workEscrow": 67344,
+            "flowOut_deliveryEscrow": 9410,
+            "flowOut_intertown": 3884,
+            "flowNet": 34934,
+            "flowOut_actor": 12744,
+            "flowIn_workEscrow": 254,
+            "flowIn_intertown": 11,
+            "flowIn_otherEscrow": 18
+          },
+          "perSeed": [
+            7666,
+            7379,
+            7927,
+            7198,
+            7237
+          ]
+        },
+        {
+          "name": "白河港",
+          "opening": 5840,
+          "endFund": 34743,
+          "endRange": [
+            6674,
+            7203
+          ],
+          "minRange": [
+            1162,
+            1316
+          ],
+          "emptyFood": 0,
+          "emptyHerb": 3,
+          "noBudget": 0,
+          "externalNet": 6394,
+          "externalUnmet": 0,
+          "externalRevenue": 15780,
+          "externalMaintenance": 9125,
+          "externalImportGold": 261,
+          "externalExportGold": 0,
+          "herbImports": 29,
+          "publicHerbReceived": 10,
+          "publicHerbShipped": 13,
+          "publicWage": 77,
+          "purchaseGold": 829,
+          "foodProduced": 5417,
+          "foodConsumed": 4730,
+          "herbProduced": 5457,
+          "herbConsumed": 2388,
+          "productionWage": 58638,
+          "serviceWage": 29514,
+          "flows": {
+            "flowIn_actor": 127306,
+            "flowOut_deliveryEscrow": 77,
+            "flowOut_intertown": 81,
+            "flowOut_workEscrow": 97695,
+            "flowOut_otherEscrow": 4510,
+            "flowNet": 22509,
+            "flowOut_actor": 3763,
+            "flowIn_intertown": 988,
+            "flowIn_workEscrow": 287,
+            "flowIn_otherEscrow": 54
+          },
+          "perSeed": [
+            6747,
+            6938,
+            7203,
+            7181,
+            6674
+          ]
+        },
+        {
+          "name": "赤松村",
+          "opening": 2055,
+          "endFund": 26932,
+          "endRange": [
+            5164,
+            5762
+          ],
+          "minRange": [
+            419,
+            513
+          ],
+          "emptyFood": 1,
+          "emptyHerb": 10,
+          "noBudget": 0,
+          "externalNet": 4718,
+          "externalUnmet": 0,
+          "externalRevenue": 7714,
+          "externalMaintenance": 3650,
+          "externalImportGold": 0,
+          "externalExportGold": 654,
+          "herbImports": 0,
+          "publicHerbReceived": 0,
+          "publicHerbShipped": 281,
+          "publicWage": 234,
+          "purchaseGold": 11709,
+          "foodProduced": 5451,
+          "foodConsumed": 3030,
+          "herbProduced": 3035,
+          "herbConsumed": 1815,
+          "productionWage": 40362,
+          "serviceWage": 3065,
+          "flows": {
+            "flowIn_actor": 90952,
+            "flowIn_intertown": 1261,
+            "flowOut_workEscrow": 49965,
+            "flowOut_actor": 17731,
+            "flowNet": 20159,
+            "flowOut_otherEscrow": 4186,
+            "flowIn_workEscrow": 250,
+            "flowOut_deliveryEscrow": 234,
+            "flowOut_intertown": 202,
+            "flowIn_otherEscrow": 14
+          },
+          "perSeed": [
+            5360,
+            5441,
+            5164,
+            5205,
+            5762
+          ]
+        },
+        {
+          "name": "灰岩城",
+          "opening": 8320,
+          "endFund": 568,
+          "endRange": [
+            56,
+            208
+          ],
+          "minRange": [
+            2,
+            21
+          ],
+          "emptyFood": 0,
+          "emptyHerb": 0,
+          "noBudget": 45,
+          "externalNet": -1669,
+          "externalUnmet": 298,
+          "externalRevenue": 11187,
+          "externalMaintenance": 8827,
+          "externalImportGold": 4029,
+          "externalExportGold": 0,
+          "herbImports": 237,
+          "publicHerbReceived": 24,
+          "publicHerbShipped": 26,
+          "publicWage": 135,
+          "purchaseGold": 20921,
+          "foodProduced": 9072,
+          "foodConsumed": 9104,
+          "herbProduced": 5461,
+          "herbConsumed": 4786,
+          "productionWage": 100509,
+          "serviceWage": 43654,
+          "flows": {
+            "flowIn_actor": 173388,
+            "flowOut_otherEscrow": 2328,
+            "flowOut_workEscrow": 157284,
+            "flowNet": -6083,
+            "flowOut_actor": 23069,
+            "flowOut_deliveryEscrow": 135,
+            "flowOut_intertown": 94,
+            "flowIn_workEscrow": 477,
+            "flowIn_otherEscrow": 15,
+            "flowIn_intertown": 2947
+          },
+          "perSeed": [
+            152,
+            208,
+            56,
+            64,
+            88
+          ]
+        },
+        {
+          "name": "北境要塞",
+          "opening": 4645,
+          "endFund": 547,
+          "endRange": [
+            82,
+            149
+          ],
+          "minRange": [
+            26,
+            76
+          ],
+          "emptyFood": 0,
+          "emptyHerb": 628,
+          "noBudget": 19,
+          "externalNet": 17084,
+          "externalUnmet": 61,
+          "externalRevenue": 7788,
+          "externalMaintenance": 7239,
+          "externalImportGold": 20370,
+          "externalExportGold": 0,
+          "herbImports": 1455,
+          "publicHerbReceived": 255,
+          "publicHerbShipped": 4,
+          "publicWage": 6264,
+          "purchaseGold": 2154,
+          "foodProduced": 3644,
+          "foodConsumed": 3702,
+          "herbProduced": 1821,
+          "herbConsumed": 863,
+          "productionWage": 173961,
+          "serviceWage": 14127,
+          "flows": {
+            "flowIn_actor": 206879,
+            "flowOut_otherEscrow": 15213,
+            "flowOut_workEscrow": 203797,
+            "flowNet": -21182,
+            "flowIn_workEscrow": 552,
+            "flowOut_deliveryEscrow": 6264,
+            "flowOut_intertown": 1374,
+            "flowIn_otherEscrow": 6,
+            "flowOut_actor": 2399,
+            "flowIn_intertown": 428
+          },
+          "perSeed": [
+            107,
+            82,
+            118,
+            91,
+            149
+          ]
+        }
+      ],
+      "gray90": [
+        994,
+        1824
+      ],
+      "north90": [
+        1138,
+        1376
+      ]
+    },
+    {
+      "factor": 2,
+      "totals": {
+        "urgentMinutes": 525,
+        "residentLowGoldDays": 7327,
+        "residentLowFoodDays": 3886,
+        "cargoSaleGold_商人": 40229,
+        "cargoSaleGold_獵人": 29222,
+        "publicJobs": 406,
+        "procurementUnits_1": 378,
+        "externalUnmet": 120,
+        "externalNet": 28864,
+        "productionWage": 479261,
+        "serviceWage": 90940,
+        "merchantBatchUnits": 2304,
+        "defenseSupport": 36905
+      },
+      "towns": [
+        {
+          "name": "青石鎮",
+          "opening": 3805,
+          "endFund": 38911,
+          "endRange": [
+            7447,
+            8179
+          ],
+          "minRange": [
+            571,
+            891
+          ],
+          "emptyFood": 30,
+          "emptyHerb": 11,
+          "noBudget": 0,
+          "externalNet": -1183,
+          "externalUnmet": 0,
+          "externalRevenue": 8030,
+          "externalMaintenance": 5475,
+          "externalImportGold": 3738,
+          "externalExportGold": 0,
+          "herbImports": 267,
+          "publicHerbReceived": 50,
+          "publicHerbShipped": 3,
+          "publicWage": 8746,
+          "purchaseGold": 10194,
+          "foodProduced": 7296,
+          "foodConsumed": 3600,
+          "herbProduced": 1825,
+          "herbConsumed": 1712,
+          "productionWage": 60620,
+          "serviceWage": 267,
+          "flows": {
+            "flowIn_actor": 133442,
+            "flowOut_otherEscrow": 5490,
+            "flowOut_workEscrow": 67527,
+            "flowOut_deliveryEscrow": 8746,
+            "flowOut_intertown": 3955,
+            "flowNet": 36289,
+            "flowOut_actor": 11725,
+            "flowIn_workEscrow": 215,
+            "flowIn_intertown": 33,
+            "flowIn_otherEscrow": 42
+          },
+          "perSeed": [
+            7724,
+            8179,
+            7927,
+            7634,
+            7447
+          ]
+        },
+        {
+          "name": "白河港",
+          "opening": 5840,
+          "endFund": 35453,
+          "endRange": [
+            6164,
+            7476
+          ],
+          "minRange": [
+            1162,
+            1316
+          ],
+          "emptyFood": 0,
+          "emptyHerb": 1,
+          "noBudget": 0,
+          "externalNet": 6511,
+          "externalUnmet": 0,
+          "externalRevenue": 15942,
+          "externalMaintenance": 9125,
+          "externalImportGold": 306,
+          "externalExportGold": 0,
+          "herbImports": 34,
+          "publicHerbReceived": 27,
+          "publicHerbShipped": 15,
+          "publicWage": 262,
+          "purchaseGold": 863,
+          "foodProduced": 5443,
+          "foodConsumed": 4791,
+          "herbProduced": 5450,
+          "herbConsumed": 2461,
+          "productionWage": 59945,
+          "serviceWage": 28298,
+          "flows": {
+            "flowIn_actor": 129598,
+            "flowOut_deliveryEscrow": 262,
+            "flowOut_intertown": 253,
+            "flowOut_workEscrow": 98077,
+            "flowOut_otherEscrow": 4877,
+            "flowNet": 23102,
+            "flowOut_actor": 3988,
+            "flowIn_otherEscrow": 70,
+            "flowIn_workEscrow": 311,
+            "flowIn_intertown": 580
+          },
+          "perSeed": [
+            7093,
+            6164,
+            7354,
+            7366,
+            7476
+          ]
+        },
+        {
+          "name": "赤松村",
+          "opening": 2055,
+          "endFund": 25820,
+          "endRange": [
+            4878,
+            5345
+          ],
+          "minRange": [
+            419,
+            513
+          ],
+          "emptyFood": 0,
+          "emptyHerb": 8,
+          "noBudget": 0,
+          "externalNet": 4951,
+          "externalUnmet": 0,
+          "externalRevenue": 7791,
+          "externalMaintenance": 3650,
+          "externalImportGold": 0,
+          "externalExportGold": 810,
+          "herbImports": 0,
+          "publicHerbReceived": 0,
+          "publicHerbShipped": 290,
+          "publicWage": 213,
+          "purchaseGold": 11004,
+          "foodProduced": 5444,
+          "foodConsumed": 2926,
+          "herbProduced": 2977,
+          "herbConsumed": 1857,
+          "productionWage": 40320,
+          "serviceWage": 3071,
+          "flows": {
+            "flowIn_actor": 89212,
+            "flowIn_intertown": 1332,
+            "flowOut_workEscrow": 49862,
+            "flowOut_actor": 17011,
+            "flowNet": 18814,
+            "flowOut_otherEscrow": 4718,
+            "flowIn_workEscrow": 245,
+            "flowIn_otherEscrow": 71,
+            "flowOut_deliveryEscrow": 213,
+            "flowOut_intertown": 242
+          },
+          "perSeed": [
+            5281,
+            5345,
+            4878,
+            5025,
+            5291
+          ]
+        },
+        {
+          "name": "灰岩城",
+          "opening": 8320,
+          "endFund": 5256,
+          "endRange": [
+            741,
+            1285
+          ],
+          "minRange": [
+            535,
+            841
+          ],
+          "emptyFood": 0,
+          "emptyHerb": 0,
+          "noBudget": 0,
+          "externalNet": 335,
+          "externalUnmet": 0,
+          "externalRevenue": 11313,
+          "externalMaintenance": 9125,
+          "externalImportGold": 1853,
+          "externalExportGold": 0,
+          "herbImports": 109,
+          "publicHerbReceived": 13,
+          "publicHerbShipped": 66,
+          "publicWage": 48,
+          "purchaseGold": 18240,
+          "foodProduced": 10845,
+          "foodConsumed": 11640,
+          "herbProduced": 7238,
+          "herbConsumed": 6076,
+          "productionWage": 109801,
+          "serviceWage": 38274,
+          "flows": {
+            "flowIn_actor": 176280,
+            "flowOut_otherEscrow": 2400,
+            "flowOut_workEscrow": 161825,
+            "flowNet": -3399,
+            "flowOut_actor": 19833,
+            "flowOut_deliveryEscrow": 48,
+            "flowOut_intertown": 50,
+            "flowIn_workEscrow": 511,
+            "flowIn_intertown": 3966
+          },
+          "perSeed": [
+            1285,
+            1019,
+            1013,
+            1198,
+            741
+          ]
+        },
+        {
+          "name": "北境要塞",
+          "opening": 4645,
+          "endFund": 673,
+          "endRange": [
+            61,
+            215
+          ],
+          "minRange": [
+            9,
+            215
+          ],
+          "emptyFood": 0,
+          "emptyHerb": 551,
+          "noBudget": 33,
+          "externalNet": 18250,
+          "externalUnmet": 120,
+          "externalRevenue": 7845,
+          "externalMaintenance": 7180,
+          "externalImportGold": 19320,
+          "externalExportGold": 0,
+          "herbImports": 1380,
+          "publicHerbReceived": 288,
+          "publicHerbShipped": 4,
+          "publicWage": 6817,
+          "purchaseGold": 1746,
+          "foodProduced": 3635,
+          "foodConsumed": 3556,
+          "herbProduced": 1821,
+          "herbConsumed": 924,
+          "productionWage": 168237,
+          "serviceWage": 13032,
+          "flows": {
+            "flowIn_actor": 198901,
+            "flowOut_otherEscrow": 14885,
+            "flowOut_workEscrow": 196065,
+            "flowNet": -22222,
+            "flowIn_workEscrow": 439,
+            "flowOut_deliveryEscrow": 6861,
+            "flowOut_intertown": 1993,
+            "flowIn_intertown": 582,
+            "flowOut_actor": 2340
+          },
+          "perSeed": [
+            215,
+            95,
+            190,
+            112,
+            61
+          ]
+        }
+      ],
+      "gray90": [
+        1033,
+        1377
+      ],
+      "north90": [
+        1174,
+        1626
+      ]
+    }
+  ]
+}

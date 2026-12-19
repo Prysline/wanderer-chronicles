@@ -7,7 +7,8 @@ import tempfile
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
-HTML = ROOT / "index.html"
+LIVE_HTML = ROOT / "index.html"
+HTML = LIVE_HTML
 FIX = ROOT / "baseline/v0.1/fixtures"
 OUT = ROOT / "acceptance-results"
 OUT.mkdir(exist_ok=True)
@@ -36,13 +37,16 @@ def expected_v4(old):
     x["nextCharacterId"] = len(x["npcs"]) + 2
     return x
 
-def clock_fixture(x):
+def fixture_v5(page, x):
+    return page.evaluate("w=>initializePlaceState({...w,v:5})", x)
+
+def clock_fixture(page, x):
     # Test-only construction; the game must reject the unmodified v2 fixture.
     assert x['v'] == 2
-    return dict(x, v=4, worldMinute=(x['day'] - 1)*1440 + 480,
+    return fixture_v5(page, dict(x, v=5, worldMinute=(x['day'] - 1)*1440 + 480,
                 player=dict(x['player'], **player_life_fixture(x['player']['loc'])),
                 npcs=[npc_life_fixture(n) for n in x['npcs']],
-                **({'dormantVisitors':[npc_life_fixture(n) for n in x['dormantVisitors']]} if 'dormantVisitors' in x else {}))
+                **({'dormantVisitors':[npc_life_fixture(n) for n in x['dormantVisitors']]} if 'dormantVisitors' in x else {})))
 
 initial = expected_v4(legacy_initial)
 results = []
@@ -58,11 +62,15 @@ def equipped_initial(page):
     actual = state(page)
     projected = copy.deepcopy(actual)
     projected.pop("equipment")
+    assert actual["v"] == 5 and "placeState" in actual
+    projected.pop("placeState")
+    projected["v"] = 4
     assert all(e.get('category')=='player' for e in projected['log'])
     for e in projected['log']:
         e.pop('category')
     for actor in [projected["player"], *projected["npcs"]]:
         actor.pop("gear")
+        actor.pop("placeKnowledge")
     # New deliveries deliberately change destination, commodity, reward and deadline.
     # Keep the original initial-state comparison for all other fields and verify
     # the new delivery values against the immutable initial market and road graph.
@@ -94,7 +102,7 @@ def button(page, name):
     return page.get_by_role("button", name=name, exact=True)
 
 def storage(page):
-    return page.evaluate("JSON.parse(localStorage.getItem('wanderer_sandbox_v4'))")
+    return page.evaluate("JSON.parse(localStorage.getItem(KEY))")
 
 def start(page, seed=12345):
     if button(page, "新旅程").count():
@@ -149,7 +157,7 @@ def attach(page, errors, dialogs, legacy_npc=False):
     # The historical UI regression scenarios deliberately assert the previous daily NPC outcomes.
     # Current shared-clock and live playback are covered separately without this flag.
     if legacy_npc:
-        page.add_init_script('''(() => {const read=Storage.prototype.getItem;Storage.prototype.getItem=function(k){if(k==='wanderer_sandbox_v4'){CONFIG.minuteLife.npcEnabled=false;Storage.prototype.getItem=read;}return read.call(this,k);};})()''')
+        page.add_init_script('''(() => {const read=Storage.prototype.getItem;Storage.prototype.getItem=function(k){if(k==='wanderer_sandbox_v5'){CONFIG.minuteLife.npcEnabled=false;Storage.prototype.getItem=read;}return read.call(this,k);};})()''')
     page.set_default_timeout(10000)
     page.on("pageerror", lambda e: errors.append(str(e)))
     def handle(dialog):
@@ -1064,7 +1072,8 @@ def npc_life_ui_checks(p):
         # A six-hour hunt preparation is not a battle victory.
         page.evaluate("""() => {
             CONFIG.world.dangerRiseChance=0;
-            for(const n of s.npcs){delete n.npcActivity;n.food=6;startNpcActivity(n,'wait','測試隔離',1200)}
+            // Isolate this battle fixture from already running wild excursions.
+            for(const n of s.npcs){delete n.npcActivity;delete n.npcLocal;resetNpcLocationProduction(n);n.food=6;startNpcActivity(n,'wait','測試隔離',1200)}
             s.towns[s.player.loc].danger=2;commit();
         }""")
         button(page,"討伐匪徒").click()
@@ -1140,6 +1149,12 @@ def road_mode_ui_checks(p):
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":600})
             panel.screenshot(path=OUT/f"travel-contact-{width}.png")
+            result=page.get_by_label("活動結果",exact=True)
+            expect(result).to_contain_text("道路相遇")
+            forward=result.get_by_role("button",name="繼續前進",exact=True)
+            expect(forward).to_be_enabled()
+            expect(result.get_by_role("button",name="收起結果",exact=True)).to_be_visible()
+            page.locator("#journey-status").screenshot(path=OUT/f"travel-contact-result-{width}.png")
         page.reload()
         assert state(page)==raw==storage(page)
         assert page.evaluate("readRoadPreference()")=={"mode":"steady","contact":"active"}
@@ -1169,8 +1184,136 @@ def road_mode_ui_checks(p):
         d.get_by_role("button",name="關閉",exact=True).click()
         button(page,"結束接觸").click()
         expect(panel).to_contain_text("途中相遇（0）")
+        # Also exercise continuing directly from an open encounter, without
+        # requiring the separate refusal button or scrolling to the map.
+        page.evaluate("(saved)=>{installJourney(saved);playLifeActivity=()=>true;commit();}",after)
+        assert state(page)==after and len(page.evaluate("playerRoadContacts()"))==1
+        result=page.get_by_label("活動結果",exact=True)
+        result.get_by_role("button",name="繼續前進",exact=True).click()
+        resumed=state(page)
+        assert resumed["worldMinute"]==after["worldMinute"] and resumed["r"]==after["r"]
+        assert resumed["player"]==after["player"] and resumed["npcs"]==after["npcs"]
+        assert resumed["playerActivity"]["kind"]=="travel" and resumed["playerActivity"]["road"]==after["playerRoad"]["road"]
+        assert resumed["playerActivity"]["risk"]==after["playerRoad"]["risk"]
+        assert resumed["playerActivity"]["cost"]==after["playerRoad"]["cost"]
+        assert not page.evaluate("playerRoadContacts().length") and "playerRoad" not in resumed and "activityResult" not in resumed
+        assert page.evaluate("valid(s)") and resumed==storage(page)
+        expect(page.get_by_role("button",name="繼續前進",exact=True)).to_have_count(0)
         assert not errors,errors
-        passed("road UI: rush, stopgo recovery, actual contact reload, physical trade conservation, refusal and compact screenshots")
+        passed("road UI: rush, stopgo recovery, actual contact reload, physical trade conservation, refusal, direct continuation and compact screenshots")
+    finally:
+        browser.close()
+
+
+def place_exploration_ui_checks(p):
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":760},accept_downloads=True)
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(HTML.as_uri())
+        start(page,12345)
+        page.evaluate("""() => {
+            CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;CONFIG.personTrade.enabled=false;
+            for(const n of s.npcs){n.food=8;startNpcActivity(n,'wait','測試隔離',5000);}
+            playLifeActivity=()=>true;commit();
+        }""")
+        nav=page.locator("#road-navigation")
+        known=nav.locator("#known-places")
+        known.locator("summary").click()
+        expect(known).not_to_contain_text("林地")
+        expect(button(page,"採集藥草")).to_have_count(0)
+        expect(button(page,"探索")).to_have_count(0)
+        button(page,"前往白河港").click()
+        page.get_by_label("移動方式",exact=True).select_option("steady")
+        page.get_by_label("接觸意願",exact=True).select_option("avoid")
+        button(page,"開始旅行").click()
+        page.evaluate("advanceLifeActivity(240)")
+        button(page,"途中停留").click()
+        expect(button(page,"前往林地")).to_be_visible()
+        expect(known).to_contain_text("林地")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            nav.screenshot(path=OUT/f"place-entry-{width}.png")
+        button(page,"前往林地").click()
+        page.evaluate("advanceLifeActivity(20)")
+        partial=state(page)
+        assert partial["playerLocal"]["path"]["distance"]>0
+        assert page.evaluate("valid(s)")
+        page.reload()
+        assert state(page)["playerActivity"]["state"]=="paused"
+        page.evaluate("playLifeActivity=()=>true")
+        button(page,"續行活動").click()
+        button(page,"略過進度").click()
+        expect(page.locator(".hud-location")).to_have_text("林地")
+        expect(button(page,"探索")).to_be_visible()
+        expect(button(page,"城鎮工作")).to_have_count(0)
+        expect(button(page,"前往洞穴")).to_have_count(0)
+        expect(page.locator(".goods-market-row")).to_have_count(0)
+        page.evaluate("CONFIG.placeExploration.activeChance=1")
+        button(page,"探索").click()
+        assert state(page)["playerActivity"]["kind"]=="explore"
+        page.evaluate("advanceLifeActivity(60)")
+        expect(page.get_by_label("目前活動")).to_contain_text("發現")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            page.locator("#journey-status").screenshot(path=OUT/f"place-exploring-{width}.png")
+        button(page,"略過進度").click()
+        expect(button(page,"前往洞穴")).to_be_visible()
+        if known.get_attribute("open") is None:
+            known.locator("summary").click()
+        expect(known).to_contain_text("特殊點")
+        expect(known).to_contain_text("曾造訪")
+        button(page,"調整採集藥草").click()
+        page.get_by_label("採集目標",exact=True).select_option("point-woodland-herb")
+        form=page.locator("#life-adjust")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            nav.screenshot(path=OUT/f"place-known-{width}.png")
+            page.locator("#life-actions").screenshot(path=OUT/f"place-target-{width}.png")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        form.get_by_role("button",name="開始活動",exact=True).click()
+        assert state(page)["playerActivity"]["resourceId"]=="point-woodland-herb"
+        before=page.evaluate("resourceStock(s,'point-woodland-herb')")
+        button(page,"略過進度").click()
+        assert page.evaluate("resourceStock(s,'point-woodland-herb')")<before
+        assert page.evaluate("resourceStock(s,'woodland:herb')===12")
+        assert page.evaluate("valid(s)") and state(page)==storage(page)
+        start(page,12345)
+        page.evaluate("""() => {
+            CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;CONFIG.personTrade.enabled=false;CONFIG.equipment.enabled=false;
+            for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+            const n=s.npcs[0];delete n.npcActivity;n.loc=0;n.npcProgress.loc=0;n.stamina=6000;
+            trainAbility(n,'food');trainAbility(s.player,'food');
+            n.ability.attrs.fill(200);n.ability.skills.fill(200);s.player.ability.attrs.fill(200);s.player.ability.skills.fill(200);
+            s.placeState.stocks['town-0:food']=1;
+            startLifeActivity('food',120);startNpcActivity(n,'food','補給');
+            s.player.lifeProgress.food=n.npcProgress.food=11975;
+            const original=rand,rolls=[50,50];rand=(a,b)=>a===1&&b===100&&rolls.length?rolls.shift():original(a,b);
+            advanceLifeActivity(120);rand=original;
+        }""")
+        pending=state(page)
+        assert pending["gatherDecision"]["kind"]=="gatherTie"
+        dialog=page.locator("#life-warning-dialog")
+        expect(dialog).to_be_visible()
+        expect(dialog).to_contain_text("爭議資源尚未分配")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":600})
+            dialog.screenshot(path=OUT/f"place-tie-{width}.png")
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_visible()
+        assert state(page)==pending
+        page.evaluate("CONFIG.equipment.enabled=true")
+        page.reload()
+        expect(dialog).to_be_visible()
+        assert state(page)==pending
+        button(page,"結束採集").click()
+        expect(dialog).to_be_hidden()
+        assert state(page)["worldMinute"]==pending["worldMinute"]
+        assert state(page)["r"]==pending["r"]
+        assert page.evaluate("resourceStock(s,'town-0:food')===1&&valid(s)")
+        assert not errors,errors
+        passed("v0.4-C actual entry, unknown route hidden, local reload, exploration, known-place list, special resource choice, shared tie modal and three-width screenshots")
     finally:
         browser.close()
 
@@ -1195,6 +1338,8 @@ def offline_checks(p):
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v1')") == raw
             raw_v2 = json.dumps(dict(expected_v4(legacy_initial), v=2), ensure_ascii=False)
             raw_v3 = json.dumps(dict(expected_v4(legacy_initial), v=3), ensure_ascii=False)
+            raw_v4 = json.dumps(expected_v4(legacy_initial), ensure_ascii=False)
+            page.evaluate("(raw) => localStorage.setItem(\'wanderer_sandbox_v4\', raw)", raw_v4)
             page.evaluate("(raw) => localStorage.setItem('wanderer_sandbox_v3', raw)", raw_v3)
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v3')") == raw_v3
             page.evaluate("(raw) => localStorage.setItem('wanderer_sandbox_v2', raw)", raw_v2)
@@ -1202,7 +1347,8 @@ def offline_checks(p):
             assert state(page) is None and storage(page) is None
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v2')") == raw_v2
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v3')") == raw_v3
-            passed("v1/v2/v3 local saves ignored without deletion")
+            assert page.evaluate("localStorage.getItem(\'wanderer_sandbox_v4\')") == raw_v4
+            passed("v1/v2/v3/v4 local saves ignored without deletion")
             start(page)
             initial = equipped_initial(page)
             # Real recovery controls, from a checkpoint created by the formal activity core.
@@ -1296,13 +1442,16 @@ def offline_checks(p):
             assert dialogs["messages"][0][0] == "alert" and "不支援 v:2" in dialogs["messages"][0][1]
             upload(page, dict(initial, v=3), dialogs, before)
             assert dialogs["messages"][0][0] == "alert" and "不支援 v:3" in dialogs["messages"][0][1]
+            upload(page, dict(initial, v=4), dialogs, before)
+            assert dialogs["messages"][0][0] == "alert" and "不支援 v:4" in dialogs["messages"][0][1]
+            assert page.evaluate("localStorage.getItem(\'wanderer_sandbox_v4\')") == raw_v4
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v2')") == raw_v2
             upload(page, initial, dialogs, initial)
             upload(page, exported, dialogs, before)
             assert download(page) == before
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v1')") == raw
             assert page.evaluate("localStorage.getItem('wanderer_sandbox_v3')") == raw_v3
-            passed("JSON download, cancel, v1 rejection, v4 roundtrip and original bytes preserved")
+            passed("JSON download, cancel, v1 rejection, v5 roundtrip and original bytes preserved")
             for mutate in (lambda x: x["player"].update(gold=-1),
                            lambda x: x["towns"][0]["stock"].__setitem__(0, -1),
                            lambda x: x.update(npcs=[{}]),
@@ -1316,7 +1465,7 @@ def offline_checks(p):
                 page.reload()
                 assert state(page) == storage(page) == before
             passed("D rejections and invalid identity preserve state and persistent save")
-            legacy = expected_v4(legacy_initial)
+            legacy = fixture_v5(page, expected_v4(legacy_initial))
             upload(page, legacy, dialogs, legacy)
             q = next(q for q in legacy["quests"] if q["from"] == 0 and q["type"] == "delivery")
             page.locator(f'button[onclick="accept({q["id"]})"]').click()
@@ -1545,7 +1694,7 @@ def offline_checks(p):
             expect(ability_view.locator(".attribute-card .ability-gain").first).to_be_visible()
             # Actual layout at wide, mobile and short viewports; both tabs, visible gains,
             # native modal isolation, and no mutations of the journey or persistent bytes.
-            raw_save = page.evaluate("localStorage.getItem('wanderer_sandbox_v4')")
+            raw_save = page.evaluate("localStorage.getItem('wanderer_sandbox_v5')")
             for width, height in ((1920, 1080), (1280, 720), (701, 600), (390, 844), (320, 480)):
                 page.set_viewport_size({"width": width, "height": height})
                 for tab in ("基礎屬性", "專業技能"):
@@ -1570,7 +1719,7 @@ def offline_checks(p):
                     }""")
                     assert not problems, (width, height, tab, problems)
                     assert state(page) == storage(page) == food
-                    assert page.evaluate("localStorage.getItem('wanderer_sandbox_v4')") == raw_save
+                    assert page.evaluate("localStorage.getItem('wanderer_sandbox_v5')") == raw_save
                     if width in (1920, 320):
                         ability_view.screenshot(path=OUT / f"person-{width}-{'attrs' if tab == '基礎屬性' else 'skills'}.png")
             ability_view.get_by_role("button", name="關閉人物資訊", exact=True).click()
@@ -1611,14 +1760,14 @@ def offline_checks(p):
             assert state(page) == storage(page) == worked == download(page)
             upload(page, initial, dialogs, initial)
             upload(page, worked, dialogs, worked)
-            c_save = clock_fixture(json.loads((ROOT / "tests/fixtures/v0.2-c-life-save.json").read_text(encoding="utf-8")))
+            c_save = clock_fixture(page, json.loads((ROOT / "tests/fixtures/v0.2-c-life-save.json").read_text(encoding="utf-8")))
             upload(page, c_save, dialogs, c_save)
             expect(page.get_by_text("最後已知：", exact=False)).to_be_visible()
             button(page, "採集糧食").click()
             assert state(page)["worldMinute"] == c_save["worldMinute"] + 120
             assert state(page)["player"]["id"] == c_save["player"]["id"]
             assert state(page) == storage(page)
-            passed("gather food and herbs, town work, NPC provisions, reload and synthetic C-derived v4 fixture")
+            passed("gather food and herbs, town work, NPC provisions, reload and synthetic C-derived v5 fixture")
             # Narrow side panel, mobile, long names/assets and both follow labels.
             layout_save = copy.deepcopy(c_save)
             resident = next(n for n in layout_save["npcs"] if "visitorUntil" not in n)
@@ -1818,7 +1967,7 @@ def offline_checks(p):
             assert any(i["id"] == knife["id"] for i in sold["equipment"]["markets"][0])
             assert page.evaluate("valid(s)") and sold == storage(page)
             button(page, "關閉裝備市集").click()
-            d_save = clock_fixture(json.loads((ROOT / "tests/fixtures/v0.2-d-equipment-save.json").read_text(encoding="utf-8")))
+            d_save = clock_fixture(page, json.loads((ROOT / "tests/fixtures/v0.2-d-equipment-save.json").read_text(encoding="utf-8")))
             upload(page, d_save, dialogs, d_save)
             button(page, "人物能力").click()
             ability_view.get_by_role("tab", name="裝備", exact=True).click()
@@ -1836,7 +1985,7 @@ def offline_checks(p):
             expect(npc_items.get_by_role("button", name="裝備", exact=True)).to_have_count(0)
             expect(npc_items.get_by_role("button", name="藥草", exact=True)).to_have_count(1)
             page.keyboard.press("Escape")
-            passed("equipment market, equip, action wear, repair, resale identity, compact category filters and read-only shared item details, NPC cargo and synthetic D-derived v4 fixture")
+            passed("equipment market, equip, action wear, repair, resale identity, compact category filters and read-only shared item details, NPC cargo and synthetic D-derived v5 fixture")
             # Actual rendered screenshots using synthetic, valid journey data, not a player's save.
             start(page, 12345)
             page.evaluate("""() => {
@@ -1985,7 +2134,7 @@ def offline_checks(p):
             attach(touch_page, errors, dialogs, legacy_npc=True)
             try:
                 touch_page.goto(HTML.as_uri())
-                touch_page.evaluate("(obj)=>localStorage.setItem('wanderer_sandbox_v4',JSON.stringify(obj))", date_save)
+                touch_page.evaluate("(obj)=>localStorage.setItem('wanderer_sandbox_v5',JSON.stringify(obj))", date_save)
                 touch_page.reload()
                 touch_hint = touch_page.locator(f'#date-tip-visitor-local-{vid}').locator("xpath=preceding-sibling::button")
                 touch_tip = touch_page.locator(f'#date-tip-visitor-local-{vid}')
@@ -2037,9 +2186,160 @@ def pages_checks(p):
         assert dialogs["messages"][0][0] == "alert" and "不支援 v:1" in dialogs["messages"][0][1]
         assert not errors, errors
         page.screenshot(path=OUT / "pages.png", full_page=True)
-        passed("Pages exact HTML, online UI, reload, v4 export/import and v1 rejection")
+        passed("Pages exact HTML, online UI, reload, v5 export/import and v1 rejection")
     finally:
         browser.close()
+
+def selected_release_checks(p, mode):
+    browser = p.chromium.launch()
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    errors = []
+    dialogs = {"accept": True, "messages": []}
+    attach(page, errors, dialogs)
+    try:
+        url = LIVE_HTML.as_uri() if mode == "offline" else "https://prysline.github.io/wanderer-chronicles/?acceptance=" + os.environ.get("GITHUB_SHA", "local")
+        response = page.goto(url, wait_until="load")
+        if mode == "pages":
+            assert response and response.ok and response.body() == LIVE_HTML.read_bytes()
+        page.evaluate("localStorage.setItem('wanderer_sandbox_v5','legacy-v5')")
+        page.reload()
+        expect(page.locator("#name")).to_be_visible()
+        start(page)
+        assert page.evaluate("s.v===6 && s.banditState.model==='bandit-v22' && validRelease(s)")
+        assert page.evaluate("localStorage.getItem('wanderer_sandbox_v5')") == "legacy-v5"
+        assert page.evaluate("JSON.parse(localStorage.getItem(KEY)).v") == 6
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":800})
+            page.screenshot(path=OUT/f"selected-v6-{mode}-{width}.png", full_page=True)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.set_viewport_size({"width":1280,"height":800})
+        wait_until_next_day(page)
+        before = state(page)
+        assert page.evaluate("validRelease(s)")
+        page.reload()
+        assert state(page) == before == download(page)
+        # Import an actual exported v6 save (not just rejected saves).
+        accepted = copy.deepcopy(before)
+        accepted["player"]["name"] = "正式存檔驗收旅人"
+        upload(page, accepted, dialogs, accepted)
+        page.reload()
+        assert state(page) == accepted
+        upload(page, before, dialogs, before)
+        invalid = []
+        for modify in (
+            lambda x: x["economy"]["accounts"][0].update(gold=-1),
+            lambda x: x["economy"]["accounts"][0].update(gold=x["economy"]["accounts"][0]["gold"]+1),
+            lambda x: x["economy"]["ledger"].update(opening="01"),
+            lambda x: x.pop("externalEconomy"),
+            lambda x: x.pop("garrisonState"),
+            lambda x: x.pop("securityState"),
+            lambda x: x["player"].update(gold=-1),
+            lambda x: x["towns"][0]["stock"].__setitem__(0,100000),
+        ):
+            item = copy.deepcopy(before)
+            modify(item)
+            invalid.append(item)
+        for rejected in ({"v":5}, dict(before, banditState=dict(before["banditState"],model="bandit-v17")), *invalid):
+            path = OUT / "selected-rejected-import.json"
+            path.write_text(json.dumps(rejected, ensure_ascii=False), encoding="utf-8")
+            dialogs["messages"].clear()
+            with page.expect_file_chooser() as fc:
+                button(page,"匯入").click()
+            with page.expect_event("dialog"):
+                fc.value.set_files(path)
+            assert dialogs["messages"] and dialogs["messages"][0][0]=="alert"
+            assert state(page)==before and page.evaluate("localStorage.getItem('wanderer_sandbox_v5')")=="legacy-v5"
+            path.unlink()
+        assert not errors, errors
+        passed("Selected v6 startup, actual compatible import/export/reload, old and invalid candidate imports; actual rendered screenshots")
+        if mode == "offline":
+            selected_economy_ui(page, dialogs)
+            assert not errors, errors
+            passed("Selected v6 public purchase, transport and garrison operation states")
+    finally:
+        browser.close()
+
+def selected_economy_ui(page, dialogs):
+    # Synthetic legal fixtures establish specific states, not a claimed normal
+    # player route. Real buttons and the release renderer execute the transactions.
+    def shots(name):
+        assert page.evaluate("validRelease(s)")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":800})
+            page.screenshot(path=OUT/f"selected-v6-{name}-{width}.png", full_page=True)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.set_viewport_size({"width":1280,"height":800})
+
+    page.evaluate("()=>{newGame('正式收購驗收旅人','42');s.quests=[];s.towns[s.player.loc].stock[1]=marketTarget(s.player.loc,1)-1;s.player.herb=1;commit();if(!validRelease(s)||!canPublicPurchase(s.player,1,'personal'))throw Error('public purchase fixture');}")
+    before = state(page)
+    row = page.locator(".goods-market-row").filter(has=button(page,"出售 1")).filter(has_text="藥草")
+    expect(row.get_by_role("button",name="出售 1",exact=True)).to_be_enabled()
+    shots("purchase-open")
+    row.get_by_role("button",name="出售 1",exact=True).click()
+    assert state(page)["player"]["herb"] == before["player"]["herb"]-1
+    assert state(page)["player"]["gold"] > before["player"]["gold"]
+    expect(row.get_by_role("button",name="出售 1",exact=True)).to_be_disabled()
+    shots("purchase-filled")
+
+    transport_setup = "()=>{newGame('正式運送驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);s.quests=[];s.player.food=30;for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);s.towns[0].stock[0]+=4;s.towns[1].stock[0]-=3;const terms=publicDeliveryTerms(0,1,0,3);if(!terms)throw Error('transport terms');const q={type:'delivery',from:0,to:1,g:0,...terms,until:s.day+7,status:'open',procurement:true,id:++s.qid};s.quests.push(q);commit();if(!validRelease(s))throw Error('transport fixture');return q.id;}"
+    qid = page.evaluate(transport_setup)
+    quest = page.locator(f'[data-town-quest-id="{qid}"]')
+    expect(quest.get_by_role("button",name="承接運送（無需商品本金）",exact=True)).to_be_enabled()
+    shots("transport-offer")
+    gold = state(page)["player"]["gold"]
+    quest.get_by_role("button",name="承接運送（無需商品本金）",exact=True).click()
+    assert state(page)["player"]["gold"] == gold
+    expect(quest).to_contain_text("貨款已付")
+    shots("transport-held")
+    page.evaluate("""()=>{if(!startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'))throw Error('travel');advanceLifeActivity(s.playerActivity.duration);commit();if(s.player.loc!==1||s.playerRoad||s.playerActivity)throw Error('arrival');}""")
+    expect(quest.get_by_role("button",name="交付委託",exact=True)).to_be_enabled()
+    shots("transport-arrival")
+    quest.get_by_role("button",name="交付委託",exact=True).click()
+    assert next(q for q in state(page)["quests"] if q["id"]==qid)["status"]=="done"
+    shots("transport-paid")
+
+    qid = page.evaluate(transport_setup)
+    quest = page.locator(f'[data-town-quest-id="{qid}"]')
+    quest.get_by_role("button",name="承接運送（無需商品本金）",exact=True).click()
+    page.evaluate("""()=>{if(!startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'))throw Error('travel');advanceLifeActivity(30);if(!parkPlayerRoad('驗收中途停留'))throw Error('park');commit();}""")
+    quest.get_by_role("button",name="放棄",exact=True).click()
+    expect(quest).to_contain_text("待交還")
+    expect(quest.get_by_role("button",name="交還委託貨物",exact=True)).to_be_disabled()
+    shots("transport-return-road")
+    page.evaluate("""()=>{if(!startRoadContinuation())throw Error('resume');if(s.playerActivity)advanceLifeActivity(s.playerActivity.duration);commit();if(s.player.loc!==1||s.playerRoad||s.playerActivity)throw Error('return arrival');}""")
+    expect(quest.get_by_role("button",name="交還委託貨物",exact=True)).to_be_enabled()
+    shots("transport-return-town")
+    gold = state(page)["player"]["gold"]
+    quest.get_by_role("button",name="交還委託貨物",exact=True).click()
+    assert state(page)["player"]["gold"] == gold
+    assert next(q for q in state(page)["quests"] if q["id"]==qid)["status"]=="abandoned"
+    shots("transport-returned")
+
+    page.evaluate("()=>{newGame('正式駐防驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}s.player.loc=4;s.player.food=0;observePlace(s,s.player,'town-4');reconcileLifeProgress();s.player.ability=abilityInitial(s.player);s.player.ability.attrs.fill(350);s.player.ability.skills.fill(350);s.player.ability.day=s.day;s.player.ability.uses[0]=1;commit();if(!validRelease(s)||!garrisonQuote(s.player))throw Error('garrison fixture');}")
+    expect(button(page,"申請駐防")).to_be_enabled()
+    shots("garrison-offer")
+    button(page,"申請駐防").click()
+    expect(button(page,"守備4小時 · 7 G")).to_be_visible()
+    shots("garrison-contract")
+    button(page,"守備4小時 · 7 G").click()
+    page.wait_for_function("!s.playerActivity", timeout=20000)
+    expect(button(page,"守備4小時 · 7 G")).to_be_disabled()
+    shots("garrison-shift")
+    button(page,"提前解約").click()
+    expect(button(page,"申請駐防")).to_be_visible()
+    shots("garrison-ended")
+
+    page.evaluate("()=>{newGame('正式搜索驗收旅人','42');for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}let g=s.banditState.groups.find(g=>g.site===0)??formBandit(s,0,CONFIG.quest.huntMinDanger);g.strength=Math.max(2,CONFIG.quest.huntMinDanger);syncBanditThreat(s);makeBanditHuntOffer(0);let q=s.quests.find(x=>x.type==='hunt'&&x.banditId===g.id);if(!q)throw Error('hunt offer');s.player.loc=q.from;observePlace(s,s.player,'town-'+q.from);reconcileLifeProgress();accept(q.id);s.player.loc=2;s.player.food=30;observePlace(s,s.player,'town-2');reconcileLifeProgress();const go=id=>{if(!startLocalJourney(id))throw Error('path '+id);advanceLifeActivity(s.playerActivity.duration);};go('path-stream-village');go('path-woodland-stream');let chance=CONFIG.placeExploration.activeChance;CONFIG.placeExploration.activeChance=1;try{if(!startLifeActivity('explore',120))throw Error('explore');advanceLifeActivity(120);go('path-woodland-cave');go('path-cave-inner');}finally{CONFIG.placeExploration.activeChance=chance;}commit();if(!validRelease(s))throw Error('hunt fixture');}")
+    # Unknown targets are intentionally hidden, not displayed as disabled actions.
+    expect(button(page,"討伐匪徒")).to_have_count(0)
+    assert page.evaluate("!banditKnownHere(s,s.player)")
+    shots("hunt-unknown")
+    page.evaluate("""()=>{let chance=CONFIG.placeExploration.activeChance;CONFIG.placeExploration.activeChance=1;try{if(!startLifeActivity('explore',120))throw Error('search');advanceLifeActivity(120);}finally{CONFIG.placeExploration.activeChance=chance;}commit();if(!banditKnownHere(s,s.player))throw Error('unknown after search');}""")
+    expect(button(page,"討伐匪徒")).to_be_enabled()
+    shots("hunt-known")
+    button(page,"討伐匪徒").click()
+    page.wait_for_function("!!s.battle", timeout=20000)
+    shots("hunt-battle")
 
 if __name__ == "__main__":
     import sys
@@ -2047,7 +2347,13 @@ if __name__ == "__main__":
     assert mode in ("offline", "pages")
     try:
         with sync_playwright() as p:
+            selected_release_checks(p, mode)
             if mode == "offline":
+                # Preserve the original v5 assertions on an explicit test-only startup variant.
+                legacy = LIVE_HTML.read_text(encoding="utf-8")
+                assert legacy.count("const RELEASE_VERSION=6;")==1
+                HTML = OUT / "legacy-v5-fixture.html"
+                HTML.write_text(legacy.replace("const RELEASE_VERSION=6;","const RELEASE_VERSION=5;"),encoding="utf-8")
                 personal_trade_checks(p)
                 personal_contract_checks(p)
                 long_delivery_checks(p)
@@ -2057,8 +2363,7 @@ if __name__ == "__main__":
                 life_preference_ui_checks(p)
                 npc_life_ui_checks(p)
                 road_mode_ui_checks(p)
+                place_exploration_ui_checks(p)
                 offline_checks(p)
-            else:
-                pages_checks(p)
     finally:
         (OUT / (mode + "-results.json")).write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")

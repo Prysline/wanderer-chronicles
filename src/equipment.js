@@ -94,33 +94,39 @@ const Equipment = (function equipmentCore(){
     const market=marketFor(w,n),item=market?.find(i=>i.id===id);
     if(!item)return false;
     const cost=buyPrice(item);
-    if(n.gold<cost||n.gold-cost<reserve)return false;
-    n.gold-=cost;market.splice(market.indexOf(item),1);n.gear.items.push(item);return true;
+    if(!settleTownCash(w,n.loc,n,'market',true,cost,reserve))return false;
+    market.splice(market.indexOf(item),1);n.gear.items.push(item);return true;
   }
   function sell(w,n,id){
     if(!manage(w,n))return false;
     const item=find(n,id),market=marketFor(w,n);
     if(!item||!market||market.filter(i=>i.type===item.type).length>=config.stockPerType)return false;
     const amount=sellPrice(item);
-    if(!amount||!int(n.gold+amount))return false;
-    detach(n,item);market.push(item);n.gold+=amount;return true;
+    if(!amount||!settleTownCash(w,n.loc,n,'market',false,amount))return false;
+    detach(n,item);market.push(item);return true;
   }
   // Direct ownership transfer; validate all conditions before touching either actor.
-  function transfer(w,seller,buyer,id,cost,reserve=0,escrow=false){
+  function transfer(w,seller,buyer,id,cost,reserve=0,escrow=null){
     if(seller===buyer||!manage(w,seller)||!manage(w,buyer)||seller.loc!==buyer.loc||!seller.gear||!buyer.gear||
-       !int(cost,1)||!int(reserve)||(!escrow&&buyer.gold-cost<reserve)||!int(seller.gold+cost))return false;
+       !int(cost,1)||!int(reserve)||!int(seller.gold+cost))return false;
     const item=find(seller,id);
     if(!item||!sellPrice(item)||find(buyer,id))return false;
-    detach(seller,item);buyer.gear.items.push(item);
-    seller.gold+=cost;if(!escrow)buyer.gold-=cost;return true;
+    // Escrow is a specific live funded obligation, not permission to mint money.
+    if(escrow!==null&&(!Array.isArray(w.personalQuests)||!w.personalQuests.includes(escrow)||
+       escrow.kind!=='gear'||escrow.type!==item.type||escrow.issuer!==buyer.id||escrow.carrier!==seller.id||
+       escrow.reward!==cost||escrow.escrow!==cost||!int(escrow.until,w.day)))return false;
+    if(escrow===null&&buyer.gold-cost<reserve)return false;
+    const payer=escrow===null?goldCell(buyer):goldCell(escrow,'escrow',cost);
+    if(!settleAssetMoves([{from:payer,to:goldCell(seller),amount:cost}]))return false;
+    detach(seller,item);buyer.gear.items.push(item);return true;
   }
   function repair(w,n,id,reserve=0){
     if(!manage(w,n)||!int(reserve))return false;
     const item=find(n,id);if(!item)return false;
     const cap=item.maxDurability-config.repairLoss,cost=repairPrice(item);
     // A repair must restore useful durability; it cannot improve resale without cost.
-    if(cap<=item.durability||n.gold<cost||n.gold-cost<reserve)return false;
-    n.gold-=cost;item.maxDurability=cap;item.durability=cap;return true;
+    if(cap<=item.durability||!settleTownCash(w,n.loc,n,'background',true,cost,reserve))return false;
+    item.maxDurability=cap;item.durability=cap;return true;
   }
   // Call after a completed victory only. The battle settlement is responsible for
   // awarding at most once. No automatic equip or extra world RNG.
@@ -247,7 +253,7 @@ function confirmEquippedTransfer(n,id,verb){
   return !!item&&confirm('即將'+verb+'已裝備的'+Equipment.types[item.type].name+' #'+id+'（'+item.durability+'/'+item.maxDurability+'），並卸下裝備。確定？');
 }
 function playerGearAction(action,id,tab){
-  if(!s||blocked()||!CONFIG.equipment.enabled||playerOnRoad()&&['buy','sell','repair'].includes(action))return false;
+  if(!s||blocked()||!CONFIG.equipment.enabled||playerOutsideTown()&&['buy','sell','repair'].includes(action))return false;
   const view=tab===2||tab===3?capturePersonUI():null;
   const w=s.equipment?s:gearWorldView(),p=w.player;
   const item=action==='buy'?w.equipment?.markets[p.loc]?.find(i=>i.id===id):p.gear?.items.find(i=>i.id===(action==='unequip'?p.gear.slots[id]:id));

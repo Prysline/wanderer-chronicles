@@ -1,0 +1,6999 @@
+{
+  "referenceCommit": "09d34bd5884bbbd3e6fc9f04320f3e37ffa86d27",
+  "htmlBlob": "27f7bffa13274e7a1b6c2a548ba04913434f5c10",
+  "execution": "isolated V8",
+  "runs": [
+    {
+      "seed": 1,
+      "days": 30,
+      "closed": [
+        {
+          "id": 5,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 867,
+          "startLoc": 1,
+          "initialGold": 16,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            2,
+            0
+          ],
+          "buyGold": 14,
+          "saleGold": 22,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 7,
+          "activityMinutes": {
+            "travel": 350
+          },
+          "travelModes": {
+            "rush": 350
+          },
+          "transactions": [
+            {
+              "minute": 867,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 14,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 1217,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 1217,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 1217,
+          "duration": 350,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 24,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 8,
+          "tradeMargin": 8,
+          "afterFare": 8,
+          "commerceCashAfterProvisions": 8,
+          "estimatedOperatingMargin": 1,
+          "clean": true
+        },
+        {
+          "id": 11,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 804,
+          "startLoc": 2,
+          "initialGold": 6,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            2,
+            0
+          ],
+          "buyGold": 6,
+          "saleGold": 18,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 13,
+          "activityMinutes": {
+            "travel": 661,
+            "rest": 384
+          },
+          "travelModes": {
+            "rush": 419,
+            "stopgo": 242
+          },
+          "transactions": [
+            {
+              "minute": 804,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 6,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 1849,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 9,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 1849,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 9,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 1849,
+          "duration": 1045,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 18,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 12,
+          "tradeMargin": 12,
+          "afterFare": 12,
+          "commerceCashAfterProvisions": 12,
+          "estimatedOperatingMargin": -1,
+          "clean": true
+        },
+        {
+          "id": 5,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 1277,
+          "startLoc": 4,
+          "initialGold": 24,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 22,
+          "saleGold": 30,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 3,
+          "consumedFoodReplacementValue": 31,
+          "activityMinutes": {
+            "travel": 987,
+            "rest": 410
+          },
+          "travelModes": {
+            "rush": 240,
+            "stopgo": 747
+          },
+          "transactions": [
+            {
+              "minute": 1277,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 22,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 2674,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 15,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 2674,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 15,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 2674,
+          "duration": 1397,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 32,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 8,
+          "tradeMargin": 8,
+          "afterFare": 8,
+          "commerceCashAfterProvisions": 8,
+          "estimatedOperatingMargin": -23,
+          "clean": true
+        },
+        {
+          "id": 12,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 3313,
+          "startLoc": 2,
+          "initialGold": 6,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 6,
+          "saleGold": 30,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 4,
+          "activityMinutes": {
+            "travel": 660
+          },
+          "travelModes": {
+            "rush": 416,
+            "stopgo": 244
+          },
+          "transactions": [
+            {
+              "minute": 3313,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 6,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 3973,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 15,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 3973,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 15,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 3973,
+          "duration": 660,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 30,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 24,
+          "tradeMargin": 24,
+          "afterFare": 24,
+          "commerceCashAfterProvisions": 24,
+          "estimatedOperatingMargin": 20,
+          "clean": true
+        },
+        {
+          "id": 13,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 3447,
+          "startLoc": 1,
+          "initialGold": 15,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            2,
+            0
+          ],
+          "buyGold": 12,
+          "saleGold": 20,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 17,
+          "activityMinutes": {
+            "travel": 365,
+            "rest": 404
+          },
+          "travelModes": {
+            "rush": 365
+          },
+          "transactions": [
+            {
+              "minute": 3447,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 12,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 4216,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 4216,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 4216,
+          "duration": 769,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 23,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 8,
+          "tradeMargin": 8,
+          "afterFare": 8,
+          "commerceCashAfterProvisions": 8,
+          "estimatedOperatingMargin": -9,
+          "clean": true
+        },
+        {
+          "id": 14,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 5982,
+          "startLoc": 1,
+          "initialGold": 15,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            2,
+            0
+          ],
+          "buyGold": 14,
+          "saleGold": 19,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 18,
+          "activityMinutes": {
+            "travel": 382,
+            "rest": 436
+          },
+          "travelModes": {
+            "rush": 382
+          },
+          "transactions": [
+            {
+              "minute": 5982,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 14,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 6560,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 9,
+              "channel": "person",
+              "loc": 4
+            },
+            {
+              "minute": 6800,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 10,
+              "channel": "person",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 6800,
+          "duration": 818,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 20,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 5,
+          "tradeMargin": 5,
+          "afterFare": 5,
+          "commerceCashAfterProvisions": 5,
+          "estimatedOperatingMargin": -13,
+          "clean": true
+        },
+        {
+          "id": 15,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 6387,
+          "startLoc": 2,
+          "initialGold": 8,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 28,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 5,
+          "activityMinutes": {
+            "travel": 424
+          },
+          "travelModes": {
+            "rush": 424
+          },
+          "transactions": [
+            {
+              "minute": 6387,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 6811,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 6811,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 6811,
+          "duration": 424,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 32,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 24,
+          "tradeMargin": 24,
+          "afterFare": 24,
+          "commerceCashAfterProvisions": 24,
+          "estimatedOperatingMargin": 19,
+          "clean": true
+        },
+        {
+          "id": 17,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 8960,
+          "startLoc": 2,
+          "initialGold": 6,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 28,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 12,
+          "activityMinutes": {
+            "travel": 423,
+            "rest": 585
+          },
+          "travelModes": {
+            "rush": 423
+          },
+          "transactions": [
+            {
+              "minute": 8960,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 9968,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 9968,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 9968,
+          "duration": 1008,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 30,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 24,
+          "tradeMargin": 24,
+          "afterFare": 24,
+          "commerceCashAfterProvisions": 24,
+          "estimatedOperatingMargin": 12,
+          "clean": true
+        },
+        {
+          "id": 17,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 10753,
+          "startLoc": 1,
+          "initialGold": 14,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            0,
+            0
+          ],
+          "buyGold": 12,
+          "saleGold": 0,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 12,
+          "activityMinutes": {
+            "travel": 962
+          },
+          "travelModes": {
+            "rush": 260,
+            "stopgo": 702
+          },
+          "transactions": [
+            {
+              "minute": 10753,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 12,
+              "channel": "market",
+              "loc": 1
+            }
+          ],
+          "otherCargoChanges": [
+            {
+              "minute": 11715,
+              "expected": [
+                2,
+                0
+              ],
+              "actual": [
+                0,
+                0
+              ]
+            }
+          ],
+          "equipmentNet": 0,
+          "endMinute": 11715,
+          "duration": 962,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 2,
+          "endLoc": 4,
+          "reason": "cargo depleted without matched sale",
+          "cashDelta": -12,
+          "tradeMargin": -12,
+          "afterFare": -12,
+          "commerceCashAfterProvisions": -12,
+          "estimatedOperatingMargin": -24,
+          "clean": false
+        },
+        {
+          "id": 23,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 18252,
+          "startLoc": 2,
+          "initialGold": 16,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            1
+          ],
+          "sold": [
+            0,
+            1
+          ],
+          "buyGold": 2,
+          "saleGold": 12,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 3,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 18252,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 2,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 18519,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 18519,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 18,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 2,
+          "tradeMargin": 10,
+          "afterFare": 2,
+          "commerceCashAfterProvisions": 2,
+          "estimatedOperatingMargin": -1,
+          "clean": true
+        },
+        {
+          "id": 8,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 17879,
+          "startLoc": 2,
+          "initialGold": 1,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            1
+          ],
+          "sold": [
+            0,
+            1
+          ],
+          "buyGold": 1,
+          "saleGold": 11,
+          "fare": 0,
+          "foodCash": 3,
+          "foodPurchased": 1,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 6,
+          "activityMinutes": {
+            "rest": 314,
+            "work": 120,
+            "travel": 371
+          },
+          "travelModes": {
+            "rush": 371
+          },
+          "transactions": [
+            {
+              "minute": 17879,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 1,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 18684,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 18684,
+          "duration": 805,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 11,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 10,
+          "tradeMargin": 10,
+          "afterFare": 10,
+          "commerceCashAfterProvisions": 7,
+          "estimatedOperatingMargin": 4,
+          "clean": true
+        },
+        {
+          "id": 5,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 19538,
+          "startLoc": 2,
+          "initialGold": 7,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 2,
+          "saleGold": 24,
+          "fare": 0,
+          "foodCash": 8,
+          "foodPurchased": 2,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 8,
+          "activityMinutes": {
+            "rest": 407,
+            "work": 120,
+            "travel": 368
+          },
+          "travelModes": {
+            "rush": 368
+          },
+          "transactions": [
+            {
+              "minute": 19538,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 1,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 19538,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 1,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 20433,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 20433,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 20433,
+          "duration": 895,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 24,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 17,
+          "tradeMargin": 22,
+          "afterFare": 22,
+          "commerceCashAfterProvisions": 14,
+          "estimatedOperatingMargin": 14,
+          "clean": true
+        },
+        {
+          "id": 5,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 21200,
+          "startLoc": 2,
+          "initialGold": 7,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 21,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 7,
+          "activityMinutes": {
+            "travel": 779
+          },
+          "travelModes": {
+            "rush": 291,
+            "stopgo": 488
+          },
+          "transactions": [
+            {
+              "minute": 21200,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 21979,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 21979,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 21979,
+          "duration": 779,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 24,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 17,
+          "tradeMargin": 17,
+          "afterFare": 17,
+          "commerceCashAfterProvisions": 17,
+          "estimatedOperatingMargin": 10,
+          "clean": true
+        },
+        {
+          "id": 5,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 24830,
+          "startLoc": 2,
+          "initialGold": 5,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 24,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 9,
+          "activityMinutes": {
+            "travel": 366,
+            "rest": 420
+          },
+          "travelModes": {
+            "rush": 366
+          },
+          "transactions": [
+            {
+              "minute": 24830,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 25616,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 25616,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 25616,
+          "duration": 786,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 25,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 20,
+          "tradeMargin": 20,
+          "afterFare": 20,
+          "commerceCashAfterProvisions": 20,
+          "estimatedOperatingMargin": 11,
+          "clean": true
+        },
+        {
+          "id": 5,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 37439,
+          "startLoc": 2,
+          "initialGold": 5,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 20,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 2,
+          "activityMinutes": {
+            "travel": 655
+          },
+          "travelModes": {
+            "rush": 414,
+            "stopgo": 241
+          },
+          "transactions": [
+            {
+              "minute": 37439,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 38094,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 38094,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 38094,
+          "duration": 655,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 21,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 16,
+          "tradeMargin": 16,
+          "afterFare": 16,
+          "commerceCashAfterProvisions": 16,
+          "estimatedOperatingMargin": 14,
+          "clean": true
+        }
+      ],
+      "censored": [],
+      "orphanSales": 0,
+      "summary": {
+        "seed": 1,
+        "days": 30,
+        "closed": 15,
+        "clean": 14,
+        "censored": 0,
+        "mixed": 1,
+        "orphanSales": 0,
+        "buyGold": 99,
+        "saleGold": 307,
+        "fare": 8,
+        "foodCash": 11,
+        "foodConsumed": 23,
+        "tradeMargin": 208,
+        "afterFare": 200,
+        "commerceCashAfterProvisions": 189,
+        "estimatedOperatingMargin": 58,
+        "cashDelta": 195,
+        "elapsed": 10658,
+        "equipmentNet": 0,
+        "positiveAfterFare": 14,
+        "positiveEstimated": 9,
+        "example": {
+          "id": 5,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 867,
+          "startLoc": 1,
+          "initialGold": 16,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            2,
+            0
+          ],
+          "buyGold": 14,
+          "saleGold": 22,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 7,
+          "activityMinutes": {
+            "travel": 350
+          },
+          "travelModes": {
+            "rush": 350
+          },
+          "transactions": [
+            {
+              "minute": 867,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 14,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 1217,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 1217,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 1217,
+          "duration": 350,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 24,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 8,
+          "tradeMargin": 8,
+          "afterFare": 8,
+          "commerceCashAfterProvisions": 8,
+          "estimatedOperatingMargin": 1,
+          "clean": true
+        }
+      }
+    },
+    {
+      "seed": 42,
+      "days": 30,
+      "closed": [
+        {
+          "id": 12,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 2007,
+          "startLoc": 2,
+          "initialGold": 15,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 10,
+          "saleGold": 25,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 3,
+          "activityMinutes": {
+            "travel": 350
+          },
+          "travelModes": {
+            "rush": 350
+          },
+          "transactions": [
+            {
+              "minute": 2007,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 10,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 2357,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 2357,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 2357,
+          "duration": 350,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 30,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 15,
+          "tradeMargin": 15,
+          "afterFare": 15,
+          "commerceCashAfterProvisions": 15,
+          "estimatedOperatingMargin": 12,
+          "clean": true
+        },
+        {
+          "id": 12,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 3305,
+          "startLoc": 2,
+          "initialGold": 22,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 10,
+          "saleGold": 26,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 3305,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 10,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 3572,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 3572,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 3572,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 30,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 8,
+          "tradeMargin": 16,
+          "afterFare": 8,
+          "commerceCashAfterProvisions": 8,
+          "estimatedOperatingMargin": 8,
+          "clean": true
+        },
+        {
+          "id": 12,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 3919,
+          "startLoc": 3,
+          "initialGold": 17,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            2,
+            0
+          ],
+          "buyGold": 16,
+          "saleGold": 25,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 3,
+          "consumedFoodReplacementValue": 30,
+          "activityMinutes": {
+            "travel": 999,
+            "rest": 348
+          },
+          "travelModes": {
+            "rush": 228,
+            "stopgo": 771
+          },
+          "transactions": [
+            {
+              "minute": 3919,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 16,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 5026,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 12,
+              "channel": "person",
+              "loc": 4
+            },
+            {
+              "minute": 5266,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 13,
+              "channel": "person",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 5266,
+          "duration": 1347,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 26,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 9,
+          "tradeMargin": 9,
+          "afterFare": 9,
+          "commerceCashAfterProvisions": 9,
+          "estimatedOperatingMargin": -21,
+          "clean": true
+        },
+        {
+          "id": 13,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 5265,
+          "startLoc": 2,
+          "initialGold": 10,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 6,
+          "saleGold": 24,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 9,
+          "activityMinutes": {
+            "rest": 389,
+            "travel": 347
+          },
+          "travelModes": {
+            "rush": 347
+          },
+          "transactions": [
+            {
+              "minute": 5265,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 3,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 5265,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 3,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 6001,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 6001,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 6001,
+          "duration": 736,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 28,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 18,
+          "tradeMargin": 18,
+          "afterFare": 18,
+          "commerceCashAfterProvisions": 18,
+          "estimatedOperatingMargin": 9,
+          "clean": true
+        },
+        {
+          "id": 5,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 9760,
+          "startLoc": 2,
+          "initialGold": 2,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            1
+          ],
+          "sold": [
+            0,
+            1
+          ],
+          "buyGold": 2,
+          "saleGold": 13,
+          "fare": 0,
+          "foodCash": 3,
+          "foodPurchased": 1,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 5,
+          "activityMinutes": {
+            "work": 83,
+            "travel": 691
+          },
+          "travelModes": {
+            "rush": 390,
+            "stopgo": 301
+          },
+          "transactions": [
+            {
+              "minute": 9760,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 2,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 10534,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 10534,
+          "duration": 774,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 13,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 11,
+          "tradeMargin": 11,
+          "afterFare": 11,
+          "commerceCashAfterProvisions": 8,
+          "estimatedOperatingMargin": 6,
+          "clean": true
+        },
+        {
+          "id": 17,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 14059,
+          "startLoc": 2,
+          "initialGold": 2,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 2,
+          "saleGold": 22,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 6,
+          "activityMinutes": {
+            "work": 29,
+            "rest": 382,
+            "travel": 351
+          },
+          "travelModes": {
+            "rush": 351
+          },
+          "transactions": [
+            {
+              "minute": 14059,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 1,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 14059,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 1,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 14821,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 14821,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 14821,
+          "duration": 762,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 25,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 23,
+          "tradeMargin": 20,
+          "afterFare": 20,
+          "commerceCashAfterProvisions": 20,
+          "estimatedOperatingMargin": 14,
+          "clean": true
+        },
+        {
+          "id": 11,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 19709,
+          "startLoc": 2,
+          "initialGold": 2,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            1
+          ],
+          "sold": [
+            0,
+            1
+          ],
+          "buyGold": 1,
+          "saleGold": 11,
+          "fare": 0,
+          "foodCash": 3,
+          "foodPurchased": 1,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 7,
+          "activityMinutes": {
+            "rest": 361,
+            "work": 120,
+            "travel": 364
+          },
+          "travelModes": {
+            "rush": 364
+          },
+          "transactions": [
+            {
+              "minute": 19709,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 1,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 20554,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 20554,
+          "duration": 845,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 12,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 10,
+          "tradeMargin": 10,
+          "afterFare": 10,
+          "commerceCashAfterProvisions": 7,
+          "estimatedOperatingMargin": 3,
+          "clean": true
+        },
+        {
+          "id": 24,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 24747,
+          "startLoc": 1,
+          "initialGold": 29,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 24,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 24747,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 25014,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 25014,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 25014,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 37,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 8,
+          "tradeMargin": 16,
+          "afterFare": 8,
+          "commerceCashAfterProvisions": 8,
+          "estimatedOperatingMargin": 8,
+          "clean": true
+        },
+        {
+          "id": 27,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 30507,
+          "startLoc": 2,
+          "initialGold": 21,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 24,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 30507,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 30774,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 30774,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 30774,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 33,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 12,
+          "tradeMargin": 20,
+          "afterFare": 12,
+          "commerceCashAfterProvisions": 12,
+          "estimatedOperatingMargin": 12,
+          "clean": true
+        },
+        {
+          "id": 27,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 31161,
+          "startLoc": 2,
+          "initialGold": 25,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 23,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 31161,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 31428,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 31428,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 31428,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 36,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 11,
+          "tradeMargin": 19,
+          "afterFare": 11,
+          "commerceCashAfterProvisions": 11,
+          "estimatedOperatingMargin": 11,
+          "clean": true
+        },
+        {
+          "id": 27,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 31755,
+          "startLoc": 1,
+          "initialGold": 24,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 21,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 6,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 31755,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 32022,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 32022,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 32022,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 29,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 5,
+          "tradeMargin": 13,
+          "afterFare": 5,
+          "commerceCashAfterProvisions": 5,
+          "estimatedOperatingMargin": -1,
+          "clean": true
+        },
+        {
+          "id": 27,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 32966,
+          "startLoc": 1,
+          "initialGold": 11,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 10,
+          "saleGold": 22,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 14,
+          "activityMinutes": {
+            "travel": 427,
+            "rest": 575
+          },
+          "travelModes": {
+            "rush": 427
+          },
+          "transactions": [
+            {
+              "minute": 32966,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 10,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 33968,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 33968,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 33968,
+          "duration": 1002,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 23,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 12,
+          "tradeMargin": 12,
+          "afterFare": 12,
+          "commerceCashAfterProvisions": 12,
+          "estimatedOperatingMargin": -2,
+          "clean": true
+        },
+        {
+          "id": 33,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 41067,
+          "startLoc": 1,
+          "initialGold": 8,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 6,
+          "saleGold": 22,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 15,
+          "activityMinutes": {
+            "travel": 658,
+            "rest": 376
+          },
+          "travelModes": {
+            "rush": 432,
+            "stopgo": 226
+          },
+          "transactions": [
+            {
+              "minute": 41067,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 6,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 42101,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 42101,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 42101,
+          "duration": 1034,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 24,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 16,
+          "tradeMargin": 16,
+          "afterFare": 16,
+          "commerceCashAfterProvisions": 16,
+          "estimatedOperatingMargin": 1,
+          "clean": true
+        }
+      ],
+      "censored": [],
+      "orphanSales": 0,
+      "summary": {
+        "seed": 42,
+        "days": 30,
+        "closed": 13,
+        "clean": 13,
+        "censored": 0,
+        "mixed": 0,
+        "orphanSales": 0,
+        "buyGold": 87,
+        "saleGold": 282,
+        "fare": 40,
+        "foodCash": 6,
+        "foodConsumed": 17,
+        "tradeMargin": 195,
+        "afterFare": 155,
+        "commerceCashAfterProvisions": 149,
+        "estimatedOperatingMargin": 60,
+        "cashDelta": 158,
+        "elapsed": 8185,
+        "equipmentNet": 0,
+        "positiveAfterFare": 13,
+        "positiveEstimated": 10,
+        "example": {
+          "id": 12,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 2007,
+          "startLoc": 2,
+          "initialGold": 15,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 10,
+          "saleGold": 25,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 3,
+          "activityMinutes": {
+            "travel": 350
+          },
+          "travelModes": {
+            "rush": 350
+          },
+          "transactions": [
+            {
+              "minute": 2007,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 10,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 2357,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 2357,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 2357,
+          "duration": 350,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 30,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 15,
+          "tradeMargin": 15,
+          "afterFare": 15,
+          "commerceCashAfterProvisions": 15,
+          "estimatedOperatingMargin": 12,
+          "clean": true
+        }
+      }
+    },
+    {
+      "seed": 12345,
+      "days": 30,
+      "closed": [
+        {
+          "id": 2,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 1472,
+          "startLoc": 2,
+          "initialGold": 23,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 32,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 4,
+          "activityMinutes": {
+            "travel": 267,
+            "rest": 410
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 1472,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 2149,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 16,
+              "channel": "person",
+              "loc": 3
+            },
+            {
+              "minute": 2149,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 16,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 2149,
+          "duration": 677,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 39,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 16,
+          "tradeMargin": 24,
+          "afterFare": 16,
+          "commerceCashAfterProvisions": 16,
+          "estimatedOperatingMargin": 12,
+          "clean": true
+        },
+        {
+          "id": 5,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 987,
+          "startLoc": 2,
+          "initialGold": 7,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 6,
+          "saleGold": 31,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 3,
+          "consumedFoodReplacementValue": 18,
+          "activityMinutes": {
+            "work": 96,
+            "travel": 971,
+            "rest": 390
+          },
+          "travelModes": {
+            "rush": 258,
+            "stopgo": 713
+          },
+          "transactions": [
+            {
+              "minute": 987,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 3,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 987,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 3,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 2444,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 16,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 2444,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 15,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 2444,
+          "duration": 1457,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 36,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 29,
+          "tradeMargin": 25,
+          "afterFare": 25,
+          "commerceCashAfterProvisions": 25,
+          "estimatedOperatingMargin": 7,
+          "clean": true
+        },
+        {
+          "id": 11,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 2335,
+          "startLoc": 2,
+          "initialGold": 7,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 31,
+          "fare": 0,
+          "foodCash": 4,
+          "foodPurchased": 1,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 8,
+          "activityMinutes": {
+            "rest": 428,
+            "work": 120,
+            "travel": 376
+          },
+          "travelModes": {
+            "rush": 376
+          },
+          "transactions": [
+            {
+              "minute": 2335,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 2,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 2335,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 2,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 3259,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 16,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 3259,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 15,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 3259,
+          "duration": 924,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 33,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 26,
+          "tradeMargin": 27,
+          "afterFare": 27,
+          "commerceCashAfterProvisions": 23,
+          "estimatedOperatingMargin": 19,
+          "clean": true
+        },
+        {
+          "id": 8,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 2572,
+          "startLoc": 1,
+          "initialGold": 17,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 12,
+          "saleGold": 30,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 19,
+          "activityMinutes": {
+            "travel": 775
+          },
+          "travelModes": {
+            "rush": 311,
+            "stopgo": 464
+          },
+          "transactions": [
+            {
+              "minute": 2572,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 12,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 3347,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 15,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 3347,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 15,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 3347,
+          "duration": 775,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 35,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 18,
+          "tradeMargin": 18,
+          "afterFare": 18,
+          "commerceCashAfterProvisions": 18,
+          "estimatedOperatingMargin": -1,
+          "clean": true
+        },
+        {
+          "id": 12,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 2049,
+          "startLoc": 2,
+          "initialGold": 9,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 28,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 3,
+          "consumedFoodReplacementValue": 17,
+          "activityMinutes": {
+            "travel": 985,
+            "rest": 404
+          },
+          "travelModes": {
+            "rush": 247,
+            "stopgo": 738
+          },
+          "transactions": [
+            {
+              "minute": 2049,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 3438,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 3438,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 3438,
+          "duration": 1389,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 29,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 20,
+          "tradeMargin": 20,
+          "afterFare": 20,
+          "commerceCashAfterProvisions": 20,
+          "estimatedOperatingMargin": 3,
+          "clean": true
+        },
+        {
+          "id": 2,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 2776,
+          "startLoc": 2,
+          "initialGold": 15,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 18,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 4,
+          "activityMinutes": {
+            "travel": 420,
+            "rest": 362
+          },
+          "travelModes": {
+            "rush": 420
+          },
+          "transactions": [
+            {
+              "minute": 2776,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 2933,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 3,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 3558,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 15,
+              "channel": "person",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 3558,
+          "duration": 782,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 25,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 10,
+          "tradeMargin": 10,
+          "afterFare": 10,
+          "commerceCashAfterProvisions": 10,
+          "estimatedOperatingMargin": 6,
+          "clean": true
+        },
+        {
+          "id": 14,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 7587,
+          "startLoc": 2,
+          "initialGold": 10,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 29,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 4,
+          "activityMinutes": {
+            "travel": 352
+          },
+          "travelModes": {
+            "rush": 352
+          },
+          "transactions": [
+            {
+              "minute": 7587,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 7939,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 15,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 7939,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 7939,
+          "duration": 352,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 35,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 25,
+          "tradeMargin": 25,
+          "afterFare": 25,
+          "commerceCashAfterProvisions": 25,
+          "estimatedOperatingMargin": 21,
+          "clean": true
+        },
+        {
+          "id": 17,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 13998,
+          "startLoc": 2,
+          "initialGold": 25,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 27,
+          "fare": 8,
+          "foodCash": 8,
+          "foodPurchased": 1,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 4,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 13998,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 14265,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 14265,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 14265,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 32,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 7,
+          "tradeMargin": 23,
+          "afterFare": 15,
+          "commerceCashAfterProvisions": 7,
+          "estimatedOperatingMargin": 11,
+          "clean": true
+        },
+        {
+          "id": 18,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 14787,
+          "startLoc": 2,
+          "initialGold": 13,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 24,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 14787,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 15054,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 15054,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 15054,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 25,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 12,
+          "tradeMargin": 20,
+          "afterFare": 12,
+          "commerceCashAfterProvisions": 12,
+          "estimatedOperatingMargin": 12,
+          "clean": true
+        },
+        {
+          "id": 2,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 15580,
+          "startLoc": 2,
+          "initialGold": 7,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 25,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 3,
+          "activityMinutes": {
+            "travel": 410
+          },
+          "travelModes": {
+            "rush": 410
+          },
+          "transactions": [
+            {
+              "minute": 15580,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 15990,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 15990,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 15990,
+          "duration": 410,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 28,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 21,
+          "tradeMargin": 21,
+          "afterFare": 21,
+          "commerceCashAfterProvisions": 21,
+          "estimatedOperatingMargin": 18,
+          "clean": true
+        },
+        {
+          "id": 18,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 15561,
+          "startLoc": 1,
+          "initialGold": 15,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 27,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 12,
+          "activityMinutes": {
+            "travel": 712
+          },
+          "travelModes": {
+            "rush": 369,
+            "stopgo": 343
+          },
+          "transactions": [
+            {
+              "minute": 15561,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 16273,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 16273,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 16273,
+          "duration": 712,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 34,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 19,
+          "tradeMargin": 19,
+          "afterFare": 19,
+          "commerceCashAfterProvisions": 19,
+          "estimatedOperatingMargin": 7,
+          "clean": true
+        },
+        {
+          "id": 22,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 20787,
+          "startLoc": 1,
+          "initialGold": 8,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 27,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 6,
+          "activityMinutes": {
+            "travel": 415
+          },
+          "travelModes": {
+            "rush": 415
+          },
+          "transactions": [
+            {
+              "minute": 20787,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 21202,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 21202,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 21202,
+          "duration": 415,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 27,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 19,
+          "tradeMargin": 19,
+          "afterFare": 19,
+          "commerceCashAfterProvisions": 19,
+          "estimatedOperatingMargin": 13,
+          "clean": true
+        },
+        {
+          "id": 8,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 24171,
+          "startLoc": 2,
+          "initialGold": 2,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            1
+          ],
+          "sold": [
+            0,
+            1
+          ],
+          "buyGold": 1,
+          "saleGold": 11,
+          "fare": 0,
+          "foodCash": 2,
+          "foodPurchased": 1,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 4,
+          "activityMinutes": {
+            "work": 89,
+            "rest": 412,
+            "travel": 347
+          },
+          "travelModes": {
+            "rush": 347
+          },
+          "transactions": [
+            {
+              "minute": 24171,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 1,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 25019,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 25019,
+          "duration": 848,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 12,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 10,
+          "tradeMargin": 10,
+          "afterFare": 10,
+          "commerceCashAfterProvisions": 8,
+          "estimatedOperatingMargin": 6,
+          "clean": true
+        },
+        {
+          "id": 24,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 27867,
+          "startLoc": 2,
+          "initialGold": 4,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 21,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 8,
+          "activityMinutes": {
+            "travel": 382,
+            "rest": 445
+          },
+          "travelModes": {
+            "rush": 382
+          },
+          "transactions": [
+            {
+              "minute": 27867,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 28694,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 28694,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 28694,
+          "duration": 827,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 21,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 17,
+          "tradeMargin": 17,
+          "afterFare": 17,
+          "commerceCashAfterProvisions": 17,
+          "estimatedOperatingMargin": 9,
+          "clean": true
+        },
+        {
+          "id": 11,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 32458,
+          "startLoc": 1,
+          "initialGold": 8,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 6,
+          "saleGold": 26,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 335
+          },
+          "travelModes": {
+            "rush": 335
+          },
+          "transactions": [
+            {
+              "minute": 32458,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 6,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 32793,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 32793,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 32793,
+          "duration": 335,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 28,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 20,
+          "tradeMargin": 20,
+          "afterFare": 20,
+          "commerceCashAfterProvisions": 20,
+          "estimatedOperatingMargin": 20,
+          "clean": true
+        },
+        {
+          "id": 26,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 33507,
+          "startLoc": 2,
+          "initialGold": 18,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 24,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 2,
+          "activityMinutes": {
+            "travel": 345
+          },
+          "travelModes": {
+            "rush": 345
+          },
+          "transactions": [
+            {
+              "minute": 33507,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 33852,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 33852,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 33852,
+          "duration": 345,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 38,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 20,
+          "tradeMargin": 20,
+          "afterFare": 20,
+          "commerceCashAfterProvisions": 20,
+          "estimatedOperatingMargin": 18,
+          "clean": true
+        },
+        {
+          "id": 26,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 33912,
+          "startLoc": 3,
+          "initialGold": 38,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            2,
+            0
+          ],
+          "buyGold": 16,
+          "saleGold": 18,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 20,
+          "activityMinutes": {
+            "travel": 790,
+            "rest": 509
+          },
+          "travelModes": {
+            "rush": 297,
+            "stopgo": 493
+          },
+          "transactions": [
+            {
+              "minute": 33912,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 16,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 34974,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 9,
+              "channel": "person",
+              "loc": 4
+            },
+            {
+              "minute": 35211,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 9,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 35211,
+          "duration": 1299,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 26,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": -12,
+          "tradeMargin": 2,
+          "afterFare": 2,
+          "commerceCashAfterProvisions": 2,
+          "estimatedOperatingMargin": -18,
+          "clean": true
+        },
+        {
+          "id": 28,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 36461,
+          "startLoc": 1,
+          "initialGold": 9,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 24,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 3,
+          "consumedFoodReplacementValue": 23,
+          "activityMinutes": {
+            "travel": 752,
+            "rest": 472
+          },
+          "travelModes": {
+            "rush": 335,
+            "stopgo": 417
+          },
+          "transactions": [
+            {
+              "minute": 36461,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 37685,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 37685,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 37685,
+          "duration": 1224,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 25,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 16,
+          "tradeMargin": 16,
+          "afterFare": 16,
+          "commerceCashAfterProvisions": 16,
+          "estimatedOperatingMargin": -7,
+          "clean": true
+        },
+        {
+          "id": 28,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 38132,
+          "startLoc": 1,
+          "initialGold": 11,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 23,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 6,
+          "activityMinutes": {
+            "travel": 430
+          },
+          "travelModes": {
+            "rush": 430
+          },
+          "transactions": [
+            {
+              "minute": 38132,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 38562,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 38562,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 38562,
+          "duration": 430,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 26,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 15,
+          "tradeMargin": 15,
+          "afterFare": 15,
+          "commerceCashAfterProvisions": 15,
+          "estimatedOperatingMargin": 9,
+          "clean": true
+        }
+      ],
+      "censored": [],
+      "orphanSales": 0,
+      "summary": {
+        "seed": 12345,
+        "days": 30,
+        "closed": 19,
+        "clean": 19,
+        "censored": 0,
+        "mixed": 0,
+        "orphanSales": 0,
+        "buyGold": 125,
+        "saleGold": 476,
+        "fare": 24,
+        "foodCash": 14,
+        "foodConsumed": 29,
+        "tradeMargin": 351,
+        "afterFare": 327,
+        "commerceCashAfterProvisions": 313,
+        "estimatedOperatingMargin": 165,
+        "cashDelta": 308,
+        "elapsed": 13735,
+        "equipmentNet": 0,
+        "positiveAfterFare": 19,
+        "positiveEstimated": 16,
+        "example": {
+          "id": 2,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 1472,
+          "startLoc": 2,
+          "initialGold": 23,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 32,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 4,
+          "activityMinutes": {
+            "travel": 267,
+            "rest": 410
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 1472,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 2149,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 16,
+              "channel": "person",
+              "loc": 3
+            },
+            {
+              "minute": 2149,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 16,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 2149,
+          "duration": 677,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 39,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 16,
+          "tradeMargin": 24,
+          "afterFare": 16,
+          "commerceCashAfterProvisions": 16,
+          "estimatedOperatingMargin": 12,
+          "clean": true
+        }
+      }
+    },
+    {
+      "seed": 20261208,
+      "days": 30,
+      "closed": [
+        {
+          "id": 13,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 5760,
+          "startLoc": 0,
+          "initialGold": 16,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            2,
+            0
+          ],
+          "buyGold": 8,
+          "saleGold": 12,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 327
+          },
+          "travelModes": {
+            "rush": 327
+          },
+          "transactions": [
+            {
+              "minute": 5760,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 6087,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 6,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 6087,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 6,
+              "channel": "market",
+              "loc": 1
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 6087,
+          "duration": 327,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 20,
+          "endLoc": 1,
+          "reason": "sold",
+          "cashDelta": 4,
+          "tradeMargin": 4,
+          "afterFare": 4,
+          "commerceCashAfterProvisions": 4,
+          "estimatedOperatingMargin": 4,
+          "clean": true
+        },
+        {
+          "id": 13,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 6147,
+          "startLoc": 1,
+          "initialGold": 20,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 26,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 6147,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 6414,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 6414,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 6414,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 30,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 10,
+          "tradeMargin": 18,
+          "afterFare": 10,
+          "commerceCashAfterProvisions": 10,
+          "estimatedOperatingMargin": 10,
+          "clean": true
+        },
+        {
+          "id": 11,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 6348,
+          "startLoc": 2,
+          "initialGold": 4,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 25,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 5,
+          "activityMinutes": {
+            "travel": 418
+          },
+          "travelModes": {
+            "rush": 418
+          },
+          "transactions": [
+            {
+              "minute": 6348,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 6766,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 6766,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 6766,
+          "duration": 418,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 25,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 21,
+          "tradeMargin": 21,
+          "afterFare": 21,
+          "commerceCashAfterProvisions": 21,
+          "estimatedOperatingMargin": 16,
+          "clean": true
+        },
+        {
+          "id": 13,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 6801,
+          "startLoc": 1,
+          "initialGold": 22,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 10,
+          "saleGold": 22,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 11,
+          "activityMinutes": {
+            "travel": 267,
+            "rest": 429
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 6801,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 10,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 7497,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 7497,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 7497,
+          "duration": 696,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 26,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 4,
+          "tradeMargin": 12,
+          "afterFare": 4,
+          "commerceCashAfterProvisions": 4,
+          "estimatedOperatingMargin": -7,
+          "clean": true
+        },
+        {
+          "id": 13,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 7884,
+          "startLoc": 1,
+          "initialGold": 18,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 12,
+          "saleGold": 24,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 6,
+          "activityMinutes": {
+            "travel": 398
+          },
+          "travelModes": {
+            "rush": 398
+          },
+          "transactions": [
+            {
+              "minute": 7884,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 12,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 8282,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 8282,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 8282,
+          "duration": 398,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 30,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 12,
+          "tradeMargin": 12,
+          "afterFare": 12,
+          "commerceCashAfterProvisions": 12,
+          "estimatedOperatingMargin": 6,
+          "clean": true
+        },
+        {
+          "id": 15,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 10347,
+          "startLoc": 1,
+          "initialGold": 13,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 10,
+          "saleGold": 21,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 336
+          },
+          "travelModes": {
+            "rush": 336
+          },
+          "transactions": [
+            {
+              "minute": 10347,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 10,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 10683,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 10683,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 10683,
+          "duration": 336,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 24,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 11,
+          "tradeMargin": 11,
+          "afterFare": 11,
+          "commerceCashAfterProvisions": 11,
+          "estimatedOperatingMargin": 11,
+          "clean": true
+        },
+        {
+          "id": 15,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 11070,
+          "startLoc": 2,
+          "initialGold": 16,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 22,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 4,
+          "activityMinutes": {
+            "travel": 267,
+            "rest": 421
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 11070,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 11758,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 11758,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 11758,
+          "duration": 688,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 26,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 10,
+          "tradeMargin": 18,
+          "afterFare": 10,
+          "commerceCashAfterProvisions": 10,
+          "estimatedOperatingMargin": 6,
+          "clean": true
+        },
+        {
+          "id": 17,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 16107,
+          "startLoc": 1,
+          "initialGold": 26,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 24,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 16107,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 16374,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 16374,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 16374,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 34,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 8,
+          "tradeMargin": 16,
+          "afterFare": 8,
+          "commerceCashAfterProvisions": 8,
+          "estimatedOperatingMargin": 8,
+          "clean": true
+        },
+        {
+          "id": 17,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 17028,
+          "startLoc": 2,
+          "initialGold": 18,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 23,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 3,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 17028,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 17295,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 17295,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 17295,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 29,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 11,
+          "tradeMargin": 19,
+          "afterFare": 11,
+          "commerceCashAfterProvisions": 11,
+          "estimatedOperatingMargin": 8,
+          "clean": true
+        },
+        {
+          "id": 18,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 17547,
+          "startLoc": 1,
+          "initialGold": 26,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 8,
+          "saleGold": 24,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 17547,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 17814,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 17814,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 17814,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 34,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 8,
+          "tradeMargin": 16,
+          "afterFare": 8,
+          "commerceCashAfterProvisions": 8,
+          "estimatedOperatingMargin": 8,
+          "clean": true
+        },
+        {
+          "id": 17,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 17682,
+          "startLoc": 2,
+          "initialGold": 21,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 22,
+          "fare": 8,
+          "foodCash": 9,
+          "foodPurchased": 1,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 9,
+          "activityMinutes": {
+            "travel": 267,
+            "rest": 383
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 17682,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 18332,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 18332,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 18332,
+          "duration": 650,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 22,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 1,
+          "tradeMargin": 18,
+          "afterFare": 10,
+          "commerceCashAfterProvisions": 1,
+          "estimatedOperatingMargin": 1,
+          "clean": true
+        },
+        {
+          "id": 18,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 18648,
+          "startLoc": 2,
+          "initialGold": 18,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 20,
+          "fare": 8,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 267
+          },
+          "travelModes": {
+            "carriage": 267
+          },
+          "transactions": [
+            {
+              "minute": 18648,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 18915,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 18915,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 18915,
+          "duration": 267,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 26,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 8,
+          "tradeMargin": 16,
+          "afterFare": 8,
+          "commerceCashAfterProvisions": 8,
+          "estimatedOperatingMargin": 8,
+          "clean": true
+        },
+        {
+          "id": 18,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 19302,
+          "startLoc": 2,
+          "initialGold": 7,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 11,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 4,
+          "activityMinutes": {
+            "travel": 981
+          },
+          "travelModes": {
+            "rush": 250,
+            "stopgo": 731
+          },
+          "transactions": [
+            {
+              "minute": 19302,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 19374,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 1,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 20283,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 0
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 20283,
+          "duration": 981,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 14,
+          "endLoc": 0,
+          "reason": "sold",
+          "cashDelta": 7,
+          "tradeMargin": 7,
+          "afterFare": 7,
+          "commerceCashAfterProvisions": 7,
+          "estimatedOperatingMargin": 3,
+          "clean": true
+        },
+        {
+          "id": 25,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 29307,
+          "startLoc": 2,
+          "initialGold": 5,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 18,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 11,
+          "activityMinutes": {
+            "travel": 377,
+            "rest": 448
+          },
+          "travelModes": {
+            "rush": 377
+          },
+          "transactions": [
+            {
+              "minute": 29307,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 30132,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 9,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 30132,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 9,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 30132,
+          "duration": 825,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 19,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 14,
+          "tradeMargin": 14,
+          "afterFare": 14,
+          "commerceCashAfterProvisions": 14,
+          "estimatedOperatingMargin": 3,
+          "clean": true
+        },
+        {
+          "id": 26,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 30867,
+          "startLoc": 2,
+          "initialGold": 6,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            1
+          ],
+          "sold": [
+            0,
+            1
+          ],
+          "buyGold": 2,
+          "saleGold": 9,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 2,
+          "activityMinutes": {
+            "travel": 401
+          },
+          "travelModes": {
+            "rush": 401
+          },
+          "transactions": [
+            {
+              "minute": 30867,
+              "side": "buy",
+              "g": 1,
+              "qty": 1,
+              "cost": 2,
+              "channel": "person",
+              "loc": 2
+            },
+            {
+              "minute": 31268,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 9,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 31268,
+          "duration": 401,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 13,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 7,
+          "tradeMargin": 7,
+          "afterFare": 7,
+          "commerceCashAfterProvisions": 7,
+          "estimatedOperatingMargin": 5,
+          "clean": true
+        },
+        {
+          "id": 27,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 32067,
+          "startLoc": 1,
+          "initialGold": 10,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 22,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 6,
+          "activityMinutes": {
+            "travel": 354
+          },
+          "travelModes": {
+            "rush": 354
+          },
+          "transactions": [
+            {
+              "minute": 32067,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 32421,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 32421,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 32421,
+          "duration": 354,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 28,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 18,
+          "tradeMargin": 18,
+          "afterFare": 18,
+          "commerceCashAfterProvisions": 18,
+          "estimatedOperatingMargin": 12,
+          "clean": true
+        },
+        {
+          "id": 27,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 33415,
+          "startLoc": 3,
+          "initialGold": 23,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 18,
+          "saleGold": 20,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 9,
+          "activityMinutes": {
+            "travel": 706
+          },
+          "travelModes": {
+            "rush": 385,
+            "stopgo": 321
+          },
+          "transactions": [
+            {
+              "minute": 33415,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 18,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 34121,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 34121,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 34121,
+          "duration": 706,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 25,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 2,
+          "tradeMargin": 2,
+          "afterFare": 2,
+          "commerceCashAfterProvisions": 2,
+          "estimatedOperatingMargin": -7,
+          "clean": true
+        },
+        {
+          "id": 29,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 35127,
+          "startLoc": 1,
+          "initialGold": 7,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 18,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 16,
+          "activityMinutes": {
+            "travel": 383,
+            "rest": 462
+          },
+          "travelModes": {
+            "rush": 383
+          },
+          "transactions": [
+            {
+              "minute": 35127,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 35972,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 9,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 35972,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 9,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 35972,
+          "duration": 845,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 21,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 14,
+          "tradeMargin": 14,
+          "afterFare": 14,
+          "commerceCashAfterProvisions": 14,
+          "estimatedOperatingMargin": -2,
+          "clean": true
+        },
+        {
+          "id": 32,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 42567,
+          "startLoc": 2,
+          "initialGold": 6,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 16,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 10,
+          "activityMinutes": {
+            "travel": 673,
+            "rest": 389
+          },
+          "travelModes": {
+            "rush": 420,
+            "stopgo": 253
+          },
+          "transactions": [
+            {
+              "minute": 42567,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 43629,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 8,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 43629,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 8,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 43629,
+          "duration": 1062,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 18,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 12,
+          "tradeMargin": 12,
+          "afterFare": 12,
+          "commerceCashAfterProvisions": 12,
+          "estimatedOperatingMargin": 2,
+          "clean": true
+        }
+      ],
+      "censored": [
+        {
+          "id": 27,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 35751,
+          "startLoc": 1,
+          "initialGold": 7,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            2
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            0
+          ],
+          "buyGold": 4,
+          "saleGold": 0,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 6,
+          "activityMinutes": {
+            "travel": 249
+          },
+          "travelModes": {
+            "rush": 249
+          },
+          "transactions": [
+            {
+              "minute": 35751,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 1
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 36000,
+          "duration": 249,
+          "finalCargo": [
+            0,
+            2
+          ],
+          "finalGold": 3,
+          "endLoc": 1,
+          "reason": "visitor departure",
+          "cashDelta": -4,
+          "tradeMargin": -4,
+          "afterFare": -4,
+          "commerceCashAfterProvisions": -4,
+          "estimatedOperatingMargin": -10,
+          "clean": false
+        }
+      ],
+      "orphanSales": 0,
+      "summary": {
+        "seed": 20261208,
+        "days": 30,
+        "closed": 19,
+        "clean": 19,
+        "censored": 1,
+        "mixed": 0,
+        "orphanSales": 0,
+        "buyGold": 124,
+        "saleGold": 379,
+        "fare": 64,
+        "foodCash": 9,
+        "foodConsumed": 18,
+        "tradeMargin": 255,
+        "afterFare": 191,
+        "commerceCashAfterProvisions": 182,
+        "estimatedOperatingMargin": 95,
+        "cashDelta": 182,
+        "elapsed": 10022,
+        "equipmentNet": 0,
+        "positiveAfterFare": 19,
+        "positiveEstimated": 16,
+        "example": {
+          "id": 13,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 5760,
+          "startLoc": 0,
+          "initialGold": 16,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            2,
+            0
+          ],
+          "buyGold": 8,
+          "saleGold": 12,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 0,
+          "consumedFoodReplacementValue": 0,
+          "activityMinutes": {
+            "travel": 327
+          },
+          "travelModes": {
+            "rush": 327
+          },
+          "transactions": [
+            {
+              "minute": 5760,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 8,
+              "channel": "market",
+              "loc": 0
+            },
+            {
+              "minute": 6087,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 6,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 6087,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 6,
+              "channel": "market",
+              "loc": 1
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 6087,
+          "duration": 327,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 20,
+          "endLoc": 1,
+          "reason": "sold",
+          "cashDelta": 4,
+          "tradeMargin": 4,
+          "afterFare": 4,
+          "commerceCashAfterProvisions": 4,
+          "estimatedOperatingMargin": 4,
+          "clean": true
+        }
+      }
+    },
+    {
+      "seed": 4294967295,
+      "days": 30,
+      "closed": [
+        {
+          "id": 2,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 867,
+          "startLoc": 1,
+          "initialGold": 13,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            2,
+            0
+          ],
+          "buyGold": 12,
+          "saleGold": 22,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 7,
+          "activityMinutes": {
+            "travel": 350
+          },
+          "travelModes": {
+            "rush": 350
+          },
+          "transactions": [
+            {
+              "minute": 867,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 12,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 1217,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 1217,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 1217,
+          "duration": 350,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 23,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 10,
+          "tradeMargin": 10,
+          "afterFare": 10,
+          "commerceCashAfterProvisions": 10,
+          "estimatedOperatingMargin": 3,
+          "clean": true
+        },
+        {
+          "id": 14,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 4707,
+          "startLoc": 1,
+          "initialGold": 10,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 10,
+          "saleGold": 29,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 6,
+          "activityMinutes": {
+            "travel": 344
+          },
+          "travelModes": {
+            "rush": 344
+          },
+          "transactions": [
+            {
+              "minute": 4707,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 10,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 5051,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 15,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 5051,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 5051,
+          "duration": 344,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 29,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 19,
+          "tradeMargin": 19,
+          "afterFare": 19,
+          "commerceCashAfterProvisions": 19,
+          "estimatedOperatingMargin": 13,
+          "clean": true
+        },
+        {
+          "id": 8,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 6297,
+          "startLoc": 1,
+          "initialGold": 12,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 12,
+          "saleGold": 28,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 12,
+          "activityMinutes": {
+            "travel": 796
+          },
+          "travelModes": {
+            "rush": 287,
+            "stopgo": 509
+          },
+          "transactions": [
+            {
+              "minute": 6297,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 12,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 7093,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 7093,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 7093,
+          "duration": 796,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 28,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 16,
+          "tradeMargin": 16,
+          "afterFare": 16,
+          "commerceCashAfterProvisions": 16,
+          "estimatedOperatingMargin": 4,
+          "clean": true
+        },
+        {
+          "id": 5,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 16853,
+          "startLoc": 2,
+          "initialGold": 6,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 27,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 5,
+          "activityMinutes": {
+            "travel": 677
+          },
+          "travelModes": {
+            "rush": 397,
+            "stopgo": 280
+          },
+          "transactions": [
+            {
+              "minute": 16853,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 17530,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 14,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 17530,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 17530,
+          "duration": 677,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 29,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 23,
+          "tradeMargin": 23,
+          "afterFare": 23,
+          "commerceCashAfterProvisions": 23,
+          "estimatedOperatingMargin": 18,
+          "clean": true
+        },
+        {
+          "id": 21,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 17907,
+          "startLoc": 2,
+          "initialGold": 8,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 26,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 2,
+          "activityMinutes": {
+            "travel": 347
+          },
+          "travelModes": {
+            "rush": 347
+          },
+          "transactions": [
+            {
+              "minute": 17907,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 18254,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 18254,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 13,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 18254,
+          "duration": 347,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 30,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 22,
+          "tradeMargin": 22,
+          "afterFare": 22,
+          "commerceCashAfterProvisions": 22,
+          "estimatedOperatingMargin": 20,
+          "clean": true
+        },
+        {
+          "id": 21,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 18988,
+          "startLoc": 2,
+          "initialGold": 22,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 24,
+          "fare": 0,
+          "foodCash": 10,
+          "foodPurchased": 1,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 10,
+          "activityMinutes": {
+            "travel": 371,
+            "rest": 435
+          },
+          "travelModes": {
+            "rush": 371
+          },
+          "transactions": [
+            {
+              "minute": 18988,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 19794,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 19794,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 12,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 19794,
+          "duration": 806,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 32,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 10,
+          "tradeMargin": 20,
+          "afterFare": 20,
+          "commerceCashAfterProvisions": 10,
+          "estimatedOperatingMargin": 10,
+          "clean": true
+        },
+        {
+          "id": 23,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 20619,
+          "startLoc": 1,
+          "initialGold": 10,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 10,
+          "saleGold": 22,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 2,
+          "consumedFoodReplacementValue": 12,
+          "activityMinutes": {
+            "travel": 745
+          },
+          "travelModes": {
+            "rush": 339,
+            "stopgo": 406
+          },
+          "transactions": [
+            {
+              "minute": 20619,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 10,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 21364,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 21364,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 21364,
+          "duration": 745,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 22,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 12,
+          "tradeMargin": 12,
+          "afterFare": 12,
+          "commerceCashAfterProvisions": 12,
+          "estimatedOperatingMargin": 0,
+          "clean": true
+        },
+        {
+          "id": 28,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 32187,
+          "startLoc": 2,
+          "initialGold": 18,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 21,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 2,
+          "activityMinutes": {
+            "travel": 342
+          },
+          "travelModes": {
+            "rush": 342
+          },
+          "transactions": [
+            {
+              "minute": 32187,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 2
+            },
+            {
+              "minute": 32529,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 32529,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 3
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 32529,
+          "duration": 342,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 35,
+          "endLoc": 3,
+          "reason": "sold",
+          "cashDelta": 17,
+          "tradeMargin": 17,
+          "afterFare": 17,
+          "commerceCashAfterProvisions": 17,
+          "estimatedOperatingMargin": 15,
+          "clean": true
+        },
+        {
+          "id": 28,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 32589,
+          "startLoc": 3,
+          "initialGold": 35,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            2,
+            0
+          ],
+          "buyGold": 16,
+          "saleGold": 16,
+          "fare": 0,
+          "foodCash": 20,
+          "foodPurchased": 2,
+          "foodConsumed": 3,
+          "consumedFoodReplacementValue": 26,
+          "activityMinutes": {
+            "travel": 950,
+            "wait": 2,
+            "rest": 376
+          },
+          "travelModes": {
+            "rush": 270,
+            "stopgo": 680
+          },
+          "transactions": [
+            {
+              "minute": 32589,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 16,
+              "channel": "market",
+              "loc": 3
+            },
+            {
+              "minute": 33539,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 7,
+              "channel": "person",
+              "loc": 4
+            },
+            {
+              "minute": 33917,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 9,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 33917,
+          "duration": 1328,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 15,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": -20,
+          "tradeMargin": 0,
+          "afterFare": 0,
+          "commerceCashAfterProvisions": -20,
+          "estimatedOperatingMargin": -26,
+          "clean": true
+        },
+        {
+          "id": 28,
+          "role": "商人",
+          "visitor": true,
+          "startMinute": 35095,
+          "startLoc": 1,
+          "initialGold": 5,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            0,
+            2
+          ],
+          "sold": [
+            0,
+            2
+          ],
+          "buyGold": 4,
+          "saleGold": 20,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 6,
+          "activityMinutes": {
+            "travel": 415
+          },
+          "travelModes": {
+            "rush": 415
+          },
+          "transactions": [
+            {
+              "minute": 35095,
+              "side": "buy",
+              "g": 1,
+              "qty": 2,
+              "cost": 4,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 35510,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 35510,
+              "side": "sale",
+              "g": 1,
+              "qty": 1,
+              "cost": 10,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 35510,
+          "duration": 415,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 21,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 16,
+          "tradeMargin": 16,
+          "afterFare": 16,
+          "commerceCashAfterProvisions": 16,
+          "estimatedOperatingMargin": 10,
+          "clean": true
+        }
+      ],
+      "censored": [],
+      "orphanSales": 0,
+      "summary": {
+        "seed": 4294967295,
+        "days": 30,
+        "closed": 10,
+        "clean": 10,
+        "censored": 0,
+        "mixed": 0,
+        "orphanSales": 0,
+        "buyGold": 80,
+        "saleGold": 235,
+        "fare": 0,
+        "foodCash": 30,
+        "foodConsumed": 15,
+        "tradeMargin": 155,
+        "afterFare": 155,
+        "commerceCashAfterProvisions": 125,
+        "estimatedOperatingMargin": 67,
+        "cashDelta": 125,
+        "elapsed": 6150,
+        "equipmentNet": 0,
+        "positiveAfterFare": 9,
+        "positiveEstimated": 8,
+        "example": {
+          "id": 2,
+          "role": "商人",
+          "visitor": false,
+          "startMinute": 867,
+          "startLoc": 1,
+          "initialGold": 13,
+          "openingCargo": [
+            0,
+            0
+          ],
+          "held": [
+            0,
+            0
+          ],
+          "bought": [
+            2,
+            0
+          ],
+          "sold": [
+            2,
+            0
+          ],
+          "buyGold": 12,
+          "saleGold": 22,
+          "fare": 0,
+          "foodCash": 0,
+          "foodPurchased": 0,
+          "foodConsumed": 1,
+          "consumedFoodReplacementValue": 7,
+          "activityMinutes": {
+            "travel": 350
+          },
+          "travelModes": {
+            "rush": 350
+          },
+          "transactions": [
+            {
+              "minute": 867,
+              "side": "buy",
+              "g": 0,
+              "qty": 2,
+              "cost": 12,
+              "channel": "market",
+              "loc": 1
+            },
+            {
+              "minute": 1217,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 4
+            },
+            {
+              "minute": 1217,
+              "side": "sale",
+              "g": 0,
+              "qty": 1,
+              "cost": 11,
+              "channel": "market",
+              "loc": 4
+            }
+          ],
+          "otherCargoChanges": [],
+          "equipmentNet": 0,
+          "endMinute": 1217,
+          "duration": 350,
+          "finalCargo": [
+            0,
+            0
+          ],
+          "finalGold": 23,
+          "endLoc": 4,
+          "reason": "sold",
+          "cashDelta": 10,
+          "tradeMargin": 10,
+          "afterFare": 10,
+          "commerceCashAfterProvisions": 10,
+          "estimatedOperatingMargin": 3,
+          "clean": true
+        }
+      }
+    }
+  ]
+}

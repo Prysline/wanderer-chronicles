@@ -1,0 +1,1639 @@
+{
+  "baseCommit": "8a95d24bb1e023e1faf84cb72b4bd997b2c23245",
+  "candidateCommit": "f3086e6f929709473088a8ab0a8f4fe7c624e267",
+  "blobs": [
+    "cace423e8ce72182a3814d7cfb361a8aa15174a3",
+    "6a5fa9bbd29647c59884bb199373a7ffb805175a"
+  ],
+  "scope": "V6 actual merchant market cargo buys/sells, ordinary personal food sales, known FIFO sold basis including paid contract deliveries; unknown-origin sales excluded from gross spread. Known gross spread excludes time, fares, food and non-sale cargo use; not accounting net profit. Urgent time is actual town unsupported meal person-minutes. Same seeds, 30d overlaps 90d. Observed and uninstrumented final JSON equal.",
+  "results": [
+    {
+      "name": "base",
+      "days": 150,
+      "total": {
+        "buyUnits": 118,
+        "buyGold": 590,
+        "buyFood": 28,
+        "sellUnits": 105,
+        "sellGold": 1382,
+        "maxBatch": 2,
+        "knownObservations": 0,
+        "merchantPlans": 0,
+        "privateFood": 13,
+        "merchantPrivateFood": 9,
+        "visitorMerchantFood": 2,
+        "knownSold": 0,
+        "knownRevenue": 0,
+        "knownCost": 0,
+        "unknownSold": 127,
+        "empty": 21,
+        "urgentMinutes": 72242
+      },
+      "towns": [
+        {
+          "name": "青石鎮",
+          "privateFood": 1,
+          "merchantFood": 0,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 4,
+          "marketFoodSold": 1,
+          "empty": 21
+        },
+        {
+          "name": "白河港",
+          "privateFood": 2,
+          "merchantFood": 2,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 0,
+          "marketFoodSold": 0,
+          "empty": 0
+        },
+        {
+          "name": "赤松村",
+          "privateFood": 6,
+          "merchantFood": 3,
+          "visitorMerchantFood": 2,
+          "marketFoodBought": 10,
+          "marketFoodSold": 2,
+          "empty": 0
+        },
+        {
+          "name": "灰岩城",
+          "privateFood": 3,
+          "merchantFood": 3,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 14,
+          "marketFoodSold": 2,
+          "empty": 0
+        },
+        {
+          "name": "北境要塞",
+          "privateFood": 1,
+          "merchantFood": 1,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 0,
+          "marketFoodSold": 3,
+          "empty": 0
+        }
+      ],
+      "runs": [
+        {
+          "seed": 1,
+          "buyUnits": 18,
+          "buyGold": 88,
+          "buyFood": 6,
+          "sellUnits": 15,
+          "sellGold": 208,
+          "maxBatch": 2,
+          "knownObservations": 0,
+          "merchantPlans": 0,
+          "privateFood": 3,
+          "merchantPrivateFood": 2,
+          "visitorMerchantFood": 0,
+          "knownSold": 0,
+          "knownRevenue": 0,
+          "knownCost": 0,
+          "unknownSold": 17,
+          "empty": 2,
+          "urgentMinutes": 9022,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 1,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 2
+            },
+            {
+              "name": "白河港",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 4,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 2,
+              "merchantFood": 2,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 2,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 42,
+          "buyUnits": 30,
+          "buyGold": 154,
+          "buyFood": 14,
+          "sellUnits": 22,
+          "sellGold": 288,
+          "maxBatch": 2,
+          "knownObservations": 0,
+          "merchantPlans": 0,
+          "privateFood": 6,
+          "merchantPrivateFood": 3,
+          "visitorMerchantFood": 0,
+          "knownSold": 0,
+          "knownRevenue": 0,
+          "knownCost": 0,
+          "unknownSold": 27,
+          "empty": 6,
+          "urgentMinutes": 10798,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 4,
+              "marketFoodSold": 0,
+              "empty": 6
+            },
+            {
+              "name": "白河港",
+              "privateFood": 2,
+              "merchantFood": 2,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 3,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 4,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 6,
+              "marketFoodSold": 2,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 1,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 1,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 12345,
+          "buyUnits": 24,
+          "buyGold": 98,
+          "buyFood": 4,
+          "sellUnits": 20,
+          "sellGold": 281,
+          "maxBatch": 2,
+          "knownObservations": 0,
+          "merchantPlans": 0,
+          "privateFood": 1,
+          "merchantPrivateFood": 1,
+          "visitorMerchantFood": 0,
+          "knownSold": 0,
+          "knownRevenue": 0,
+          "knownCost": 0,
+          "unknownSold": 23,
+          "empty": 0,
+          "urgentMinutes": 22114,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 1,
+              "empty": 0
+            },
+            {
+              "name": "白河港",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 2,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 1,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 2,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 20261208,
+          "buyUnits": 16,
+          "buyGold": 110,
+          "buyFood": 4,
+          "sellUnits": 15,
+          "sellGold": 196,
+          "maxBatch": 2,
+          "knownObservations": 0,
+          "merchantPlans": 0,
+          "privateFood": 0,
+          "merchantPrivateFood": 0,
+          "visitorMerchantFood": 0,
+          "knownSold": 0,
+          "knownRevenue": 0,
+          "knownCost": 0,
+          "unknownSold": 17,
+          "empty": 5,
+          "urgentMinutes": 7565,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 5
+            },
+            {
+              "name": "白河港",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 4,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 2,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 4294967295,
+          "buyUnits": 30,
+          "buyGold": 140,
+          "buyFood": 0,
+          "sellUnits": 33,
+          "sellGold": 409,
+          "maxBatch": 2,
+          "knownObservations": 0,
+          "merchantPlans": 0,
+          "privateFood": 3,
+          "merchantPrivateFood": 3,
+          "visitorMerchantFood": 2,
+          "knownSold": 0,
+          "knownRevenue": 0,
+          "knownCost": 0,
+          "unknownSold": 43,
+          "empty": 8,
+          "urgentMinutes": 22743,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 8
+            },
+            {
+              "name": "白河港",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 3,
+              "merchantFood": 3,
+              "visitorMerchantFood": 2,
+              "marketFoodBought": 0,
+              "marketFoodSold": 2,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "candidate",
+      "days": 150,
+      "total": {
+        "buyUnits": 48,
+        "buyGold": 149,
+        "buyFood": 0,
+        "sellUnits": 49,
+        "sellGold": 566,
+        "maxBatch": 7,
+        "knownObservations": 905,
+        "merchantPlans": 13,
+        "privateFood": 11,
+        "merchantPrivateFood": 1,
+        "visitorMerchantFood": 0,
+        "knownSold": 48,
+        "knownRevenue": 561,
+        "knownCost": 149,
+        "unknownSold": 18,
+        "empty": 14,
+        "urgentMinutes": 92593
+      },
+      "towns": [
+        {
+          "name": "青石鎮",
+          "privateFood": 3,
+          "merchantFood": 1,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 0,
+          "marketFoodSold": 1,
+          "empty": 14
+        },
+        {
+          "name": "白河港",
+          "privateFood": 4,
+          "merchantFood": 0,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 0,
+          "marketFoodSold": 0,
+          "empty": 0
+        },
+        {
+          "name": "赤松村",
+          "privateFood": 1,
+          "merchantFood": 0,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 0,
+          "marketFoodSold": 0,
+          "empty": 0
+        },
+        {
+          "name": "灰岩城",
+          "privateFood": 3,
+          "merchantFood": 0,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 0,
+          "marketFoodSold": 0,
+          "empty": 0
+        },
+        {
+          "name": "北境要塞",
+          "privateFood": 0,
+          "merchantFood": 0,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 0,
+          "marketFoodSold": 0,
+          "empty": 0
+        }
+      ],
+      "runs": [
+        {
+          "seed": 1,
+          "buyUnits": 9,
+          "buyGold": 28,
+          "buyFood": 0,
+          "sellUnits": 9,
+          "sellGold": 104,
+          "maxBatch": 6,
+          "knownObservations": 186,
+          "merchantPlans": 3,
+          "privateFood": 5,
+          "merchantPrivateFood": 0,
+          "visitorMerchantFood": 0,
+          "knownSold": 9,
+          "knownRevenue": 104,
+          "knownCost": 28,
+          "unknownSold": 9,
+          "empty": 3,
+          "urgentMinutes": 15967,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 2,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 3
+            },
+            {
+              "name": "白河港",
+              "privateFood": 2,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 1,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 42,
+          "buyUnits": 15,
+          "buyGold": 55,
+          "buyFood": 0,
+          "sellUnits": 15,
+          "sellGold": 179,
+          "maxBatch": 5,
+          "knownObservations": 155,
+          "merchantPlans": 4,
+          "privateFood": 1,
+          "merchantPrivateFood": 0,
+          "visitorMerchantFood": 0,
+          "knownSold": 15,
+          "knownRevenue": 179,
+          "knownCost": 55,
+          "unknownSold": 3,
+          "empty": 2,
+          "urgentMinutes": 22044,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 2
+            },
+            {
+              "name": "白河港",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 1,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 12345,
+          "buyUnits": 7,
+          "buyGold": 14,
+          "buyFood": 0,
+          "sellUnits": 8,
+          "sellGold": 87,
+          "maxBatch": 7,
+          "knownObservations": 194,
+          "merchantPlans": 1,
+          "privateFood": 1,
+          "merchantPrivateFood": 1,
+          "visitorMerchantFood": 0,
+          "knownSold": 7,
+          "knownRevenue": 82,
+          "knownCost": 14,
+          "unknownSold": 3,
+          "empty": 6,
+          "urgentMinutes": 31636,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 1,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 1,
+              "empty": 6
+            },
+            {
+              "name": "白河港",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 20261208,
+          "buyUnits": 9,
+          "buyGold": 24,
+          "buyFood": 0,
+          "sellUnits": 9,
+          "sellGold": 108,
+          "maxBatch": 5,
+          "knownObservations": 178,
+          "merchantPlans": 2,
+          "privateFood": 0,
+          "merchantPrivateFood": 0,
+          "visitorMerchantFood": 0,
+          "knownSold": 9,
+          "knownRevenue": 108,
+          "knownCost": 24,
+          "unknownSold": 2,
+          "empty": 2,
+          "urgentMinutes": 10371,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 2
+            },
+            {
+              "name": "白河港",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 4294967295,
+          "buyUnits": 8,
+          "buyGold": 28,
+          "buyFood": 0,
+          "sellUnits": 8,
+          "sellGold": 88,
+          "maxBatch": 4,
+          "knownObservations": 192,
+          "merchantPlans": 3,
+          "privateFood": 4,
+          "merchantPrivateFood": 0,
+          "visitorMerchantFood": 0,
+          "knownSold": 8,
+          "knownRevenue": 88,
+          "knownCost": 28,
+          "unknownSold": 1,
+          "empty": 1,
+          "urgentMinutes": 12575,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 1
+            },
+            {
+              "name": "白河港",
+              "privateFood": 2,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 2,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "base90",
+      "days": 450,
+      "total": {
+        "buyUnits": 384,
+        "buyGold": 1916,
+        "buyFood": 80,
+        "sellUnits": 368,
+        "sellGold": 4311,
+        "maxBatch": 2,
+        "knownObservations": 0,
+        "merchantPlans": 0,
+        "privateFood": 78,
+        "merchantPrivateFood": 40,
+        "visitorMerchantFood": 12,
+        "knownSold": 0,
+        "knownRevenue": 0,
+        "knownCost": 0,
+        "unknownSold": 581,
+        "empty": 38,
+        "urgentMinutes": 195864
+      },
+      "towns": [
+        {
+          "name": "青石鎮",
+          "privateFood": 18,
+          "merchantFood": 15,
+          "visitorMerchantFood": 9,
+          "marketFoodBought": 10,
+          "marketFoodSold": 16,
+          "empty": 38
+        },
+        {
+          "name": "白河港",
+          "privateFood": 27,
+          "merchantFood": 13,
+          "visitorMerchantFood": 1,
+          "marketFoodBought": 2,
+          "marketFoodSold": 10,
+          "empty": 0
+        },
+        {
+          "name": "赤松村",
+          "privateFood": 27,
+          "merchantFood": 7,
+          "visitorMerchantFood": 2,
+          "marketFoodBought": 24,
+          "marketFoodSold": 16,
+          "empty": 0
+        },
+        {
+          "name": "灰岩城",
+          "privateFood": 4,
+          "merchantFood": 3,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 44,
+          "marketFoodSold": 3,
+          "empty": 0
+        },
+        {
+          "name": "北境要塞",
+          "privateFood": 2,
+          "merchantFood": 2,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 0,
+          "marketFoodSold": 23,
+          "empty": 0
+        }
+      ],
+      "runs": [
+        {
+          "seed": 1,
+          "buyUnits": 94,
+          "buyGold": 478,
+          "buyFood": 26,
+          "sellUnits": 79,
+          "sellGold": 949,
+          "maxBatch": 2,
+          "knownObservations": 0,
+          "merchantPlans": 0,
+          "privateFood": 23,
+          "merchantPrivateFood": 14,
+          "visitorMerchantFood": 5,
+          "knownSold": 0,
+          "knownRevenue": 0,
+          "knownCost": 0,
+          "unknownSold": 126,
+          "empty": 5,
+          "urgentMinutes": 17312,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 8,
+              "merchantFood": 7,
+              "visitorMerchantFood": 5,
+              "marketFoodBought": 4,
+              "marketFoodSold": 4,
+              "empty": 5
+            },
+            {
+              "name": "白河港",
+              "privateFood": 6,
+              "merchantFood": 3,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 3,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 7,
+              "merchantFood": 2,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 12,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 2,
+              "merchantFood": 2,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 10,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 4,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 42,
+          "buyUnits": 84,
+          "buyGold": 450,
+          "buyFood": 30,
+          "sellUnits": 76,
+          "sellGold": 877,
+          "maxBatch": 2,
+          "knownObservations": 0,
+          "merchantPlans": 0,
+          "privateFood": 14,
+          "merchantPrivateFood": 5,
+          "visitorMerchantFood": 2,
+          "knownSold": 0,
+          "knownRevenue": 0,
+          "knownCost": 0,
+          "unknownSold": 111,
+          "empty": 8,
+          "urgentMinutes": 88067,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 2,
+              "merchantFood": 2,
+              "visitorMerchantFood": 2,
+              "marketFoodBought": 4,
+              "marketFoodSold": 2,
+              "empty": 8
+            },
+            {
+              "name": "白河港",
+              "privateFood": 5,
+              "merchantFood": 2,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 2,
+              "marketFoodSold": 1,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 5,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 8,
+              "marketFoodSold": 4,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 1,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 16,
+              "marketFoodSold": 3,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 1,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 9,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 12345,
+          "buyUnits": 74,
+          "buyGold": 324,
+          "buyFood": 6,
+          "sellUnits": 76,
+          "sellGold": 883,
+          "maxBatch": 2,
+          "knownObservations": 0,
+          "merchantPlans": 0,
+          "privateFood": 12,
+          "merchantPrivateFood": 7,
+          "visitorMerchantFood": 2,
+          "knownSold": 0,
+          "knownRevenue": 0,
+          "knownCost": 0,
+          "unknownSold": 122,
+          "empty": 0,
+          "urgentMinutes": 33107,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 5,
+              "merchantFood": 4,
+              "visitorMerchantFood": 2,
+              "marketFoodBought": 0,
+              "marketFoodSold": 1,
+              "empty": 0
+            },
+            {
+              "name": "白河港",
+              "privateFood": 3,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 3,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 3,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 2,
+              "marketFoodSold": 8,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 1,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 4,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 2,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 20261208,
+          "buyUnits": 58,
+          "buyGold": 302,
+          "buyFood": 8,
+          "sellUnits": 57,
+          "sellGold": 681,
+          "maxBatch": 2,
+          "knownObservations": 0,
+          "merchantPlans": 0,
+          "privateFood": 14,
+          "merchantPrivateFood": 6,
+          "visitorMerchantFood": 0,
+          "knownSold": 0,
+          "knownRevenue": 0,
+          "knownCost": 0,
+          "unknownSold": 92,
+          "empty": 7,
+          "urgentMinutes": 22119,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 2,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 1,
+              "empty": 7
+            },
+            {
+              "name": "白河港",
+              "privateFood": 9,
+              "merchantFood": 4,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 2,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 2,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 8,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 1,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 6,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 4294967295,
+          "buyUnits": 74,
+          "buyGold": 362,
+          "buyFood": 10,
+          "sellUnits": 80,
+          "sellGold": 921,
+          "maxBatch": 2,
+          "knownObservations": 0,
+          "merchantPlans": 0,
+          "privateFood": 15,
+          "merchantPrivateFood": 8,
+          "visitorMerchantFood": 3,
+          "knownSold": 0,
+          "knownRevenue": 0,
+          "knownCost": 0,
+          "unknownSold": 130,
+          "empty": 18,
+          "urgentMinutes": 35259,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 1,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 2,
+              "marketFoodSold": 8,
+              "empty": 18
+            },
+            {
+              "name": "白河港",
+              "privateFood": 4,
+              "merchantFood": 3,
+              "visitorMerchantFood": 1,
+              "marketFoodBought": 0,
+              "marketFoodSold": 3,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 10,
+              "merchantFood": 4,
+              "visitorMerchantFood": 2,
+              "marketFoodBought": 2,
+              "marketFoodSold": 2,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 6,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 2,
+              "empty": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "candidate90",
+      "days": 450,
+      "total": {
+        "buyUnits": 111,
+        "buyGold": 410,
+        "buyFood": 0,
+        "sellUnits": 149,
+        "sellGold": 1488,
+        "maxBatch": 7,
+        "knownObservations": 3579,
+        "merchantPlans": 37,
+        "privateFood": 77,
+        "merchantPrivateFood": 25,
+        "visitorMerchantFood": 4,
+        "knownSold": 111,
+        "knownRevenue": 1310,
+        "knownCost": 410,
+        "unknownSold": 254,
+        "empty": 47,
+        "urgentMinutes": 154986
+      },
+      "towns": [
+        {
+          "name": "青石鎮",
+          "privateFood": 18,
+          "merchantFood": 8,
+          "visitorMerchantFood": 3,
+          "marketFoodBought": 0,
+          "marketFoodSold": 22,
+          "empty": 47
+        },
+        {
+          "name": "白河港",
+          "privateFood": 23,
+          "merchantFood": 9,
+          "visitorMerchantFood": 1,
+          "marketFoodBought": 0,
+          "marketFoodSold": 3,
+          "empty": 0
+        },
+        {
+          "name": "赤松村",
+          "privateFood": 29,
+          "merchantFood": 6,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 0,
+          "marketFoodSold": 12,
+          "empty": 0
+        },
+        {
+          "name": "灰岩城",
+          "privateFood": 7,
+          "merchantFood": 2,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 0,
+          "marketFoodSold": 2,
+          "empty": 0
+        },
+        {
+          "name": "北境要塞",
+          "privateFood": 0,
+          "merchantFood": 0,
+          "visitorMerchantFood": 0,
+          "marketFoodBought": 0,
+          "marketFoodSold": 0,
+          "empty": 0
+        }
+      ],
+      "runs": [
+        {
+          "seed": 1,
+          "buyUnits": 24,
+          "buyGold": 85,
+          "buyFood": 0,
+          "sellUnits": 32,
+          "sellGold": 288,
+          "maxBatch": 6,
+          "knownObservations": 706,
+          "merchantPlans": 10,
+          "privateFood": 15,
+          "merchantPrivateFood": 7,
+          "visitorMerchantFood": 2,
+          "knownSold": 24,
+          "knownRevenue": 272,
+          "knownCost": 85,
+          "unknownSold": 66,
+          "empty": 12,
+          "urgentMinutes": 24648,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 8,
+              "merchantFood": 3,
+              "visitorMerchantFood": 1,
+              "marketFoodBought": 0,
+              "marketFoodSold": 1,
+              "empty": 12
+            },
+            {
+              "name": "白河港",
+              "privateFood": 4,
+              "merchantFood": 2,
+              "visitorMerchantFood": 1,
+              "marketFoodBought": 0,
+              "marketFoodSold": 1,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 3,
+              "merchantFood": 2,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 7,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 42,
+          "buyUnits": 19,
+          "buyGold": 67,
+          "buyFood": 0,
+          "sellUnits": 24,
+          "sellGold": 256,
+          "maxBatch": 5,
+          "knownObservations": 637,
+          "merchantPlans": 6,
+          "privateFood": 18,
+          "merchantPrivateFood": 3,
+          "visitorMerchantFood": 0,
+          "knownSold": 19,
+          "knownRevenue": 231,
+          "knownCost": 67,
+          "unknownSold": 41,
+          "empty": 2,
+          "urgentMinutes": 43610,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 1,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 5,
+              "empty": 2
+            },
+            {
+              "name": "白河港",
+              "privateFood": 5,
+              "merchantFood": 2,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 11,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 1,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 12345,
+          "buyUnits": 27,
+          "buyGold": 101,
+          "buyFood": 0,
+          "sellUnits": 41,
+          "sellGold": 398,
+          "maxBatch": 7,
+          "knownObservations": 798,
+          "merchantPlans": 8,
+          "privateFood": 16,
+          "merchantPrivateFood": 7,
+          "visitorMerchantFood": 0,
+          "knownSold": 27,
+          "knownRevenue": 321,
+          "knownCost": 101,
+          "unknownSold": 52,
+          "empty": 11,
+          "urgentMinutes": 35598,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 3,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 8,
+              "empty": 11
+            },
+            {
+              "name": "白河港",
+              "privateFood": 3,
+              "merchantFood": 3,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 1,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 6,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 3,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 4,
+              "merchantFood": 2,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 2,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 20261208,
+          "buyUnits": 16,
+          "buyGold": 50,
+          "buyFood": 0,
+          "sellUnits": 22,
+          "sellGold": 226,
+          "maxBatch": 5,
+          "knownObservations": 707,
+          "merchantPlans": 4,
+          "privateFood": 7,
+          "merchantPrivateFood": 1,
+          "visitorMerchantFood": 0,
+          "knownSold": 16,
+          "knownRevenue": 194,
+          "knownCost": 50,
+          "unknownSold": 45,
+          "empty": 15,
+          "urgentMinutes": 18523,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 4,
+              "empty": 15
+            },
+            {
+              "name": "白河港",
+              "privateFood": 3,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 4,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 2,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        },
+        {
+          "seed": 4294967295,
+          "buyUnits": 25,
+          "buyGold": 107,
+          "buyFood": 0,
+          "sellUnits": 30,
+          "sellGold": 320,
+          "maxBatch": 6,
+          "knownObservations": 731,
+          "merchantPlans": 9,
+          "privateFood": 21,
+          "merchantPrivateFood": 7,
+          "visitorMerchantFood": 2,
+          "knownSold": 25,
+          "knownRevenue": 292,
+          "knownCost": 107,
+          "unknownSold": 50,
+          "empty": 7,
+          "urgentMinutes": 32607,
+          "rows": [
+            {
+              "name": "青石鎮",
+              "privateFood": 6,
+              "merchantFood": 4,
+              "visitorMerchantFood": 2,
+              "marketFoodBought": 0,
+              "marketFoodSold": 4,
+              "empty": 7
+            },
+            {
+              "name": "白河港",
+              "privateFood": 8,
+              "merchantFood": 1,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 1,
+              "empty": 0
+            },
+            {
+              "name": "赤松村",
+              "privateFood": 5,
+              "merchantFood": 2,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "灰岩城",
+              "privateFood": 2,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            },
+            {
+              "name": "北境要塞",
+              "privateFood": 0,
+              "merchantFood": 0,
+              "visitorMerchantFood": 0,
+              "marketFoodBought": 0,
+              "marketFoodSold": 0,
+              "empty": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

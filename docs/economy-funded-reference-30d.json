@@ -1,0 +1,468 @@
+{
+  "referenceCommit": "26997f0bf51a6289871424fd23631a3c166a6bcd",
+  "htmlBlob": "b6009581fa0616a99ab7f9fb6ece0620001c935c",
+  "scope": "Funded v6 candidate, old market capacities/prices and existing quest generation; legacy structural validation plus independent economy invariant, not official v6 save validation",
+  "runs": [
+    {
+      "seed": 1,
+      "days": 30,
+      "initial": "5076",
+      "final": "6214",
+      "ledger": {
+        "opening": "5076",
+        "visitorIn": "1180",
+        "visitorOut": "42",
+        "lootIn": "0"
+      },
+      "minCash": 16,
+      "zeroMarket": 0,
+      "zeroBackground": 0,
+      "foodEmpty": [
+        6,
+        0,
+        0,
+        0,
+        0
+      ],
+      "herbFull": [
+        0,
+        0,
+        13,
+        0,
+        0
+      ],
+      "residentGold": 38,
+      "lowGold": 7,
+      "lowFood": 9,
+      "accounts": [
+        {
+          "marketGold": 1270,
+          "backgroundGold": 467
+        },
+        {
+          "marketGold": 1036,
+          "backgroundGold": 153
+        },
+        {
+          "marketGold": 563,
+          "backgroundGold": 164
+        },
+        {
+          "marketGold": 1371,
+          "backgroundGold": 16
+        },
+        {
+          "marketGold": 1030,
+          "backgroundGold": 36
+        }
+      ],
+      "stock": [
+        [
+          4,
+          19
+        ],
+        [
+          36,
+          21
+        ],
+        [
+          35,
+          30
+        ],
+        [
+          36,
+          28
+        ],
+        [
+          37,
+          15
+        ]
+      ]
+    },
+    {
+      "seed": 42,
+      "days": 30,
+      "initial": "5104",
+      "final": "6207",
+      "ledger": {
+        "opening": "5104",
+        "visitorIn": "1157",
+        "visitorOut": "54",
+        "lootIn": "0"
+      },
+      "minCash": 10,
+      "zeroMarket": 0,
+      "zeroBackground": 0,
+      "foodEmpty": [
+        5,
+        0,
+        0,
+        0,
+        0
+      ],
+      "herbFull": [
+        0,
+        0,
+        11,
+        0,
+        0
+      ],
+      "residentGold": 40,
+      "lowGold": 6,
+      "lowFood": 8,
+      "accounts": [
+        {
+          "marketGold": 1366,
+          "backgroundGold": 438
+        },
+        {
+          "marketGold": 990,
+          "backgroundGold": 67
+        },
+        {
+          "marketGold": 556,
+          "backgroundGold": 145
+        },
+        {
+          "marketGold": 1272,
+          "backgroundGold": 131
+        },
+        {
+          "marketGold": 1103,
+          "backgroundGold": 35
+        }
+      ],
+      "stock": [
+        [
+          3,
+          14
+        ],
+        [
+          33,
+          25
+        ],
+        [
+          26,
+          27
+        ],
+        [
+          35,
+          26
+        ],
+        [
+          39,
+          10
+        ]
+      ]
+    },
+    {
+      "seed": 12345,
+      "days": 30,
+      "initial": "5072",
+      "final": "6212",
+      "ledger": {
+        "opening": "5072",
+        "visitorIn": "1195",
+        "visitorOut": "55",
+        "lootIn": "0"
+      },
+      "minCash": 8,
+      "zeroMarket": 0,
+      "zeroBackground": 0,
+      "foodEmpty": [
+        8,
+        0,
+        0,
+        0,
+        0
+      ],
+      "herbFull": [
+        0,
+        0,
+        15,
+        0,
+        0
+      ],
+      "residentGold": 27,
+      "lowGold": 8,
+      "lowFood": 6,
+      "accounts": [
+        {
+          "marketGold": 1365,
+          "backgroundGold": 401
+        },
+        {
+          "marketGold": 1140,
+          "backgroundGold": 192
+        },
+        {
+          "marketGold": 532,
+          "backgroundGold": 196
+        },
+        {
+          "marketGold": 1342,
+          "backgroundGold": 68
+        },
+        {
+          "marketGold": 823,
+          "backgroundGold": 34
+        }
+      ],
+      "stock": [
+        [
+          0,
+          13
+        ],
+        [
+          35,
+          24
+        ],
+        [
+          32,
+          30
+        ],
+        [
+          35,
+          22
+        ],
+        [
+          39,
+          9
+        ]
+      ]
+    },
+    {
+      "seed": 20261208,
+      "days": 30,
+      "initial": "5020",
+      "final": "5985",
+      "ledger": {
+        "opening": "5020",
+        "visitorIn": "1036",
+        "visitorOut": "71",
+        "lootIn": "0"
+      },
+      "minCash": 26,
+      "zeroMarket": 0,
+      "zeroBackground": 0,
+      "foodEmpty": [
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "herbFull": [
+        0,
+        0,
+        11,
+        0,
+        0
+      ],
+      "residentGold": 19,
+      "lowGold": 9,
+      "lowFood": 7,
+      "accounts": [
+        {
+          "marketGold": 1102,
+          "backgroundGold": 444
+        },
+        {
+          "marketGold": 955,
+          "backgroundGold": 241
+        },
+        {
+          "marketGold": 498,
+          "backgroundGold": 251
+        },
+        {
+          "marketGold": 1370,
+          "backgroundGold": 83
+        },
+        {
+          "marketGold": 898,
+          "backgroundGold": 42
+        }
+      ],
+      "stock": [
+        [
+          16,
+          22
+        ],
+        [
+          36,
+          29
+        ],
+        [
+          33,
+          30
+        ],
+        [
+          28,
+          28
+        ],
+        [
+          38,
+          16
+        ]
+      ]
+    },
+    {
+      "seed": 4294967295,
+      "days": 30,
+      "initial": "5108",
+      "final": "6068",
+      "ledger": {
+        "opening": "5108",
+        "visitorIn": "1025",
+        "visitorOut": "65",
+        "lootIn": "0"
+      },
+      "minCash": 0,
+      "zeroMarket": 0,
+      "zeroBackground": 1,
+      "foodEmpty": [
+        5,
+        0,
+        0,
+        0,
+        0
+      ],
+      "herbFull": [
+        0,
+        0,
+        9,
+        0,
+        0
+      ],
+      "residentGold": 29,
+      "lowGold": 9,
+      "lowFood": 9,
+      "accounts": [
+        {
+          "marketGold": 1294,
+          "backgroundGold": 442
+        },
+        {
+          "marketGold": 1060,
+          "backgroundGold": 20
+        },
+        {
+          "marketGold": 523,
+          "backgroundGold": 139
+        },
+        {
+          "marketGold": 1340,
+          "backgroundGold": 98
+        },
+        {
+          "marketGold": 1039,
+          "backgroundGold": 22
+        }
+      ],
+      "stock": [
+        [
+          9,
+          19
+        ],
+        [
+          36,
+          21
+        ],
+        [
+          35,
+          30
+        ],
+        [
+          26,
+          18
+        ],
+        [
+          42,
+          12
+        ]
+      ]
+    }
+  ],
+  "expiry": {
+    "seed": 42,
+    "days": 15,
+    "initial": "5104",
+    "final": "5540",
+    "ledger": {
+      "opening": "5104",
+      "visitorIn": "468",
+      "visitorOut": "32",
+      "lootIn": "0"
+    },
+    "minCash": 22,
+    "zeroMarket": 0,
+    "zeroBackground": 0,
+    "foodEmpty": [
+      1,
+      0,
+      0,
+      0,
+      0
+    ],
+    "herbFull": [
+      0,
+      0,
+      2,
+      0,
+      0
+    ],
+    "residentGold": 22,
+    "lowGold": 7,
+    "lowFood": 8,
+    "accounts": [
+      {
+        "marketGold": 950,
+        "backgroundGold": 302
+      },
+      {
+        "marketGold": 792,
+        "backgroundGold": 183
+      },
+      {
+        "marketGold": 460,
+        "backgroundGold": 201
+      },
+      {
+        "marketGold": 1239,
+        "backgroundGold": 201
+      },
+      {
+        "marketGold": 1102,
+        "backgroundGold": 22
+      }
+    ],
+    "stock": [
+      [
+        4,
+        11
+      ],
+      [
+        30,
+        22
+      ],
+      [
+        23,
+        28
+      ],
+      [
+        35,
+        17
+      ],
+      [
+        36,
+        8
+      ]
+    ],
+    "expiredQuest": {
+      "id": 1,
+      "status": "expired",
+      "escrow": 0
+    }
+  }
+}

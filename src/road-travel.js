@@ -10,22 +10,22 @@ const ROAD_LENGTH=480*ROAD_UNIT;
 const roadProfiles=Object.freeze(roads.map(([a,b])=>Object.freeze({
   id:'road-'+Math.min(a,b)+'-'+Math.max(a,b),a:Math.min(a,b),b:Math.max(a,b),
   length:ROAD_LENGTH,footSpeed:1000,carriageSpeed:1000,staminaCost:1000,restRate:1000,
-  carriage:true,food:true,herb:true
+  carriage:true,food:DATA.roadGather['road-'+Math.min(a,b)+'-'+Math.max(a,b)]?.includes('food')??false,herb:DATA.roadGather['road-'+Math.min(a,b)+'-'+Math.max(a,b)]?.includes('herb')??false
 })));
 function roadById(id){return roadProfiles.find(r=>r.id===id)||null;}
 function roadBetween(a,b){return roadProfiles.find(r=>r.a===a&&r.b===b||r.a===b&&r.b===a)||null;}
 function roadNeighbors(town){return roadProfiles.filter(r=>r.a===town||r.b===town).map(r=>r.a===town?r.b:r.a);}
 function roadBoundedInt(n,min,max){return Number.isSafeInteger(n)&&n>=min&&n<=max;}
-function roadRemaining(p){const r=roadById(p.roadId);if(!r)throw RangeError('未知道路');return p.direction===1?r.length-p.distance:p.distance;}
+function roadRemaining(p,r=roadById(p.roadId)){if(!r)throw RangeError('未知道路');return p.direction===1?r.length-p.distance:p.distance;}
 function roadDestination(p){const r=roadById(p.roadId);if(!r)throw RangeError('未知道路');return p.direction===1?r.b:r.a;}
 function roadDeparture(from,to,mode='steady'){
   const r=roadBetween(from,to);if(!r||!ROAD_MODES.includes(mode)||mode==='carriage'&&!r.carriage)throw RangeError('無效道路或移動方式');
   return {roadId:r.id,distance:from===r.a?0:r.length,direction:from===r.a?1:-1,mode,resting:false,staminaRemainder:0};
 }
-function validRoadPosition(p){
+function validRoadPosition(p){return validTravelPosition(p,p&&roadById(p.roadId));}
+function validTravelPosition(p,r){
   if(!p||typeof p!=='object'||Array.isArray(p))return false;
-  const r=roadById(p.roadId);
-  return !!r&&roadBoundedInt(p.distance,0,r.length)&&[1,-1].includes(p.direction)&&ROAD_MODES.includes(p.mode)&&
+  return !!r&&p.roadId===r.id&&roadBoundedInt(p.distance,0,r.length)&&[1,-1].includes(p.direction)&&ROAD_MODES.includes(p.mode)&&
     (p.mode!=='carriage'||r.carriage)&&typeof p.resting==='boolean'&&(!p.resting||p.mode==='stopgo')&&
     roadBoundedInt(p.staminaRemainder,0,ROAD_STAMINA_UNIT-1);
 }
@@ -50,8 +50,8 @@ function roadResolveRest(p,staminaMilli){
   if(p.mode==='stopgo')return {...p,resting:p.resting?staminaMilli<1800*ROAD_STAMINA_UNIT:staminaMilli<=600*ROAD_STAMINA_UNIT};
   return {...p,resting:false};
 }
-function roadRates(p,staminaMilli,agility=CONFIG.ability.start,endurance=CONFIG.ability.start){
-  const r=roadById(p.roadId),q=roadResolveRest(p,staminaMilli);
+function roadRates(p,staminaMilli,agility=CONFIG.ability.start,endurance=CONFIG.ability.start,r=roadById(p.roadId)){
+  const q=roadResolveRest(p,staminaMilli);
   if(q.resting)return {position:q,speed:0,stamina:8*r.restRate};
   const carriage=q.mode==='carriage',ability=carriage?2000:roadAttributeMultiplier(agility);
   const fatigue=carriage?1000:roadFatigueSpeed(staminaMilli),terrain=carriage?r.carriageSpeed:r.footSpeed;
@@ -60,14 +60,14 @@ function roadRates(p,staminaMilli,agility=CONFIG.ability.start,endurance=CONFIG.
   return {position:q,speed,stamina};
 }
 // Stop at the next arrival/fatigue/recovery node; callers can impose an earlier world node.
-function roadNextSegment(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG.ability.start,maxMinutes=Number.MAX_SAFE_INTEGER){
-  if(!validRoadPosition(p)||!roadBoundedInt(stamina,0,6000)||!roadBoundedInt(maxMinutes,1,Number.MAX_SAFE_INTEGER))throw RangeError('無效道路結算');
+function roadNextSegment(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG.ability.start,maxMinutes=Number.MAX_SAFE_INTEGER,r=roadById(p?.roadId)){
+  if(!validTravelPosition(p,r)||!roadBoundedInt(stamina,0,6000)||!roadBoundedInt(maxMinutes,1,Number.MAX_SAFE_INTEGER))throw RangeError('無效道路結算');
   const total=stamina*ROAD_STAMINA_UNIT+p.staminaRemainder;
   if(total>6000*ROAD_STAMINA_UNIT)throw RangeError('體力超出上限');
-  const rates=roadRates(p,total,agility,endurance),q=rates.position;
-  if(roadRemaining(q)===0)return {position:q,stamina,minutes:0,distance:0,walkingMinutes:0,arrived:true};
+  const rates=roadRates(p,total,agility,endurance,r),q=rates.position;
+  if(roadRemaining(q,r)===0)return {position:q,stamina,minutes:0,distance:0,walkingMinutes:0,arrived:true};
   let minutes=maxMinutes;
-  if(rates.speed>0)minutes=Math.min(minutes,Math.ceil(roadRemaining(q)/rates.speed));
+  if(rates.speed>0)minutes=Math.min(minutes,Math.ceil(roadRemaining(q,r)/rates.speed));
   if(q.resting)minutes=Math.min(minutes,Math.ceil((1800*ROAD_STAMINA_UNIT-total)/rates.stamina));
   else if(q.mode!=='carriage'&&rates.stamina<0){
     const loss=-rates.stamina;
@@ -77,16 +77,16 @@ function roadNextSegment(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG
     else if(total>0)minutes=Math.min(minutes,Math.ceil(total/loss));
   }
   if(!roadBoundedInt(minutes,1,Number.MAX_SAFE_INTEGER))throw Error('無效道路節點');
-  const distance=Math.min(roadRemaining(q),rates.speed*minutes);
+  const distance=Math.min(roadRemaining(q,r),rates.speed*minutes);
   const nextStamina=Math.max(0,Math.min(6000*ROAD_STAMINA_UNIT,total+rates.stamina*minutes));
   const pos=roadResolveRest({...q,distance:q.distance+q.direction*distance,staminaRemainder:nextStamina%ROAD_STAMINA_UNIT},nextStamina);
   return {position:pos,stamina:Math.floor(nextStamina/ROAD_STAMINA_UNIT),minutes,distance,
-    walkingMinutes:distance>0&&q.mode!=='carriage'?minutes:0,arrived:roadRemaining(pos)===0};
+    walkingMinutes:distance>0&&q.mode!=='carriage'?minutes:0,arrived:roadRemaining(pos,r)===0};
 }
-function roadEstimate(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG.ability.start){
+function roadEstimate(p,stamina,agility=CONFIG.ability.start,endurance=CONFIG.ability.start,r=roadById(p?.roadId)){
   let position={...p},minutes=0,walkingMinutes=0,restMinutes=0;
   for(let i=0;i<100000;i++){
-    const x=roadNextSegment(position,stamina,agility,endurance);
+    const x=roadNextSegment(position,stamina,agility,endurance,Number.MAX_SAFE_INTEGER,r);
     position=x.position;stamina=x.stamina;minutes+=x.minutes;walkingMinutes+=x.walkingMinutes;
     if(x.distance===0)restMinutes+=x.minutes;
     if(x.arrived)return {minutes,stamina,walkingMinutes,restMinutes};
@@ -143,23 +143,27 @@ function validRoadRisk(risk,road){
   return risk.units===risk.threshold&&[r.a,r.b].includes(risk.district)&&roadBoundedInt(risk.danger,1,CONFIG.world.dangerMax);
 }
 function roadRiskRate(t){
-  const p=clamp(s.towns[t.to].danger*CONFIG.world.travelEncounterPerDanger,0,1);
+  const danger=banditEnabled()?banditRoadDanger(s,t.road.roadId):s.towns[t.to].danger;
+  const p=clamp(danger*CONFIG.world.travelEncounterPerDanger*securityRiskFactor(s,t.road.roadId),0,1);
   return p===1?t.risk.threshold:Math.round(-Math.log1p(-p)*ROAD_RISK_SCALE/ROAD_LENGTH);
 }
-function roadRiskNode(t){
+function roadRiskNode(t,actor=s.player){
   if(t.risk.triggered)return Infinity;
   const rate=roadRiskRate(t);
-  const speed=roadRates(t.road,s.player.stamina*ROAD_STAMINA_UNIT+t.road.staminaRemainder,...actorRoadStats(s.player)).speed;
+  const speed=roadRates(t.road,actor.stamina*ROAD_STAMINA_UNIT+t.road.staminaRemainder,...actorRoadStats(actor)).speed;
   if(!rate||!speed)return Infinity;
-  const distance=Math.ceil((t.risk.threshold-t.risk.units)/rate);
+  const distance=banditEnabled()?banditRiskDistance(t,rate):Math.ceil((t.risk.threshold-t.risk.units)/rate);
   return distance>roadRemaining(t.road)?Infinity:Math.max(1,Math.ceil(distance/speed));
 }
-function settleRoadRisk(t,distance){
+function settleRoadRisk(t,distance,npc=false){
+  if(banditEnabled())distance=banditExposure(t.road,distance);
   if(!distance||t.risk.triggered)return false;
   const rate=roadRiskRate(t);if(!rate)return false;
   const risk=t.risk;
   if(distance>=Math.ceil((risk.threshold-risk.units)/rate)){
-    risk.units=risk.threshold;risk.triggered=true;risk.district=t.to;risk.danger=s.towns[t.to].danger;return true;
+    const g=banditEnabled()?(npc?banditRoadGroups(s,t.road.roadId)[0]:banditTarget(s,banditRoadGroups(s,t.road.roadId))):null;
+    if(banditEnabled()&&!g)return false;
+    risk.units=risk.threshold;risk.triggered=true;risk.district=t.to;risk.danger=g?.strength??s.towns[t.to].danger;if(g)risk.banditId=g.id;return true;
   }
   risk.units+=rate*distance;return false;
 }
@@ -167,7 +171,8 @@ function playerTrip(world=s){
   return world.playerActivity?.kind==='travel'?world.playerActivity:world.playerRoad??(world.dead&&world.activityResult?.kind==='travel'&&world.activityResult.outcome==='failed'?world.activityResult:null);
 }
 function playerOnRoad(){return !!(s&&playerTrip(s));}
-function townBlocked(){return blocked()||playerOnRoad();}
+function playerOutsideTown(){return !!(s&&(s.playerLocal||playerOnRoad()));}
+function townBlocked(){return blocked()||playerOutsideTown();}
 function validPlayerTripFields(t){
   if(!t||!validRoadPosition(t.road)||!validRoadRisk(t.risk,t.road)||!roadBoundedInt(t.loc,0,towns.length-1)||!roadBoundedInt(t.cost,0,Number.MAX_SAFE_INTEGER)||!ROAD_CONTACT_MODES.includes(t.contactMode))return false;
   const r=roadById(t.road.roadId);
@@ -188,22 +193,31 @@ function validPlayerRoad(w){
   return true;
 }
 function roadLifeAllowed(t,kind){
-  return ['wait','rest'].includes(kind)||['food','herb'].includes(kind)&&roadById(t.road.roadId)[kind];
+  return ['wait','rest','explore'].includes(kind)||['food','herb'].includes(kind)&&roadById(t.road.roadId)[kind];
 }
 function roadLifeEfficiency(e){return s.playerRoad?Math.floor(e/2):e;}
 function roadTripSnapshot(a){
   return {loc:a.loc,to:a.to,road:{...a.road},cost:a.cost,contactMode:a.contactMode,risk:{...a.risk},...(a.carriage?{carriage:{...a.carriage}}:{})};
 }
 function actorPosition(world,actor){
-  const a=actor===world.player?playerTrip(world):actor.npcActivity;
-  if(!a||actor!==world.player&&a.kind!=='travel')return {kind:'town',town:actor.loc};
+  const local=actor===world.player?world.playerLocal:actor.npcLocal;
+  if(local){
+    const l=local;
+    return l.path?{kind:'path',roadId:l.path.roadId,distance:l.path.distance,direction:l.path.direction}:{kind:'place',placeId:l.placeId};
+  }
+  const activity=actor.npcActivity,a=actor===world.player?playerTrip(world):activity?.roadStop??(activity?.kind==='travel'?activity:null);
+  if(!a)return {kind:'town',town:actor.loc};
   const p=a.road;
   if(!validRoadPosition(p))throw RangeError('旅行缺少有效道路位置');
   return {kind:'road',roadId:p.roadId,distance:p.distance,direction:p.direction};
 }
 function sameTownPosition(world,a,b){
-  const x=actorPosition(world,a),y=actorPosition(world,b);
-  return x.kind==='town'&&y.kind==='town'&&x.town===y.town;
+  const x=actorPlacePosition(world,a),y=actorPlacePosition(world,b);
+  return x.kind==='place'&&y.kind==='place'&&placeById(x.placeId)?.kind==='town'&&samePlacePosition(x,y);
+}
+function sameSitePosition(world,a,b){
+  const x=actorPlacePosition(world,a),y=actorPlacePosition(world,b);
+  return x.kind==='place'&&y.kind==='place'&&placeById(x.placeId)?.kind!=='town'&&samePlacePosition(x,y);
 }
 // Intersection fraction within a shared linear time slice; null means no crossing.
 function roadCrossing(a0,a1,b0,b1){
@@ -268,7 +282,7 @@ function roadMeetingNode(list){
   }
   return next;
 }
-function roadQuoteTown(n){const p=actorPosition(s,n);if(p.kind==='town')return p.town;const r=roadById(p.roadId);return p.distance*2<=r.length?r.a:r.b;}
+function roadQuoteTown(n){const p=actorPosition(s,n);if(p.kind==='town')return p.town;if(p.kind!=='road')return n.loc;const r=roadById(p.roadId);return p.distance*2<=r.length?r.a:r.b;}
 function roadProvisionOffer(seller,buyer,side='ask'){
   for(const [g,purpose] of [[0,'food'],[1,'herb']])for(const source of personGoodSources(seller,g)){
     if(personGoodQuote(seller,buyer,g,source,purpose,side))return {g,purpose,source,side};

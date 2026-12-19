@@ -1,0 +1,178 @@
+{
+  "parent": "01f00b0423843479c51c81be3c84be1214f5e37e",
+  "model": "bandit-v2",
+  "scope": "V8 actual core, five 90d daily snapshots and full-state mid-reload equivalence; v5 30d equality; NPC risk is stamina-only evasion.",
+  "checks": 1881,
+  "results": [
+    {
+      "seed": 1,
+      "days": 90,
+      "townDangerDays": [
+        5,
+        35,
+        5,
+        61,
+        31
+      ],
+      "roadDangerDays": [
+        5,
+        5,
+        0,
+        30,
+        0,
+        31,
+        0
+      ],
+      "groupDays": 52,
+      "peak": 3,
+      "formed": 14,
+      "disbanded": 13,
+      "losses": 19,
+      "npcEncounters": 2,
+      "npcEncounterStamina": 1200,
+      "funds": [
+        3705,
+        1403,
+        55,
+        1900,
+        1277
+      ]
+    },
+    {
+      "seed": 42,
+      "days": 90,
+      "townDangerDays": [
+        3,
+        12,
+        3,
+        63,
+        54
+      ],
+      "roadDangerDays": [
+        3,
+        3,
+        0,
+        9,
+        0,
+        54,
+        0
+      ],
+      "groupDays": 44,
+      "peak": 2,
+      "formed": 15,
+      "disbanded": 15,
+      "losses": 22,
+      "npcEncounters": 1,
+      "npcEncounterStamina": 600,
+      "funds": [
+        3567,
+        1050,
+        366,
+        1813,
+        1399
+      ]
+    },
+    {
+      "seed": 12345,
+      "days": 90,
+      "townDangerDays": [
+        7,
+        16,
+        7,
+        26,
+        17
+      ],
+      "roadDangerDays": [
+        7,
+        7,
+        0,
+        9,
+        0,
+        17,
+        0
+      ],
+      "groupDays": 31,
+      "peak": 2,
+      "formed": 14,
+      "disbanded": 14,
+      "losses": 18,
+      "npcEncounters": 0,
+      "npcEncounterStamina": 0,
+      "funds": [
+        3667,
+        1291,
+        90,
+        1584,
+        1276
+      ]
+    },
+    {
+      "seed": 20261208,
+      "days": 90,
+      "townDangerDays": [
+        7,
+        22,
+        7,
+        39,
+        24
+      ],
+      "roadDangerDays": [
+        7,
+        7,
+        0,
+        15,
+        0,
+        24,
+        0
+      ],
+      "groupDays": 43,
+      "peak": 2,
+      "formed": 22,
+      "disbanded": 22,
+      "losses": 27,
+      "npcEncounters": 1,
+      "npcEncounterStamina": 600,
+      "funds": [
+        3196,
+        1373,
+        89,
+        1983,
+        1509
+      ]
+    },
+    {
+      "seed": 4294967295,
+      "days": 90,
+      "townDangerDays": [
+        11,
+        53,
+        11,
+        170,
+        132
+      ],
+      "roadDangerDays": [
+        11,
+        11,
+        0,
+        42,
+        0,
+        132,
+        0
+      ],
+      "groupDays": 101,
+      "peak": 3,
+      "formed": 13,
+      "disbanded": 13,
+      "losses": 20,
+      "npcEncounters": 11,
+      "npcEncounterStamina": 5722,
+      "funds": [
+        3510,
+        1175,
+        95,
+        1864,
+        1324
+      ]
+    }
+  ]
+}

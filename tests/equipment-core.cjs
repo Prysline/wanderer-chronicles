@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=['config.js','equipment.js'].map(p=>fs.readFileSync(path.join(__dirname,'../src',p),'utf8')).join('');
+const source=['config.js','economy.js','equipment.js'].map(p=>fs.readFileSync(path.join(__dirname,'../src',p),'utf8')).join('');
 const ctx=vm.createContext({});
 vm.runInContext(source,ctx);
 const E=vm.runInContext('Equipment',ctx),copy=x=>JSON.parse(JSON.stringify(x));
@@ -39,4 +39,19 @@ const replacement=E.grant(w,p,'sword');assert(replacement.id>swordId);assert(E.v
 const visitor={id:4,role:'傭兵',loc:1,gold:100};w.npcs.push(visitor);assert(E.initializeActor(w,visitor));assert(!E.initializeActor(w,visitor));assert(E.valid(w));
 w.day=5;const previousNext=w.equipment.nextId;assert(E.restock(w)>0);assert(w.equipment.nextId>previousNext);assert.equal(E.restock(w),0);
 assert(E.valid(w));assert(E.valid(copy(w)));assert.equal(w.r,123);
+// A funded gear obligation must be the actual live contract and pay only once.
+const fund=make();assert(E.initialize(fund));const carrier=fund.player,issuer=fund.npcs[0];
+const sword2=carrier.gear.items[0],reward=15;
+issuer.gold-=reward;
+const obligation={id:1,kind:'gear',type:sword2.type,issuer:issuer.id,carrier:carrier.id,reward,escrow:reward,until:fund.day+1};
+fund.personalQuests=[obligation];
+const beforeFund=copy(fund),sumGold=carrier.gold+issuer.gold+obligation.escrow;
+assert(!E.transfer(fund,carrier,issuer,sword2.id,reward,0,true));
+assert(!E.transfer(fund,carrier,issuer,sword2.id,reward,0,{...obligation}));
+assert(!E.transfer(fund,carrier,issuer,sword2.id,reward-1,0,obligation));
+assert.deepEqual(copy(fund),beforeFund);
+assert(E.transfer(fund,carrier,issuer,sword2.id,reward,0,obligation));
+assert.equal(obligation.escrow,0);assert.equal(carrier.gold+issuer.gold,sumGold);
+assert(issuer.gear.items.includes(sword2));assert(!carrier.gear.items.includes(sword2));assert.equal(carrier.gear.slots.weapon,null);
+const afterFund=copy(fund);assert(!E.transfer(fund,carrier,issuer,sword2.id,reward,0,obligation));assert.deepEqual(copy(fund),afterFund);assert(E.valid(fund));
 console.log('PASS: equipment core identity, ownership, trade, repair, retirement, restock and optional state validation');

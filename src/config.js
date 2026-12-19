@@ -1,6 +1,9 @@
 
 'use strict';
-const KEY='wanderer_sandbox_v4';
+// Only the explicit legacy regression fixture changes this release switch.
+const RELEASE_VERSION=6;
+const RELEASE_MODEL='bandit-v22';
+const KEY='wanderer_sandbox_v'+RELEASE_VERSION;
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {
   start: { day: 1, loc: 0, hp: 30, gold: 60, food: 6, herb: 1, xp: 0, level: 1, rep: 0 },
@@ -9,8 +12,34 @@ const CONFIG = {
   survival: { dailyFood: 1, hungerDamage: 4, innCost: 5, herbCost: 1, herbRecovery: 3 },
   // Minute-life prototype. The disabled mode is only for the immutable original baseline adapter.
   minuteLife: {enabled:true,npcEnabled:true,scale:6000,mealAt:2400,mealGain:2400,hungerPerMinute:5,starvationInterval:360,starvationDamage:1,
-    staminaRate:{wait:-2,food:-4,herb:-4,work:-5,travel:-4,hunt:-5,rest:8,inn:12},
-    duration:{wait:60,food:120,herb:240,work:120,rest:120,inn:720,travel:480,hunt:360},practiceUnits:24000,workDemand:36,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
+    staminaRate:{garrison:-5,barracks:10,guard:-5,wait:-2,explore:-4,food:-4,herb:-4,work:-5,travel:-4,hunt:-5,rest:8,inn:12},
+    duration:{garrison:240,barracks:120,guard:120,wait:60,explore:120,food:120,herb:240,work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,serviceJobs:2,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
+  // Regional economy for the selected v:6 model; legacy v:5 is test-only.
+  // Size indices are relative modelling assumptions, not canonical population counts.
+  // Seven days of liquidity: historical 200 G/day food spending, 186 G/day work income
+  // across the five towns, rounded up from the five-seed five-year gross observations.
+  regionalEconomy:{size:[100,125,75,150,100],liquidityDays:7,worldFoodSpending:201,worldWorkIncome:186,
+    // Reversible S2 profile indices (not population, wealth or flow measurements).
+    wealth:[100,110,90,115,100],liquidity:[100,115,90,110,100],
+    industry:['agriculture','commerce','resources','consumption','supply'],
+    defense:[100,100,75,100,150]
+  },
+  // S3 reversible daily outside-region capacity; NOT confirmed lore or final balance.
+  // National contribution per authorized garrison cycle, not a balance target.
+  defenseSupport:{periodDays:3,rationReferenceTown:2},
+  externalEconomy:{
+    revenue:[6,10,5,8,6],maintenance:[3,5,2,5,4],
+    imports:[[0,1],[1,1],[0,0],[1,1],[2,1]],
+    exports:[[2,0],[1,1],[1,2],[0,0],[0,0]]
+  },
+  // v0.4-C reversible initial resource / discovery parameters.
+  placeExploration: {
+    townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],
+    activeMinutes:60,passiveMinutes:120,travelUnits:120,activeChance:.25,passiveChance:.10,
+    visibleLinks:['path-woodland-entry','path-woodland-stream','path-stream-village','path-cave-inner','path-riverbank-entry'],
+    hiddenRange:120,perceptionMin:.5,perceptionMax:1.5,
+    npcCuriosityScore:70,npcCuriosityFood:4,npcCuriosityStamina:3600
+  },
   quest: { activeMax: 3, deliveryQty: 2, deliveryBonus: [9,15], deliveryDays: 7, longDistance: true, extraRoadReward: 5, extraRoadDays: 1, huntMinDanger: 2, huntBaseReward: 15, huntRewardPerDanger: 5, huntDays: 6, completeRep: 2, completeXp: 8, expiryRepLoss: 1, historyDays: 8 },
   combat: { enemyBaseHp: 12, enemyHpPerDanger: 3, enemyBaseAtk: 2, enemyDamageMin: 1, playerDamage: [3,6], loot: [6,14], victoryXp: 10, dangerReduction: 1, fleeChance: .65 },
   growth: { xpPerLevel: 20, hpPerLevel: 5 },
@@ -37,6 +66,36 @@ const CONFIG = {
 const DATA = {
   towns: [{n:'青石鎮',x:92,y:108,food:5,herb:12},{n:'白河港',x:280,y:57,food:8,herb:7},{n:'赤松村',x:280,y:174,food:4,herb:5},{n:'灰岩城',x:470,y:110,food:10,herb:15},{n:'北境要塞',x:465,y:25,food:12,herb:12}],
   roads: [[0,1],[0,2],[1,2],[1,3],[2,3],[3,4],[1,4]],
+  // v0.4-C 初始場所配置；距離以遊戲單位表示，非地圖像素。
+  placeSites:[
+    {id:'woodland',name:'林地',parent:null},
+    {id:'stream',name:'溪流',parent:null},
+    {id:'riverbank',name:'河岸',parent:null},
+    {id:'cave',name:'洞穴',parent:null},
+    {id:'cave-inner',name:'洞穴深處',parent:'cave'},
+    {id:'abandoned-mine',name:'廢棄礦坑',parent:null}
+  ],
+  // 通路與地理包含分開；中間入口不改動既有道路長度。
+  placeLinks:[
+    {id:'path-woodland-entry',a:{road:'road-0-1',at:240},b:{place:'woodland'},length:40},
+    {id:'path-woodland-stream',a:{place:'woodland'},b:{place:'stream'},length:60},
+    {id:'path-stream-village',a:{place:'stream'},b:{place:'town-2'},length:100},
+    {id:'path-woodland-cave',a:{place:'woodland'},b:{place:'cave'},length:60},
+    {id:'path-cave-inner',a:{place:'cave'},b:{place:'cave-inner'},length:15},
+    {id:'path-riverbank-entry',a:{road:'road-1-3',at:240},b:{place:'riverbank'},length:30},
+    {id:'path-mine-entry',a:{road:'road-3-4',at:240},b:{place:'abandoned-mine'},length:60}
+  ],
+  // Natural resources are separate from city market production.
+  townGather:[['food'],['food'],['food','herb'],[],[]],
+  roadGather:{
+    'road-0-1':['food','herb'],'road-0-2':['food','herb'],'road-1-2':['food'],
+    'road-1-3':['food'],'road-2-3':['herb'],'road-3-4':[],'road-1-4':['herb']
+  },
+  siteGather:{woodland:['food','herb'],stream:['food'],riverbank:['food']},
+  finiteCaches:[
+    {id:'cache-cave-inner',placeId:'cave-inner',kind:'herb',capacity:1},
+    {id:'cache-mine',placeId:'abandoned-mine',kind:'food',capacity:2}
+  ],
   goods: ['糧食','藥草'],
   roles: ['商人','獵人','傭兵'],
   names: ['伊蓮','羅恩','米拉','格雷','菲恩','莉塔','賽恩','諾拉','卡洛','艾達'],

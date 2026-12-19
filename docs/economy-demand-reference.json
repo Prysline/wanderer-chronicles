@@ -1,0 +1,669 @@
+{
+  "referenceCommit": "200a22581d24cc3db4d05a1f11512ca9268b474c",
+  "htmlBlob": "68276ef6360ab85d7bac0a31e524b56bbafba040",
+  "scope": "Funded v6 read-only demand observation, not final balance. At each shared-clock step, actual town NPCs only. Presence, short, urgent and urgentUnaffordable are person-minutes; short is reserve target deficit at node start, not hunger. Urgency integrates time after first unsupported meal within the step. Unit-minutes weight node-start reserve deficits and purchasing capacity at then-current posted market quote, not unique orders, sales, or willingness to pay. Pending accepted food orders separated; no PC intent or offsite actors. Observer vs uninstrumented final full JSON equal for each seed.",
+  "runs": [
+    {
+      "seed": 1,
+      "days": 30,
+      "rows": [
+        {
+          "name": "青石鎮",
+          "residents": {
+            "presence": 33566,
+            "short": 33500,
+            "urgent": 169,
+            "urgentUnaffordable": 169,
+            "missingUnitMinutes": 132549,
+            "affordableUnitMinutes": 3401,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 5543,
+            "short": 4943,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 15628,
+            "affordableUnitMinutes": 1793,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "白河港",
+          "residents": {
+            "presence": 64221,
+            "short": 64221,
+            "urgent": 936,
+            "urgentUnaffordable": 936,
+            "missingUnitMinutes": 278954,
+            "affordableUnitMinutes": 1538,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 10488,
+            "short": 10035,
+            "urgent": 151,
+            "urgentUnaffordable": 151,
+            "missingUnitMinutes": 39973,
+            "affordableUnitMinutes": 240,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "赤松村",
+          "residents": {
+            "presence": 54402,
+            "short": 54241,
+            "urgent": 563,
+            "urgentUnaffordable": 563,
+            "missingUnitMinutes": 214326,
+            "affordableUnitMinutes": 7470,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 8859,
+            "short": 8219,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 27845,
+            "affordableUnitMinutes": 2646,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "灰岩城",
+          "residents": {
+            "presence": 40415,
+            "short": 39695,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 165081,
+            "affordableUnitMinutes": 1305,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 13819,
+            "short": 13819,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 50901,
+            "affordableUnitMinutes": 1350,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "北境要塞",
+          "residents": {
+            "presence": 19268,
+            "short": 19268,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 82639,
+            "affordableUnitMinutes": 2301,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 7778,
+            "short": 7778,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 31724,
+            "affordableUnitMinutes": 60,
+            "pendingUnitMinutes": 0
+          }
+        }
+      ]
+    },
+    {
+      "seed": 42,
+      "days": 30,
+      "rows": [
+        {
+          "name": "青石鎮",
+          "residents": {
+            "presence": 32787,
+            "short": 31347,
+            "urgent": 2005,
+            "urgentUnaffordable": 1691,
+            "missingUnitMinutes": 130008,
+            "affordableUnitMinutes": 1919,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 8931,
+            "short": 8031,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 26236,
+            "affordableUnitMinutes": 2880,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "白河港",
+          "residents": {
+            "presence": 53205,
+            "short": 52915,
+            "urgent": 1626,
+            "urgentUnaffordable": 1626,
+            "missingUnitMinutes": 235665,
+            "affordableUnitMinutes": 1438,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 13350,
+            "short": 12957,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 46093,
+            "affordableUnitMinutes": 1765,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "赤松村",
+          "residents": {
+            "presence": 85244,
+            "short": 84835,
+            "urgent": 1354,
+            "urgentUnaffordable": 1354,
+            "missingUnitMinutes": 344355,
+            "affordableUnitMinutes": 11490,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 18355,
+            "short": 17506,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 57091,
+            "affordableUnitMinutes": 10672,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "灰岩城",
+          "residents": {
+            "presence": 33015,
+            "short": 32295,
+            "urgent": 268,
+            "urgentUnaffordable": 268,
+            "missingUnitMinutes": 133411,
+            "affordableUnitMinutes": 1695,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 4287,
+            "short": 4227,
+            "urgent": 33,
+            "urgentUnaffordable": 33,
+            "missingUnitMinutes": 17899,
+            "affordableUnitMinutes": 990,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "北境要塞",
+          "residents": {
+            "presence": 11412,
+            "short": 11412,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 46754,
+            "affordableUnitMinutes": 0,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 4146,
+            "short": 4146,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 14623,
+            "affordableUnitMinutes": 1178,
+            "pendingUnitMinutes": 0
+          }
+        }
+      ]
+    },
+    {
+      "seed": 12345,
+      "days": 30,
+      "rows": [
+        {
+          "name": "青石鎮",
+          "residents": {
+            "presence": 31956,
+            "short": 31956,
+            "urgent": 1636,
+            "urgentUnaffordable": 1636,
+            "missingUnitMinutes": 134464,
+            "affordableUnitMinutes": 1926,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 13905,
+            "short": 12519,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 40501,
+            "affordableUnitMinutes": 4061,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "白河港",
+          "residents": {
+            "presence": 50595,
+            "short": 49823,
+            "urgent": 3383,
+            "urgentUnaffordable": 3383,
+            "missingUnitMinutes": 222397,
+            "affordableUnitMinutes": 555,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 9550,
+            "short": 9550,
+            "urgent": 134,
+            "urgentUnaffordable": 134,
+            "missingUnitMinutes": 35870,
+            "affordableUnitMinutes": 1364,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "赤松村",
+          "residents": {
+            "presence": 62833,
+            "short": 61779,
+            "urgent": 632,
+            "urgentUnaffordable": 632,
+            "missingUnitMinutes": 247951,
+            "affordableUnitMinutes": 8367,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 20809,
+            "short": 20197,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 70442,
+            "affordableUnitMinutes": 10395,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "灰岩城",
+          "residents": {
+            "presence": 33750,
+            "short": 33704,
+            "urgent": 916,
+            "urgentUnaffordable": 916,
+            "missingUnitMinutes": 141412,
+            "affordableUnitMinutes": 2022,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 2024,
+            "short": 2024,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 3795,
+            "affordableUnitMinutes": 882,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "北境要塞",
+          "residents": {
+            "presence": 10397,
+            "short": 10397,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 39112,
+            "affordableUnitMinutes": 2535,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 2712,
+            "short": 2712,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 11351,
+            "affordableUnitMinutes": 660,
+            "pendingUnitMinutes": 0
+          }
+        }
+      ]
+    },
+    {
+      "seed": 20261208,
+      "days": 30,
+      "rows": [
+        {
+          "name": "青石鎮",
+          "residents": {
+            "presence": 35566,
+            "short": 35566,
+            "urgent": 2177,
+            "urgentUnaffordable": 2177,
+            "missingUnitMinutes": 151809,
+            "affordableUnitMinutes": 2653,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 11788,
+            "short": 8608,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 26235,
+            "affordableUnitMinutes": 1965,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "白河港",
+          "residents": {
+            "presence": 58644,
+            "short": 58644,
+            "urgent": 2163,
+            "urgentUnaffordable": 2163,
+            "missingUnitMinutes": 275436,
+            "affordableUnitMinutes": 418,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 13647,
+            "short": 13095,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 51580,
+            "affordableUnitMinutes": 746,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "赤松村",
+          "residents": {
+            "presence": 61164,
+            "short": 59920,
+            "urgent": 449,
+            "urgentUnaffordable": 449,
+            "missingUnitMinutes": 242143,
+            "affordableUnitMinutes": 9831,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 12607,
+            "short": 12107,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 39458,
+            "affordableUnitMinutes": 6169,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "灰岩城",
+          "residents": {
+            "presence": 22092,
+            "short": 22092,
+            "urgent": 94,
+            "urgentUnaffordable": 94,
+            "missingUnitMinutes": 88042,
+            "affordableUnitMinutes": 1776,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 10669,
+            "short": 10669,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 37319,
+            "affordableUnitMinutes": 1667,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "北境要塞",
+          "residents": {
+            "presence": 14685,
+            "short": 14685,
+            "urgent": 46,
+            "urgentUnaffordable": 46,
+            "missingUnitMinutes": 67538,
+            "affordableUnitMinutes": 120,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 5405,
+            "short": 5405,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 18266,
+            "affordableUnitMinutes": 1472,
+            "pendingUnitMinutes": 0
+          }
+        }
+      ]
+    },
+    {
+      "seed": 4294967295,
+      "days": 30,
+      "rows": [
+        {
+          "name": "青石鎮",
+          "residents": {
+            "presence": 49094,
+            "short": 48984,
+            "urgent": 1389,
+            "urgentUnaffordable": 1389,
+            "missingUnitMinutes": 203391,
+            "affordableUnitMinutes": 1056,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 12212,
+            "short": 9763,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 29665,
+            "affordableUnitMinutes": 4388,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "白河港",
+          "residents": {
+            "presence": 47050,
+            "short": 46468,
+            "urgent": 911,
+            "urgentUnaffordable": 911,
+            "missingUnitMinutes": 209202,
+            "affordableUnitMinutes": 921,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 18085,
+            "short": 17850,
+            "urgent": 563,
+            "urgentUnaffordable": 563,
+            "missingUnitMinutes": 67855,
+            "affordableUnitMinutes": 4742,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "赤松村",
+          "residents": {
+            "presence": 54678,
+            "short": 52665,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 189616,
+            "affordableUnitMinutes": 24384,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 7624,
+            "short": 7411,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 21020,
+            "affordableUnitMinutes": 5505,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "灰岩城",
+          "residents": {
+            "presence": 27018,
+            "short": 26658,
+            "urgent": 95,
+            "urgentUnaffordable": 95,
+            "missingUnitMinutes": 114272,
+            "affordableUnitMinutes": 1260,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 5672,
+            "short": 5672,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 20481,
+            "affordableUnitMinutes": 420,
+            "pendingUnitMinutes": 0
+          }
+        },
+        {
+          "name": "北境要塞",
+          "residents": {
+            "presence": 21508,
+            "short": 21508,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 88564,
+            "affordableUnitMinutes": 1105,
+            "pendingUnitMinutes": 0
+          },
+          "visitors": {
+            "presence": 8225,
+            "short": 8225,
+            "urgent": 0,
+            "urgentUnaffordable": 0,
+            "missingUnitMinutes": 35257,
+            "affordableUnitMinutes": 0,
+            "pendingUnitMinutes": 0
+          }
+        }
+      ]
+    }
+  ],
+  "total": [
+    {
+      "name": "青石鎮",
+      "residents": {
+        "presence": 182969,
+        "short": 181353,
+        "urgent": 7376,
+        "urgentUnaffordable": 7062,
+        "missingUnitMinutes": 752221,
+        "affordableUnitMinutes": 10955,
+        "pendingUnitMinutes": 0
+      },
+      "visitors": {
+        "presence": 52379,
+        "short": 43864,
+        "urgent": 0,
+        "urgentUnaffordable": 0,
+        "missingUnitMinutes": 138265,
+        "affordableUnitMinutes": 15087,
+        "pendingUnitMinutes": 0
+      }
+    },
+    {
+      "name": "白河港",
+      "residents": {
+        "presence": 273715,
+        "short": 272071,
+        "urgent": 9019,
+        "urgentUnaffordable": 9019,
+        "missingUnitMinutes": 1221654,
+        "affordableUnitMinutes": 4870,
+        "pendingUnitMinutes": 0
+      },
+      "visitors": {
+        "presence": 65120,
+        "short": 63487,
+        "urgent": 848,
+        "urgentUnaffordable": 848,
+        "missingUnitMinutes": 241371,
+        "affordableUnitMinutes": 8857,
+        "pendingUnitMinutes": 0
+      }
+    },
+    {
+      "name": "赤松村",
+      "residents": {
+        "presence": 318321,
+        "short": 313440,
+        "urgent": 2998,
+        "urgentUnaffordable": 2998,
+        "missingUnitMinutes": 1238391,
+        "affordableUnitMinutes": 61542,
+        "pendingUnitMinutes": 0
+      },
+      "visitors": {
+        "presence": 68254,
+        "short": 65440,
+        "urgent": 0,
+        "urgentUnaffordable": 0,
+        "missingUnitMinutes": 215856,
+        "affordableUnitMinutes": 35387,
+        "pendingUnitMinutes": 0
+      }
+    },
+    {
+      "name": "灰岩城",
+      "residents": {
+        "presence": 156290,
+        "short": 154444,
+        "urgent": 1373,
+        "urgentUnaffordable": 1373,
+        "missingUnitMinutes": 642218,
+        "affordableUnitMinutes": 8058,
+        "pendingUnitMinutes": 0
+      },
+      "visitors": {
+        "presence": 36471,
+        "short": 36411,
+        "urgent": 33,
+        "urgentUnaffordable": 33,
+        "missingUnitMinutes": 130395,
+        "affordableUnitMinutes": 5309,
+        "pendingUnitMinutes": 0
+      }
+    },
+    {
+      "name": "北境要塞",
+      "residents": {
+        "presence": 77270,
+        "short": 77270,
+        "urgent": 46,
+        "urgentUnaffordable": 46,
+        "missingUnitMinutes": 324607,
+        "affordableUnitMinutes": 6061,
+        "pendingUnitMinutes": 0
+      },
+      "visitors": {
+        "presence": 28266,
+        "short": 28266,
+        "urgent": 0,
+        "urgentUnaffordable": 0,
+        "missingUnitMinutes": 111221,
+        "affordableUnitMinutes": 3370,
+        "pendingUnitMinutes": 0
+      }
+    }
+  ]
+}
