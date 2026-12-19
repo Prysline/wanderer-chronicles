@@ -292,7 +292,7 @@ function testHintGaps(assert){
   };
   const able=()=>{s.player.ability=abilityInitial(s.player);s.player.ability.attrs.fill(350);s.player.ability.skills.fill(350);};
   fresh(1);assert(!agree('open').includes('action-reason'));
-  s.securityState.used['guard:1']=securityCap('guard:1');assert(agree('cap').includes('城鎮警戒：今日名額已滿'));
+  s.securityState.used['guard:1']=securityCap('guard:1');const cap=agree('cap');assert(/<strong>城鎮警戒<\/strong> <small>[^<]*<\/small><div class="action-reason">今日名額已滿<\/div>/.test(cap)&&cap.split('今日名額已滿').length===2);
   drain(1);assert(agree('budget').includes('城鎮預算不足'));
   fresh(1);assert(startLifeActivity('wait',60));assert(agree('busy').includes('>活動進行中<'));
   fresh(2);for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);

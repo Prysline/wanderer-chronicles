@@ -507,7 +507,7 @@ def polish_checks(p):
         expect(page.get_by_text(f'持有 {after["player"]["food"]} · 庫存',exact=False)).to_be_visible()
         assert page.evaluate("document.activeElement.getAttribute('onclick')")=="trade(0,true)"
         expect(page.locator("#journey-journal .log").get_by_text("購入糧食 ×4",exact=False)).to_be_visible()
-        heading=page.locator("h3").filter(has_text="市集 · 財產")
+        heading=page.locator("h3").filter(has_text="市集")
         market_row=buy.locator("xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' row ')]")
         herb_row=page.locator('button[onclick="trade(1,true)"]').locator("xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' row ')]")
         for width in (1280,390,320):
@@ -2045,13 +2045,17 @@ def offline_checks(p):
             rows = page.locator(".person-row")
             local_panel = assert_local_people(page,layout_save)
             local_count = sum(n["loc"] == layout_save["player"]["loc"] for n in layout_save["npcs"])
-            expect(rows).to_have_count(10 + local_count + 3)
-            # Five entry locations: world, local resident/visitor, active and dormant roster.
+            # Residents beside the player are listed once, in the local panel.
+            near = {n["id"] for n in layout_save["npcs"] if n["loc"] == layout_save["player"]["loc"] and "visitorUntil" not in n}
+            remote = next(n for n in layout_save["npcs"] if "visitorUntil" not in n and n["id"] not in near)
+            assert resident["id"] in near
+            expect(rows).to_have_count(10 - len(near) + local_count + 3)
+            # Every entry location: world, local resident/visitor, active and dormant roster.
             world_panel = page.locator("#world-people")
             roster_panel = page.locator("#world-people + .panel")
             sleeping = layout_save["dormantVisitors"][0]
             for entry, person, dormant in (
-                (world_panel.locator(f'button[onclick="openPerson({resident["id"]})"]'), resident, False),
+                (world_panel.locator(f'button[onclick="openPerson({remote["id"]})"]'), remote, False),
                 (local_panel.locator(f'button[onclick="openPerson({resident["id"]})"]'), resident, False),
                 (local_panel.locator(f'button[onclick="openPerson({visitor["id"]})"]'), visitor, False),
                 (roster_panel.locator(f'button[onclick="openPerson({resident["id"]})"]'), resident, False),
@@ -2071,7 +2075,8 @@ def offline_checks(p):
                 expect(ability_view).to_be_hidden()
                 expect(entry).to_be_focused()
             # Same modal for long NPC names on narrow viewports.
-            world_panel.locator(f'button[onclick="openPerson({resident["id"]})"]').click()
+            expect(world_panel.locator(f'button[onclick="openPerson({resident["id"]})"]')).to_have_count(0)
+            local_panel.locator(f'button[onclick="openPerson({resident["id"]})"]').click()
             page.set_viewport_size({"width": 320, "height": 480})
             expect(ability_view).to_be_visible()
             assert ability_view.evaluate("d=>d.scrollWidth<=d.clientWidth+1")
@@ -2098,7 +2103,16 @@ def offline_checks(p):
                     local_panel.screenshot(path=OUT / f"local-people-{width}.png")
             page.set_viewport_size({"width": 1280, "height": 720})
             world_panel = page.locator("#world-people")
-            follow = world_panel.locator(f'button[onclick="toggleFollow({resident["id"]})"]')
+            away = world_panel.locator(f'button[onclick="toggleFollow({remote["id"]})"]')
+            expect(away).to_have_text("關注")
+            away.click()
+            expect(away).to_have_text("解除關注")
+            followed = copy.deepcopy(layout_save)
+            next(n for n in followed["npcs"] if n["id"] == remote["id"])["followed"] = True
+            assert state(page) == storage(page) == followed
+            away.click()
+            assert state(page) == storage(page) == layout_save
+            follow = local_panel.locator(f'button[onclick="toggleFollow({resident["id"]})"]')
             expect(follow).to_have_text("解除關注")
             follow.click()
             expect(follow).to_have_text("關注")
@@ -2241,7 +2255,7 @@ def offline_checks(p):
             button(page, "採集糧食").click()
             assert page.evaluate("valid(s)") and "equipment" in state(page)
             npc = state(page)["npcs"][0]
-            page.locator(f'#world-people button[onclick="openPerson({npc["id"]})"]').first.click()
+            page.locator(f'#page-people button[onclick="openPerson({npc["id"]})"]').first.click()
             ability_view.get_by_role("tab", name="物品", exact=True).click()
             npc_items = ability_view.locator("#person-items")
             expect(npc_items).to_contain_text("自用口糧")
@@ -2320,7 +2334,7 @@ def offline_checks(p):
                 item_panel.locator(".inventory-list").evaluate("e=>e.scrollTop=0")
             page.keyboard.press("Escape")
             assert state(page)==storage(page)==visual_save
-            page.locator(f'#world-people button[onclick="openPerson({visual_save["npcs"][0]["id"]})"]').first.click()
+            page.locator(f'#page-people button[onclick="openPerson({visual_save["npcs"][0]["id"]})"]').first.click()
             ability_view.get_by_role("tab",name="物品",exact=True).click()
             ability_view.screenshot(path=OUT / "npc-inventory-320.png")
             page.keyboard.press("Escape")
@@ -2453,6 +2467,137 @@ def pages_checks(p):
         passed("Pages exact HTML, online UI, reload, v5 export/import and v1 rejection")
     finally:
         browser.close()
+
+def page_content_checks(p):
+    """What each tab lists, from town to road to a wild place, on the released game."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":900})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    people=lambda scope:page.locator(f"{scope} button.person-name").evaluate_all("b=>b.map(x=>Number(x.getAttribute('onclick').match(/\\d+/)[0]))")
+    def shots(name,key):
+        for width,theme in ((1280,"paper"),(390,"paper"),(320,"night")):
+            page.set_viewport_size({"width":width,"height":900})
+            open_tab(page,key)
+            page.evaluate("t=>setDisplay('theme',t)",theme)
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(name,width)
+            page.screenshot(path=OUT/f"page-{name}-{width}.png",full_page=True)
+        page.evaluate("setDisplay('theme','paper')")
+        page.set_viewport_size({"width":1280,"height":900})
+        open_tab(page,key)
+    try:
+        page.goto(LIVE_HTML.as_uri())
+        start(page,42)
+        page.evaluate("""()=>{
+            CONFIG.world.travelEncounterPerDanger=0;playLifeActivity=()=>true;
+            for(const n of s.npcs){n.food=8;startNpcActivity(n,'wait','測試隔離',20000);}
+            commit();
+        }""")
+        assert page.evaluate("validRelease(s)")
+        # Town: money stays in the status bar; accounts start closed and stay as the player left them.
+        open_tab(page,"town")
+        town=page.locator("#page-town")
+        money=page.evaluate("s.player.gold+' G'")
+        expect(page.locator("#player-hud")).to_contain_text(money)
+        assert "財產" not in town.inner_text()
+        accounts=page.locator("#external-economy")
+        expect(accounts.locator("small")).to_be_hidden()
+        accounts.locator("summary").click()
+        expect(accounts).to_contain_text("產業收入")
+        page.evaluate("render()")
+        expect(accounts.locator("small")).to_be_visible()
+        accounts.locator("summary").click()
+        duties=page.locator("#security-duties .row")
+        expect(duties).to_have_count(1+page.evaluate("adj(s.player.loc).length"))
+        expect(button(page,"承接城鎮警戒")).to_be_enabled()
+        # A shared reason is stated once; a reason of one duty stays beside that duty.
+        page.evaluate("()=>{const q=securityReasons;window.keepReasons=q;securityReasons=t=>t==='guard'?['今日名額已滿']:[];render();}")
+        expect(duties.first.locator(".action-reason")).to_have_text("今日名額已滿")
+        expect(button(page,"承接城鎮警戒")).to_be_disabled()
+        expect(page.locator("#security-duties .action-reason")).to_have_count(1)
+        page.evaluate("()=>{securityReasons=()=>['城鎮預算不足'];render();}")
+        expect(page.locator("#security-duties > .action-reason")).to_have_text("城鎮預算不足")
+        expect(page.locator("#security-duties .action-reason")).to_have_count(1)
+        page.evaluate("()=>{securityReasons=window.keepReasons;render();}")
+        shots("town","town")
+        # People: everybody is listed once and every row of one list has the same actions.
+        open_tab(page,"people")
+        near,far=people("#local-people"),people("#world-people")
+        assert near and far and not set(near)&set(far)
+        assert sorted(near+far)==sorted(page.evaluate("s.npcs.map(n=>n.id)"))
+        expect(page.locator("#world-people .local-person-actions")).to_have_count(0)
+        assert page.locator("#world-people .person-row").evaluate_all("r=>new Set(r.map(x=>x.querySelectorAll('button').length)).size")==1
+        shots("people","people")
+        # Self: equipment with its own actions, next to the attributes.
+        open_tab(page,"self")
+        gear=page.locator("#self-gear")
+        expect(gear.locator(".self-gear-row")).to_have_count(3)
+        expect(gear).to_contain_text("短劍")
+        expect(gear.get_by_role("button",name="選擇工具",exact=True)).to_have_count(0)
+        saved=state(page)
+        page.evaluate("()=>{s.player.gold+=500;if(!Equipment.buy(s,s.player,s.equipment.markets[0].find(i=>Equipment.types[i.type].slot==='tool').id))throw Error('tool');render();}")
+        gear.get_by_role("button",name="選擇工具",exact=True).click()
+        picker=page.locator("#gear-picker")
+        expect(picker).to_be_visible()
+        minute=page.evaluate("s.worldMinute")
+        picker.get_by_role("button",name="裝備",exact=True).click()
+        page.keyboard.press("Escape")
+        expect(gear.locator(".self-gear-row").nth(2)).to_contain_text("耐久")
+        assert page.evaluate("s.worldMinute")==minute and page.evaluate("!!s.player.gear.slots.tool")
+        shots("self","self")
+        # Road: the tab follows the player and says only what is known.
+        page.evaluate("saved=>{installJourney(saved);playLifeActivity=()=>true;commit();}",saved)
+        button(page,"前往白河港").click()
+        button(page,"開始旅行").click()
+        page.evaluate("advanceLifeActivity(60)")
+        expect(page.locator("#page-tabs [data-tab=town]")).to_have_text("道路")
+        open_tab(page,"self")
+        expect(gear).to_contain_text("活動進行中，僅可查看")
+        open_tab(page,"town")
+        outside=page.locator("#outside-panel")
+        expect(outside).to_contain_text("還沒有在這裡發現小徑。")
+        expect(page.locator("#page-town #local-people")).to_contain_text("途中相遇")
+        expect(page.locator("#page-people #local-people")).to_have_count(0)
+        expect(page.locator(".goods-market-row")).to_have_count(0)
+        expect(page.get_by_text("當地委託",exact=True)).to_have_count(0)
+        assert "林地" not in outside.inner_text()
+        page.evaluate("advanceLifeActivity(180)")
+        page.evaluate("()=>{stopRoadTravel();commit();}")
+        expect(outside).to_contain_text("通往林地")
+        expect(outside).to_contain_text("還沒去過")
+        shots("road","town")
+        button(page,"前往林地").click()
+        page.evaluate("advanceLifeActivity(10)")
+        expect(outside.locator("h2")).to_have_text("小徑上")
+        page.evaluate("advanceLifeActivity(999)")
+        expect(outside.locator("h2")).to_have_text("林地")
+        expect(page.locator("#page-tabs [data-tab=town]")).to_have_text("場所")
+        # Only observed resources, own sightings and discovered trails; each trail once.
+        text=outside.inner_text()
+        known=page.evaluate("Object.keys(s.player.placeKnowledge.resources).filter(r=>resourceById(r).scope==='woodland').length")
+        trails=page.evaluate("s.player.placeKnowledge.routes.map(localLinkById).filter(l=>l&&[l.a,l.b].some(e=>e.placeId==='woodland')).length")
+        assert known and trails and outside.locator(".row").count()==known+trails,text
+        assert "盜匪情報" not in text and "洞穴" not in text
+        assert page.evaluate("validRelease(s)") and state(page)==storage(page)
+        # Synthetic sighting: the page reports the player's own observation, including an empty one.
+        page.evaluate("()=>{s.player.banditSeen={woodland:{id:7,observedAt:s.worldMinute}};render();}")
+        expect(outside).to_contain_text("發現盜匪群體 #7")
+        page.evaluate("()=>{s.player.banditSeen.woodland.id=null;render();}")
+        expect(outside).to_contain_text("沒有發現盜匪")
+        expect(button(page,"承接受聘搜索")).to_have_count(1)
+        # Someone at the same place appears here, with trade, and leaves the list of people elsewhere.
+        met=page.evaluate("""()=>{delete s.player.banditSeen;const n=s.npcs.find(n=>!isVisitor(n));delete n.npcActivity;n.npcLocal=structuredClone(s.playerLocal);render();return n.id;}""")
+        assert people("#page-town #local-people")==[met] and met not in people("#world-people")
+        expect(page.locator("#local-people .local-person-actions button").first).to_have_text("交易")
+        shots("place","town")
+        assert not errors,errors
+        passed("town, people, own, road and place pages: no repeated money or people, duty reasons, equipment entry, known places only")
+    except Exception:
+        page.screenshot(path=OUT/"page-content-failure.png",full_page=True)
+        raise
+    finally:
+        browser.close()
+
 
 def book_shell_checks(p):
     """Tabs, settings and colours of the book layout, on the released game."""
@@ -2736,6 +2881,7 @@ if __name__ == "__main__":
             selected_release_checks(p, mode)
             if mode == "offline":
                 book_shell_checks(p)
+                page_content_checks(p)
                 map_ui_checks(p)
                 # Preserve the original v5 assertions on an explicit test-only startup variant.
                 legacy = LIVE_HTML.read_text(encoding="utf-8")

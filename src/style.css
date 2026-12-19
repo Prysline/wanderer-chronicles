@@ -274,7 +274,9 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
 #page-tabs button{writing-mode:vertical-rl;padding:15px 9px;border:0;border-radius:0;letter-spacing:.16em;background:var(--paper2);font-family:var(--serif)}
 #page-tabs button[aria-current]{background:var(--seal);color:var(--onseal);padding-right:15px}#page-tabs [data-tab=trip]{display:none}
 .self-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}.self-values>div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
-#self-summary h3{margin:14px 0 2px}
+#self-summary h3,#self-gear h3,#place-intel h3{margin:14px 0 2px}
+#page-self .row,#outside-panel .row,#security-duties .row{flex-wrap:nowrap}.duty-info,.self-gear-row>div{flex:1 1 0;min-width:0;overflow-wrap:anywhere}#outside-panel .row small{text-align:right}
+.market-values{display:block}#external-economy summary{font-family:var(--serif);font-weight:700}
 .choice{display:flex;gap:6px;flex:none}.choice [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .quest-switch button:not(.alt),.journal-switch button:not(.alt){background:var(--ink);border-color:var(--ink);color:var(--paper)}
 #settings-panel .row>div:first-child{min-width:0;flex:1 1 180px}
