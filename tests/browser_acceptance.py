@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from playwright.sync_api import sync_playwright, expect
+from playwright.sync_api import sync_playwright, Locator, expect as playwright_expect
 
 ROOT = Path(__file__).resolve().parents[1]
 LIVE_HTML = ROOT / "index.html"
@@ -98,8 +98,46 @@ def equipped_initial(page):
     assert page.evaluate("valid(s)")
     return actual
 
+def open_tab(page, key):
+    """Open a tab with its real control: the book tab, the player's name or 設定."""
+    page.locator(f'[data-tab="{key}"]:visible').first.click()
+
+def reveal(locator):
+    """Go to the tab holding a control, as a player would, before using it.
+
+    Only the route changes: a control that is hidden, disabled or covered inside its
+    own tab still fails the original check.
+    """
+    if not locator.count():
+        return
+    # A resize reaches the page as an event; wait until the book has followed it.
+    locator.page.wait_for_function("""()=>{
+        const pages=[...document.querySelectorAll('.page')];
+        return !pages.length||pages.filter(p=>!p.hidden).length===(matchMedia('(min-width:821px)').matches?2:1);
+    }""")
+    key = locator.first.evaluate("e=>document.querySelector('dialog[open]')?null:e.closest('.page[hidden]')?.dataset.page??null")
+    if key:
+        open_tab(locator.page, key)
+
+def through_tab(method):
+    def run(self, *args, **kwargs):
+        reveal(self)
+        return method(self, *args, **kwargs)
+    return run
+
+for name in ("click", "tap", "press", "hover", "focus", "fill", "select_option", "screenshot", "bounding_box", "scroll_into_view_if_needed"):
+    setattr(Locator, name, through_tab(getattr(Locator, name)))
+
+def expect(target, *args):
+    if isinstance(target, Locator):
+        reveal(target)
+    return playwright_expect(target, *args)
+
 def button(page, name):
-    return page.get_by_role("button", name=name, exact=True)
+    visible = page.get_by_role("button", name=name, exact=True)
+    if not visible.count():
+        reveal(page.get_by_role("button", name=name, exact=True, include_hidden=True))
+    return visible
 
 def storage(page):
     return page.evaluate("JSON.parse(localStorage.getItem(KEY))")
@@ -110,9 +148,10 @@ def assert_player_wording(page):
         assert old not in text, old
 
 def start(page, seed=12345):
-    if button(page, "新旅程").count():
+    if page.evaluate("!!s"):
         button(page, "新旅程").click()
     page.locator("#name").fill("基準旅人")
+    page.locator("#title-advanced summary").click()
     page.locator("#seed").fill(str(seed))
     button(page, "踏上旅途").click()
 
@@ -176,12 +215,13 @@ def attach(page, errors, dialogs, legacy_npc=False):
 
 def assert_local_people(page, journey):
     panel = page.locator("#local-people")
+    reveal(panel)
     expected = [n["id"] for n in journey["npcs"] if n["loc"] == journey["player"]["loc"] and n.get("npcActivity",{}).get("kind")!="travel"]
     actual = panel.locator(".person-row .person-name").evaluate_all(
         "buttons=>buttons.map(b=>Number(b.getAttribute('onclick').match(/openPerson\\((\\d+)\\)/)[1]))")
     assert actual == expected, (actual, expected)
     expect(panel.get_by_role("heading", name=f"當地人物（{len(expected)}）", exact=True)).to_be_visible()
-    assert panel.evaluate("el=>el.previousElementSibling.id==='life-actions' && el.previousElementSibling.previousElementSibling.querySelector('h2').textContent==='世界地圖'")
+    assert panel.evaluate("el=>el.parentElement.id==='page-people' && el.parentElement.firstElementChild===el && el.nextElementSibling.id==='world-people'")
     assert panel.locator(".person-row").count() == len(expected)
     assert state(page) == storage(page) == journey
     return panel
@@ -293,7 +333,7 @@ def personal_trade_checks(p):
         page.evaluate("s.npcs[0].loc=1;commit()")
         assert_local_people(page,state(page))
         expect(local_panel.locator(f'button[onclick="openPerson({nid})"]')).to_have_count(0)
-        page.locator(f'aside button[onclick="openPerson({nid})"]').first.click()
+        page.locator(f'#world-people button[onclick="openPerson({nid})"]').first.click()
         expect(d.get_by_role("button",name="交易",exact=True)).to_have_count(0)
         assert not errors, errors
         passed("personal trade: consent, buy/sell transfer, no time/RNG changes, return/filter, read-only remote, desktop and narrow rendered rows")
@@ -463,9 +503,9 @@ def polish_checks(p):
         after=state(page)
         assert after["log"][0]["trade"]["qty"]==4
         assert after["log"][0]["trade"]["total"]==before["player"]["gold"]-after["player"]["gold"]
-        expect(page.locator("#journey-journal .log").get_by_text("購入糧食 ×4",exact=False)).to_be_visible()
         expect(page.get_by_text(f'持有 {after["player"]["food"]} · 庫存',exact=False)).to_be_visible()
         assert page.evaluate("document.activeElement.getAttribute('onclick')")=="trade(0,true)"
+        expect(page.locator("#journey-journal .log").get_by_text("購入糧食 ×4",exact=False)).to_be_visible()
         heading=page.locator("h3").filter(has_text="市集 · 財產")
         market_row=buy.locator("xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' row ')]")
         herb_row=page.locator('button[onclick="trade(1,true)"]').locator("xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' row ')]")
@@ -616,11 +656,12 @@ def interaction_refinement_checks(p):
         before=state(page)
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
+            open_tab(page,"town")
             page.evaluate("window.scrollTo(0,Math.min(500,document.documentElement.scrollHeight-innerHeight))")
             hud=page.locator("#player-hud")
             assert hud.evaluate("el=>{const r=el.getBoundingClientRect();return Math.abs(r.top)<=1&&r.height<110&&r.right<=innerWidth&&r.left>=0}")
-            assert page.locator("header").evaluate("el=>el.getBoundingClientRect().bottom<=0")
-            assert hud.locator(".stat>small").all_text_contents()==["生命","飽食","體力","財產","糧食","藥草","聲望"]
+            assert page.locator("#page-town h2").first.evaluate("el=>el.getBoundingClientRect().bottom<=0")
+            assert hud.locator(".stat>small").all_text_contents()==["生命","飽食","體力","財產","糧食","藥草"]
             assert hud.evaluate("""el=>{
                 const center=r=>(r.top+r.bottom)/2;
                 return [...el.querySelectorAll('.stat')].every(s=>{
@@ -1395,6 +1436,7 @@ def offline_checks(p):
             fid = visitors[0]["id"]
             page.locator(f'button[onclick="toggleFollow({fid})"]').first.click()
             assert state(page)["day"] == local["day"] and state(page)["r"] == local["r"]
+            open_tab(page,"people")
             expect(page.get_by_role("heading", name="人物名冊")).to_be_visible()
             expect(page.get_by_text("保留訪客 1/20 名", exact=False)).to_be_visible()
             followed = state(page)
@@ -1499,6 +1541,7 @@ def offline_checks(p):
             open_entry = accept_countdown.locator("xpath=ancestor::div[@class='quest']")
             countdown_tip = open_entry.get_by_role("button", name="剩餘 2 天", exact=True)
             exact_date = open_entry.locator(".date-hint-popup")
+            reveal(open_entry)
             expect(countdown_tip).to_be_visible()
             expect(exact_date).to_be_hidden()
             expect(countdown_tip).to_have_attribute("aria-expanded", "false")
@@ -1521,8 +1564,13 @@ def offline_checks(p):
             expect(exact_date).to_be_hidden()
             countdown_tip.focus()
             expect(exact_date).to_be_visible()
+            # The quest sits higher on its own page, so use a short window to move it out of view.
+            full_size = page.viewport_size
+            page.set_viewport_size({"width": full_size["width"], "height": 400})
+            countdown_tip.scroll_into_view_if_needed()
             page.evaluate("window.scrollTo(0,0)")
             expect(exact_date).to_be_hidden()
+            page.set_viewport_size(full_size)
             countdown_tip.blur()
             countdown_tip.focus()
             expect(exact_date).to_be_visible()
@@ -1559,7 +1607,7 @@ def offline_checks(p):
             battle = state(page)
             assert battle["battle"], "No battle reached using fixed seeds"
             assert battle["battle"]["hunt"]
-            expect(page.locator("header button.person-name")).to_be_disabled()
+            expect(page.locator("#local-people button.person-name").first).to_be_disabled()
             expect(button(page, "人物能力")).to_be_disabled()
             assert page.locator("#person-dialog").count() == 0
             page.evaluate("openPerson(s.player.id)")
@@ -1649,14 +1697,15 @@ def offline_checks(p):
             start(page, 12345)
             before_life = state(page)
             ability_view = page.locator("#person-dialog")
-            player_name = page.locator("header h1 button.person-name")
             player_ability = button(page, "人物能力")
             for width in (1920, 1280, 701, 390, 320):
                 page.set_viewport_size({"width": width, "height": 720})
+                expect(page.locator("#player-hud .hud-name")).to_be_enabled()
+                page.locator("#player-hud .hud-name").click()
                 expect(player_ability).to_be_visible()
                 expect(player_ability).to_be_enabled()
                 assert player_ability.evaluate("""b => {
-                    const r=b.getBoundingClientRect(), h=b.closest('#player-hud').getBoundingClientRect();
+                    const r=b.getBoundingClientRect(), h=b.closest('#self-panel').getBoundingClientRect();
                     return r.width>=80 && r.left>=h.left-1 && r.right<=h.right+1 &&
                         r.top>=h.top-1 && r.bottom<=h.bottom+1 && r.bottom<=innerHeight;
                 }"""), width
@@ -1674,11 +1723,11 @@ def offline_checks(p):
             page.keyboard.press("Escape")
             expect(ability_view).to_be_hidden()
             expect(player_ability).to_be_focused()
-            player_name.click()
+            player_ability.click()
             expect(ability_view).to_be_visible()
             ability_view.get_by_role("button", name="關閉人物資訊").click()
             expect(ability_view).to_be_hidden()
-            expect(player_name).to_be_focused()
+            expect(player_ability).to_be_focused()
             assert state(page) == storage(page) == before_life
             passed("explicit player ability button visible at five widths, same modal as name, focus and battle priority")
             initial_profile = page.evaluate("abilitiesFor(s.player)")
@@ -1694,7 +1743,7 @@ def offline_checks(p):
             assert food["player"]["ability"]["skills"][2] > initial_profile["skills"][2]
             assert food["player"]["ability"]["attrs"][4] > initial_profile["attrs"][4]
             assert food["player"]["ability"]["attrs"][0] == initial_profile["attrs"][0]
-            player_name.click()
+            player_ability.click()
             expect(ability_view.get_by_text("最近成長：第 1 日", exact=True)).to_be_visible()
             expect(ability_view.locator(".attribute-card .ability-gain").first).to_be_visible()
             # Actual layout at wide, mobile and short viewports; both tabs, visible gains,
@@ -1730,13 +1779,13 @@ def offline_checks(p):
             ability_view.get_by_role("button", name="關閉人物資訊", exact=True).click()
             expect(ability_view).to_be_hidden()
             page.set_viewport_size({"width": 1280, "height": 720})
-            player_name.click()
+            player_ability.click()
             expect(ability_view.get_by_role("tab", name="基礎屬性")).to_have_attribute("aria-selected", "true")
             ability_view.get_by_role("tab", name="基礎屬性").press("ArrowRight")
             expect(ability_view.get_by_role("tab", name="專業技能")).to_have_attribute("aria-selected", "true")
             page.mouse.click(5, 5)
             expect(ability_view).to_be_hidden()
-            player_name.click()
+            player_ability.click()
             page.reload()
             expect(ability_view).to_be_hidden()
             assert state(page) == storage(page) == food
@@ -1782,14 +1831,15 @@ def offline_checks(p):
             layout_save["player"]["loc"] = visitor["loc"]
             resident["loc"] = visitor["loc"]
             upload(page, layout_save, dialogs, layout_save)
+            open_tab(page,"people")
             expect(page.get_by_role("heading", name="人物名冊")).to_be_visible()
             rows = page.locator(".person-row")
             local_panel = assert_local_people(page,layout_save)
             local_count = sum(n["loc"] == layout_save["player"]["loc"] for n in layout_save["npcs"])
             expect(rows).to_have_count(10 + local_count + 3)
             # Five entry locations: world, local resident/visitor, active and dormant roster.
-            world_panel = page.locator("aside .panel").first
-            roster_panel = page.locator("aside .panel").nth(1)
+            world_panel = page.locator("#world-people")
+            roster_panel = page.locator("#world-people + .panel")
             sleeping = layout_save["dormantVisitors"][0]
             for entry, person, dormant in (
                 (world_panel.locator(f'button[onclick="openPerson({resident["id"]})"]'), resident, False),
@@ -1838,7 +1888,7 @@ def offline_checks(p):
                 if width in (1280,390,320):
                     local_panel.screenshot(path=OUT / f"local-people-{width}.png")
             page.set_viewport_size({"width": 1280, "height": 720})
-            world_panel = page.locator("aside .panel").first
+            world_panel = page.locator("#world-people")
             follow = world_panel.locator(f'button[onclick="toggleFollow({resident["id"]})"]')
             expect(follow).to_have_text("解除關注")
             follow.click()
@@ -1982,7 +2032,7 @@ def offline_checks(p):
             button(page, "採集糧食").click()
             assert page.evaluate("valid(s)") and "equipment" in state(page)
             npc = state(page)["npcs"][0]
-            page.locator(f'aside button[onclick="openPerson({npc["id"]})"]').first.click()
+            page.locator(f'#world-people button[onclick="openPerson({npc["id"]})"]').first.click()
             ability_view.get_by_role("tab", name="物品", exact=True).click()
             npc_items = ability_view.locator("#person-items")
             expect(npc_items).to_contain_text("自用口糧")
@@ -2061,7 +2111,7 @@ def offline_checks(p):
                 item_panel.locator(".inventory-list").evaluate("e=>e.scrollTop=0")
             page.keyboard.press("Escape")
             assert state(page)==storage(page)==visual_save
-            page.locator(f'aside button[onclick="openPerson({visual_save["npcs"][0]["id"]})"]').first.click()
+            page.locator(f'#world-people button[onclick="openPerson({visual_save["npcs"][0]["id"]})"]').first.click()
             ability_view.get_by_role("tab",name="物品",exact=True).click()
             ability_view.screenshot(path=OUT / "npc-inventory-320.png")
             page.keyboard.press("Escape")
@@ -2087,7 +2137,7 @@ def offline_checks(p):
                 page.mouse.move(0, 0)
                 expect(tip).to_be_hidden()
             sleep_id = date_save["dormantVisitors"][0]["id"]
-            sleeping_row = page.locator(f'aside .person-row button[onclick="openPerson({sleep_id})"]').locator("xpath=ancestor::div[contains(@class,'person-row')]")
+            sleeping_row = page.locator(f'#page-people .person-row button[onclick="openPerson({sleep_id})"]').locator("xpath=ancestor::div[contains(@class,'person-row')]")
             expect(sleeping_row).to_contain_text(f'已離開 · 第 {date_save["dormantVisitors"][0]["visitorUntil"]} 日')
             expect(sleeping_row.locator(".date-hint")).to_have_count(0)
             date_visitor["visitorUntil"] = date_save["day"] + 1
@@ -2103,7 +2153,7 @@ def offline_checks(p):
                 assert local_tip.evaluate("e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight}")
                 page.screenshot(path=OUT / f"date-visitor-{width}.png")
                 page.mouse.move(0, 0)
-                page.locator(f'section button[onclick="openPerson({vid})"]').click()
+                page.locator(f'#local-people button[onclick="openPerson({vid})"]').click()
                 modal_hint = ability_view.get_by_role("button", name="明日離開", exact=True)
                 modal_hint.focus()
                 modal_tip = ability_view.locator(".date-hint-popup")
@@ -2194,6 +2244,111 @@ def pages_checks(p):
         passed("Pages exact HTML, online UI, reload, v5 export/import and v1 rejection")
     finally:
         browser.close()
+
+def book_shell_checks(p):
+    """Tabs, settings and colours of the book layout, on the released game."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    shown=lambda:page.locator(".page:visible").evaluate_all("e=>e.map(x=>x.dataset.page)")
+    current=lambda:page.locator("[data-tab][aria-current=page]").evaluate_all("e=>[...new Set(e.map(x=>x.dataset.tab))]")
+    pref=lambda:page.evaluate("JSON.parse(localStorage.getItem('wanderer_ui_pref_v1'))")
+    try:
+        page.goto(LIVE_HTML.as_uri())
+        start(page,42)
+        before=state(page)
+        assert shown()==["trip","town"] and current()==["town"]
+        for key in ("people","self","diary","set","town"):
+            open_tab(page,key)
+            assert shown()==["trip",key] and current()==[key] and pref()["tab"]==key
+        for width in (390,320):
+            page.set_viewport_size({"width":width,"height":700})
+            for size in ("標準","大"):
+                open_tab(page,"set")
+                page.get_by_role("button",name=size,exact=True).click()
+                for key in ("trip","town","people","self","diary","set"):
+                    open_tab(page,key)
+                    assert shown()==[key] and current()==[key],(width,size,key)
+                    page.evaluate("scrollTo(0,document.documentElement.scrollHeight)")
+                    assert page.evaluate("""k=>{
+                        const n=document.querySelector('#page-tabs').getBoundingClientRect(),last=document.querySelector('#page-'+k).lastElementChild.getBoundingClientRect();
+                        const tabs=[...document.querySelectorAll('#page-tabs button')].map(b=>b.getBoundingClientRect());
+                        return document.documentElement.scrollWidth<=innerWidth&&Math.abs(n.bottom-innerHeight)<=1&&last.bottom<=n.top+1&&
+                            tabs.length===5&&tabs.every(r=>r.width>=44&&r.height>=40&&r.left>=0&&r.right<=innerWidth+1);
+                    }""",key),(width,size,key)
+        # Resizing back opens the facing page again; preferences stay outside the save.
+        open_tab(page,"trip")
+        page.set_viewport_size({"width":1280,"height":800})
+        page.wait_for_function("!document.querySelector('#page-town').hidden")
+        assert shown()==["trip","town"]
+        open_tab(page,"set")
+        expect(page.locator("#world-seed")).to_have_text("42")
+        paper=page.evaluate("getComputedStyle(document.body).backgroundColor")
+        page.get_by_role("button",name="夜間",exact=True).click()
+        assert page.evaluate("getComputedStyle(document.body).backgroundColor")!=paper
+        page.reload()
+        assert pref()==dict(tab="set",theme="night",size="large") and shown()==["trip","set"]
+        for name in ("夜間","大"):
+            expect(page.get_by_role("button",name=name,exact=True)).to_have_attribute("aria-pressed","true")
+        assert state(page)==storage(page)==before
+        for theme in ("night","paper"):
+            page.evaluate("t=>setDisplay('theme',t)",theme)
+            low=page.evaluate("""()=>{
+                const css=getComputedStyle(document.documentElement),lum=n=>{const h=css.getPropertyValue('--'+n).trim().slice(1);
+                    const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+                const ratio=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+                return [...['ink','dim','tag','alert','good'].flatMap(a=>['paper','paper2'].map(b=>[a,b])),['ink','btn'],['ink','sel'],['onseal','seal']].map(([a,b])=>[a,b,ratio(a,b)]).filter(x=>x[2]<4.5);
+            }""")
+            assert not low,(theme,low)
+        page.get_by_role("button",name="標準",exact=True).click()
+        passed("book tabs at three widths, large text, colours with readable contrast, and display preferences outside the save")
+        # Time keeps running while the player reads another tab.
+        page.evaluate("s.player.stamina=1000;s.player.hp=10;commit()")
+        button(page,"一般休息").click()
+        minutes=[]
+        for key in ("people","diary","self"):
+            page.locator(f'#page-tabs [data-tab="{key}"]').focus()
+            page.keyboard.press("Enter")
+            assert shown()==["trip",key]
+            at=page.evaluate("s.worldMinute")
+            page.wait_for_function("m=>s.worldMinute>m",arg=at)
+            minutes.append(at)
+        assert minutes==sorted(minutes) and page.evaluate("s.playerActivity?.state")=="running"
+        page.wait_for_function("document.querySelector('#self-summary b').textContent===s.player.hp+'/'+s.player.maxhp")
+        button(page,"略過進度").click()
+        assert state(page)["activityResult"]["outcome"]=="completed"
+        expect(page.get_by_label("活動結果")).to_be_visible()
+        assert shown()==["trip","self"]
+        # Backup stays reachable in a fight; failure and death notices show on every tab.
+        page.evaluate("s.battle={hp:8,max:12,atk:2,hunt:true};render()")
+        open_tab(page,"set")
+        expect(page.locator(".encounter-popup")).to_be_visible()
+        expect(button(page,"匯出存檔")).to_be_enabled()
+        page.evaluate("s.battle=null;s.player.hp=0;s.dead=true;storageError=true;render()")
+        for key in ("town","people","self","diary","set"):
+            open_tab(page,key)
+            expect(page.get_by_text("旅程已結束。你可以匯出紀錄或建立新旅程。")).to_be_visible()
+            expect(page.get_by_text("瀏覽器無法自動儲存，請到設定匯出存檔。")).to_be_visible()
+        open_tab(page,"diary")
+        button(page,"開啟設定").click()
+        assert shown()==["trip","set"]
+        dialogs["accept"]=False
+        button(page,"新旅程").click()
+        assert page.evaluate("!!s")
+        dialogs["accept"]=True
+        button(page,"建立新旅程").click()
+        expect(page.locator("#title-screen h1")).to_have_text("旅人紀事")
+        page.locator("#name").fill("長名稱"*8)
+        page.locator("#name").press("Enter")
+        assert shown()==["trip","town"] and state(page)["player"]["name"]=="長名稱"*8
+        page.set_viewport_size({"width":320,"height":700})
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#player-hud').getBoundingClientRect().height<100")
+        assert not errors,errors
+        passed("tabs keep time running, battle backup access, death and storage notices, confirmed restart and long names")
+    finally:
+        browser.close()
+
 
 def selected_release_checks(p, mode):
     browser = p.chromium.launch()
@@ -2366,6 +2521,7 @@ if __name__ == "__main__":
         with sync_playwright() as p:
             selected_release_checks(p, mode)
             if mode == "offline":
+                book_shell_checks(p)
                 # Preserve the original v5 assertions on an explicit test-only startup variant.
                 legacy = LIVE_HTML.read_text(encoding="utf-8")
                 assert legacy.count("const RELEASE_VERSION=6;")==1
