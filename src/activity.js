@@ -356,6 +356,18 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   commit();return true;
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
+// Says only that this search turned up nothing, never whether anything is left to find.
+const QUIET_EXPLORATION={
+  woodland:'你在林間來回走了一陣，只見樹影與落葉',stream:'你沿著溪流找了一段，只見流水與卵石',
+  riverbank:'你走遍附近的河岸，只見泥沙與蘆葦',cave:'你摸索著查看洞穴，只聽見自己的腳步聲',
+  'cave-inner':'你在洞穴深處仔細查看，只見潮濕的岩壁','abandoned-mine':'你查看了廢棄礦坑，只見朽木與碎石'
+};
+function staminaChangeText(a){return '體力 '+(a.staminaChange>0?'+':'')+(a.staminaChange/60).toFixed(1).replace(/\.0$/,'')+'%';}
+function quietExplorationText(a){
+  if(a?.kind!=='explore'||a.discoveries||!['completed','stopped'].includes(a.outcome))return '';
+  if(banditHuntEnabled()&&banditKnownHere(s,s.player))return '你在附近仔細查看，除了盜匪的蹤跡，沒有新的發現，'+staminaChangeText(a)+'。';
+  return (QUIET_EXPLORATION[s.playerLocal?.placeId]??'你在路旁四處查看，只見荒草與車轍')+'，沒有新的發現，'+staminaChangeText(a)+'。';
+}
 function finishLifeActivity(outcome,reason=''){
   if(s.v===6&&s.playerActivity.kind==='work')s.playerActivity.wage+=closeWorkActivity(s.player);
   if(securityEnabled())s.playerActivity.wage+=finishSecurity(s.player,outcome==='completed');
@@ -363,6 +375,7 @@ function finishLifeActivity(outcome,reason=''){
   const {state,...a}=s.playerActivity;
   s.activityResult={...a,endMinute:s.worldMinute,outcome,reason};
   delete s.playerActivity;delete s.gatherDecision;
+  const quiet=quietExplorationText(s.activityResult);if(quiet)log(quiet);
 }
 function disembarkRoadTrip(t){
   t.road=roadSetMode(t.road,'steady');delete t.carriage;

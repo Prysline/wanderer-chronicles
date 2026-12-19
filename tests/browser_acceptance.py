@@ -2,6 +2,7 @@
 import copy
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 from playwright.sync_api import sync_playwright, Locator, expect as playwright_expect
@@ -1245,11 +1246,189 @@ def road_mode_ui_checks(p):
         assert not page.evaluate("playerRoadContacts().length") and "playerRoad" not in resumed and "activityResult" not in resumed
         assert page.evaluate("valid(s)") and resumed==storage(page)
         expect(page.get_by_role("button",name="繼續前進",exact=True)).to_have_count(0)
+        # A roadside activity broken off by an encounter offers itself again, not the journey.
+        for kind,label,stop in (("food","採集糧食",{"mode":"time"}),("food","採集糧食",{"mode":"amount","target":9}),("rest","一般休息",{"mode":"time"}),("rest","一般休息",{"mode":"condition","condition":"stamina"})):
+            start(page,123)
+            page.evaluate("""([kind,stop]) => {
+                CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
+                for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',20000);}
+                playLifeActivity=()=>true;
+                startLifeActivity('travel',lifeConfig.roadMinutes,{mode:'time'},1,'steady','active');
+                advanceLifeActivity(120);stopRoadTravel();
+                if(stop.mode==='condition')s.player.stamina=1000;
+                const n=s.npcs[0];delete n.npcActivity;n.loc=1;n.npcProgress.loc=1;n.food=6;n.cargo=[0,2];n.gold=100;
+                startNpcTravel(n,0,'巡邏',{deadline:s.worldMinute+5000});
+                if(!startLifeActivity(kind,600,stop))throw Error('roadside activity did not start');
+                advanceLifeActivity(600);
+            }""",[kind,stop])
+            broken=state(page)
+            outcome=broken["activityResult"]
+            assert (outcome["kind"],outcome["outcome"],outcome["reason"])==(kind,"interrupted","道路相遇"),outcome
+            spent=outcome["endMinute"]-outcome["startMinute"]
+            assert 0<spent<600
+            result=page.get_by_label("活動結果",exact=True)
+            expect(result.get_by_role("button",name="繼續前進",exact=True)).to_have_count(0)
+            resume=result.get_by_role("button",name="繼續"+label,exact=True)
+            for width in (1280,390,320):
+                page.set_viewport_size({"width":width,"height":600})
+                expect(resume).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.locator("#journey-status").screenshot(path=OUT/f"interrupted-{kind}-{stop['mode']}-320.png")
+            expect(button(page,"繼續旅行")).to_be_visible()
+            resume.click()
+            again=state(page)
+            activity=again["playerActivity"]
+            assert (activity["kind"],activity["duration"])==(kind,600-spent)
+            assert activity["stop"]=={**stop,**({"target":9-outcome["food"]} if stop["mode"]=="amount" else {})}
+            # Looking at the same resource again only refreshes when it was last seen.
+            for seen in (broken,again):
+                for x in seen["player"]["placeKnowledge"]["resources"].values(): x.pop("observedAt")
+            # Position, gathered progress, people, money and time are exactly as they were left.
+            assert again["playerRoad"]==broken["playerRoad"] and again["player"]==broken["player"] and again["npcs"]==broken["npcs"]
+            assert again["worldMinute"]==broken["worldMinute"] and again["r"]==broken["r"]
+            assert not page.evaluate("playerRoadContacts().length") and "activityResult" not in again
+            assert page.evaluate("valid(s)") and state(page)==storage(page)
+            page.evaluate("advanceLifeActivity(5)")
+            assert state(page)["playerActivity"]["kind"]==kind
         assert not errors,errors
         passed("road UI: rush, stopgo recovery, actual contact reload, physical trade conservation, refusal, direct continuation and compact screenshots")
     finally:
         browser.close()
 
+
+def map_ui_checks(p):
+    browser=p.chromium.launch()
+    errors=[]
+    known="""() => [...document.querySelectorAll('#road-map [data-map]')].map(e=>e.dataset.map).sort()"""
+    prepare="""() => {
+        CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;CONFIG.personTrade.enabled=false;
+        CONFIG.placeExploration.activeChance=0;CONFIG.placeExploration.passiveChance=0;
+        playLifeActivity=()=>true;commit();
+    }"""
+    learn="""ids => {
+        for(const id of ids){if(!s.player.placeKnowledge.routes.includes(id))s.player.placeKnowledge.routes.push(id);
+            for(const e of [localLinkById(id).a,localLinkById(id).b])if(e.kind==='place')s.player.placeKnowledge.places[e.placeId]??={located:true,visited:false,observedAt:null};}
+        commit();
+    }"""
+    dot="() => {const e=document.getElementById('road-player-dot');return [Number(e.getAttribute('cx')),Number(e.getAttribute('cy'))];}"
+    try:
+        for width,way in ((1280,"mouse"),(1280,"keyboard"),(390,"touch"),(320,"keyboard")):
+            context=browser.new_context(viewport={"width":width,"height":760},has_touch=way=="touch")
+            page=context.new_page()
+            attach(page,errors,{"accept":True,"messages":[]})
+            page.goto(HTML.as_uri())
+            start(page,12345)
+            page.evaluate(prepare)
+            node=lambda key:page.locator(f'#road-map [data-map="{key}"]')
+            def go(key,press="Enter"):
+                target=node(key)
+                expect(target).to_have_attribute("role","button")
+                if way=="keyboard":
+                    target.focus()
+                    page.keyboard.press(press)
+                elif way=="touch":
+                    target.tap()
+                else:
+                    target.click()
+            assert page.evaluate("validRelease(s)")
+            # A new traveller sees towns only; nothing hints at undiscovered places.
+            towns=[f"town-{i}" for i in range(5)]
+            assert page.evaluate(known)==towns
+            markup=page.locator("#road-map").evaluate("e=>e.outerHTML")
+            hidden=page.evaluate("DATA.placeSites.flatMap(p=>[p.id,p.name]).concat(DATA.placeLinks.map(l=>l.id))")
+            assert not [x for x in hidden if x in markup]
+            assert page.locator("#road-map .map-trail").count()==0
+            expect(node("town-0")).to_have_class(re.compile(r"\bhere\b"))
+            assert node("town-3").get_attribute("role") is None
+            before=state(page)
+            node("town-3").dispatch_event("click")
+            expect(page.locator(".road-setup")).to_have_count(0)
+            # Choosing a town opens the same setup as its text button and does not move yet.
+            go("town-1")
+            expect(page.locator(".road-setup")).to_contain_text("前往 白河港")
+            expect(button(page,"前往白河港")).to_be_visible()
+            assert state(page)==before
+            if way=="keyboard":
+                assert page.evaluate("document.activeElement.dataset.map")=="town-1"
+            button(page,"開始旅行").click()
+            assert page.locator('#road-map [role="button"]').count()==0
+            first=page.evaluate(dot)
+            page.evaluate("advanceLifeActivity(120)")
+            second=page.evaluate(dot)
+            assert second[0]>first[0]
+            page.evaluate("advanceLifeActivity(120)")
+            button(page,"途中停留").click()
+            page.evaluate(learn,["path-woodland-entry"])
+            assert {"entry-path-woodland-entry","woodland"}<=set(page.evaluate(known))
+            assert page.locator("#road-map.zoom").count()==1
+            # Nothing outside the close-up leaves a stray name at the edge.
+            assert page.evaluate("""() => {const b=document.getElementById('road-map').getBoundingClientRect();
+                return [...document.querySelectorAll('#road-map .map-node')].every(g=>{const r=g.querySelector('.map-mark').getBoundingClientRect(),x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+                    return x>b.left&&x<b.right&&y>b.top&&y<b.bottom;});}""")
+            go("woodland"," ")
+            assert state(page)["playerActivity"]["kind"]=="localTravel"
+            first=page.evaluate(dot)
+            page.evaluate("advanceLifeActivity(20)")
+            assert page.evaluate(dot)!=first
+            # Stopping on a path keeps the exact spot; the map can turn back or carry on.
+            button(page,"結束活動").click()
+            expect(node("entry-path-woodland-entry")).to_have_attribute("role","button")
+            distance=state(page)["playerLocal"]["path"]["distance"]
+            go("woodland")
+            assert state(page)["playerLocal"]["path"]["distance"]==distance
+            page.evaluate("advanceLifeActivity(999)")
+            expect(page.locator(".hud-location")).to_have_text("林地")
+            expect(node("woodland")).to_have_class(re.compile(r"\bhere\b"))
+            # Arrival reveals openly visible trails only; the map draws exactly what the traveller knows.
+            exact="""() => {
+                const k=s.player.placeKnowledge,want=Object.keys(k.places).filter(id=>k.places[id].located);
+                for(const id of k.routes.filter(localLinkById))if([localLinkById(id).a,localLinkById(id).b].some(e=>e.kind==='road'))want.push('entry-'+id);
+                return want.sort();
+            }"""
+            assert set(page.evaluate(known))<=set(page.evaluate(exact)) and "stream" in page.evaluate(known)
+            assert "cave" not in page.evaluate(known)
+            assert "洞穴" not in page.locator("#road-map").evaluate("e=>e.outerHTML")
+            page.evaluate(learn,["path-woodland-cave","path-woodland-stream"])
+            assert node("town-0").get_attribute("role") is None
+            fits="""() => {
+                const box=document.getElementById('road-map').getBoundingClientRect();
+                return [...document.querySelectorAll('#road-map .map-node')].filter(g=>{const r=g.querySelector('.map-mark').getBoundingClientRect(),x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+                    return x>box.left&&x<box.right&&y>box.top&&y<box.bottom;}).every(g=>{const t=g.querySelector('text')?.getBoundingClientRect();
+                    return !t||t.left>=box.left-2&&t.right<=box.right+2&&t.top>=box.top-2&&t.bottom<=box.bottom+2;});
+            }"""
+            assert page.evaluate(fits),(width,"names cut off")
+            small=page.evaluate("Math.min(...[...document.querySelectorAll('#road-map text')].map(e=>parseFloat(getComputedStyle(e).fontSize)*e.getScreenCTM().a))")
+            assert small>=11,(width,small)
+            for key in ("cave","stream"):
+                hit=node(key).locator(".map-hit").bounding_box()
+                assert min(hit["width"],hit["height"])>=34,(width,key,hit)
+            page.locator("#road-map").screenshot(path=OUT/f"map-wild-{way}-{width}.png")
+            go("cave")
+            page.evaluate("advanceLifeActivity(999)")
+            expect(page.locator(".hud-location")).to_have_text("洞穴")
+            assert set(page.evaluate(known))<=set(page.evaluate(exact)) and "cave-inner" in page.evaluate(known)
+            go("woodland")
+            page.evaluate("advanceLifeActivity(999)")
+            go("entry-path-woodland-entry")
+            page.evaluate("advanceLifeActivity(999)")
+            assert state(page)["playerRoad"]["road"]["roadId"]=="road-0-1"
+            # On the road the far town continues and the near town turns back.
+            go("town-0")
+            assert state(page)["playerActivity"]["to"]==0
+            page.evaluate("advanceLifeActivity(9999)")
+            assert state(page)["player"]["loc"]==0
+            assert page.evaluate("validRelease(s)") and state(page)==storage(page)
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            if width==1280 and way=="mouse":
+                # The trip page stays in view while the facing page scrolls.
+                page.evaluate("document.querySelector('.page[data-page=town]').style.minHeight='3000px';scrollTo(0,1500)")
+                box=page.locator("#page-trip").evaluate("e=>{const r=e.getBoundingClientRect();return [r.top,r.bottom,innerHeight];}")
+                assert box[0]<box[2]/2 and box[1]>box[2]/2,box
+            context.close()
+        assert not errors,errors
+        passed("hand-drawn map: mouse, touch and keyboard travel, path stops and returns, live position, hidden places, readable names and pinned trip page")
+    finally:
+        browser.close()
 
 def place_exploration_ui_checks(p):
     browser=p.chromium.launch()
@@ -1296,7 +1475,37 @@ def place_exploration_ui_checks(p):
         expect(button(page,"打零工")).to_have_count(0)
         expect(button(page,"前往洞穴")).to_have_count(0)
         expect(page.locator(".goods-market-row")).to_have_count(0)
-        page.evaluate("CONFIG.placeExploration.activeChance=1")
+        # A search without finds still tells the player what happened, without hinting at what is left.
+        arrived=state(page)
+        page.evaluate("CONFIG.placeExploration.activeChance=0")
+        button(page,"探索").click()
+        page.evaluate("advanceLifeActivity(60)")
+        expect(page.get_by_label("目前活動")).to_contain_text("尚無新發現")
+        rolls=state(page)
+        button(page,"略過進度").click()
+        cost=page.evaluate("(s.activityResult.staminaChange/60).toFixed(1).replace(/\\.0$/,'')")
+        assert float(cost)<0
+        quiet=f"你在林間來回走了一陣，只見樹影與落葉，沒有新的發現，體力 {cost}%。"
+        result=page.get_by_label("活動結果",exact=True)
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            expect(result).to_contain_text(quiet)
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.locator("#journey-status").screenshot(path=OUT/f"place-quiet-{width}.png")
+        expect(result).not_to_contain_text("洞穴")
+        assert result.inner_text().count("體力")==1
+        assert sum(x["t"]==quiet for x in state(page)["log"])==1
+        assert state(page)["player"]["placeKnowledge"]["routes"]==rolls["player"]["placeKnowledge"]["routes"]
+        assert page.evaluate("valid(s)") and state(page)==storage(page)
+        # Every wilderness place and the roadside have their own words; finds and early stops have none.
+        texts=page.evaluate("""() => {
+            const keep=s.playerLocal,r={kind:'explore',outcome:'completed',staminaChange:-480};
+            const all=DATA.placeSites.map(p=>{s.playerLocal={placeId:p.id};return quietExplorationText(r);});
+            delete s.playerLocal;all.push(quietExplorationText(r));s.playerLocal=keep;
+            return {all,none:[{...r,discoveries:1},{...r,outcome:'interrupted'},{...r,outcome:'failed'},{...r,kind:'wait'}].map(quietExplorationText)};
+        }""")
+        assert len(set(texts["all"]))==7 and all(x.endswith("沒有新的發現，體力 -8%。") for x in texts["all"]) and not any(texts["none"])
+        page.evaluate("saved=>{installJourney(saved);playLifeActivity=()=>true;CONFIG.placeExploration.activeChance=1;commit();}",arrived)
         button(page,"探索").click()
         assert state(page)["playerActivity"]["kind"]=="explore"
         page.evaluate("advanceLifeActivity(60)")
@@ -2315,7 +2524,12 @@ def book_shell_checks(p):
             page.wait_for_function("m=>s.worldMinute>m",arg=at)
             minutes.append(at)
         assert minutes==sorted(minutes) and page.evaluate("s.playerActivity?.state")=="running"
-        page.wait_for_function("document.querySelector('#self-summary b').textContent===s.player.hp+'/'+s.player.maxhp")
+        page.wait_for_function("document.querySelector('#player-hud').textContent.includes(s.player.hp+'/'+s.player.maxhp)")
+        # The own page adds to the status bar instead of repeating it.
+        labels=page.locator("#self-summary .self-values span").all_text_contents()
+        assert labels==page.evaluate("['聲望',...DATA.attributeNames,...DATA.skillNames]"),labels
+        hud=page.locator("#player-hud").inner_text()
+        assert not [x for x in labels if x in hud]
         button(page,"略過進度").click()
         assert state(page)["activityResult"]["outcome"]=="completed"
         expect(page.get_by_label("活動結果")).to_be_visible()
@@ -2522,6 +2736,7 @@ if __name__ == "__main__":
             selected_release_checks(p, mode)
             if mode == "offline":
                 book_shell_checks(p)
+                map_ui_checks(p)
                 # Preserve the original v5 assertions on an explicit test-only startup variant.
                 legacy = LIVE_HTML.read_text(encoding="utf-8")
                 assert legacy.count("const RELEASE_VERSION=6;")==1
