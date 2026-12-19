@@ -31,6 +31,6 @@ function valid(x,version=5,securityModel='legacy'){
 
 function validRelease(x){return valid(x,RELEASE_VERSION,RELEASE_VERSION===6?RELEASE_MODEL:'legacy');}
 function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}save();render()}
-function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){alert('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!validRelease(x))throw Error();if(s&&!confirm('以匯入存檔取代目前旅程？'))return;installJourney(x)}catch(e){alert('存檔無法讀取或格式不符。')}};f.click()}
-function resetGame(){if(confirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
+function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){alert('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!validRelease(x))throw Error();if(s&&!askConfirm('以匯入存檔取代目前旅程？',()=>installJourney(x)))return;installJourney(x)}catch(e){alert('存檔無法讀取或格式不符。')}};f.click()}
+function resetGame(){if(askConfirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
 try{let x=JSON.parse(localStorage.getItem(KEY));if(validRelease(x))s=hydrateJourney(x)}catch(e){}render();

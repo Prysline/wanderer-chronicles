@@ -78,7 +78,7 @@ function questManagement(open,active){
     '<div id="personal-quests"'+(questView==='personal'?'':' hidden')+'><h3>進行中 ('+mine.length+'/'+CONFIG.personQuest.playerMax+')</h3>'+(mine.map(q=>contractRow(q)).join('')||'<small>尚未承接個人委託。</small>')+'<h3>當地可承接</h3>'+(local.map(q=>contractRow(q)).join('')||'<small>目前沒有可承接的個人委託。</small>')+'</div></div>';
 }
 function runContractUI(id,action,issuer){
-  if(action==='abandon'&&!confirm('放棄個人委託將降低聲望，確定？'))return false;
+  if(action==='abandon'&&!askConfirm('放棄個人委託將降低聲望，確定？'))return false;
   const prior=questView,view=issuer?capturePersonUI():null;
   questView='personal';
   if(!playerContractAction(id,action)){questView=prior;return false}
@@ -542,14 +542,42 @@ function marketReasons(i){
   else if(s.v===6&&!townCashAvailable(s,p.loc,p,'market',false,salePriceFor(p,p.loc,i)))reasons.push('市集收購資金不足');
   return reasons;
 }
+// Some embedded viewers silently refuse the native dialog and answer "no" at
+// once, which no person can do. Ask inside the page instead, then repeat the
+// original action, which checks all of its own conditions again.
+const BLOCKED_DIALOG_MS=150;
+let confirmedMessage=null;
+function askConfirm(message,again=null){
+  if(confirmedMessage===message){confirmedMessage=null;return true;}
+  const asked=Date.now();if(confirm(message))return true;
+  if(Date.now()-asked<BLOCKED_DIALOG_MS)openPageConfirm(message,again);
+  return false;
+}
+function openPageConfirm(message,again){
+  const action=again?null:globalThis.event?.target?.closest?.('[onclick]')?.getAttribute('onclick');
+  if(!again&&!action||!document.body?.append)return false;
+  document.getElementById('page-confirm')?.remove();
+  const d=document.createElement('dialog');d.id='page-confirm';d.setAttribute('aria-labelledby','page-confirm-text');
+  d.innerHTML='<p id="page-confirm-text">'+esc(message)+'</p><div class="actions"><button type="button" data-answer="yes">確定</button><button type="button" class="alt" data-answer="no">取消</button></div>';
+  d.addEventListener('close',()=>d.remove());
+  d.querySelector('[data-answer=no]').addEventListener('click',()=>d.close());
+  d.querySelector('[data-answer=yes]').addEventListener('click',()=>{
+    d.close();
+    if(again){again();return;}
+    const target=[...document.querySelectorAll('[onclick]')].find(e=>e.getAttribute('onclick')===action&&!e.disabled);
+    confirmedMessage=message;try{target?.click();}finally{confirmedMessage=null;}
+  });
+  document.body.append(d);d.showModal();d.querySelector('[data-answer=no]').focus();return true;
+}
 function equipmentMarket(){return CONFIG.equipment.enabled?'<div class="actions">'+btn('裝備市集與維修','openEquipmentMarket()',!!s.battle,'alt')+'</div>':''}
 function equipmentMarketContents(){
   const w=gearWorldView(),market=w.equipment?.markets[w.player.loc]||[],p=w.player,g=p.gear;
   if(!g)return '';
   const rows=gearGroups(market,i=>'<div class="gear-row">'+gearItemText(i,p.id,'stock')+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn('購買裝備',"runMarketGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+(blocked()||p.gold<Equipment.buyPrice(i)?'<small class="action-reason gear-reason">'+esc(blockedReason()||'資金不足')+'</small>':'')+'</div>');
   const own=gearGroups(g.items,i=>{
-    const cost=Equipment.repairPrice(i),value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType;
-    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full,'alt')+'</div>'+actionReasons(blocked()?[blockedReason()]:[p.gold<cost?'維修資金不足':'',i.maxDurability-CONFIG.equipment.repairLoss<=i.durability?'目前無法提升耐久':'',!value?'無出售價值':full?'市集同類裝備已滿':''].filter(Boolean))+'</div>';
+    const cost=Equipment.repairPrice(i),value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType,
+      poor=!!value&&!full&&!townCashAvailable(w,p.loc,p,'market',false,value);
+    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full||poor,'alt')+'</div>'+actionReasons(blocked()?[blockedReason()]:[p.gold<cost?'維修資金不足':'',i.maxDurability-CONFIG.equipment.repairLoss<=i.durability?'目前無法提升耐久':'',!value?'無出售價值':full?'市集同類裝備已滿':poor?'市集收購資金不足':''].filter(Boolean))+'</div>';
   });
   return '<section id="equipment-market"><small>有限個體庫存。維修降低最大耐久；買賣與維修不推進時間。</small>'+actionReasons(blocked()?[blockedReason()+'，僅可查看']:[])+'<h3>市集庫存</h3><div class="gear-list">'+(rows||'<small>目前沒有裝備商品。</small>')+'</div><h3>我的裝備物品</h3><div class="gear-list">'+(own||'<small>沒有可管理的裝備。</small>')+'</div></section>';
 }

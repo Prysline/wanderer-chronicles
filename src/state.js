@@ -368,11 +368,11 @@ function garrisonNpcDecision(n){
 }
 function leaveGarrisonForTravel(){
   if(!garrisonContract(s,s.player))return true;
-  if(!confirm('離開北境要塞將提前解除駐防契約，未完成薪資及未用糧食退回。確定？'))return false;
+  if(!askConfirm('離開北境要塞將提前解除駐防契約，未完成薪資及未用糧食退回。確定？'))return false;
   return closeGarrison(s.player);
 }
 function playerHireGarrison(){if(hireGarrison(s.player)){commit();return true;}return false;}
-function playerCancelGarrison(){if(blocked()||!garrisonContract(s,s.player)||!confirm('提前解除駐防契約？已完成班次保留報酬。'))return false;if(closeGarrison(s.player)){commit();return true;}return false;}
+function playerCancelGarrison(){if(blocked()||!garrisonContract(s,s.player)||!askConfirm('提前解除駐防契約？已完成班次保留報酬。'))return false;if(closeGarrison(s.player)){commit();return true;}return false;}
 function validGarrisonState(w,model){
   const acts=[w.playerActivity,w.activityResult,...w.npcs.map(n=>n.npcActivity),...dormantVisitors(w).map(n=>n.npcActivity)].filter(Boolean);
   if(!['bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return !Object.hasOwn(w,'garrisonState')&&acts.every(a=>!['garrison','barracks'].includes(a.kind));

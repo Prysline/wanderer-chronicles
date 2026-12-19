@@ -1,3 +1,4 @@
+import time
 """Release candidate acceptance: real Chromium, actual UI and file IO."""
 import copy
 import json
@@ -214,6 +215,8 @@ def attach(page, errors, dialogs, legacy_npc=False):
     def handle(dialog):
         dialogs["messages"].append((dialog.type, dialog.message))
         if dialog.type == "confirm" and not dialogs["accept"]:
+            # A person needs time to answer; an instant "no" means a blocked dialog.
+            time.sleep(.3)
             dialog.dismiss()
         else:
             dialog.accept()
@@ -3009,6 +3012,73 @@ def journey_diary_checks(p):
         browser.close()
 
 
+def blocked_dialog_checks(p):
+    """An embedded viewer that refuses native dialogs still lets the player confirm."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1000,"height":800})
+    errors=[];native=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.on("dialog",lambda d:(native.append(d.message),d.accept()))
+    live=LIVE_HTML.read_text(encoding="utf-8")
+    frame_html='<iframe id="game" src="/game" style="border:0;width:980px;height:780px" sandbox="allow-scripts allow-same-origin"></iframe>'
+    page.route("http://viewer.test/**",lambda r:r.fulfill(content_type="text/html; charset=utf-8",body=live if r.request.url.endswith("/game") else frame_html))
+    page.goto("http://viewer.test/")
+    frame=page.wait_for_selector("#game").content_frame()
+    frame.wait_for_function("typeof newGame==='function'")
+    frame.evaluate("()=>{newGame('確認','42');ensureEquipment();commit();}")
+    ask=frame.locator("#page-confirm")
+    sword=frame.evaluate("s.player.gear.slots.weapon")
+    # Town market: refusing keeps the sword, agreeing sells it once.
+    frame.evaluate("openEquipmentMarket()")
+    sell=frame.locator(f"#equipment-market button[onclick=\"runMarketGearAction('sell',{sword})\"]")
+    before=frame.evaluate("JSON.stringify(s)")
+    sell.click()
+    expect(ask).to_contain_text("已裝備的短劍")
+    expect(ask.get_by_role("button",name="取消",exact=True)).to_be_focused()
+    page.screenshot(path=OUT/"page-confirm.png")
+    ask.get_by_role("button",name="取消",exact=True).click()
+    playwright_expect(ask).to_have_count(0)
+    assert frame.evaluate("JSON.stringify(s)")==before
+    sell.click();page.keyboard.press("Escape")
+    playwright_expect(ask).to_have_count(0)
+    assert frame.evaluate("JSON.stringify(s)")==before
+    value=frame.evaluate("id=>Equipment.sellPrice(s.player.gear.items.find(i=>i.id===id))",sword)
+    gold=frame.evaluate("s.player.gold")
+    sell.click();ask.get_by_role("button",name="確定",exact=True).click()
+    playwright_expect(sell).to_have_count(0)
+    assert frame.evaluate("[s.player.gold,s.player.gear.slots.weapon,confirmedMessage]")==[gold+value,None,None]
+    expect(frame.locator("#equipment-market")).to_be_visible()
+    # A market without money says so instead of offering a button that does nothing.
+    frame.evaluate("""saved=>{document.getElementById('person-dialog').close();installJourney(JSON.parse(saved));
+        s.economy.accounts[0].gold-=1;s.economy.accounts[s.player.loc].gold=0;commit();openEquipmentMarket();}""",before)
+    expect(sell).to_be_disabled()
+    expect(sell.locator("xpath=../..")).to_contain_text("市集收購資金不足")
+    # Person to person: the same question, the same result.
+    person=frame.evaluate("""saved=>{document.getElementById('person-dialog').close();installJourney(JSON.parse(saved));
+        const id=s.player.gear.slots.weapon;
+        for(const n of s.npcs){if(!personPair(n,s.player))continue;n.gear.items=n.gear.items.filter(i=>Equipment.types[i.type].slot!=='weapon');n.gear.slots.weapon=null;n.gold+=300;n.food=30;
+            if(personGearQuote(s.player,n,id,'bid')){commit();openPerson(n.id);openPersonTrade(n.id);return n.id;}}
+        return null;}""",before)
+    assert person is not None
+    offer=frame.locator(f".person-trade-row[data-trade-side=sell][data-trade-kind=gear][data-trade-id='{sword}']")
+    expect(offer).to_contain_text("已裝備")
+    offer.get_by_role("button",name="出售",exact=True).click()
+    expect(ask).to_contain_text("已裝備的短劍")
+    gold=frame.evaluate("s.player.gold")
+    ask.get_by_role("button",name="確定",exact=True).click()
+    playwright_expect(offer).to_have_count(0)
+    assert frame.evaluate("s.player.gold")>gold and frame.evaluate("s.player.gear.slots.weapon") is None
+    assert frame.evaluate("([id,i])=>s.npcs.find(n=>n.id===id).gear.items.some(x=>x.id===i)",[person,sword])
+    # Every other confirmation uses the same question, such as starting over.
+    frame.evaluate("document.getElementById('person-dialog').close()")
+    frame.evaluate("""()=>{const b=document.createElement('button');b.id='reset-probe';b.setAttribute('onclick','resetGame()');document.getElementById('app').append(b);b.click();}""")
+    expect(ask).to_contain_text("建立新旅程")
+    ask.get_by_role("button",name="確定",exact=True).click()
+    assert frame.evaluate("s===null")
+    assert not native and not errors,(native,errors)
+    browser.close()
+    passed("A viewer that blocks native dialogs: equipped gear sale in market and person trade, refusal, poor market, new journey")
+
 def journey_stress_checks(p):
     """Keyboard-only play keeps its place; long names and full lists fit narrow phones."""
     browser=p.chromium.launch()
@@ -3395,6 +3465,7 @@ if __name__ == "__main__":
                 fight_page_checks(p)
                 journey_diary_checks(p)
                 journey_stress_checks(p)
+                blocked_dialog_checks(p)
                 road_entrance_checks(p)
                 map_ui_checks(p)
                 # Preserve the original v5 assertions on an explicit test-only startup variant.

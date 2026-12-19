@@ -117,7 +117,7 @@ function startLocalJourney(id){
   const position=actorPlacePosition(s,s.player),known=s.player.placeKnowledge.routes;
   if(!knownLocalConnections(position,known).some(c=>c.id===id))return false;
   const previous=s.playerRoad,returnRoad=s.playerLocal?.returnRoad;
-  if(previous?.carriage&&!confirm('進入此通路須提前下車，已付車資不退。確定？'))return false;
+  if(previous?.carriage&&!askConfirm('進入此通路須提前下車，已付車資不退。確定？'))return false;
   const path=localDeparture(position,id,known);
   if(garrisonEnabled()&&!leaveGarrisonForTravel())return false;
   if(previous){
