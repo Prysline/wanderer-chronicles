@@ -186,15 +186,97 @@ if(typeof document.addEventListener==='function'){
   window.addEventListener('resize',repositionDateHints);
 }
 
+// Drawing coordinates only. Distances, time and access always come from the rules.
+const MAP_TOWNS=[[150,215],[360,125],[360,330],[650,220],[640,78]];
+const MAP_PLACES={woodland:[292,205],stream:[300,278],riverbank:[545,140],cave:[440,222],'cave-inner':[505,262],'abandoned-mine':[725,140]};
+function mapArc(a,b,bend){return [a,[(a[0]+b[0])/2+(b[1]-a[1])*bend,(a[1]+b[1])/2-(b[0]-a[0])*bend],b];}
+function mapArcPoint([a,c,b],f){return [0,1].map(i=>(1-f)*(1-f)*a[i]+2*f*(1-f)*c[i]+f*f*b[i]);}
+function mapArcPath([a,c,b]){return 'M'+a+'Q'+c+' '+b;}
+function mapRoadArc(r){return mapArc(MAP_TOWNS[r.a],MAP_TOWNS[r.b],.07);}
+function mapEndpoint(e){
+  if(e.kind==='road'){const r=roadById(e.roadId);return mapArcPoint(mapRoadArc(r),e.distance/r.length);}
+  const p=placeById(e.placeId);return p.kind==='town'?MAP_TOWNS[p.town]:MAP_PLACES[p.id];
+}
+function mapLinkArc(l){return mapArc(mapEndpoint(l.a),mapEndpoint(l.b),.14);}
+function mapPosition(p){
+  if(p.kind==='path'){const l=localLinkById(p.roadId);return mapArcPoint(mapLinkArc(l),p.distance/l.length);}
+  return mapEndpoint(p);
+}
+// Decoration is fixed and never reflects places the traveller has not found.
+const mapScenery=(()=>{
+  let seed=77,g='';const rnd=()=>(seed=seed*16807%2147483647)/2147483647,n=v=>v.toFixed(1);
+  const path=(d,extra='')=>'<path d="'+d+'"'+extra+'/>';
+  const hill=(x,y,k)=>path('M'+n(x-14*k)+' '+n(y)+'Q'+n(x-5*k)+' '+n(y-20*k)+' '+n(x)+' '+n(y-22*k)+'Q'+n(x+7*k)+' '+n(y-16*k)+' '+n(x+15*k)+' '+n(y),' class="map-hill"')+path('M'+n(x+2*k)+' '+n(y-18*k)+'L'+n(x+6*k)+' '+n(y-5*k)+'M'+n(x+6*k)+' '+n(y-13*k)+'L'+n(x+10*k)+' '+n(y-3*k),' class="map-shade"');
+  const tree=(x,y)=>path('M'+n(x)+' '+n(y)+'v-6M'+n(x-5)+' '+n(y-5)+'L'+n(x)+' '+n(y-17)+'L'+n(x+5)+' '+n(y-5)+'Z',' class="map-tree"');
+  for(const x of [0,8])g+=path('M590 -60Q520 60 440 90T345 150T235 190Q180 260 235 300T190 480',' class="map-river" transform="translate('+x+')"');
+  for(let i=0;i<16;i++)g+=hill(440+rnd()*330,20+rnd()*24+i*.6,.8+rnd()*.4);
+  for(let i=0;i<7;i++)g+=hill(722+rnd()*50,205+i*20,.9);
+  for(let i=0;i<32;i++)g+=tree(405+rnd()*150,352+rnd()*56);
+  for(let i=0;i<15;i++)g+=tree(40+rnd()*110,305+rnd()*80);
+  for(let i=0;i<11;i++)g+=tree(200+rnd()*80,45+rnd()*45);
+  return '<g aria-hidden="true">'+g+'</g>';
+})();
+const mapTownMark='<path class="map-mark" d="M-13 7v-12l7-7 7 7v12M1 7v-19l5-6 5 6v19Z"/>';
+// Every target runs the same action as its text button; null means the map offers no move there.
+function mapTargets(){
+  const targets={},add=(key,name,action)=>{targets[key]={name,action};};
+  if(blocked())return targets;
+  const key=e=>e.kind==='road'?null:e.placeId,links=list=>{
+    for(const l of list)add(key(l.to)??'entry-'+l.id,endpointName(l.to),"enterLocalJourney('"+l.id+"')");
+  };
+  const routes=s.player.placeKnowledge?.routes??[],local=s.playerLocal?.path,t=playerTrip();
+  if(local){
+    const l=localLinkById(local.roadId),ahead=local.direction===1?l.b:l.a,behind=local.direction===1?l.a:l.b;
+    add(key(ahead)??'entry-'+l.id,endpointName(ahead),'continueLocalJourney()');
+    if(localRemaining(localTurn(local)))add(key(behind)??'entry-'+l.id,endpointName(behind),'if(turnLocalJourney())continueLocalJourney()');
+  }else if(s.playerLocal)links(knownLocalConnections(actorPlacePosition(s,s.player),routes));
+  else if(t){
+    const r=roadById(t.road.roadId),back=t.to===r.a?r.b:r.a;
+    add('town-'+t.to,towns[t.to].n,'continueRoadTrip()');
+    add('town-'+back,towns[back].n,'if(turnRoadTrip())continueRoadTrip()');
+    for(const e of knownRoadEntrances(t))if(e.distance!==t.road.distance)add(key(e.to),endpointName(e.to),"if(approachRoadEntrance('"+e.id+"'))playLifeActivity()");
+    links(knownLocalConnections(actorPlacePosition(s,s.player),routes));
+  }else{
+    for(const i of adj(s.player.loc))add('town-'+i,towns[i].n,(minuteNpcEnabled()?'openRoadDeparture(':'travel(')+i+')');
+    links(knownLocalConnections(actorPlacePosition(s,s.player),routes));
+  }
+  return targets;
+}
+function mapKey(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();e.currentTarget.dispatchEvent(new MouseEvent('click',{bubbles:true}));}}
+// Outside a town the map closes in on the traveller; the frame depends only on the known position.
+function mapFrame(point){
+  const trip=playerTrip();
+  if(!s.playerLocal&&!(s.playerRoad&&trip&&knownRoadEntrances(trip).length))return {zoom:false,frame:[20,0,770,430]};
+  const path=s.playerLocal?.path,c=path?mapArcPoint(mapLinkArc(localLinkById(path.roadId)),.5):point,w=470,h=262;
+  return {zoom:true,frame:[clamp(c[0]-w/2,20,790-w),clamp(c[1]+22-h/2,0,430-h),w,h].map(v=>Math.round(v))};
+}
 function map(){
-  const p=actorPosition(s,s.player),r=p.kind==='road'?roadById(p.roadId):null;
-  return '<svg id="road-map" viewBox="0 0 560 220" aria-label="城鎮地圖">'+roads.map(([a,b])=>'<line class="road" x1="'+towns[a].x+'" y1="'+towns[a].y+'" x2="'+towns[b].x+'" y2="'+towns[b].y+'"/>').join('')+
-    towns.map((t,i)=>'<circle class="node '+(p.kind==='town'&&i===p.town?'here':p.kind==='town'&&adj(s.player.loc).includes(i)&&!blocked()?'reachable':'')+'" cx="'+t.x+'" cy="'+t.y+'" r="10" onclick="openRoadDeparture('+i+')"/><text x="'+t.x+'" y="'+(t.y+27)+'" text-anchor="middle">'+esc(t.n)+'</text>').join('')+
-    (r?'<circle id="road-player-dot" class="here" cx="'+(towns[r.a].x+(towns[r.b].x-towns[r.a].x)*p.distance/r.length)+'" cy="'+(towns[r.a].y+(towns[r.b].y-towns[r.a].y)*p.distance/r.length)+'" r="7" fill="#f1cf75" stroke="#26221e" stroke-width="2"><title>旅人實際道路位置</title></circle>':'')+'</svg>';
+  const p=actorPlacePosition(s,s.player),point=mapPosition(p),{zoom,frame}=mapFrame(point),k=zoom?.62:1,targets=mapTargets(),known=s.player.placeKnowledge;
+  const node=(key,[x,y],cls,mark,label,here)=>{
+    const outside=x<frame[0]||x>frame[0]+frame[2]||y<frame[1]||y>frame[1]+frame[3];if(outside&&!targets[key])return '';
+    const to=targets[key],half=label.length*17*k;
+    // Keep a name readable when its mark sits close to the edge of the frame.
+    const shift=outside?0:(clamp(x,frame[0]+half,frame[0]+frame[2]-half)-x)/k,above=y+50*k>frame[1]+frame[3];
+    return '<g class="map-node '+cls+(here?' here':'')+(to?' reachable':'')+(roadSetup&&key==='town-'+roadSetup.to?' chosen':'')+'" data-map="'+key+'" transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') scale('+k+')"'+
+      (to?' role="button" tabindex="0" aria-label="在地圖上前往'+esc(to.name)+'" onclick="'+to.action+'" onkeydown="mapKey(event)"':'')+'><circle class="map-hit" r="'+(cls==='entry'?36:48)+'"/><circle class="map-ring" r="'+(cls==='entry'?13:25)+'"/>'+mark+(label?'<text x="'+shift.toFixed(1)+'" y="'+(above?-22:cls==='town'?45:36)+'" text-anchor="middle">'+esc(label)+'</text>':'')+'</g>';
+  };
+  const links=(known?.routes??[]).map(localLinkById).filter(Boolean);
+  const places=Object.entries(known?.places??{}).filter(([id,v])=>v.located&&MAP_PLACES[id]);
+  return '<svg id="road-map" class="'+(zoom?'zoom':'')+'" viewBox="'+frame.join(' ')+'" role="group" aria-label="'+(zoom?'附近地圖':'世界地圖')+'">'+mapScenery+
+    '<g aria-hidden="true">'+roadProfiles.map(r=>'<path class="map-road'+(roadSetup&&roadBetween(s.player.loc,roadSetup.to)===r||p.kind==='road'&&p.roadId===r.id?' chosen':'')+'" d="'+mapArcPath(mapRoadArc(r))+'"/>').join('')+
+    links.map(l=>'<path class="map-trail" d="'+mapArcPath(mapLinkArc(l))+'"/>').join('')+'</g>'+
+    links.flatMap(l=>[l.a,l.b].filter(e=>e.kind==='road').map(e=>node('entry-'+l.id,mapEndpoint(e),'entry','<circle class="map-mark" r="5"/>','',false))).join('')+
+    places.map(([id,v])=>node(id,MAP_PLACES[id],'site'+(v.visited?'':' unvisited'),'<path class="map-mark" d="M-10 0L0-12L10 0L0 12Z"/>',placeById(id).name,p.kind==='place'&&p.placeId===id)).join('')+
+    towns.map((t,i)=>node('town-'+i,MAP_TOWNS[i],'town',mapTownMark,t.n,p.kind==='place'&&p.placeId==='town-'+i)).join('')+
+    (p.kind==='place'?'':'<circle id="road-player-dot" cx="'+point[0].toFixed(1)+'" cy="'+point[1].toFixed(1)+'" r="'+(zoom?5.5:9)+'"><title>旅人目前位置</title></circle>')+'</svg>';
 }
 const roadModeNames={rush:'全力趕路',steady:'穩定步行',stopgo:'走走停停',carriage:'搭乘馬車'};
 const roadContactNames={passive:'被動接觸',active:'主動接觸',avoid:'避開接觸'};
 function roadRouteLabel(t){const r=roadById(t.road.roadId);return towns[t.to===r.a?r.b:r.a].n+' → '+towns[t.to].n;}
+function roadArrivalMarkup(t){
+  const p=t.road,eta=roadEstimate(p,s.player.stamina,...actorRoadStats(s.player)).minutes;
+  return '<small>'+roadModeNames[p.mode]+(p.resting?' · 正在恢復體力':'')+' · 預計抵達 '+worldTimeLabel(s.worldMinute+eta)+'<span class="wide-only"> · 距目的地 '+(roadRemaining(p)/ROAD_UNIT).toFixed(1)+' 路程</span></small>';
+}
 function roadPositionSummary(t){
   const p=t.road,r=roadById(p.roadId),remaining=roadRemaining(p),eta=roadEstimate(p,s.player.stamina,...actorRoadStats(s.player)).minutes;
   return roadModeNames[p.mode]+(p.resting?' · 正在恢復體力':'')+' · 距目的地 '+(remaining/ROAD_UNIT).toFixed(1)+' / '+r.length/ROAD_UNIT+' 路程 · 約 '+durationText(eta)+' · 預計抵達 '+worldTimeLabel(s.worldMinute+eta);
@@ -223,7 +305,8 @@ function openRoadDeparture(i){
   if(townBlocked()||!adj(s.player.loc).includes(i))return false;
   if(!minuteNpcEnabled()){travel(i);return true;}
   const prefs=readRoadPreference(),r=roadBetween(s.player.loc,i),fallback=prefs.mode==='carriage'&&!r.carriage;
-  roadSetup={to:i,mode:fallback?'steady':prefs.mode,contact:prefs.contact,fallback};render();return true;
+  roadSetup={to:i,mode:fallback?'steady':prefs.mode,contact:prefs.contact,fallback};render();
+  document.querySelector?.('#road-navigation .road-setup')?.scrollIntoView?.({block:'nearest'});return true;
 }
 function roadSetupMode(v){if(roadSetup&&ROAD_MODES.includes(v)){roadSetup.mode=v;roadSetup.fallback=false;render();}}
 function roadSetupContact(v){if(roadSetup&&ROAD_CONTACT_MODES.includes(v)){roadSetup.contact=v;render();}}
@@ -668,7 +751,7 @@ function captureMainUI(){
   let focusKey=null;
   if(action&&scope&&scope.id!=='person-dialog'){
     const root=scope.id?'#'+scope.id:scope.tagName.toLowerCase();
-    const matches=[...scope.querySelectorAll('button')].filter(b=>b.getAttribute('onclick')===action);
+    const matches=[...scope.querySelectorAll('button,[data-map]')].filter(b=>b.getAttribute('onclick')===action);
     focusKey={root,action,index:matches.indexOf(focus)};
   }
   return {details,lists,focusKey,x:window.scrollX,y:window.scrollY};
@@ -677,7 +760,7 @@ function restoreMainUI(v){
   if(!v)return;
   for(const selector of v.details){const el=document.querySelector(selector);if(el)el.open=true}
   [...document.querySelectorAll('#journey-journal .log')].forEach((e,i)=>{if(v.lists[i])e.scrollTop=v.lists[i].scroll});
-  if(v.focusKey){const k=v.focusKey,root=document.querySelector(k.root),button=root&&[...root.querySelectorAll('button')].filter(b=>b.getAttribute('onclick')===k.action)[k.index];if(button&&!button.disabled)button.focus({preventScroll:true})}
+  if(v.focusKey){const k=v.focusKey,root=document.querySelector(k.root),button=root&&[...root.querySelectorAll('button,[data-map]')].filter(b=>b.getAttribute('onclick')===k.action)[k.index];if(button&&!button.disabled)button.focus({preventScroll:true})}
   window.scrollTo(v.x,v.y);
 }
 let lifeAdjust=null,roadSetup=null;
@@ -704,7 +787,13 @@ function rememberLifeAdjustment(a){
   const {mode,minutes,target,income,condition,limit,resourceId}=a;prefs[a.kind]={mode,minutes,target,income,condition,limit,...(resourceId?{resourceId}:{})};lifeAdjustPrefs=prefs;
   try{localStorage.setItem(LIFE_ADJUST_PREF_KEY,JSON.stringify(prefs));}catch(e){}
 }
-function measureJourneyStatus(){const e=document.getElementById('journey-status');if(e?.getBoundingClientRect&&document.documentElement)document.documentElement.style.setProperty('--journey-status-height',Math.ceil(e.getBoundingClientRect().height+10)+'px');}
+function measureJourneyStatus(){
+  const e=document.getElementById('journey-status'),root=document.documentElement;if(!e?.getBoundingClientRect||!root)return;
+  const top=e.getBoundingClientRect().height;root.style.setProperty('--journey-status-height',Math.ceil(top+10)+'px');
+  // Keep the trip page in view beside a longer page: pin its end when it is taller than the window.
+  const trip=document.getElementById('page-trip');if(trip)root.style.setProperty('--trip-top',Math.floor(Math.min(top,window.innerHeight-trip.getBoundingClientRect().height))+'px');
+}
+if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('toggle',measureJourneyStatus,true);
 if(typeof window!=='undefined')window.addEventListener('resize',measureJourneyStatus);
 function render(){const v=captureMainUI();if(renderedJourney!==s){localPeopleExpanded=true;lifeAdjust=null;roadSetup=null;}else if(s?.playerActivity){lifeAdjust=null;roadSetup=null;}renderPage();renderedJourney=s;measureJourneyStatus();restoreMainUI(v);const lines=document.querySelector?.('.encounter-popup .battle-lines');if(lines)lines.scrollTop=lines.scrollHeight;if(s?.gatherDecision)showGatherDecision();}
 
@@ -736,7 +825,7 @@ function activityPanel(){
   const a=s.playerActivity,r=s.activityResult,work=s.v===6&&a?.kind==='work'?workReservationFor(s,s.player):null;
   if(a){
     const elapsed=s.worldMinute-a.startMinute,goal=activityGoal(a),progress=a.kind==='travel'?100*(1-roadRemaining(a.road)/roadById(a.road.roadId).length):elapsed/a.duration*100;
-    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+activityDisplayName(a.kind)+'</strong><small>'+durationText(elapsed)+' / '+durationText(a.duration)+(goal?' · '+goal:'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+progress+'%"></i></div><small>'+activitySummary(a)+'</small>'+(work?'<small>已受聘 · '+(work.type==='production'?'生產':'基礎服務')+' · 本批工資 '+work.wage+' G · 尚預留 '+work.escrow+' G</small>':'')+(a.kind==='travel'?'<small>'+roadPositionSummary(a)+'</small>':a.kind==='localTravel'?'<small>距目的地 '+(localRemaining(s.playerLocal.path)/ROAD_UNIT).toFixed(1)+' 路程</small>':'')+'</div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):btn('略過進度','skipLifePlayback()',false,'alt'))+(a.kind==='travel'?btn('途中停留','stopRoadTravel()',false,'alt'):btn('結束活動','endWaitActivity()',false,'alt'))+'</div></div>';
+    return '<div class="activity-panel" aria-label="目前活動"><div class="activity-main"><strong>'+activityDisplayName(a.kind)+'</strong><small>'+durationText(elapsed)+' / '+durationText(a.duration)+(goal?(['travel','localTravel'].includes(a.kind)?'<span class="wide-only"> · '+goal+'</span>':' · '+goal):'')+' · '+(a.state==='paused'?'已暫停，等待續行':'活動進行中')+'</small><div class="bar" aria-label="活動進度"><i style="width:'+progress+'%"></i></div><small>'+activitySummary(a)+'</small>'+(work?'<small>已受聘 · '+(work.type==='production'?'生產':'基礎服務')+' · 本批工資 '+work.wage+' G · 尚預留 '+work.escrow+' G</small>':'')+(a.kind==='travel'?roadArrivalMarkup(a):a.kind==='localTravel'?'<small>距目的地 '+(localRemaining(s.playerLocal.path)/ROAD_UNIT).toFixed(1)+' 路程</small>':'')+'</div><div class="activity-controls">'+(a.state==='paused'?btn('續行活動','resumeWaitActivity()'):btn('略過進度','skipLifePlayback()',false,'alt'))+(a.kind==='travel'?btn('途中停留','stopRoadTravel()',false,'alt'):btn('結束活動','endWaitActivity()',false,'alt'))+'</div></div>';
   }
   const canContinueEncounter=r?.reason==='道路相遇'&&!!s.playerRoad&&!blocked();
   if(r)return '<div class="activity-panel" aria-label="活動結果"><div class="activity-main"><strong>'+activityDisplayName(r.kind)+({completed:'完成',interrupted:'中斷',failed:'失敗',stopped:'停止'}[r.outcome])+'</strong><small>經過 '+durationText(r.endMinute-r.startMinute)+' · '+activitySummary(r)+'</small>'+(r.kind==='hunt'&&r.outcome==='completed'&&s.battle?'<small>已找到敵人，尚未取得戰果。</small>':'')+(r.reason?'<small class="alert">'+esc(r.reason)+'</small>':'')+'</div><div class="activity-controls">'+(canContinueEncounter?btn('繼續前進','continueRoadTrip()'):'')+btn('收起結果','dismissActivityResult()',false,'alt')+'</div></div>';
@@ -961,7 +1050,7 @@ function renderLifeFrame(){
   const refresh=(selector)=>{const from=scratch.querySelector(selector),to=root.querySelector(selector);if(from&&to&&to.innerHTML!==from.innerHTML)to.innerHTML=from.innerHTML;};
   refresh('.hud-primary');refresh('.activity-main');
   const roadMarker=document.getElementById('road-player-dot'),trip=playerTrip();
-  if(roadMarker&&trip){const r=roadById(trip.road.roadId),f=trip.road.distance/r.length;roadMarker.setAttribute('cx',towns[r.a].x+(towns[r.b].x-towns[r.a].x)*f);roadMarker.setAttribute('cy',towns[r.a].y+(towns[r.b].y-towns[r.a].y)*f);}
+  if(roadMarker&&s.player){const p=actorPlacePosition(s,s.player);if(p.kind!=='place'){const [x,y]=mapPosition(p);roadMarker.setAttribute('cx',x.toFixed(1));roadMarker.setAttribute('cy',y.toFixed(1));}}
   const summary=document.getElementById('road-position-summary');if(summary&&trip)summary.textContent=roadPositionSummary(trip);
   const modeSelect=document.querySelector('select[aria-label="移動方式"]');if(trip&&modeSelect&&document.activeElement!==modeSelect)modeSelect.value=trip.road.mode;
   const from=scratch.querySelectorAll('.hud-secondary .stat'),to=root.querySelectorAll('.hud-secondary .stat');
@@ -1043,14 +1132,17 @@ function tabsMarkup(){
   const names={trip:'旅途',town:s.playerLocal?'場所':playerOutsideTown()?'道路':'城鎮',people:'人物',self:'自己',diary:'手札'};
   return '<nav id="page-tabs" aria-label="分頁">'+Object.entries(names).map(([k,n])=>'<button type="button" data-tab="'+k+'" onclick="setTab(\''+k+'\')" '+(k===currentTab()?'aria-current="page"':'')+'>'+n+'</button>').join('')+'</nav>';
 }
+// Life, food, stamina, money and supplies already sit in the status bar on every page.
 function selfSummary(){
-  const p=s.player,rows=[['生命',p.hp+'/'+p.maxhp],['飽食',lifePercent(p.satiety)],['體力',lifePercent(p.stamina)],['聲望',p.rep],['財產',moneyText(p.gold)],['糧食',p.food],['藥草',p.herb]];
-  if(!CONFIG.ability.enabled)rows.push(['等級',p.level],['經驗',p.xp+'/'+p.level*CONFIG.growth.xpPerLevel]);
-  return rows.map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('');
+  const p=s.player,row=(k,v,extra='')=>'<div><span>'+esc(k)+'</span><b>'+v+extra+'</b></div>',values=rows=>'<div class="self-values">'+rows.join('')+'</div>';
+  if(!CONFIG.ability.enabled)return values([row('聲望',p.rep),row('等級',p.level),row('經驗',p.xp+'/'+p.level*CONFIG.growth.xpPerLevel)]);
+  const v=abilitiesFor(p),count=DATA.attributeNames.length,level=(name,value,gain)=>row(name,(value/10).toFixed(1),gain?' <small class="ability-gain">+'+(gain/10).toFixed(1)+'</small>':'');
+  return values([row('聲望',p.rep)])+'<h3>基礎屬性</h3>'+values(DATA.attributeNames.map((n,i)=>level(n,v.attrs[i],v.gains[i])))+
+    '<h3>專業技能</h3>'+values(DATA.skillNames.map((n,i)=>level(n,v.skills[i],v.gains[count+i])));
 }
 function selfPanel(){
-  return '<div class="panel" id="self-panel"><h2>'+esc(s.player.name)+'</h2><div class="self-values" id="self-summary">'+selfSummary()+'</div>'+
-    (CONFIG.ability.enabled?'<div class="actions">'+btn('人物能力','openPerson('+s.player.id+')',!!s.battle,'player-ability-button')+'</div><small>查看基礎屬性、專業技能、裝備與物品。查看期間時間暫停。</small>':'')+'</div>';
+  return '<div class="panel" id="self-panel"><h2>自己</h2><div id="self-summary">'+selfSummary()+'</div>'+
+    (CONFIG.ability.enabled?'<div class="actions">'+btn('人物能力','openPerson('+s.player.id+')',!!s.battle,'player-ability-button')+'</div><small>查看技能進度、裝備與物品。查看期間時間暫停。</small>':'')+'</div>';
 }
 function settingsPanel(){
   const choice=(key,label,values)=>'<div class="row"><strong>'+label+'</strong><span class="choice" role="group" aria-label="'+label+'">'+values.map(([v,n])=>'<button type="button" data-pref="'+key+'" data-value="'+v+'" aria-pressed="'+(uiPref[key]===v)+'" onclick="setDisplay(\''+key+'\',\''+v+'\')">'+n+'</button>').join('')+'</span></div>';
@@ -1061,8 +1153,7 @@ function settingsPanel(){
     '<h3>關於</h3><p class="muted">旅人紀事 0.4-C 試玩版。數值與內容可能調整。</p></div>';
 }
 function titleMarkup(){
-  const lines=roads.map(([a,b])=>'<line x1="'+towns[a].x+'" y1="'+towns[a].y+'" x2="'+towns[b].x+'" y2="'+towns[b].y+'"/>').join('')+towns.map(t=>'<circle cx="'+t.x+'" cy="'+t.y+'" r="7"/>').join('');
-  return '<div id="title-screen"><svg class="title-map" viewBox="0 0 560 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+lines+'</svg><h1>旅人紀事</h1>'+
+  return '<div id="title-screen"><svg class="title-map" viewBox="60 0 700 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+mapScenery+roadProfiles.map(r=>'<path class="map-road" d="'+mapArcPath(mapRoadArc(r))+'"/>').join('')+MAP_TOWNS.map(([x,y])=>'<g transform="translate('+x+' '+y+')">'+mapTownMark+'</g>').join('')+'</svg><h1>旅人紀事</h1>'+
     '<form class="intro" onsubmit="startFromTitle();return false"><p class="title-lead">沒有預言，沒有指定的英雄。<br>你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label>'+
     '<div class="actions"><button type="submit" class="main">踏上旅途</button><button type="button" onclick="importSave()">匯入存檔</button></div>'+
     '<details id="title-advanced"><summary>進階設定</summary><label>世界種子<input id="seed" type="number" placeholder="留空則隨機"></label></details>'+
