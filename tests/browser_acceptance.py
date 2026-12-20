@@ -3194,6 +3194,65 @@ def resource_observation_ui_checks(p):
     browser.close()
     passed("Known special point: checked on purpose, last sight in planning, search stop condition")
 
+def playtest_fix_ui_checks(p):
+    """Close-up map is named and can be widened; standing at an entrance says so; gathering shows the known condition."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    page.goto(LIVE_HTML.as_uri())
+    start(page,42)
+    nav=page.locator("#road-navigation")
+    heading=nav.locator("h2")
+    card=lambda name:page.locator("#life-actions .life-main").filter(has_text=name)
+    expect(heading).to_have_text("世界地圖")
+    playwright_expect(nav.get_by_role("button",name="看全圖",exact=True)).to_have_count(0)
+    # In town: the ordinary resource shows what the traveller sees now, and only scarcity is highlighted.
+    expect(card("採集糧食").locator(".resource-condition")).to_have_text("充足")
+    playwright_expect(card("採集糧食").locator(".resource-condition.alert")).to_have_count(0)
+    page.evaluate("""()=>{const d=resourceDefinitions.find(d=>d.scope==='town-0'&&d.kind==='food');window.before=s.placeState.stocks[d.id];
+        for(let i=before;i>0&&resourceCondition(s,d.id)!=='scarce';i--)s.placeState.stocks[d.id]=i;commit();}""")
+    expect(card("採集糧食").locator(".resource-condition.alert")).to_have_text("稀少")
+    page.locator("#life-actions").screenshot(path=OUT/"gather-condition.png")
+    # Stop exactly at the woodland entrance.
+    page.evaluate("""()=>{CONFIG.world.travelEncounterPerDanger=0;CONFIG.placeExploration.passiveChance=0;CONFIG.visitor.maxActive=0;
+        s.player.food=30;discoverLink(s,s.player,localLinkById('path-woodland-entry'));commit();}""")
+    page.evaluate("()=>{playLifeActivity=()=>true;openRoadDeparture(1,'path-woodland-entry')}")
+    button(page,"開始旅行").click()
+    page.evaluate("()=>{for(let i=0;i<40&&s.playerActivity;i++)advanceLifeActivity(60);render();}")
+    assert page.evaluate("!!s.playerRoad&&playerTrip().road.distance===240*ROAD_UNIT"),page.evaluate("JSON.stringify([s.playerRoad,s.playerActivity])")
+    before=state(page)
+    expect(heading).to_have_text("附近地圖")
+    entry=page.locator('#road-map [data-map="entry-path-woodland-entry"]')
+    expect(entry).to_have_attribute("aria-label","查看林地入口")
+    for press in ("Enter"," "):
+        entry.focus();page.keyboard.press(press)
+        expect(page.locator("#map-route")).to_have_text("你現在就在林地入口。")
+    # Widening is display only and keeps keyboard focus on the same control.
+    toggle=nav.get_by_role("button",name=re.compile("^看(全圖|附近)$"))
+    toggle.focus();page.keyboard.press("Enter")
+    expect(heading).to_have_text("世界地圖")
+    expect(page.locator("#road-map")).to_have_attribute("viewBox","20 0 770 430")
+    expect(toggle).to_have_text("看附近")
+    assert page.evaluate("document.activeElement.textContent")=="看附近"
+    for width in (1280,390,320):
+        page.set_viewport_size({"width":width,"height":800})
+        assert nav.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        nav.screenshot(path=OUT/f"whole-map-{width}.png")
+    toggle.click()
+    expect(heading).to_have_text("附近地圖")
+    assert page.locator("#road-map.zoom").count()==1
+    nav.screenshot(path=OUT/"close-up-320.png")
+    assert state(page)==before
+    # A special point only reports the last sight, even after its stock changed.
+    page.set_viewport_size({"width":1280,"height":800})
+    page.evaluate("""()=>{s.playerLocal={placeId:'woodland'};delete s.playerRoad;observePlace(s,s.player,'woodland');discoverResource(s,s.player,resourceById('point-woodland-herb'));
+        s.placeState.stocks['point-woodland-herb']=1;localStorage.setItem(LIFE_ADJUST_PREF_KEY,JSON.stringify({herb:{...readLifeAdjustment('herb'),resourceId:'point-woodland-herb'}}));render();}""")
+    expect(card("採集藥草").locator(".resource-condition")).to_have_text("上次充足")
+    assert not errors,errors
+    browser.close()
+    passed("Playtest fixes: close-up map heading and whole view, standing at an entrance, known resource condition on gathering")
+
 def journey_stress_checks(p):
     """Keyboard-only play keeps its place; long names and full lists fit narrow phones."""
     browser=p.chromium.launch()
@@ -3582,6 +3641,7 @@ if __name__ == "__main__":
                 journey_stress_checks(p)
                 page_question_checks(p)
                 resource_observation_ui_checks(p)
+                playtest_fix_ui_checks(p)
                 road_entrance_checks(p)
                 map_ui_checks(p)
                 # Preserve the original v5 assertions on an explicit test-only startup variant.

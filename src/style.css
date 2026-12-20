@@ -246,6 +246,7 @@ html{scroll-padding-top:var(--journey-status-height,98px)}
 .map-road{fill:none;stroke:var(--seal);stroke-width:1.8;stroke-dasharray:7 6}.map-road.chosen{stroke-width:3.4}
 .map-trail{fill:none;stroke:var(--ink);stroke-width:1.7;stroke-dasharray:2 5}
 .map-node text{font:700 21px var(--serif);fill:var(--ink);stroke:var(--paper);stroke-width:5;paint-order:stroke}.map-node.site text{font-size:19px}.map-node.unvisited text{fill:var(--dim)}
+.map-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.map-heading button{flex:none;padding:4px 9px;font-size:13px}
 .map-hit{fill:transparent}.map-ring{fill:none;stroke:var(--ink);stroke-width:2.2;opacity:0}
 .map-node.here .map-ring{stroke:var(--seal);opacity:1}.map-node.reachable{cursor:pointer}.map-node.reachable .map-ring{opacity:.55;stroke-dasharray:3 4}
 .map-node.asking{cursor:help}.map-node.asking:hover .map-ring{opacity:.4}#map-route{margin:8px 0 0}

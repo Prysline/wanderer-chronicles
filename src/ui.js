@@ -275,13 +275,21 @@ function knownRouteTo(target){
 function mapRouteMarkup(){
   if(!mapAsk||mapAsk.journey!==s||blocked()||mapAsk.at!==JSON.stringify(actorPlacePosition(s,s.player)))return '';
   const stops=knownRouteTo(mapAsk.key);
+  if(stops&&!stops.length)return '<p id="map-route" role="status">你現在就在<strong>'+esc(mapPointName(mapAsk.key))+'</strong>。</p>';
   return '<p id="map-route" role="status"><strong>'+esc(mapPointName(mapAsk.key))+'</strong>'+(stops?'無法一次抵達，依已知的路要經過：'+esc(stops.map(mapPointName).join(' → ')):'：還不知道怎麼前往')+'。</p>';
 }
 function mapKey(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();e.currentTarget.dispatchEvent(new MouseEvent('click',{bubbles:true}));}}
 // Outside a town the map closes in on the traveller; the frame depends only on the known position.
+// The traveller may still ask for the whole map; that choice is UI-only and not saved.
+let mapWhole=false;
+function mapHasCloseUp(){const trip=playerTrip();return !!(s.playerLocal||s.playerRoad&&trip&&knownRoadEntrances(trip).length);}
+function toggleMapWhole(){mapWhole=!mapWhole;render();}
+function mapHeading(){
+  if(!mapHasCloseUp())return '<h2>世界地圖</h2>';
+  return '<div class="map-heading"><h2>'+(mapWhole?'世界地圖':'附近地圖')+'</h2>'+btn(mapWhole?'看附近':'看全圖','toggleMapWhole()',false,'alt')+'</div>';
+}
 function mapFrame(point){
-  const trip=playerTrip();
-  if(!s.playerLocal&&!(s.playerRoad&&trip&&knownRoadEntrances(trip).length))return {zoom:false,frame:[20,0,770,430]};
+  if(mapWhole||!mapHasCloseUp())return {zoom:false,frame:[20,0,770,430]};
   const path=s.playerLocal?.path,c=path?mapArcPoint(mapLinkArc(localLinkById(path.roadId)),.5):point,w=470,h=262;
   return {zoom:true,frame:[clamp(c[0]-w/2,20,790-w),clamp(c[1]+22-h/2,0,430-h),w,h].map(v=>Math.round(v))};
 }
@@ -293,7 +301,7 @@ function map(){
     // Keep a name readable when its mark sits close to the edge of the frame.
     const shift=outside?0:(clamp(x,frame[0]+half,frame[0]+frame[2]-half)-x)/k,above=y+50*k>frame[1]+frame[3];
     return '<g class="map-node '+cls+(here?' here':'')+(to?' reachable':'')+(ask?' asking':'')+(roadSetup&&key===(roadSetup.entry?'entry-'+roadSetup.entry:'town-'+roadSetup.to)?' chosen':'')+'" data-map="'+key+'" transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') scale('+k+')"'+
-      (to?' role="button" tabindex="0" aria-label="在地圖上前往'+esc(to.name)+'" onclick="'+to.action+'" onkeydown="mapKey(event)"':ask?' role="button" tabindex="0" aria-label="查看怎麼前往'+esc(mapPointName(key))+'" onclick="mapAskRoute(\''+key+'\')" onkeydown="mapKey(event)"':'')+'><circle class="map-hit" r="'+(cls==='entry'?36:48)+'"/><circle class="map-ring" r="'+(cls==='entry'?13:25)+'"/>'+mark+(label?'<text x="'+shift.toFixed(1)+'" y="'+(above?-22:cls==='town'?45:36)+'" text-anchor="middle">'+esc(label)+'</text>':'')+'</g>';
+      (to?' role="button" tabindex="0" aria-label="在地圖上前往'+esc(to.name)+'" onclick="'+to.action+'" onkeydown="mapKey(event)"':ask?' role="button" tabindex="0" aria-label="'+(cls==='entry'&&x===point[0]&&y===point[1]?'查看':'查看怎麼前往')+esc(mapPointName(key))+'" onclick="mapAskRoute(\''+key+'\')" onkeydown="mapKey(event)"':'')+'><circle class="map-hit" r="'+(cls==='entry'?36:48)+'"/><circle class="map-ring" r="'+(cls==='entry'?13:25)+'"/>'+mark+(label?'<text x="'+shift.toFixed(1)+'" y="'+(above?-22:cls==='town'?45:36)+'" text-anchor="middle">'+esc(label)+'</text>':'')+'</g>';
   };
   const links=(known?.routes??[]).map(localLinkById).filter(Boolean);
   const places=Object.entries(known?.places??{}).filter(([id,v])=>v.located&&MAP_PLACES[id]);
@@ -1241,7 +1249,7 @@ function lifeActionsPanel(){
   ];
   return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">生活行動 <small>'+dateHint('說明',s.v===6?'採集保留符合條件的進度。工作須先受聘並預留報酬，完成一批後重新聘僱；中止按有效工時比例結算整數工資，未完成的商品不入庫。預估依目前效率與需求，實際結果可能改變。旅館固定時長，一次付費。':'採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>!gatherRulesEnabled()||(!isGatherKind(kind)||knownGatherTargets(s,s.player,kind).length>0)&&(!s.playerLocal||localTravelAllowed(kind))).map(([kind,label,sub,action,plain])=>{
     const remembered=lifeAdjustable(kind)?readLifeAdjustment(kind):null,reason=lifeActionReason(kind,remembered?.resourceId),adjust=!plain&&lifeAdjustable(kind),canAdjust=!reason||!blocked()&&gatherRulesEnabled()&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).some(d=>believedCondition(d)!=='depleted');
-    let mainReason=reason,warning='';
+    let mainReason=reason,warning='',condition='';
     if(adjust&&CONFIG.minuteLife.enabled){
       const a=remembered;
       const d=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,s.player,kind,a.resourceId):null;
@@ -1251,9 +1259,13 @@ function lifeActionsPanel(){
         const est=lifeAdjustmentEstimate(a);
         if(est.met||est.invalid)mainReason=est.text;
         else if(est.zero)warning=est.short;
+        if(d&&playerObservationEnabled()&&!mainReason){
+          const known=believedCondition(d),name=resourceStateNames[known];
+          if(name)condition=' · <span class="resource-condition'+(known==='scarce'?' alert':'')+'">'+(d.type==='ordinary'?'':'上次')+name+'</span>';
+        }
       }
     }
-    return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(mainReason?'disabled':'')+'><strong>'+esc(plain??lifeNames[kind])+'</strong><small>'+esc(sub)+'</small>'+(mainReason?'<small class="alert">'+moneyMarkup(mainReason)+'</small>':warning?'<small class="alert">'+moneyMarkup(warning)+'</small>':'')+'</button>'+
+    return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(mainReason?'disabled':'')+'><strong>'+esc(plain??lifeNames[kind])+'</strong><small>'+esc(sub)+condition+'</small>'+(mainReason?'<small class="alert">'+moneyMarkup(mainReason)+'</small>':warning?'<small class="alert">'+moneyMarkup(warning)+'</small>':'')+'</button>'+
       (adjust?'<button class="alt life-adjust-button" type="button" aria-label="調整'+lifeNames[kind]+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(canAdjust?'':'disabled')+'>調整</button>':'')+'</div>';
   }).join('')+'</div>'+lifeAdjustmentForm()+'</div>';
 }
@@ -1486,7 +1498,7 @@ function renderPage(){
   app.innerHTML=journeyStatusMarkup()+'<div class="book'+(fighting()?' spread'+(tabVisible('fight')?' fighting':''):'')+(s.dead?' ended':'')+'">'+(fighting()?fightPages():'')+
     (s.dead?'<div class="notice alert end-notice"><span>旅程已結束。你可以匯出紀錄或建立新旅程。</span><span class="actions">'+btn('匯出紀錄','exportSave()')+btn('建立新旅程','resetGame()')+'</span></div>':'')+
     (storageError?'<div class="notice alert"><span>瀏覽器無法自動儲存，請到設定匯出存檔。</span>'+btn('開啟設定',"setTab('set')")+'</div>':'')+
-    pageMarkup('trip',(s.dead?journeyEndMarkup():'')+'<div class="panel" id="road-navigation"><h2>世界地圖</h2>'+map()+mapRouteMarkup()+knownPlacesMarkup()+(s.dead?'':roadNavigationMarkup())+'</div>'+(s.dead?'':lifeActionsPanel()))+
+    pageMarkup('trip',(s.dead?journeyEndMarkup():'')+'<div class="panel" id="road-navigation">'+mapHeading()+map()+mapRouteMarkup()+knownPlacesMarkup()+(s.dead?'':roadNavigationMarkup())+'</div>'+(s.dead?'':lifeActionsPanel()))+
     pageMarkup('town',townPanel(open,active)+securityPanel()+garrisonPanel()+externalEconomyPanel())+
     pageMarkup('people',(playerOutsideTown()?'':localPeople())+`<div class="panel" id="world-people"><h2>各地人物的動向</h2><small>常駐人物依飽食、體力、補給與目標安排活動；與你同地或在道路上相遇時才能交易。${playerOutsideTown()?'目前遇見的人列在「'+(s.playerLocal?'場所':'道路')+'」。':''}</small><div id="world-people-list">${worldPeopleRows()}</div></div>`+roster())+
     pageMarkup('self',fightBack()+selfPanel())+pageMarkup('diary',diaryMarkup())+pageMarkup('set',fightBack()+settingsPanel())+(fighting()?'':tabsMarkup())+'</div>'+
