@@ -3151,6 +3151,49 @@ def page_question_checks(p):
     browser.close()
     passed("Page questions and notices: gear sale in market and person trade, refusal, poor market, leaving a carriage, paused time, import, new journey")
 
+def resource_observation_ui_checks(p):
+    """At a known special point the player checks it on purpose, and plans only with what they last saw."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    page.goto(LIVE_HTML.as_uri())
+    start(page,42)
+    page.evaluate("""()=>{s.player.food=30;for(const l of localLinks)if(!s.player.placeKnowledge.routes.includes(l.id))discoverLink(s,s.player,l);
+        s.playerLocal={placeId:'woodland'};observePlace(s,s.player,'woodland');reconcileLifeProgress();commit();}""")
+    check=page.get_by_role("button",name="查看特殊點",exact=True)
+    playwright_expect(check).to_have_count(0)
+    page.evaluate("()=>{discoverResource(s,s.player,resourceById('point-woodland-herb'));s.worldMinute+=1;s.placeState.stocks['point-woodland-herb']=1;commit();}")
+    expect(check).to_contain_text("1 分鐘")
+    page.get_by_role("button",name="調整採集藥草",exact=True).click()
+    target=page.get_by_label("採集目標",exact=True)
+    expect(target).to_contain_text("隱蔽藥草點（上次看到充足")
+    target.select_option("point-woodland-herb")
+    expect(page.locator("#life-estimate")).to_contain_text("上次看到充足")
+    page.get_by_role("button",name="調整採集藥草",exact=True).click()
+    page.get_by_role("button",name="調整探索",exact=True).click()
+    stop=page.get_by_label("停止方式",exact=True)
+    stop.select_option("condition")
+    expect(stop).to_contain_text("已確認所有已知特殊點")
+    expect(page.locator("#life-estimate")).to_contain_text("預估 1 分鐘")
+    for width in (1280,390,320):
+        page.set_viewport_size({"width":width,"height":800})
+        assert page.locator("#life-actions").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        page.locator("#life-actions").screenshot(path=OUT/f"special-point-{width}.png")
+    page.set_viewport_size({"width":1280,"height":800})
+    minute=page.evaluate("s.worldMinute")
+    check.click()
+    page.wait_for_function("!!s.activityResult")
+    result=page.get_by_label("活動結果",exact=True)
+    expect(result).to_contain_text("隱蔽藥草點（藥草）稀少")
+    assert page.evaluate("s.worldMinute")==minute+1
+    page.screenshot(path=OUT/"special-point-checked.png")
+    before=state(page);page.reload()
+    assert state(page)==storage(page)==before
+    assert not errors,errors
+    browser.close()
+    passed("Known special point: checked on purpose, last sight in planning, search stop condition")
+
 def journey_stress_checks(p):
     """Keyboard-only play keeps its place; long names and full lists fit narrow phones."""
     browser=p.chromium.launch()
@@ -3538,6 +3581,7 @@ if __name__ == "__main__":
                 journey_diary_checks(p)
                 journey_stress_checks(p)
                 page_question_checks(p)
+                resource_observation_ui_checks(p)
                 road_entrance_checks(p)
                 map_ui_checks(p)
                 # Preserve the original v5 assertions on an explicit test-only startup variant.

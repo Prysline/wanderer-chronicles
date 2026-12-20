@@ -133,6 +133,7 @@ jobs:
           node tests/release-v6.cjs
           node tests/selected-v6-scenarios.cjs
           node tests/journey-chronicle.cjs
+          node tests/resource-observation.cjs
           node tests/offer-reservation.cjs
       - name: Selected v6 annual and five-year world observation
         if: matrix.part == 'v6-world'
