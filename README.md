@@ -75,7 +75,7 @@ v0.4-C：PC 與 NPC 共用分鐘時鐘、道路及場所位置、實際移動、
 - [原版基準及測試說明](baseline/v0.1/README.md)
 
 ## 開發與單檔生成
-開發原始碼位於 `src/`：HTML 外殼與 CSS、`config.js`（設定及資料）、`text/messages.js`（文字代號與變數）、`text/zh-Hant.js`（中文文字）、`text.js`（由代號產生畫面文字）、`save-text.js`（舊存檔文字轉代號）、`world-time.js`（絕對分鐘時鐘）、`road-travel.js`（道路拓撲、固定精度移動、成長、馬車、風險及交會）、`state.js`（共用狀態）、`activity.js`（PC 生活與活動結算）、`npc-life.js`（NPC 需求、活動與工作競爭）、`journal.js`（有限紀錄、人物引用、交易摘要及戰鬥紀錄）、`chronicle.js`（旅程目標、印章、累計次數與探索紀錄）、`characters.js`（人物生命週期與能力）、`equipment.js`（裝備核心及共用操作）、`person-trade.js`（人物需求、報價、資源轉移及自主交易）、`person-quest.js`（個人委託、報酬預留、自主履約及義務生命週期）、`core.js`（世界及玩家運算）、`ui.js`、`storage.js`（存檔及啟動）。維持原生 JavaScript 與原 script 執行順序。
+開發原始碼位於 `src/`：HTML 外殼與 CSS、`config.js`（設定及資料）、`text/messages.js`（文字代號與變數）、`text/zh-Hant.js`（中文文字）、`text/en.js` 與 `text/en-names.js`（英文句子與名稱，尚未開放，不含在 `index.html`；`node build.cjs --preview-lang=en` 可產生不提交的本機預覽 `index.en.html`）、`text.js`（由代號產生畫面文字）、`save-text.js`（舊存檔文字轉代號）、`world-time.js`（絕對分鐘時鐘）、`road-travel.js`（道路拓撲、固定精度移動、成長、馬車、風險及交會）、`state.js`（共用狀態）、`activity.js`（PC 生活與活動結算）、`npc-life.js`（NPC 需求、活動與工作競爭）、`journal.js`（有限紀錄、人物引用、交易摘要及戰鬥紀錄）、`chronicle.js`（旅程目標、印章、累計次數與探索紀錄）、`characters.js`（人物生命週期與能力）、`equipment.js`（裝備核心及共用操作）、`person-trade.js`（人物需求、報價、資源轉移及自主交易）、`person-quest.js`（個人委託、報酬預留、自主履約及義務生命週期）、`core.js`（世界及玩家運算）、`ui.js`、`storage.js`（存檔及啟動）。維持原生 JavaScript 與原 script 執行順序。
 
 從 Repo 根目錄使用 Node.js（CI 使用 22）執行，無需安裝第三方依賴：
 ```sh

@@ -125,6 +125,7 @@ jobs:
         run: |
           node build.cjs --check
           node tests/build-test.cjs
+          node tests/english-text.cjs
           node -r ./tests/legacy-v5-preload.cjs tests/world-time.cjs
           node -r ./tests/legacy-v5-preload.cjs tests/road-travel.cjs
       - name: Selected v6 core and save checks

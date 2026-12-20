@@ -48,6 +48,18 @@ try {
     assert.match(failed.stderr, message);
     fs.writeFileSync(file, original);
   }
+  // An unfinished language is listed without stopping the build, but a wrong variable still fails.
+  const en = path.join(tmp, 'src/text/en.js'), english = fs.readFileSync(en, 'utf8');
+  fs.writeFileSync(en, english.replace(/  'action\.rest':.*\r?\n/, ''));
+  const partial = run();
+  ok(partial);
+  assert.match(partial.stderr, /Not translated yet\nen: missing text for action\.rest/);
+  fs.writeFileSync(en, english.replace('Arriving in {town}', 'Arriving in {place}'));
+  const wrong = run();
+  assert.notEqual(wrong.status, 0);
+  assert.match(wrong.stderr, /en: variables differ in action\.arrive/);
+  fs.writeFileSync(en, english);
+  assert.notEqual(run('--preview-lang=xx').status, 0);
   ok(run());
   console.log('PASS: text tables and wording comparisons are checked');
   console.log('PASS: single-file generation, reproducibility, missing/stale output rejection and rebuild');
