@@ -42,6 +42,12 @@ const road=roadDistance(0,1)*lifeConfig.roadMinutes;
 // Accepted before the news: the courier is still paid for the delivery.
 {const a=load();s.towns[1].stock[0]+=4;wait(1);accept(a.id);const gold=s.player.gold,room=s.towns[1].stock[0];
  s.player.loc=1;reconcileLifeProgress();complete(a.id);assert.equal(a.status,'done');assert.equal(s.player.gold,gold+a.reward);assert.equal(s.towns[1].stock[0],room+4);assert.equal(sum(),gold0);}
+// The destination keeps room from publication, without counting the goods as arriving.
+{const a=load(),cap=marketCap(0,1);assert.equal(reservedMarketCapacity(s,1,0,cap),cap-4);assert.equal(publicDeliveryDemand(1,0).accepted,0);
+ const p=s.player;p.loc=1;p.food+=cap;let sold=0;while(townMarketGood(s,p,0,'personal',false,1,1,cap))sold++;
+ assert(sold>0);assert.equal(s.towns[1].stock[0],cap-4);p.food-=cap-sold;p.loc=0;reconcileLifeProgress();assert(validRelease(s));
+ assert.deepEqual(townQuestReasons(a),[]);accept(a.id);assert.equal(a.status,'active');assert(validRelease(s));
+ p.loc=1;reconcileLifeProgress();complete(a.id);assert.equal(a.status,'done');assert.equal(s.towns[1].stock[0],cap);assert(validRelease(s));}
 // A partial fall shrinks the offer and returns the matching share.
 {const a=load(),cost=a.goodsCost,reward=a.reward;s.towns[1].stock[0]+=3;wait(1);assert.equal(a.posted.notice.qty,1);wait(road);
  assert.equal(a.status,'open');assert.equal(a.qty,1);assert.equal(a.heldCargo,1);assert.equal(a.goodsCost,Math.ceil(cost/4));assert.equal(a.reward,reward);assert.equal(a.posted.notice,null);assert.equal(s.towns[0].stock[0],source0-1);assert.equal(s.economy.accounts[1].gold,funds[1]-a.escrow);}
@@ -68,4 +74,17 @@ for(let h=0;h<45*24;h++){advancePlayerTime(60,'wait',{playerNeeds:false});reconc
  if(h%24===0)assert(validRelease(s));}
 assert(offers>500);console.log('PASS offers stay available',x0,offers);
 `,seed);
+// Two extremes: a player who fills each destination as soon as an offer appears,
+// and one who fills two towns with herbs every day.
+for(const [seed,mode] of [[1,'offer'],[42,'offer'],[1,'herbs'],[42,'herbs']])play(source,`
+newGame('一直賣',String(x0));let offers=0,sold=0;const seen=new Set(),starving=[0,0],home=s.player.loc;
+const fill=(i,g)=>{const p=s.player,k=inventory(g),have=p[k];p.loc=i;p[k]=9999;while(townMarketGood(s,p,g,'personal',false,1,Math.max(1,salePriceFor(p,i,g)),marketCap(g,i)))sold++;p[k]=have;p.loc=home;};
+for(let h=1;h<=45*24;h++){advancePlayerTime(60,'wait',{playerNeeds:false});reconcileLifeProgress();
+ if(x1==='offer')for(const q of s.quests.filter(q=>postedOffer(q)&&!seen.has(q.id))){seen.add(q.id);fill(q.to,q.g);}
+ if(x1==='herbs'&&h%24===12)for(const i of [3,4])fill(i,1);
+ for(const q of s.quests)if(postedOffer(q)){offers++;assert(canReserveTownQuest(q),'blocked '+x0+'/'+h);}
+ starving[0]+=s.npcs.filter(n=>n.satiety===0).length;starving[1]+=s.npcs.length;
+ if(h%24===0)assert(validRelease(s),'state '+x0+'/'+h);}
+assert(offers>100&&sold>100);assert(starving[0]/starving[1]<.02);console.log('PASS selling without end',x1,x0,offers,sold);
+`,seed,mode);
 console.log('PASS offer reservation');
