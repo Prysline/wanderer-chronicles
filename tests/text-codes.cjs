@@ -16,6 +16,22 @@ return {${api.map(n=>`${n}:typeof ${n}==='undefined'?undefined:${n}`)},get s(){r
 }
 const page=path.join(__dirname,'../index.html'),now=load(page);
 
+// Names shown differently from the wording older saves hold.
+const RENAMED={'person-02':'羅南','person-07':'賽門','visitor-03':'雷蒙','visitor-05':'莫里','visitor-08':'海柔'};
+// Comparisons with an earlier release show its names, so everything else must match exactly.
+function earlierNames(g){g.run("for(const [name,id] of Object.entries(SAVED_TEXT.people))TEXT_LANGUAGES['zh-Hant']['person.'+id]=name");}
+// An old save shows the new name for the person, while sentences already written keep the old one.
+function renaming(){
+  now.newGame('改名','42');
+  const w=oldWording(now.s),n=w.npcs.find(n=>n.name==='羅恩'),t='羅恩帶著糧食離開青石鎮。';
+  n.followed=true;w.log.unshift({day:w.day,t,category:'world',refs:[{id:n.id,start:0,end:2}]});
+  const x=now.upgradeRelease(w);assert(now.validRelease(x));assert.equal(x.npcs.find(m=>m.id===n.id).name,'person-02');
+  now.s=now.hydrateJourney(x);now.render();
+  assert(now.app.innerHTML.includes('羅南'));assert.equal(now.s.log[0].t,t);assert(now.run('journalText(s.log[0])').includes('羅恩'));
+  const shown=Object.values(now.run('SAVED_TEXT').people).map(id=>now.run('textOf')('person.'+id));
+  assert.equal(new Set(shown).size,shown.length,'names stay distinct');
+}
+
 function tables(){
   const {SAVED_TEXT:old,TEXT_MESSAGES:ids,TEXT_LANGUAGES:lang}=now.run('({SAVED_TEXT,TEXT_MESSAGES,TEXT_LANGUAGES})');
   const zh=lang['zh-Hant'],groups={people:'person',roles:'role',goals:'goal',actions:'action',reasons:'reason'};
@@ -24,7 +40,7 @@ function tables(){
     for(const [text,code] of Object.entries(old[list])){
       assert(Object.hasOwn(ids,group+'.'+code),code);
       // The saved wording for town work was already shown differently.
-      if(code!=='contract')assert.equal(zh[group+'.'+code],code==='work'&&group==='action'?'打零工並補給':text);
+      if(code!=='contract')assert.equal(zh[group+'.'+code],code==='work'&&group==='action'?'打零工並補給':RENAMED[code]??text);
     }
   }
   const action=t=>now.run('savedAction')(t);
@@ -167,9 +183,10 @@ async function continueSaves(old,seed,steps,seen){
   assert(continued>1);for(const was of opened)await opening(was);return saves;
 }
 (async()=>{
-tables();conversion();now.newGame('舊旅人','42');await opening(oldWording(now.s));console.log('PASS: wording table, old-save conversion, unknown wording and malformed text IDs');
+tables();conversion();renaming();now.newGame('舊旅人','42');await opening(oldWording(now.s));console.log('PASS: wording table, old-save conversion, unknown wording and malformed text IDs');
 const [file,...seeds]=process.argv.slice(2);
 if(file){
+  earlierNames(now);
   const seen=new Set(),old=load(file),same=old.run('RELEASE_MODEL')===now.run('RELEASE_MODEL');
   for(const seed of (seeds.length?seeds:['42']).map(Number)){
     if(same){compare(old,seed,900,seen);console.log('PASS: same saves and pages as the earlier release, seed '+seed);}

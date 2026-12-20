@@ -70,10 +70,10 @@ def equipped_initial(page):
     assert actual["v"] == 5 and "placeState" in actual
     projected.pop("placeState")
     projected["v"] = 4
-    # The original save holds wording; this one holds IDs that must show the same wording.
+    # The original save holds wording; this one holds IDs. Five names were reworded later.
     assert projected.pop("textFormat") == 1
     for n in projected["npcs"]:
-        n.update(page.evaluate("n=>({name:personText(n),role:roleText(n),action:actionText(n.action),npcGoal:textOf('goal.'+n.npcGoal)})", n))
+        n.update(page.evaluate("n=>({name:Object.keys(SAVED_TEXT.people).find(t=>SAVED_TEXT.people[t]===n.name),role:roleText(n),action:actionText(n.action),npcGoal:textOf('goal.'+n.npcGoal)})", n))
     assert all(e.get('category')=='player' for e in projected['log'])
     for e in projected['log']:
         e.pop('category')
