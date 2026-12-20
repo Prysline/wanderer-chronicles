@@ -250,7 +250,7 @@ function confirmEquippedTransfer(n,id,verb){
   const g=gearActorView(n).gear;
   if(!g||!Object.values(g.slots).includes(id))return true;
   const item=g.items.find(i=>i.id===id);
-  return !!item&&confirm('即將'+verb+'已裝備的'+Equipment.types[item.type].name+' #'+id+'（'+item.durability+'/'+item.maxDurability+'），並卸下裝備。確定？');
+  return !!item&&askConfirm('即將'+verb+'已裝備的'+Equipment.types[item.type].name+' #'+id+'（'+item.durability+'/'+item.maxDurability+'），並卸下裝備。確定？');
 }
 function playerGearAction(action,id,tab){
   if(!s||blocked()||!CONFIG.equipment.enabled||playerOutsideTown()&&['buy','sell','repair'].includes(action))return false;

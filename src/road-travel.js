@@ -248,6 +248,10 @@ function pruneRoadContacts(w=s){
   if(w.dead)for(const c of w.roadContacts)c.status='passed';
   if(!w.roadContacts.length)delete w.roadContacts;
 }
+function releaseDepartedContacts(w=s){
+  w.roadContacts=w.roadContacts.filter(c=>contactActors(c,w).every(Boolean));
+  if(!w.roadContacts.length)delete w.roadContacts;
+}
 function releaseRoadContacts(){for(const c of playerRoadContacts())c.status='passed';}
 function declineRoadContact(id){
   if(!s||blocked())return false;

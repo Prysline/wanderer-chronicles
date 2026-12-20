@@ -11,8 +11,8 @@
 button.person-name{background:none;border:0;border-radius:2px;padding:0;color:var(--ink);font:inherit;font-weight:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 button.person-name:hover:not(:disabled){background:none;color:var(--ink)}
 button.person-name:focus-visible{outline:2px solid var(--good);outline-offset:3px}
-#person-dialog,#life-warning-dialog{position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 24px));max-width:none;max-height:calc(100% - 24px);overflow:auto;padding:16px;border:1px solid var(--dim);border-radius:6px;background:var(--paper);color:var(--ink);box-shadow:0 12px 48px #000b}
-#person-dialog::backdrop,#life-warning-dialog::backdrop{background:#101410b8}
+#person-dialog,#life-warning-dialog,#page-confirm{position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 24px));max-width:none;max-height:calc(100% - 24px);overflow:auto;padding:16px;border:1px solid var(--dim);border-radius:6px;background:var(--paper);color:var(--ink);box-shadow:0 12px 48px #000b}
+#person-dialog::backdrop,#life-warning-dialog::backdrop,#page-confirm::backdrop{background:#101410b8}
 #person-dialog[open],#life-warning-dialog[open]{display:flex;flex-direction:column;gap:12px}
 #person-dialog [hidden]{display:none!important}
 .person-modal-heading{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}.person-modal-heading>div{min-width:0;overflow-wrap:anywhere}.person-modal-heading h2{margin:0}
@@ -33,7 +33,9 @@ button.person-name:focus-visible{outline:2px solid var(--good);outline-offset:3p
 .gear-row{display:flex;align-items:center;gap:5px;padding:3px 0;flex-wrap:wrap}
 .gear-row>.gear-line{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) auto;gap:5px;align-items:baseline;flex:1 1 185px;font-size:14px;min-width:0}
 .gear-name,.gear-effect{min-width:0;overflow-wrap:anywhere}.gear-name small{font-size:11px}.gear-status{color:var(--good)}.gear-value{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;overflow-wrap:normal}
-button.item-name{border:0;background:none;padding:0;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:2px;text-align:left;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+button.item-name{border:0;background:none;padding:0;position:relative;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:2px;text-align:left;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+/* A larger touch area without changing the row layout. */
+button.item-name::after{content:'';position:absolute;inset:-4px 0}
 button.item-name:hover:not(:disabled){background:none;color:var(--ink)}
 .gear-row>button,.gear-row>.actions>button{font-size:12px;padding:4px 6px;white-space:nowrap}
 .gear-row>.actions{margin:0;gap:4px;max-width:100%}.gear-price{white-space:nowrap}
@@ -86,10 +88,17 @@ button.item-name:hover:not(:disabled){background:none;color:var(--ink)}
   #person-dialog .inventory-list{--inventory-cols:minmax(80px,1.25fr) minmax(0,1fr) 4em 3.1em;--inventory-gap:4px;scrollbar-width:thin;padding-right:4px}
   #person-dialog .inventory-row .inventory-value{white-space:nowrap;overflow-wrap:normal}
 }
+/* The narrowest phones with large text: tab names stay inside their buttons and effects on one line. */
+@media(max-width:360px){
+  #person-dialog .person-tabs.gear-tabs{gap:3px}#person-dialog .gear-tabs button{font-size:13px;padding:6px 0}
+  #person-dialog .inventory-list{--inventory-cols:minmax(73px,1.1fr) minmax(0,1fr) 3.8em 2.9em;font-size:13px}
+  #person-dialog .equip-list{--inventory-cols:minmax(73px,1.1fr) minmax(0,1fr) 3.8em 2.9em}
+  #person-dialog .inventory-head{font-size:13px}#person-dialog .inventory-effect{white-space:nowrap}
+}
 
 /* Relative event text stays inline; the exact date is shown only on demand. */
 .date-hint{display:inline-block;max-width:100%;vertical-align:baseline}
-button.date-hint-trigger{display:inline-block;max-width:100%;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;line-height:inherit;text-align:left;white-space:normal;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+button.date-hint-trigger{display:inline-block;max-width:100%;min-height:24px;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;line-height:inherit;text-align:left;white-space:normal;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
 button.date-hint-trigger.alert{color:var(--alert)}
 button.date-hint-trigger:hover:not(:disabled){background:none;text-decoration-style:solid}
 button.date-hint-trigger:focus-visible{outline:2px solid var(--good);outline-offset:2px}
@@ -131,7 +140,7 @@ button.date-hint-trigger:focus-visible{outline:2px solid var(--good);outline-off
 .person-contracts h3{font-size:14px;margin:4px 0}
 
 /* Compact history and combat detail; historical names never act as links. */
-.journal-switch{gap:4px;margin:4px 0 6px}.journal-switch button{font-size:12px;padding:3px 6px;white-space:nowrap}.historical-person{color:var(--dim)}.battle-lines{max-height:112px;overflow:auto;font-size:13px;margin:6px 0}.battle-lines>div{padding:2px 0}#recent-battle{margin-top:6px;font-size:13px}#recent-battle summary{cursor:pointer}
+.journal-switch{gap:4px;margin:4px 0 6px}.journal-switch button{font-size:12px;padding:3px 6px;white-space:nowrap}.historical-person{color:var(--dim)}.battle-lines{max-height:112px;overflow:auto;font-size:13px;margin:6px 0}.battle-lines>div{padding:2px 0}#recent-battle{margin-top:6px;font-size:13px}#recent-battle summary{cursor:pointer;padding:3px 0}
 
 /* Keep reasons on a single additional line in the existing compact rows. */
 .money{white-space:nowrap}.action-reason{color:var(--alert);font-size:12px;line-height:1.4;margin:2px 0}.gear-row:has(>.action-reason){flex-wrap:wrap}.gear-row>.action-reason{flex-basis:100%}.contract-line .person-name{display:inline}
@@ -170,8 +179,8 @@ html{scroll-padding-top:80px}
 }
 #person-gear .inventory-action button+button{margin-top:2px}
 #gear-picker{margin-top:5px;min-width:0}
-.gear-picker-heading{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:13px}
-.gear-picker-heading button{padding:3px 6px;font-size:12px}
+.gear-picker-heading{font-size:13px}
+#person-gear button[aria-expanded=true]{background:var(--sel);border-color:var(--good)}
 .journal-warning{color:var(--alert)}
 
 /* Minute-life status: group time and needs, then identity/possessions. */
@@ -184,10 +193,11 @@ html{scroll-padding-top:80px}
 .activity-main strong{color:var(--ink);white-space:nowrap}.activity-main small{font-size:12px}.activity-main .bar{height:5px;min-width:50px;flex:0 0 60px}
 .activity-controls{display:flex;gap:4px;flex-wrap:wrap;flex:none}.activity-controls button{font-size:12px;padding:4px 7px;white-space:nowrap}
 html{scroll-padding-top:var(--journey-status-height,98px)}
-.life-actions-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+/* As many columns as the page itself can hold, never fewer than two. */
+.life-actions-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,50% - 3px),1fr));gap:6px;margin-bottom:8px}
 .life-action{display:flex;align-items:stretch;gap:3px;min-width:0}.life-main{flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;gap:2px;padding:6px 7px;text-align:left;line-height:1.3;overflow-wrap:anywhere}.life-main strong{font-size:14px}.life-main small{font-size:11px;line-height:1.25}.life-main:disabled{opacity:1;background:var(--paper2);color:var(--dim);border-color:var(--line)}.life-main:disabled .alert{color:var(--alert)}.life-adjust-button{flex:none;padding:3px 5px;font-size:11px;white-space:nowrap}.life-adjust-button[aria-expanded=true]{border-color:var(--good);background:var(--sel)}
 .life-adjust{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px 10px;padding:7px;margin:6px 0;background:var(--paper2);border:1px solid var(--line);border-radius:4px}.life-adjust>strong{flex-basis:100%;font-size:13px;color:var(--ink)}.life-adjust label{display:flex;flex-direction:column;gap:2px;font-size:12px;min-width:0}.life-adjust input,.life-adjust select{font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--dim);padding:4px 5px;border-radius:3px;width:auto;max-width:100%}.life-adjust input{width:110px}.life-adjust>button{padding:4px 8px;font-size:13px}.life-adjust>small{flex-basis:100%;font-size:12px}
-@media(max-width:700px){#journey-status .hud-primary,#journey-status .hud-secondary{gap:3px 6px}.hud-clock{font-size:12px}.activity-panel{align-items:flex-start;gap:4px;padding:5px}.activity-main{font-size:12px}.activity-main small{font-size:11px}.activity-controls{gap:3px}.activity-controls button{padding:3px 5px}.life-actions-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#journey-status .hud-primary,#journey-status .hud-secondary{gap:3px 6px}.hud-clock{font-size:12px}.activity-panel{align-items:flex-start;gap:4px;padding:5px}.activity-main{font-size:12px}.activity-main small{font-size:11px}.activity-controls{gap:3px}.activity-controls button{padding:3px 5px}}
 @media(max-width:420px){#journey-status .player-hud .bar{flex-basis:16px;width:16px}#journey-status .hud-primary,#journey-status .hud-secondary{gap:3px 5px}.life-main{padding:5px}.life-adjust-button{padding:3px 4px}.activity-panel{flex-wrap:wrap}.activity-main{flex-basis:100%}.activity-controls{margin-left:auto;align-items:center}}
 
 .local-people-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;letter-spacing:inherit}.local-people-toggle span{font:12px system-ui,sans-serif;color:var(--dim)}.local-people-toggle:focus-visible{outline:2px solid var(--good);outline-offset:3px}.local-person-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;max-width:190px}.local-person-actions button{font-size:12px;padding:4px 6px;white-space:nowrap}.local-person-actions>small{font-size:10px;flex-basis:100%;text-align:right}.local-person-actions .action-reason{flex-basis:100%;text-align:right}@media(max-width:420px){.local-person-actions{max-width:103px}.local-person-actions button{padding:3px 5px}}
@@ -216,6 +226,7 @@ html{scroll-padding-top:var(--journey-status-height,98px)}
 /* Road departure and location controls */
 .road-setup{display:grid;gap:8px;margin-top:10px;padding:12px;border:1px solid var(--line,var(--line));border-radius:10px;min-width:0}.road-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.road-fields label{min-width:0}.road-fields select{width:100%;min-width:0;font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--dim);padding:4px 5px;border-radius:3px}.road-setup small{overflow-wrap:anywhere}.road-setup .actions{flex-wrap:wrap}@media(max-width:420px){.road-fields{grid-template-columns:1fr}.road-setup{padding:9px}}
 
+#page-confirm p{margin:0 0 12px;overflow-wrap:anywhere}#page-confirm .actions{justify-content:flex-end;margin:0}
 #life-warning-dialog[open]{gap:8px;overflow:hidden}
 #life-warning-dialog>.person-modal-heading,#life-warning-dialog>.life-warning-actions{flex-shrink:0}
 .life-warning-content{overflow:auto;min-height:0;overflow-wrap:anywhere}
@@ -758,6 +769,10 @@ function pruneRoadContacts(w=s){
   if(w.dead)for(const c of w.roadContacts)c.status='passed';
   if(!w.roadContacts.length)delete w.roadContacts;
 }
+function releaseDepartedContacts(w=s){
+  w.roadContacts=w.roadContacts.filter(c=>contactActors(c,w).every(Boolean));
+  if(!w.roadContacts.length)delete w.roadContacts;
+}
 function releaseRoadContacts(){for(const c of playerRoadContacts())c.status='passed';}
 function declineRoadContact(id){
   if(!s||blocked())return false;
@@ -969,7 +984,7 @@ function startLocalJourney(id){
   const position=actorPlacePosition(s,s.player),known=s.player.placeKnowledge.routes;
   if(!knownLocalConnections(position,known).some(c=>c.id===id))return false;
   const previous=s.playerRoad,returnRoad=s.playerLocal?.returnRoad;
-  if(previous?.carriage&&!confirm('進入此通路須提前下車，已付車資不退。確定？'))return false;
+  if(previous?.carriage&&!askConfirm('進入此通路須提前下車，已付車資不退。確定？'))return false;
   const path=localDeparture(position,id,known);
   if(garrisonEnabled()&&!leaveGarrisonForTravel())return false;
   if(previous){
@@ -1992,11 +2007,11 @@ function garrisonNpcDecision(n){
 }
 function leaveGarrisonForTravel(){
   if(!garrisonContract(s,s.player))return true;
-  if(!confirm('離開北境要塞將提前解除駐防契約，未完成薪資及未用糧食退回。確定？'))return false;
+  if(!askConfirm('離開北境要塞將提前解除駐防契約，未完成薪資及未用糧食退回。確定？'))return false;
   return closeGarrison(s.player);
 }
 function playerHireGarrison(){if(hireGarrison(s.player)){commit();return true;}return false;}
-function playerCancelGarrison(){if(blocked()||!garrisonContract(s,s.player)||!confirm('提前解除駐防契約？已完成班次保留報酬。'))return false;if(closeGarrison(s.player)){commit();return true;}return false;}
+function playerCancelGarrison(){if(blocked()||!garrisonContract(s,s.player)||!askConfirm('提前解除駐防契約？已完成班次保留報酬。'))return false;if(closeGarrison(s.player)){commit();return true;}return false;}
 function validGarrisonState(w,model){
   const acts=[w.playerActivity,w.activityResult,...w.npcs.map(n=>n.npcActivity),...dormantVisitors(w).map(n=>n.npcActivity)].filter(Boolean);
   if(!['bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return !Object.hasOwn(w,'garrisonState')&&acts.every(a=>!['garrison','barracks'].includes(a.kind));
@@ -2391,7 +2406,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   const cost=kind==='inn'?CONFIG.survival.innCost:road?.mode==='carriage'?roadFare(roadById(road.roadId).length):0;
   if(cost&&!townCashAvailable(s,s.player.loc,s.player,'background',true,cost))return false;
   if(s.playerRoad?.carriage&&duration>ROAD_SHORT_STOP-s.playerRoad.carriage.shortStopMinutes){
-    if(!confirm('此活動超過馬車剩餘自主短停額度，須結束搭乘且已付費用不退。確定？'))return false;
+    if(!askConfirm('此活動超過馬車剩餘自主短停額度，須結束搭乘且已付費用不退。確定？'))return false;
     disembarkRoadTrip(s.playerRoad);
   }
   if(s.playerRoad)releaseRoadContacts();
@@ -2449,7 +2464,7 @@ function changeRoadMode(mode){
   const t=playerTrip();if(!t||s.dead||s.battle||s.playerActivity&&s.playerActivity.kind!=='travel'||!ROAD_MODES.includes(mode))return false;
   if(mode===t.road.mode)return true;
   if(mode==='carriage')return false; // Cannot hire a new carriage out on the road.
-  if(t.carriage){if(!confirm('提前下車不退費，確定改為徒步？'))return false;disembarkRoadTrip(t);}
+  if(t.carriage){if(!askConfirm('提前下車不退費，確定改為徒步？'))return false;disembarkRoadTrip(t);}
   t.road=roadSetMode(t.road,mode);updateActiveRoadEstimate(t);commit();return true;
 }
 function setRoadContactMode(mode){
@@ -2471,7 +2486,7 @@ function turnRoadTrip(){
   const road=roadTurn(t.road);
   if(t.carriage){
     const fee=roadFare(roadRemaining(road),false);
-    if(s.player.gold<fee||!Number.isSafeInteger(t.cost+fee)||!confirm('馬車折返追加 '+fee+' G，確定？'))return false;
+    if(s.player.gold<fee||!Number.isSafeInteger(t.cost+fee)||!askConfirm('馬車折返追加 '+fee+' G，確定？'))return false;
     if(!settleTownCash(s,t.loc,s.player,'background',true,fee))return false;
     t.cost+=fee;
   }
@@ -2573,7 +2588,7 @@ function resumeWaitActivity(){
   a.state='running';commit();playLifeActivity();return true;
 }
 function endWaitActivity(){
-  if(!s?.playerActivity||s.gatherDecision||s.playerActivity.kind==='travel'||!confirm('結束目前活動？已經過的時間及消耗不會退回。'))return false;
+  if(!s?.playerActivity||s.gatherDecision||s.playerActivity.kind==='travel'||!askConfirm('結束目前活動？已經過的時間及消耗不會退回。'))return false;
   finishLifeActivity('interrupted');commit();return true;
 }
 function dismissActivityResult(){
@@ -2596,8 +2611,8 @@ function playLifeActivity(){
   const frame=()=>{
     playbackTimer=null;
     if(s!==journey||s.playerActivity!==activity||activity.state!=='running'){clearLifePlayback();return;}
-    // Native dialogs and confirmation block state progression, not merely display.
-    if(!document.getElementById('person-dialog')?.open)advanceLifeActivity(slice,true);
+    // Open dialogs and confirmation block state progression, not merely display.
+    if(!document.getElementById('person-dialog')?.open&&!pageDialogOpen())advanceLifeActivity(slice,true);
     if(s===journey&&s.playerActivity===activity&&activity.state==='running')playbackTimer=setTimeout(frame,70);
     else clearLifePlayback();
   };
@@ -3313,12 +3328,12 @@ function toggleFollow(id){
     if(n.followed===true)delete n.followed;
     else{
       if(isVisitor(n)&&!sameTownPosition(s,n,s.player))return;
-      if(isVisitor(n)&&retainedCount()>=CONFIG.visitor.maxRetained){alert('保留訪客名額已滿，請先管理人物名冊。');return}
+      if(isVisitor(n)&&retainedCount()>=CONFIG.visitor.maxRetained){showNotice('保留訪客名額已滿，請先管理人物名冊。');return}
       n.followed=true;
     }
   }else{
     const d=dormantVisitors().find(n=>n.id===id);
-    if(!d||!confirm('解除關注後，此已離開人物的保留資料將永久移除，無法恢復。確定？'))return;
+    if(!d||!askConfirm('解除關注後，此已離開人物的保留資料將永久移除，無法恢復。確定？'))return;
     recordEconomyBoundary(s,'visitorOut',d.gold);
     removeDormant(id);
   }
@@ -3349,6 +3364,8 @@ function expireVisitors(){
     if(n.followed!==true)recordEconomyBoundary(s,'visitorOut',n.gold);
     return false;
   });
+  // Someone met on the road in this same minute may have just left the region.
+  if(s.roadContacts)releaseDepartedContacts();
 }
 function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter(isVisitor).length>=c.maxActive||s.npcs.some(n=>isVisitor(n)&&n.loc===loc)||s.nextCharacterId>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(s.day+c.stayDays))return;
   const eligible=dormantVisitors().filter(n=>eligibleForReunion(n,loc));
@@ -3683,7 +3700,7 @@ function confirmEquippedTransfer(n,id,verb){
   const g=gearActorView(n).gear;
   if(!g||!Object.values(g.slots).includes(id))return true;
   const item=g.items.find(i=>i.id===id);
-  return !!item&&confirm('即將'+verb+'已裝備的'+Equipment.types[item.type].name+' #'+id+'（'+item.durability+'/'+item.maxDurability+'），並卸下裝備。確定？');
+  return !!item&&askConfirm('即將'+verb+'已裝備的'+Equipment.types[item.type].name+' #'+id+'（'+item.durability+'/'+item.maxDurability+'），並卸下裝備。確定？');
 }
 function playerGearAction(action,id,tab){
   if(!s||blocked()||!CONFIG.equipment.enabled||playerOutsideTown()&&['buy','sell','repair'].includes(action))return false;
@@ -5834,7 +5851,7 @@ function blocked(){return s.dead||!!s.battle||!!s.playerActivity}function accept
   if(blocked())return false;
   const q=s.quests.find(q=>q.id===id);
   if(!q||!playerTownQuest(q)||s.day>q.until||transportQuest(q)&&q.returning)return false;
-  if(!confirm('放棄城鎮委託將降低聲望，確定？'))return false;
+  if(!askConfirm('放棄城鎮委託將降低聲望，確定？'))return false;
   if(!refundTownQuest(q))return false;
   if(!transportQuest(q))q.status='abandoned';s.player.rep-=CONFIG.quest.expiryRepLoss;
   log('放棄委託：'+questName(q)+'，聲望 −'+CONFIG.quest.expiryRepLoss+'。','player',true);commit();return true;
@@ -5922,7 +5939,7 @@ function questManagement(open,active){
     '<div id="personal-quests"'+(questView==='personal'?'':' hidden')+'><h3>進行中 ('+mine.length+'/'+CONFIG.personQuest.playerMax+')</h3>'+(mine.map(q=>contractRow(q)).join('')||'<small>尚未承接個人委託。</small>')+'<h3>當地可承接</h3>'+(local.map(q=>contractRow(q)).join('')||'<small>目前沒有可承接的個人委託。</small>')+'</div></div>';
 }
 function runContractUI(id,action,issuer){
-  if(action==='abandon'&&!confirm('放棄個人委託將降低聲望，確定？'))return false;
+  if(action==='abandon'&&!askConfirm('放棄個人委託將降低聲望，確定？'))return false;
   const prior=questView,view=issuer?capturePersonUI():null;
   questView='personal';
   if(!playerContractAction(id,action)){questView=prior;return false}
@@ -6330,14 +6347,17 @@ function openGearPicker(slot){
   // Only a player gear panel has actionable slot buttons (never an NPC panel).
   if(!d.querySelector('#person-gear button[onclick="openGearPicker(\''+slot+'\')"]'))return false;
   const choices=gearChoices(s.player,slot);if(!choices.length)return false;
-  panel.dataset.slot=slot;
-  panel.innerHTML='<div class="gear-picker-heading"><strong>選擇'+gearSlotNames[slot]+'</strong>'+btn('返回','closeGearPicker()',false,'alt')+'</div><div class="inventory-list">'+inventoryHeading()+choices.map(i=>inventoryRow(esc(Equipment.types[i.type].name)+' <small>#'+i.id+'</small>',compactGearEffect(i),i.durability+'/'+i.maxDurability,btn('裝備',"chooseGear('"+slot+"',"+i.id+")"))).join('')+'</div>';
-  panel.hidden=false;panel.querySelector('button')?.focus();return true;
+  // The button that opened the list also folds it.
+  if(!panel.hidden&&panel.dataset.slot===slot){closeGearPicker();return false;}
+  closeGearPicker(false);panel.dataset.slot=slot;
+  panel.innerHTML='<div class="gear-picker-heading"><strong>選擇'+gearSlotNames[slot]+'</strong></div><div class="inventory-list">'+inventoryHeading()+choices.map(i=>inventoryRow(esc(Equipment.types[i.type].name)+' <small>#'+i.id+'</small>',compactGearEffect(i),i.durability+'/'+i.maxDurability,btn('裝備',"chooseGear('"+slot+"',"+i.id+")"))).join('')+'</div>';
+  panel.hidden=false;const opener=gearPickerButton(slot);opener.setAttribute('aria-expanded','true');opener.focus();panel.scrollIntoView?.({block:'nearest'});return true;
 }
+function gearPickerButton(slot){return document.querySelector('#person-gear button[onclick="openGearPicker(\''+slot+'\')"]');}
 function closeGearPicker(focus=true){
   const panel=document.getElementById('gear-picker');if(!panel||panel.hidden)return false;
   const slot=panel.dataset.slot;panel.hidden=true;panel.innerHTML='';
-  if(focus)document.querySelector('#person-gear button[onclick="openGearPicker(\''+slot+'\')"]')?.focus();return true;
+  const opener=gearPickerButton(slot);opener?.setAttribute('aria-expanded','false');if(focus)opener?.focus();return true;
 }
 function chooseGear(slot,id){
   const panel=document.getElementById('gear-picker');
@@ -6350,7 +6370,7 @@ function gearPanels(n){
   const slots=Object.keys(gearSlotNames),dash='—',readOnly=pc&&disabled?actionReasons([blockedReason()+'，僅可查看']):'';
   const equipRows=slots.map(slot=>{
     const i=g.items.find(i=>i.id===g.slots[slot]);
-    const options=gearChoices(n,slot),pick=btn(i?'更換':'裝備',"openGearPicker('"+slot+"')",disabled||!options.length,'alt');
+    const options=gearChoices(n,slot),pick=btn(i?'更換':'裝備',"openGearPicker('"+slot+"')",disabled||!options.length,'alt').replace('<button ','<button aria-expanded="false" aria-controls="gear-picker" ');
     const action=pc?(i?pick+btn('卸下',"playerGearAction('unequip','"+slot+"',2)",disabled,'alt'):pick):dash;
     return i?personGearRow(i,n,action,gearSlotNames[slot]):inventoryRow('未裝備',dash,dash,action,gearSlotNames[slot]);
   }).join('');
@@ -6383,14 +6403,58 @@ function marketReasons(i){
   else if(s.v===6&&!townCashAvailable(s,p.loc,p,'market',false,salePriceFor(p,p.loc,i)))reasons.push('市集收購資金不足');
   return reasons;
 }
+// Every question and notice is part of the page; the browser's own dialogs are
+// never used, since some viewers refuse them. After a yes, the original click,
+// choice or form is repeated and checks all of its own conditions again.
+let confirmedMessages=[];
+function askConfirm(message,again=null){
+  if(confirmedMessages.includes(message))return true;
+  openPageConfirm(message,again);
+  return false;
+}
+function showNotice(message){openPageDialog(message,'<button type="button" data-answer="ok">知道了</button>');}
+function pageDialogOpen(){return !!document.getElementById('page-confirm')?.open;}
+// The page may have been drawn again meanwhile, so find the control by its action.
+function repeatableAction(event){
+  const type=event?.type,name='on'+type,source=['click','change','submit'].includes(type)?event.target?.closest?.('['+name+']'):null;
+  if(!source)return null;
+  const action=source.getAttribute(name),value=source.value;
+  return ()=>{
+    const target=source.isConnected?source:[...document.querySelectorAll('['+name+']')].find(e=>e.getAttribute(name)===action);
+    if(!target||target.disabled)return;
+    if(type==='change')target.value=value;
+    target.dispatchEvent(new Event(type,{bubbles:true,cancelable:true}));
+  };
+}
+function openPageDialog(message,buttons){
+  if(!document.body?.append)return null;
+  document.getElementById('page-confirm')?.remove();
+  const d=document.createElement('dialog');d.id='page-confirm';d.setAttribute('aria-labelledby','page-confirm-text');
+  d.innerHTML='<p id="page-confirm-text">'+esc(message)+'</p><div class="actions">'+buttons+'</div>';
+  d.addEventListener('close',()=>d.remove());
+  for(const b of d.querySelectorAll('button'))b.addEventListener('click',()=>d.close());
+  document.body.append(d);d.showModal();d.querySelector('[data-answer=no],[data-answer=ok]').focus();return d;
+}
+function openPageConfirm(message,again){
+  const repeat=again??repeatableAction(globalThis.event);
+  if(!repeat)return false;
+  const agreed=[...confirmedMessages,message],d=openPageDialog(message,'<button type="button" data-answer="yes">確定</button><button type="button" class="alt" data-answer="no">取消</button>');
+  if(!d)return false;
+  d.querySelector('[data-answer=yes]').addEventListener('click',()=>{
+    d.remove();
+    confirmedMessages=agreed;try{repeat();}finally{confirmedMessages=[];}
+  });
+  return true;
+}
 function equipmentMarket(){return CONFIG.equipment.enabled?'<div class="actions">'+btn('裝備市集與維修','openEquipmentMarket()',!!s.battle,'alt')+'</div>':''}
 function equipmentMarketContents(){
   const w=gearWorldView(),market=w.equipment?.markets[w.player.loc]||[],p=w.player,g=p.gear;
   if(!g)return '';
   const rows=gearGroups(market,i=>'<div class="gear-row">'+gearItemText(i,p.id,'stock')+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn('購買裝備',"runMarketGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+(blocked()||p.gold<Equipment.buyPrice(i)?'<small class="action-reason gear-reason">'+esc(blockedReason()||'資金不足')+'</small>':'')+'</div>');
   const own=gearGroups(g.items,i=>{
-    const cost=Equipment.repairPrice(i),value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType;
-    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full,'alt')+'</div>'+actionReasons(blocked()?[blockedReason()]:[p.gold<cost?'維修資金不足':'',i.maxDurability-CONFIG.equipment.repairLoss<=i.durability?'目前無法提升耐久':'',!value?'無出售價值':full?'市集同類裝備已滿':''].filter(Boolean))+'</div>';
+    const cost=Equipment.repairPrice(i),value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType,
+      poor=!!value&&!full&&!townCashAvailable(w,p.loc,p,'market',false,value);
+    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full||poor,'alt')+'</div>'+actionReasons(blocked()?[blockedReason()]:[p.gold<cost?'維修資金不足':'',i.maxDurability-CONFIG.equipment.repairLoss<=i.durability?'目前無法提升耐久':'',!value?'無出售價值':full?'市集同類裝備已滿':poor?'市集收購資金不足':''].filter(Boolean))+'</div>';
   });
   return '<section id="equipment-market"><small>有限個體庫存。維修降低最大耐久；買賣與維修不推進時間。</small>'+actionReasons(blocked()?[blockedReason()+'，僅可查看']:[])+'<h3>市集庫存</h3><div class="gear-list">'+(rows||'<small>目前沒有裝備商品。</small>')+'</div><h3>我的裝備物品</h3><div class="gear-list">'+(own||'<small>沒有可管理的裝備。</small>')+'</div></section>';
 }
@@ -6592,7 +6656,7 @@ function openPerson(id){
   if(!n||!d||d.open)return;
   delete d._itemReturn;delete d._tradeReturn;d.setAttribute('aria-labelledby','person-title');d.innerHTML=personInfoMarkup(n);d.showModal();
 }
-function closePerson(){const d=document.getElementById('person-dialog');if(d?.open){if(d._itemReturn)backItemDetail();else if(d._tradeReturn)backPersonTrade();else if(!closeGearPicker())d.close()}}
+function closePerson(){const d=document.getElementById('person-dialog');if(d?.open){if(d._itemReturn)backItemDetail();else if(d._tradeReturn)backPersonTrade();else d.close()}}
 function personBackdrop(e){if(e.target!==e.currentTarget)return;const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePerson()}
 function personTab(i){
   const d=document.getElementById('person-dialog');if(!d?.open)return;
@@ -6699,6 +6763,27 @@ function diaryMarkup(){
 }
 
 let renderedJourney=null,renderedDead=false;
+// A control that starts or ends something is often gone or disabled after the redraw.
+// Keyboard players return to it, or to the control used before it, once it is back.
+let byKeyboard=false,focusTrail=[],focusLost=false;
+if(typeof document!=='undefined'&&document.addEventListener){
+  document.addEventListener('keydown',()=>{byKeyboard=true;},true);
+  document.addEventListener('pointerdown',()=>{byKeyboard=false;focusLost=false;},true);
+}
+function findControl(k){
+  const root=document.querySelector(k.root);
+  return root&&[...root.querySelectorAll('button,[data-map]')].filter(b=>b.getAttribute('onclick')===k.action)[k.index];
+}
+function keepFocus(k){
+  const ready=k=>{const b=findControl(k);return b&&!b.disabled&&b.getClientRects().length?b:null;};
+  if(k){
+    const b=findControl(k);if(b&&!b.disabled)b.focus({preventScroll:true});
+    focusTrail=[...focusTrail.filter(x=>x.root!==k.root||x.action!==k.action||x.index!==k.index),k].slice(-3);
+    focusLost=byKeyboard&&document.activeElement===document.body;
+  }else if(document.activeElement!==document.body)focusLost=false;
+  if(!focusLost||s?.playerActivity||document.querySelector('dialog[open]'))return;
+  for(const x of [...focusTrail].reverse()){const b=ready(x);if(b){b.focus({preventScroll:true});focusLost=false;return b;}}
+}
 // A fight, its result and the end of a journey start at the top, with the next action in focus.
 function showTurningPoint(ended){
   if(typeof window==='undefined'||!window.scrollTo)return;
@@ -6723,8 +6808,9 @@ function restoreMainUI(v){
   if(!v)return;
   for(const selector of v.details){const el=document.querySelector(selector);if(el)el.open=true}
   [...document.querySelectorAll('#journey-journal .log')].forEach((e,i)=>{if(v.lists[i])e.scrollTop=v.lists[i].scroll});
-  if(v.focusKey){const k=v.focusKey,root=document.querySelector(k.root),button=root&&[...root.querySelectorAll('button,[data-map]')].filter(b=>b.getAttribute('onclick')===k.action)[k.index];if(button&&!button.disabled)button.focus({preventScroll:true})}
+  const returned=keepFocus(v.focusKey);
   window.scrollTo(v.x,v.y);
+  returned?.scrollIntoView({block:'nearest'});
 }
 let lifeAdjust=null,roadSetup=null;
 const LIFE_ADJUST_PREF_KEY='wanderer_life_adjust_v1';
@@ -7017,7 +7103,7 @@ function lifeActionsPanel(){
         else if(est.zero)warning=est.short;
       }
     }
-    return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(mainReason?'disabled':'')+'><strong>'+esc(lifeNames[kind])+'</strong><small>'+esc(sub)+'</small>'+(mainReason?'<small class="alert">'+esc(mainReason)+'</small>':warning?'<small class="alert">'+esc(warning)+'</small>':'')+'</button>'+
+    return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(mainReason?'disabled':'')+'><strong>'+esc(lifeNames[kind])+'</strong><small>'+esc(sub)+'</small>'+(mainReason?'<small class="alert">'+moneyMarkup(mainReason)+'</small>':warning?'<small class="alert">'+moneyMarkup(warning)+'</small>':'')+'</button>'+
       (adjust?'<button class="alt life-adjust-button" type="button" aria-label="調整'+lifeNames[kind]+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(canAdjust?'':'disabled')+'>調整</button>':'')+'</div>';
   }).join('')+'</div>'+lifeAdjustmentForm()+'</div>';
 }
@@ -7289,7 +7375,7 @@ function valid(x,version=5,securityModel='legacy'){
 
 function validRelease(x){return valid(x,RELEASE_VERSION,RELEASE_VERSION===6?RELEASE_MODEL:'legacy');}
 function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}save();render()}
-function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){alert('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!validRelease(x))throw Error();if(s&&!confirm('以匯入存檔取代目前旅程？'))return;installJourney(x)}catch(e){alert('存檔無法讀取或格式不符。')}};f.click()}
-function resetGame(){if(confirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
+function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){showNotice('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!validRelease(x))throw Error();if(s&&!askConfirm('以匯入存檔取代目前旅程？',()=>installJourney(x)))return;installJourney(x)}catch(e){showNotice('存檔無法讀取或格式不符。')}};f.click()}
+function resetGame(){if(askConfirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
 try{let x=JSON.parse(localStorage.getItem(KEY));if(validRelease(x))s=hydrateJourney(x)}catch(e){}render();
 </script></body></html>

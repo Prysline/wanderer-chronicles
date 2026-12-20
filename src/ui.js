@@ -78,7 +78,7 @@ function questManagement(open,active){
     '<div id="personal-quests"'+(questView==='personal'?'':' hidden')+'><h3>進行中 ('+mine.length+'/'+CONFIG.personQuest.playerMax+')</h3>'+(mine.map(q=>contractRow(q)).join('')||'<small>尚未承接個人委託。</small>')+'<h3>當地可承接</h3>'+(local.map(q=>contractRow(q)).join('')||'<small>目前沒有可承接的個人委託。</small>')+'</div></div>';
 }
 function runContractUI(id,action,issuer){
-  if(action==='abandon'&&!confirm('放棄個人委託將降低聲望，確定？'))return false;
+  if(action==='abandon'&&!askConfirm('放棄個人委託將降低聲望，確定？'))return false;
   const prior=questView,view=issuer?capturePersonUI():null;
   questView='personal';
   if(!playerContractAction(id,action)){questView=prior;return false}
@@ -486,14 +486,17 @@ function openGearPicker(slot){
   // Only a player gear panel has actionable slot buttons (never an NPC panel).
   if(!d.querySelector('#person-gear button[onclick="openGearPicker(\''+slot+'\')"]'))return false;
   const choices=gearChoices(s.player,slot);if(!choices.length)return false;
-  panel.dataset.slot=slot;
-  panel.innerHTML='<div class="gear-picker-heading"><strong>選擇'+gearSlotNames[slot]+'</strong>'+btn('返回','closeGearPicker()',false,'alt')+'</div><div class="inventory-list">'+inventoryHeading()+choices.map(i=>inventoryRow(esc(Equipment.types[i.type].name)+' <small>#'+i.id+'</small>',compactGearEffect(i),i.durability+'/'+i.maxDurability,btn('裝備',"chooseGear('"+slot+"',"+i.id+")"))).join('')+'</div>';
-  panel.hidden=false;panel.querySelector('button')?.focus();return true;
+  // The button that opened the list also folds it.
+  if(!panel.hidden&&panel.dataset.slot===slot){closeGearPicker();return false;}
+  closeGearPicker(false);panel.dataset.slot=slot;
+  panel.innerHTML='<div class="gear-picker-heading"><strong>選擇'+gearSlotNames[slot]+'</strong></div><div class="inventory-list">'+inventoryHeading()+choices.map(i=>inventoryRow(esc(Equipment.types[i.type].name)+' <small>#'+i.id+'</small>',compactGearEffect(i),i.durability+'/'+i.maxDurability,btn('裝備',"chooseGear('"+slot+"',"+i.id+")"))).join('')+'</div>';
+  panel.hidden=false;const opener=gearPickerButton(slot);opener.setAttribute('aria-expanded','true');opener.focus();panel.scrollIntoView?.({block:'nearest'});return true;
 }
+function gearPickerButton(slot){return document.querySelector('#person-gear button[onclick="openGearPicker(\''+slot+'\')"]');}
 function closeGearPicker(focus=true){
   const panel=document.getElementById('gear-picker');if(!panel||panel.hidden)return false;
   const slot=panel.dataset.slot;panel.hidden=true;panel.innerHTML='';
-  if(focus)document.querySelector('#person-gear button[onclick="openGearPicker(\''+slot+'\')"]')?.focus();return true;
+  const opener=gearPickerButton(slot);opener?.setAttribute('aria-expanded','false');if(focus)opener?.focus();return true;
 }
 function chooseGear(slot,id){
   const panel=document.getElementById('gear-picker');
@@ -506,7 +509,7 @@ function gearPanels(n){
   const slots=Object.keys(gearSlotNames),dash='—',readOnly=pc&&disabled?actionReasons([blockedReason()+'，僅可查看']):'';
   const equipRows=slots.map(slot=>{
     const i=g.items.find(i=>i.id===g.slots[slot]);
-    const options=gearChoices(n,slot),pick=btn(i?'更換':'裝備',"openGearPicker('"+slot+"')",disabled||!options.length,'alt');
+    const options=gearChoices(n,slot),pick=btn(i?'更換':'裝備',"openGearPicker('"+slot+"')",disabled||!options.length,'alt').replace('<button ','<button aria-expanded="false" aria-controls="gear-picker" ');
     const action=pc?(i?pick+btn('卸下',"playerGearAction('unequip','"+slot+"',2)",disabled,'alt'):pick):dash;
     return i?personGearRow(i,n,action,gearSlotNames[slot]):inventoryRow('未裝備',dash,dash,action,gearSlotNames[slot]);
   }).join('');
@@ -539,14 +542,58 @@ function marketReasons(i){
   else if(s.v===6&&!townCashAvailable(s,p.loc,p,'market',false,salePriceFor(p,p.loc,i)))reasons.push('市集收購資金不足');
   return reasons;
 }
+// Every question and notice is part of the page; the browser's own dialogs are
+// never used, since some viewers refuse them. After a yes, the original click,
+// choice or form is repeated and checks all of its own conditions again.
+let confirmedMessages=[];
+function askConfirm(message,again=null){
+  if(confirmedMessages.includes(message))return true;
+  openPageConfirm(message,again);
+  return false;
+}
+function showNotice(message){openPageDialog(message,'<button type="button" data-answer="ok">知道了</button>');}
+function pageDialogOpen(){return !!document.getElementById('page-confirm')?.open;}
+// The page may have been drawn again meanwhile, so find the control by its action.
+function repeatableAction(event){
+  const type=event?.type,name='on'+type,source=['click','change','submit'].includes(type)?event.target?.closest?.('['+name+']'):null;
+  if(!source)return null;
+  const action=source.getAttribute(name),value=source.value;
+  return ()=>{
+    const target=source.isConnected?source:[...document.querySelectorAll('['+name+']')].find(e=>e.getAttribute(name)===action);
+    if(!target||target.disabled)return;
+    if(type==='change')target.value=value;
+    target.dispatchEvent(new Event(type,{bubbles:true,cancelable:true}));
+  };
+}
+function openPageDialog(message,buttons){
+  if(!document.body?.append)return null;
+  document.getElementById('page-confirm')?.remove();
+  const d=document.createElement('dialog');d.id='page-confirm';d.setAttribute('aria-labelledby','page-confirm-text');
+  d.innerHTML='<p id="page-confirm-text">'+esc(message)+'</p><div class="actions">'+buttons+'</div>';
+  d.addEventListener('close',()=>d.remove());
+  for(const b of d.querySelectorAll('button'))b.addEventListener('click',()=>d.close());
+  document.body.append(d);d.showModal();d.querySelector('[data-answer=no],[data-answer=ok]').focus();return d;
+}
+function openPageConfirm(message,again){
+  const repeat=again??repeatableAction(globalThis.event);
+  if(!repeat)return false;
+  const agreed=[...confirmedMessages,message],d=openPageDialog(message,'<button type="button" data-answer="yes">確定</button><button type="button" class="alt" data-answer="no">取消</button>');
+  if(!d)return false;
+  d.querySelector('[data-answer=yes]').addEventListener('click',()=>{
+    d.remove();
+    confirmedMessages=agreed;try{repeat();}finally{confirmedMessages=[];}
+  });
+  return true;
+}
 function equipmentMarket(){return CONFIG.equipment.enabled?'<div class="actions">'+btn('裝備市集與維修','openEquipmentMarket()',!!s.battle,'alt')+'</div>':''}
 function equipmentMarketContents(){
   const w=gearWorldView(),market=w.equipment?.markets[w.player.loc]||[],p=w.player,g=p.gear;
   if(!g)return '';
   const rows=gearGroups(market,i=>'<div class="gear-row">'+gearItemText(i,p.id,'stock')+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn('購買裝備',"runMarketGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+(blocked()||p.gold<Equipment.buyPrice(i)?'<small class="action-reason gear-reason">'+esc(blockedReason()||'資金不足')+'</small>':'')+'</div>');
   const own=gearGroups(g.items,i=>{
-    const cost=Equipment.repairPrice(i),value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType;
-    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full,'alt')+'</div>'+actionReasons(blocked()?[blockedReason()]:[p.gold<cost?'維修資金不足':'',i.maxDurability-CONFIG.equipment.repairLoss<=i.durability?'目前無法提升耐久':'',!value?'無出售價值':full?'市集同類裝備已滿':''].filter(Boolean))+'</div>';
+    const cost=Equipment.repairPrice(i),value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType,
+      poor=!!value&&!full&&!townCashAvailable(w,p.loc,p,'market',false,value);
+    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full||poor,'alt')+'</div>'+actionReasons(blocked()?[blockedReason()]:[p.gold<cost?'維修資金不足':'',i.maxDurability-CONFIG.equipment.repairLoss<=i.durability?'目前無法提升耐久':'',!value?'無出售價值':full?'市集同類裝備已滿':poor?'市集收購資金不足':''].filter(Boolean))+'</div>';
   });
   return '<section id="equipment-market"><small>有限個體庫存。維修降低最大耐久；買賣與維修不推進時間。</small>'+actionReasons(blocked()?[blockedReason()+'，僅可查看']:[])+'<h3>市集庫存</h3><div class="gear-list">'+(rows||'<small>目前沒有裝備商品。</small>')+'</div><h3>我的裝備物品</h3><div class="gear-list">'+(own||'<small>沒有可管理的裝備。</small>')+'</div></section>';
 }
@@ -748,7 +795,7 @@ function openPerson(id){
   if(!n||!d||d.open)return;
   delete d._itemReturn;delete d._tradeReturn;d.setAttribute('aria-labelledby','person-title');d.innerHTML=personInfoMarkup(n);d.showModal();
 }
-function closePerson(){const d=document.getElementById('person-dialog');if(d?.open){if(d._itemReturn)backItemDetail();else if(d._tradeReturn)backPersonTrade();else if(!closeGearPicker())d.close()}}
+function closePerson(){const d=document.getElementById('person-dialog');if(d?.open){if(d._itemReturn)backItemDetail();else if(d._tradeReturn)backPersonTrade();else d.close()}}
 function personBackdrop(e){if(e.target!==e.currentTarget)return;const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePerson()}
 function personTab(i){
   const d=document.getElementById('person-dialog');if(!d?.open)return;
@@ -855,6 +902,27 @@ function diaryMarkup(){
 }
 
 let renderedJourney=null,renderedDead=false;
+// A control that starts or ends something is often gone or disabled after the redraw.
+// Keyboard players return to it, or to the control used before it, once it is back.
+let byKeyboard=false,focusTrail=[],focusLost=false;
+if(typeof document!=='undefined'&&document.addEventListener){
+  document.addEventListener('keydown',()=>{byKeyboard=true;},true);
+  document.addEventListener('pointerdown',()=>{byKeyboard=false;focusLost=false;},true);
+}
+function findControl(k){
+  const root=document.querySelector(k.root);
+  return root&&[...root.querySelectorAll('button,[data-map]')].filter(b=>b.getAttribute('onclick')===k.action)[k.index];
+}
+function keepFocus(k){
+  const ready=k=>{const b=findControl(k);return b&&!b.disabled&&b.getClientRects().length?b:null;};
+  if(k){
+    const b=findControl(k);if(b&&!b.disabled)b.focus({preventScroll:true});
+    focusTrail=[...focusTrail.filter(x=>x.root!==k.root||x.action!==k.action||x.index!==k.index),k].slice(-3);
+    focusLost=byKeyboard&&document.activeElement===document.body;
+  }else if(document.activeElement!==document.body)focusLost=false;
+  if(!focusLost||s?.playerActivity||document.querySelector('dialog[open]'))return;
+  for(const x of [...focusTrail].reverse()){const b=ready(x);if(b){b.focus({preventScroll:true});focusLost=false;return b;}}
+}
 // A fight, its result and the end of a journey start at the top, with the next action in focus.
 function showTurningPoint(ended){
   if(typeof window==='undefined'||!window.scrollTo)return;
@@ -879,8 +947,9 @@ function restoreMainUI(v){
   if(!v)return;
   for(const selector of v.details){const el=document.querySelector(selector);if(el)el.open=true}
   [...document.querySelectorAll('#journey-journal .log')].forEach((e,i)=>{if(v.lists[i])e.scrollTop=v.lists[i].scroll});
-  if(v.focusKey){const k=v.focusKey,root=document.querySelector(k.root),button=root&&[...root.querySelectorAll('button,[data-map]')].filter(b=>b.getAttribute('onclick')===k.action)[k.index];if(button&&!button.disabled)button.focus({preventScroll:true})}
+  const returned=keepFocus(v.focusKey);
   window.scrollTo(v.x,v.y);
+  returned?.scrollIntoView({block:'nearest'});
 }
 let lifeAdjust=null,roadSetup=null;
 const LIFE_ADJUST_PREF_KEY='wanderer_life_adjust_v1';
@@ -1173,7 +1242,7 @@ function lifeActionsPanel(){
         else if(est.zero)warning=est.short;
       }
     }
-    return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(mainReason?'disabled':'')+'><strong>'+esc(lifeNames[kind])+'</strong><small>'+esc(sub)+'</small>'+(mainReason?'<small class="alert">'+esc(mainReason)+'</small>':warning?'<small class="alert">'+esc(warning)+'</small>':'')+'</button>'+
+    return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(mainReason?'disabled':'')+'><strong>'+esc(lifeNames[kind])+'</strong><small>'+esc(sub)+'</small>'+(mainReason?'<small class="alert">'+moneyMarkup(mainReason)+'</small>':warning?'<small class="alert">'+moneyMarkup(warning)+'</small>':'')+'</button>'+
       (adjust?'<button class="alt life-adjust-button" type="button" aria-label="調整'+lifeNames[kind]+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(canAdjust?'':'disabled')+'>調整</button>':'')+'</div>';
   }).join('')+'</div>'+lifeAdjustmentForm()+'</div>';
 }

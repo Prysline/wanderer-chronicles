@@ -11,12 +11,12 @@ function toggleFollow(id){
     if(n.followed===true)delete n.followed;
     else{
       if(isVisitor(n)&&!sameTownPosition(s,n,s.player))return;
-      if(isVisitor(n)&&retainedCount()>=CONFIG.visitor.maxRetained){alert('保留訪客名額已滿，請先管理人物名冊。');return}
+      if(isVisitor(n)&&retainedCount()>=CONFIG.visitor.maxRetained){showNotice('保留訪客名額已滿，請先管理人物名冊。');return}
       n.followed=true;
     }
   }else{
     const d=dormantVisitors().find(n=>n.id===id);
-    if(!d||!confirm('解除關注後，此已離開人物的保留資料將永久移除，無法恢復。確定？'))return;
+    if(!d||!askConfirm('解除關注後，此已離開人物的保留資料將永久移除，無法恢復。確定？'))return;
     recordEconomyBoundary(s,'visitorOut',d.gold);
     removeDormant(id);
   }
@@ -47,6 +47,8 @@ function expireVisitors(){
     if(n.followed!==true)recordEconomyBoundary(s,'visitorOut',n.gold);
     return false;
   });
+  // Someone met on the road in this same minute may have just left the region.
+  if(s.roadContacts)releaseDepartedContacts();
 }
 function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter(isVisitor).length>=c.maxActive||s.npcs.some(n=>isVisitor(n)&&n.loc===loc)||s.nextCharacterId>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(s.day+c.stayDays))return;
   const eligible=dormantVisitors().filter(n=>eligibleForReunion(n,loc));

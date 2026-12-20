@@ -11,8 +11,8 @@
 button.person-name{background:none;border:0;border-radius:2px;padding:0;color:var(--ink);font:inherit;font-weight:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 button.person-name:hover:not(:disabled){background:none;color:var(--ink)}
 button.person-name:focus-visible{outline:2px solid var(--good);outline-offset:3px}
-#person-dialog,#life-warning-dialog{position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 24px));max-width:none;max-height:calc(100% - 24px);overflow:auto;padding:16px;border:1px solid var(--dim);border-radius:6px;background:var(--paper);color:var(--ink);box-shadow:0 12px 48px #000b}
-#person-dialog::backdrop,#life-warning-dialog::backdrop{background:#101410b8}
+#person-dialog,#life-warning-dialog,#page-confirm{position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 24px));max-width:none;max-height:calc(100% - 24px);overflow:auto;padding:16px;border:1px solid var(--dim);border-radius:6px;background:var(--paper);color:var(--ink);box-shadow:0 12px 48px #000b}
+#person-dialog::backdrop,#life-warning-dialog::backdrop,#page-confirm::backdrop{background:#101410b8}
 #person-dialog[open],#life-warning-dialog[open]{display:flex;flex-direction:column;gap:12px}
 #person-dialog [hidden]{display:none!important}
 .person-modal-heading{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}.person-modal-heading>div{min-width:0;overflow-wrap:anywhere}.person-modal-heading h2{margin:0}
@@ -33,7 +33,9 @@ button.person-name:focus-visible{outline:2px solid var(--good);outline-offset:3p
 .gear-row{display:flex;align-items:center;gap:5px;padding:3px 0;flex-wrap:wrap}
 .gear-row>.gear-line{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) auto;gap:5px;align-items:baseline;flex:1 1 185px;font-size:14px;min-width:0}
 .gear-name,.gear-effect{min-width:0;overflow-wrap:anywhere}.gear-name small{font-size:11px}.gear-status{color:var(--good)}.gear-value{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;overflow-wrap:normal}
-button.item-name{border:0;background:none;padding:0;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:2px;text-align:left;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+button.item-name{border:0;background:none;padding:0;position:relative;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:2px;text-align:left;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+/* A larger touch area without changing the row layout. */
+button.item-name::after{content:'';position:absolute;inset:-4px 0}
 button.item-name:hover:not(:disabled){background:none;color:var(--ink)}
 .gear-row>button,.gear-row>.actions>button{font-size:12px;padding:4px 6px;white-space:nowrap}
 .gear-row>.actions{margin:0;gap:4px;max-width:100%}.gear-price{white-space:nowrap}
@@ -86,10 +88,17 @@ button.item-name:hover:not(:disabled){background:none;color:var(--ink)}
   #person-dialog .inventory-list{--inventory-cols:minmax(80px,1.25fr) minmax(0,1fr) 4em 3.1em;--inventory-gap:4px;scrollbar-width:thin;padding-right:4px}
   #person-dialog .inventory-row .inventory-value{white-space:nowrap;overflow-wrap:normal}
 }
+/* The narrowest phones with large text: tab names stay inside their buttons and effects on one line. */
+@media(max-width:360px){
+  #person-dialog .person-tabs.gear-tabs{gap:3px}#person-dialog .gear-tabs button{font-size:13px;padding:6px 0}
+  #person-dialog .inventory-list{--inventory-cols:minmax(73px,1.1fr) minmax(0,1fr) 3.8em 2.9em;font-size:13px}
+  #person-dialog .equip-list{--inventory-cols:minmax(73px,1.1fr) minmax(0,1fr) 3.8em 2.9em}
+  #person-dialog .inventory-head{font-size:13px}#person-dialog .inventory-effect{white-space:nowrap}
+}
 
 /* Relative event text stays inline; the exact date is shown only on demand. */
 .date-hint{display:inline-block;max-width:100%;vertical-align:baseline}
-button.date-hint-trigger{display:inline-block;max-width:100%;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;line-height:inherit;text-align:left;white-space:normal;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+button.date-hint-trigger{display:inline-block;max-width:100%;min-height:24px;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;line-height:inherit;text-align:left;white-space:normal;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
 button.date-hint-trigger.alert{color:var(--alert)}
 button.date-hint-trigger:hover:not(:disabled){background:none;text-decoration-style:solid}
 button.date-hint-trigger:focus-visible{outline:2px solid var(--good);outline-offset:2px}
@@ -131,7 +140,7 @@ button.date-hint-trigger:focus-visible{outline:2px solid var(--good);outline-off
 .person-contracts h3{font-size:14px;margin:4px 0}
 
 /* Compact history and combat detail; historical names never act as links. */
-.journal-switch{gap:4px;margin:4px 0 6px}.journal-switch button{font-size:12px;padding:3px 6px;white-space:nowrap}.historical-person{color:var(--dim)}.battle-lines{max-height:112px;overflow:auto;font-size:13px;margin:6px 0}.battle-lines>div{padding:2px 0}#recent-battle{margin-top:6px;font-size:13px}#recent-battle summary{cursor:pointer}
+.journal-switch{gap:4px;margin:4px 0 6px}.journal-switch button{font-size:12px;padding:3px 6px;white-space:nowrap}.historical-person{color:var(--dim)}.battle-lines{max-height:112px;overflow:auto;font-size:13px;margin:6px 0}.battle-lines>div{padding:2px 0}#recent-battle{margin-top:6px;font-size:13px}#recent-battle summary{cursor:pointer;padding:3px 0}
 
 /* Keep reasons on a single additional line in the existing compact rows. */
 .money{white-space:nowrap}.action-reason{color:var(--alert);font-size:12px;line-height:1.4;margin:2px 0}.gear-row:has(>.action-reason){flex-wrap:wrap}.gear-row>.action-reason{flex-basis:100%}.contract-line .person-name{display:inline}
@@ -170,8 +179,8 @@ html{scroll-padding-top:80px}
 }
 #person-gear .inventory-action button+button{margin-top:2px}
 #gear-picker{margin-top:5px;min-width:0}
-.gear-picker-heading{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:13px}
-.gear-picker-heading button{padding:3px 6px;font-size:12px}
+.gear-picker-heading{font-size:13px}
+#person-gear button[aria-expanded=true]{background:var(--sel);border-color:var(--good)}
 .journal-warning{color:var(--alert)}
 
 /* Minute-life status: group time and needs, then identity/possessions. */
@@ -184,10 +193,11 @@ html{scroll-padding-top:80px}
 .activity-main strong{color:var(--ink);white-space:nowrap}.activity-main small{font-size:12px}.activity-main .bar{height:5px;min-width:50px;flex:0 0 60px}
 .activity-controls{display:flex;gap:4px;flex-wrap:wrap;flex:none}.activity-controls button{font-size:12px;padding:4px 7px;white-space:nowrap}
 html{scroll-padding-top:var(--journey-status-height,98px)}
-.life-actions-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+/* As many columns as the page itself can hold, never fewer than two. */
+.life-actions-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,50% - 3px),1fr));gap:6px;margin-bottom:8px}
 .life-action{display:flex;align-items:stretch;gap:3px;min-width:0}.life-main{flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;gap:2px;padding:6px 7px;text-align:left;line-height:1.3;overflow-wrap:anywhere}.life-main strong{font-size:14px}.life-main small{font-size:11px;line-height:1.25}.life-main:disabled{opacity:1;background:var(--paper2);color:var(--dim);border-color:var(--line)}.life-main:disabled .alert{color:var(--alert)}.life-adjust-button{flex:none;padding:3px 5px;font-size:11px;white-space:nowrap}.life-adjust-button[aria-expanded=true]{border-color:var(--good);background:var(--sel)}
 .life-adjust{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px 10px;padding:7px;margin:6px 0;background:var(--paper2);border:1px solid var(--line);border-radius:4px}.life-adjust>strong{flex-basis:100%;font-size:13px;color:var(--ink)}.life-adjust label{display:flex;flex-direction:column;gap:2px;font-size:12px;min-width:0}.life-adjust input,.life-adjust select{font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--dim);padding:4px 5px;border-radius:3px;width:auto;max-width:100%}.life-adjust input{width:110px}.life-adjust>button{padding:4px 8px;font-size:13px}.life-adjust>small{flex-basis:100%;font-size:12px}
-@media(max-width:700px){#journey-status .hud-primary,#journey-status .hud-secondary{gap:3px 6px}.hud-clock{font-size:12px}.activity-panel{align-items:flex-start;gap:4px;padding:5px}.activity-main{font-size:12px}.activity-main small{font-size:11px}.activity-controls{gap:3px}.activity-controls button{padding:3px 5px}.life-actions-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#journey-status .hud-primary,#journey-status .hud-secondary{gap:3px 6px}.hud-clock{font-size:12px}.activity-panel{align-items:flex-start;gap:4px;padding:5px}.activity-main{font-size:12px}.activity-main small{font-size:11px}.activity-controls{gap:3px}.activity-controls button{padding:3px 5px}}
 @media(max-width:420px){#journey-status .player-hud .bar{flex-basis:16px;width:16px}#journey-status .hud-primary,#journey-status .hud-secondary{gap:3px 5px}.life-main{padding:5px}.life-adjust-button{padding:3px 4px}.activity-panel{flex-wrap:wrap}.activity-main{flex-basis:100%}.activity-controls{margin-left:auto;align-items:center}}
 
 .local-people-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;letter-spacing:inherit}.local-people-toggle span{font:12px system-ui,sans-serif;color:var(--dim)}.local-people-toggle:focus-visible{outline:2px solid var(--good);outline-offset:3px}.local-person-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;max-width:190px}.local-person-actions button{font-size:12px;padding:4px 6px;white-space:nowrap}.local-person-actions>small{font-size:10px;flex-basis:100%;text-align:right}.local-person-actions .action-reason{flex-basis:100%;text-align:right}@media(max-width:420px){.local-person-actions{max-width:103px}.local-person-actions button{padding:3px 5px}}
@@ -216,6 +226,7 @@ html{scroll-padding-top:var(--journey-status-height,98px)}
 /* Road departure and location controls */
 .road-setup{display:grid;gap:8px;margin-top:10px;padding:12px;border:1px solid var(--line,var(--line));border-radius:10px;min-width:0}.road-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.road-fields label{min-width:0}.road-fields select{width:100%;min-width:0;font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--dim);padding:4px 5px;border-radius:3px}.road-setup small{overflow-wrap:anywhere}.road-setup .actions{flex-wrap:wrap}@media(max-width:420px){.road-fields{grid-template-columns:1fr}.road-setup{padding:9px}}
 
+#page-confirm p{margin:0 0 12px;overflow-wrap:anywhere}#page-confirm .actions{justify-content:flex-end;margin:0}
 #life-warning-dialog[open]{gap:8px;overflow:hidden}
 #life-warning-dialog>.person-modal-heading,#life-warning-dialog>.life-warning-actions{flex-shrink:0}
 .life-warning-content{overflow:auto;min-height:0;overflow-wrap:anywhere}

@@ -332,7 +332,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   const cost=kind==='inn'?CONFIG.survival.innCost:road?.mode==='carriage'?roadFare(roadById(road.roadId).length):0;
   if(cost&&!townCashAvailable(s,s.player.loc,s.player,'background',true,cost))return false;
   if(s.playerRoad?.carriage&&duration>ROAD_SHORT_STOP-s.playerRoad.carriage.shortStopMinutes){
-    if(!confirm('此活動超過馬車剩餘自主短停額度，須結束搭乘且已付費用不退。確定？'))return false;
+    if(!askConfirm('此活動超過馬車剩餘自主短停額度，須結束搭乘且已付費用不退。確定？'))return false;
     disembarkRoadTrip(s.playerRoad);
   }
   if(s.playerRoad)releaseRoadContacts();
@@ -390,7 +390,7 @@ function changeRoadMode(mode){
   const t=playerTrip();if(!t||s.dead||s.battle||s.playerActivity&&s.playerActivity.kind!=='travel'||!ROAD_MODES.includes(mode))return false;
   if(mode===t.road.mode)return true;
   if(mode==='carriage')return false; // Cannot hire a new carriage out on the road.
-  if(t.carriage){if(!confirm('提前下車不退費，確定改為徒步？'))return false;disembarkRoadTrip(t);}
+  if(t.carriage){if(!askConfirm('提前下車不退費，確定改為徒步？'))return false;disembarkRoadTrip(t);}
   t.road=roadSetMode(t.road,mode);updateActiveRoadEstimate(t);commit();return true;
 }
 function setRoadContactMode(mode){
@@ -412,7 +412,7 @@ function turnRoadTrip(){
   const road=roadTurn(t.road);
   if(t.carriage){
     const fee=roadFare(roadRemaining(road),false);
-    if(s.player.gold<fee||!Number.isSafeInteger(t.cost+fee)||!confirm('馬車折返追加 '+fee+' G，確定？'))return false;
+    if(s.player.gold<fee||!Number.isSafeInteger(t.cost+fee)||!askConfirm('馬車折返追加 '+fee+' G，確定？'))return false;
     if(!settleTownCash(s,t.loc,s.player,'background',true,fee))return false;
     t.cost+=fee;
   }
@@ -514,7 +514,7 @@ function resumeWaitActivity(){
   a.state='running';commit();playLifeActivity();return true;
 }
 function endWaitActivity(){
-  if(!s?.playerActivity||s.gatherDecision||s.playerActivity.kind==='travel'||!confirm('結束目前活動？已經過的時間及消耗不會退回。'))return false;
+  if(!s?.playerActivity||s.gatherDecision||s.playerActivity.kind==='travel'||!askConfirm('結束目前活動？已經過的時間及消耗不會退回。'))return false;
   finishLifeActivity('interrupted');commit();return true;
 }
 function dismissActivityResult(){
@@ -537,8 +537,8 @@ function playLifeActivity(){
   const frame=()=>{
     playbackTimer=null;
     if(s!==journey||s.playerActivity!==activity||activity.state!=='running'){clearLifePlayback();return;}
-    // Native dialogs and confirmation block state progression, not merely display.
-    if(!document.getElementById('person-dialog')?.open)advanceLifeActivity(slice,true);
+    // Open dialogs and confirmation block state progression, not merely display.
+    if(!document.getElementById('person-dialog')?.open&&!pageDialogOpen())advanceLifeActivity(slice,true);
     if(s===journey&&s.playerActivity===activity&&activity.state==='running')playbackTimer=setTimeout(frame,70);
     else clearLifePlayback();
   };

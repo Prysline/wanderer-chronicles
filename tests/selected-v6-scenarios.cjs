@@ -321,8 +321,21 @@ function testHintGaps(assert){
   assert(known.includes('你於'+worldTimeLabel(s.worldMinute)+' 在'+place+'發現目標')&&!known.includes('據點未確認'));
   hunt.done=true;assert.equal(banditClueText(hunt),'');
 }
-for(const test of [testB2,testSearch,testSecurity,testGarrison,testHintGaps,testTransport,testDefenseSupport,testPublic,testWage,testServiceOpportunity,testSelectedSaveAndPressure,testLocalScale]){
- const run=new Function('document','localStorage','confirm','alert','assert',source+'\n'+test.toString()+'\nreturn '+test.name+'(assert);');
+// A visitor leaving in the very minute of a road meeting must not stay in the records.
+function testDepartedMeeting(assert){
+  commit=()=>{};render=()=>{};save=()=>{};newGame('離開','42');
+  for(let k=0;k<40&&!s.npcs.some(isVisitor);k++)spawnVisitor();
+  const visitor=s.npcs.find(isVisitor),[a,b]=s.npcs.filter(n=>!isVisitor(n));assert(visitor);
+  const meeting=(x,y)=>({a:Math.min(x.id,y.id),b:Math.max(x.id,y.id),roadId:'road-0-1',range:ROAD_UNIT,at:s.worldMinute,status:'passed'});
+  visitor.visitorUntil=s.day;s.roadContacts=[meeting(a,visitor),meeting(a,b)];expireVisitors();
+  assert(!s.npcs.includes(visitor));assert.deepEqual(s.roadContacts,[meeting(a,b)]);
+  delete s.roadContacts;assert(validRelease(s));
+  for(let k=0;k<40&&!s.npcs.some(isVisitor);k++)spawnVisitor();
+  const next=s.npcs.find(isVisitor);assert(next);next.visitorUntil=s.day;s.roadContacts=[meeting(a,next)];assert(!validRelease(s));
+  expireVisitors();assert(!Object.hasOwn(s,'roadContacts'));assert(validRelease(s));
+}
+for(const test of [testB2,testSearch,testSecurity,testGarrison,testHintGaps,testTransport,testDefenseSupport,testPublic,testWage,testServiceOpportunity,testSelectedSaveAndPressure,testLocalScale,testDepartedMeeting]){
+ const run=new Function('document','localStorage','confirm','alert','assert',source+'\naskConfirm=m=>confirm(m);showNotice=m=>alert(m);\n'+test.toString()+'\nreturn '+test.name+'(assert);');
  run({getElementById:()=>({innerHTML:''})},{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},()=>true,()=>{},assert);
  console.log('PASS selected v6 '+test.name);
 }

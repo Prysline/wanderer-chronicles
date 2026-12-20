@@ -180,12 +180,12 @@ def download(page):
 def upload(page, obj, dialogs, expected, accept=True):
     path = OUT / "temporary-import.json"
     path.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
-    dialogs["accept"] = accept
+    answer(page, dialogs, accept)
     dialogs["messages"].clear()
     with page.expect_file_chooser() as fc:
         button(page, "匯入").click()
-    with page.expect_event("dialog"):
-        fc.value.set_files(path)
+    fc.value.set_files(path)
+    wait_for_message(page, dialogs)
     # Compare parsed structures, not key order or Playwright argument serialization.
     # Allow the asynchronous File.text() / confirm handler to finish.
     import time
@@ -201,7 +201,7 @@ def upload(page, obj, dialogs, expected, accept=True):
         raise AssertionError(f"import mismatch: dialogs={dialogs['messages']}, state fields={changed}, storage fields={stored_changed}")
     assert state(page) == expected and storage(page) == expected
     print("Import dialog:", dialogs["messages"], flush=True)
-    dialogs["accept"] = True
+    answer(page, dialogs, True)
     path.unlink()
 
 def attach(page, errors, dialogs, legacy_npc=False):
@@ -211,13 +211,36 @@ def attach(page, errors, dialogs, legacy_npc=False):
         page.add_init_script('''(() => {const read=Storage.prototype.getItem;Storage.prototype.getItem=function(k){if(k==='wanderer_sandbox_v5'){CONFIG.minuteLife.npcEnabled=false;Storage.prototype.getItem=read;}return read.call(this,k);};})()''')
     page.set_default_timeout(10000)
     page.on("pageerror", lambda e: errors.append(str(e)))
-    def handle(dialog):
-        dialogs["messages"].append((dialog.type, dialog.message))
-        if dialog.type == "confirm" and not dialogs["accept"]:
-            dialog.dismiss()
-        else:
-            dialog.accept()
-    page.on("dialog", handle)
+    # The game asks inside the page only; a browser dialog is a defect.
+    def native(dialog):
+        errors.append("native dialog: " + dialog.message)
+        dialog.dismiss()
+    page.on("dialog", native)
+    page.expose_function("recordPageDialog", lambda kind, text: dialogs["messages"].append((kind, text)))
+    # Press the real button of each question as soon as it opens.
+    page.add_init_script("""(() => {
+        window.pageAnswer=true;const show=HTMLDialogElement.prototype.showModal;
+        HTMLDialogElement.prototype.showModal=function(){
+            show.call(this);if(this.id!=='page-confirm')return;
+            const notice=this.querySelector('[data-answer=ok]');
+            window.recordPageDialog(notice?'alert':'confirm',this.querySelector('p').textContent);
+            queueMicrotask(()=>(notice??this.querySelector(window.pageAnswer?'[data-answer=yes]':'[data-answer=no]')).click());
+        };
+    })()""")
+
+
+def answer(page, dialogs, accept):
+    """Choose how the following page questions are answered; a reload restores yes."""
+    dialogs["accept"] = accept
+    page.evaluate("value=>{window.pageAnswer=value;}", accept)
+
+
+def wait_for_message(page, dialogs):
+    for _ in range(200):
+        if dialogs["messages"]:
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError("no question or notice appeared")
 
 
 def assert_local_people(page, journey):
@@ -568,10 +591,10 @@ def polish_checks(p):
         row=page.locator(f'[data-town-quest-id="{q["id"]}"]')
         expect(row.locator(".action-reason")).to_contain_text("尚未抵達")
         raw=state(page)
-        dialogs["accept"]=False
+        answer(page,dialogs,False)
         row.get_by_role("button",name="放棄",exact=True).click()
         assert state(page)==storage(page)==raw
-        dialogs["accept"]=True
+        answer(page,dialogs,True)
         panel=page.locator("#quest-management")
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
@@ -630,11 +653,11 @@ def polish_checks(p):
                 row.screenshot(path=OUT / f"polish-gear-{'spare' if spare else 'equipped'}-{width}.png")
             if not spare:
                 expect(row).to_contain_text("已裝備")
-                dialogs["accept"]=False
+                answer(page,dialogs,False)
                 row.get_by_role("button",name="交付",exact=True).click()
                 assert state(page)==storage(page)==accepted
                 assert dialogs["messages"][-1][0]=="confirm" and "已裝備" in dialogs["messages"][-1][1]
-                dialogs["accept"]=True
+                answer(page,dialogs,True)
             row.get_by_role("button",name="交付",exact=True).click()
             done=state(page)
             assert done["player"]["gear"]["slots"]["armor"]==(ids["worn"] if spare else None)
@@ -711,6 +734,25 @@ def interaction_refinement_checks(p):
         expect(picker).to_contain_text("採藥刀")
         expect(picker).not_to_contain_text("勞作工具")
         expect(picker).not_to_contain_text("皮甲")
+        # The same button folds the list, Escape leaves in two steps and the close button in one.
+        expect(picker.get_by_role("button",name="返回",exact=True)).to_have_count(0)
+        expect(tool).to_have_attribute("aria-expanded","true")
+        tool.click()
+        expect(picker).to_be_hidden()
+        expect(tool).to_have_attribute("aria-expanded","false")
+        tool.press("Enter")
+        expect(picker).to_be_visible()
+        assert page.evaluate("document.activeElement.getAttribute('onclick')")=="openGearPicker('tool')"
+        page.keyboard.press("Escape")
+        expect(picker).to_be_hidden()
+        expect(d).to_be_visible()
+        tool.click()
+        d.get_by_role("button",name="關閉人物資訊",exact=True).click()
+        expect(d).to_be_hidden()
+        button(page,"人物能力").click()
+        d.get_by_role("tab",name="裝備",exact=True).click()
+        expect(picker).to_be_hidden()
+        tool.click()
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
             assert d.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
@@ -1772,10 +1814,10 @@ def offline_checks(p):
             page.reload()
             assert state(page) == storage(page) == dormant == download(page)
             upload(page, dormant, dialogs, dormant)
-            dialogs["accept"] = False
+            answer(page,dialogs,False)
             page.locator(f'button[onclick="toggleFollow({fid})"]').click()
             assert state(page) == dormant
-            dialogs["accept"] = True
+            answer(page,dialogs,True)
             page.locator(f'button[onclick="toggleFollow({fid})"]').click()
             assert not state(page).get("dormantVisitors")
             expect(page.get_by_text("保留訪客 0/20 名", exact=False)).to_be_visible()
@@ -2347,11 +2389,11 @@ def offline_checks(p):
             repaired = state(page)
             assert next(i for i in repaired["player"]["gear"]["items"] if i["id"] == knife["id"])["maxDurability"] == 90
             expect(market).to_be_visible()
-            dialogs["accept"] = False
+            answer(page,dialogs,False)
             own_row.get_by_role("button", name="出售 9 G", exact=True).click()
             assert state(page) == storage(page) == repaired
             assert dialogs["messages"][-1][0] == "confirm" and "已裝備" in dialogs["messages"][-1][1]
-            dialogs["accept"] = True
+            answer(page,dialogs,True)
             own_row.get_by_role("button", name="出售 9 G", exact=True).click()
             sold = state(page)
             assert sold["player"]["gear"]["slots"]["tool"] is None
@@ -2740,7 +2782,7 @@ def fight_page_checks(p):
         assert state(page)==storage(page)==dead
         open_tab(page,"trip")
         expect(ending).to_be_visible()
-        dialogs["accept"]=False
+        answer(page,dialogs,False)
         ending.get_by_role("button",name="建立新旅程",exact=True).click()
         assert state(page)==dead
         with page.expect_download():
@@ -2990,6 +3032,223 @@ def journey_diary_checks(p):
         browser.close()
 
 
+def page_question_checks(p):
+    """Every question and notice is part of the page, also in an embedded viewer that refuses browser dialogs."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1000,"height":800})
+    errors=[];native=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.on("dialog",lambda d:(native.append(d.message),d.accept()))
+    live=LIVE_HTML.read_text(encoding="utf-8")
+    frame_html='<iframe id="game" src="/game" style="border:0;width:980px;height:780px" sandbox="allow-scripts allow-same-origin"></iframe>'
+    page.route("http://viewer.test/**",lambda r:r.fulfill(content_type="text/html; charset=utf-8",body=live if r.request.url.endswith("/game") else frame_html))
+    page.goto("http://viewer.test/")
+    frame=page.wait_for_selector("#game").content_frame()
+    frame.wait_for_function("typeof newGame==='function'")
+    frame.evaluate("()=>{newGame('確認','42');ensureEquipment();commit();}")
+    ask=frame.locator("#page-confirm")
+    sword=frame.evaluate("s.player.gear.slots.weapon")
+    # Town market: refusing keeps the sword, agreeing sells it once.
+    frame.evaluate("openEquipmentMarket()")
+    sell=frame.locator(f"#equipment-market button[onclick=\"runMarketGearAction('sell',{sword})\"]")
+    before=frame.evaluate("JSON.stringify(s)")
+    sell.click()
+    expect(ask).to_contain_text("已裝備的短劍")
+    expect(ask.get_by_role("button",name="取消",exact=True)).to_be_focused()
+    page.screenshot(path=OUT/"page-confirm.png")
+    ask.get_by_role("button",name="取消",exact=True).click()
+    playwright_expect(ask).to_have_count(0)
+    assert frame.evaluate("JSON.stringify(s)")==before
+    sell.click();page.keyboard.press("Escape")
+    playwright_expect(ask).to_have_count(0)
+    assert frame.evaluate("JSON.stringify(s)")==before
+    value=frame.evaluate("id=>Equipment.sellPrice(s.player.gear.items.find(i=>i.id===id))",sword)
+    gold=frame.evaluate("s.player.gold")
+    sell.click();ask.get_by_role("button",name="確定",exact=True).click()
+    playwright_expect(sell).to_have_count(0)
+    assert frame.evaluate("[s.player.gold,s.player.gear.slots.weapon,confirmedMessages.length]")==[gold+value,None,0]
+    expect(frame.locator("#equipment-market")).to_be_visible()
+    # A market without money says so instead of offering a button that does nothing.
+    frame.evaluate("""saved=>{document.getElementById('person-dialog').close();installJourney(JSON.parse(saved));
+        s.economy.accounts[0].gold-=1;s.economy.accounts[s.player.loc].gold=0;commit();openEquipmentMarket();}""",before)
+    expect(sell).to_be_disabled()
+    expect(sell.locator("xpath=../..")).to_contain_text("市集收購資金不足")
+    # Person to person: the same question, the same result.
+    person=frame.evaluate("""saved=>{document.getElementById('person-dialog').close();installJourney(JSON.parse(saved));
+        const id=s.player.gear.slots.weapon;
+        for(const n of s.npcs){if(!personPair(n,s.player))continue;n.gear.items=n.gear.items.filter(i=>Equipment.types[i.type].slot!=='weapon');n.gear.slots.weapon=null;n.gold+=300;n.food=30;
+            if(personGearQuote(s.player,n,id,'bid')){commit();openPerson(n.id);openPersonTrade(n.id);return n.id;}}
+        return null;}""",before)
+    assert person is not None
+    offer=frame.locator(f".person-trade-row[data-trade-side=sell][data-trade-kind=gear][data-trade-id='{sword}']")
+    expect(offer).to_contain_text("已裝備")
+    offer.get_by_role("button",name="出售",exact=True).click()
+    expect(ask).to_contain_text("已裝備的短劍")
+    gold=frame.evaluate("s.player.gold")
+    ask.get_by_role("button",name="確定",exact=True).click()
+    playwright_expect(offer).to_have_count(0)
+    assert frame.evaluate("s.player.gold")>gold and frame.evaluate("s.player.gear.slots.weapon") is None
+    assert frame.evaluate("([id,i])=>s.npcs.find(n=>n.id===id).gear.items.some(x=>x.id===i)",[person,sword])
+    frame.evaluate("document.getElementById('person-dialog').close()")
+    # A carriage stopped at the woodland entrance: the button, the map symbol,
+    # the mode list, turning back and a long activity all ask, then really happen.
+    frame.evaluate("""()=>{newGame('馬車','42');s.player.gold=300;s.player.food=30;s.player.loc=1;observePlace(s,s.player,'town-1');reconcileLifeProgress();
+        for(const l of localLinks)if(!s.player.placeKnowledge.routes.includes(l.id))discoverLink(s,s.player,l);
+        for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);
+        const e=townRoadEntrances().find(e=>e.town===0);
+        if(!startLifeActivity('travel',480,{mode:'time'},0,'carriage','avoid',null,null,e.id))throw Error('carriage');
+        for(let k=0;s.playerActivity&&k<400;k++)advanceLifeActivity(30);commit();
+        if(s.playerRoad?.road.mode!=='carriage')throw Error('not stopped');window.stopped=JSON.stringify(s);}""")
+    again=lambda:frame.evaluate("()=>{installJourney(JSON.parse(window.stopped));}")
+    yes=lambda text:(expect(ask).to_contain_text(text),ask.get_by_role("button",name="確定",exact=True).click(),playwright_expect(ask).to_have_count(0))
+    again();frame.get_by_role("button",name="前往林地",exact=True).click()
+    page.screenshot(path=OUT/"page-confirm-carriage.png")
+    yes("提前下車");assert frame.evaluate("s.playerActivity?.kind")=="localTravel" and not frame.evaluate("!!s.playerRoad")
+    again();symbol=frame.get_by_role("button",name="在地圖上前往林地",exact=True)
+    symbol.focus();page.keyboard.press("Enter");yes("提前下車");assert frame.evaluate("s.playerActivity?.kind")=="localTravel"
+    again();frame.get_by_label("移動方式",exact=True).select_option("steady")
+    expect(ask).to_contain_text("改為徒步");ask.get_by_role("button",name="取消",exact=True).click()
+    expect(frame.get_by_label("移動方式",exact=True)).to_have_value("carriage")
+    frame.get_by_label("移動方式",exact=True).select_option("steady")
+    yes("改為徒步");assert frame.evaluate("[s.playerRoad.road.mode,!!s.playerRoad.carriage]")==["steady",False]
+    again();frame.get_by_role("button",name="原路折返",exact=True).click()
+    yes("馬車折返追加");assert frame.evaluate("s.playerRoad.to")==1
+    again();frame.locator("#life-actions .life-main").filter(has_text="等待").click()
+    yes("短停額度");assert frame.evaluate("s.playerActivity?.kind")=="wait" and not frame.evaluate("!!s.playerRoad?.carriage")
+    # Time stands still while the question to end an activity is open.
+    frame.evaluate("()=>{newGame('暫停','42');s.player.food=30;commit();runLifeActivity('wait',1440);}")
+    frame.locator("button[onclick='endWaitActivity()']").click()
+    expect(ask).to_contain_text("結束目前活動")
+    minute=frame.evaluate("s.worldMinute");page.wait_for_timeout(400)
+    assert frame.evaluate("s.worldMinute")==minute
+    ask.get_by_role("button",name="取消",exact=True).click()
+    frame.wait_for_function("m=>s.worldMinute>m",arg=minute)
+    frame.locator("button[onclick='endWaitActivity()']").click();yes("結束目前活動")
+    assert frame.evaluate("!s.playerActivity")
+    # Notices are page dialogs too: an unreadable save changes nothing.
+    open_tab(frame,"set");kept=frame.evaluate("JSON.stringify(s)")
+    with page.expect_file_chooser() as fc:
+        button(frame,"匯入").click()
+    broken=OUT/"page-notice-import.json";broken.write_text("{}",encoding="utf-8");fc.value.set_files(broken)
+    expect(ask).to_contain_text("存檔無法讀取或格式不符")
+    expect(ask.get_by_role("button")).to_have_count(1)
+    page.screenshot(path=OUT/"page-notice.png")
+    ask.get_by_role("button",name="知道了",exact=True).click();playwright_expect(ask).to_have_count(0)
+    assert frame.evaluate("JSON.stringify(s)")==kept
+    good=OUT/"page-question-import.json";good.write_text(kept,encoding="utf-8");frame.evaluate("()=>{s.player.name='之後';commit();}")
+    with page.expect_file_chooser() as fc:
+        button(frame,"匯入").click()
+    fc.value.set_files(good);yes("匯入存檔取代")
+    assert frame.evaluate("JSON.stringify(s)")==kept
+    broken.unlink();good.unlink()
+    # Every other confirmation uses the same question, such as starting over.
+    frame.evaluate("()=>{clearLifePlayback();newGame('結束','42');commit();}")
+    frame.evaluate("""()=>{const b=document.createElement('button');b.id='reset-probe';b.setAttribute('onclick','resetGame()');document.getElementById('app').append(b);b.click();}""")
+    expect(ask).to_contain_text("建立新旅程")
+    ask.get_by_role("button",name="確定",exact=True).click()
+    assert frame.evaluate("s===null")
+    assert not native and not errors,(native,errors)
+    browser.close()
+    passed("Page questions and notices: gear sale in market and person trade, refusal, poor market, leaving a carriage, paused time, import, new journey")
+
+def journey_stress_checks(p):
+    """Keyboard-only play keeps its place; long names and full lists fit narrow phones."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    focused=lambda:page.evaluate("document.activeElement===document.body?null:(document.activeElement.getAttribute('aria-label')||document.activeElement.textContent).trim()")
+    def tab_to(name):
+        for _ in range(80):
+            page.keyboard.press("Tab")
+            if focused()==name:
+                return
+        raise AssertionError("Tab does not reach "+name)
+    uncovered="""()=>{const e=document.activeElement,r=e.getBoundingClientRect();
+        return [.2,.8].every(f=>e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height*f)));}"""
+    try:
+        page.goto(LIVE_HTML.as_uri())
+        start(page,42)
+        for width in (1280,390):
+            page.set_viewport_size({"width":width,"height":740})
+            page.evaluate("setTab('trip')")
+            tab_to("等待")
+            page.keyboard.press("Enter")
+            page.wait_for_function("s.playerActivity?.state==='running'")
+            tab_to("略過進度")
+            page.keyboard.press("Enter")
+            page.wait_for_function("!s.playerActivity")
+            assert focused()=="等待" and page.evaluate(uncovered),(width,focused())
+            # The same holds when the activity ends by itself.
+            page.keyboard.press("Enter")
+            page.wait_for_function("!!s.playerActivity")
+            page.wait_for_function("!s.playerActivity")
+            assert focused()=="等待" and page.evaluate(uncovered),(width,focused())
+            tab_to("收起結果")
+            page.keyboard.press("Enter")
+            assert focused()=="等待",(width,focused())
+            tab_to("前往白河港")
+            page.keyboard.press("Enter")
+            expect(button(page,"開始旅行")).to_be_visible()
+            tab_to("取消")
+            page.keyboard.press("Enter")
+            expect(button(page,"開始旅行")).to_have_count(0)
+            assert focused()=="前往白河港",(width,focused())
+            # A mouse or touch player is left alone.
+            button(page,"等待").click()
+            button(page,"略過進度").click()
+            page.wait_for_function("!s.playerActivity")
+            assert focused() is None,(width,focused())
+            button(page,"收起結果").click()
+        passed("keyboard play returns to the control used, also after the activity ends by itself, clear of the fixed bars")
+        # Synthetic display fixture: every list at or above its limit, never saved.
+        page.evaluate("""()=>{
+            const p=s.player,long='長名稱'.repeat(8);p.name=long;
+            for(const q of s.quests.filter(q=>q.from===p.loc&&q.status==='open').slice(0,CONFIG.questLimit??3))accept(q.id);
+            const g=p.gear.items[0];for(const type of Object.keys(Equipment.types))for(let i=0;i<5;i++)p.gear.items.push({...g,id:900+p.gear.items.length,type});
+            for(const n of s.npcs){n.followed=true;n.gear.items.push({...g,id:800+n.id,type:'labortool' in Equipment.types?'labortool':Object.keys(Equipment.types).at(-1)});}
+            s.dormantVisitors=Array.from({length:CONFIG.visitor.maxRetained},(_,i)=>({...structuredClone(s.npcs[i%s.npcs.length]),id:5000+i,visitorUntil:s.day,followed:true}));
+            for(let i=0;i<90;i++)log(long+'在漫長旅程中的第 '+i+' 則紀錄');
+            p.gold=99999999;render();
+        }""")
+        for width in (1280,985,830,390,320):
+            page.set_viewport_size({"width":width,"height":740})
+            for size in ("normal","large"):
+                page.evaluate("z=>setDisplay('size',z)",size)
+                page.evaluate("setTab('trip')")
+                # Action names stay on one line however narrow the facing page is.
+                grid=page.evaluate("""()=>{const g=document.querySelector('.life-actions-grid');return {
+                    columns:getComputedStyle(g).gridTemplateColumns.split(' ').length,
+                    wrapped:[...g.querySelectorAll('.life-main strong')].filter(e=>e.getBoundingClientRect().height>parseFloat(getComputedStyle(e).fontSize)*1.3*1.5*(document.documentElement.dataset.size==='large'?1.12:1)).map(e=>e.textContent)};}""")
+                assert grid["columns"]>=2 and not grid["wrapped"],(width,size,grid)
+                page.locator("#life-actions").screenshot(path=OUT/f"journey-actions-{size}-{width}.png")
+                for key in ("trip","town","people","self","diary"):
+                    page.evaluate("k=>setTab(k)",key)
+                    wide=page.evaluate("""()=>[document.documentElement.scrollWidth-innerWidth,...[...document.querySelectorAll('.page:not([hidden]) button')].filter(b=>b.getClientRects().length&&b.scrollWidth>b.clientWidth+1).map(b=>b.textContent)]""")
+                    assert wide[0]<=0 and len(wide)==1,(width,size,key,wide)
+                    if width!=390:
+                        page.screenshot(path=OUT/f"journey-stress-{key}-{size}-{width}.png")
+                for person in (0,page.evaluate("s.npcs[0].id")):
+                    page.evaluate("id=>openPerson(id||s.player.id)",person)
+                    tabs=page.locator("#person-dialog [role=tab]")
+                    for i in range(tabs.count()):
+                        tabs.nth(i).click()
+                        bad=page.evaluate("""()=>{
+                            const d=document.querySelector('#person-dialog'),r=document.createRange(),out=[];
+                            for(const b of d.querySelectorAll('[role=tab]')){r.selectNodeContents(b);const t=r.getBoundingClientRect(),q=b.getBoundingClientRect();if(t.left<q.left||t.right>q.right)out.push(b.textContent);}
+                            for(const e of d.querySelectorAll('.inventory-row .inventory-effect')){
+                                if(!e.getClientRects().length)continue;r.selectNodeContents(e);const t=r.getBoundingClientRect(),v=e.nextElementSibling;
+                                const w=document.createRange();w.selectNodeContents(v);if(t.right>w.getBoundingClientRect().left||t.height>parseFloat(getComputedStyle(e).lineHeight)*1.6*(innerWidth<=360?1.12:2.3))out.push(e.textContent);}
+                            return [d.scrollWidth-d.clientWidth,...new Set(out)];}""")
+                        assert bad[0]<=0 and len(bad)==1,(width,size,person,i,bad)
+                        if width==320 and size=="large":
+                            page.screenshot(path=OUT/f"journey-stress-person-{person}-{i}.png")
+                    page.evaluate("closePerson()")
+        assert not errors,errors
+        passed("long names, full rosters, packs, journals and action names at five widths and both text sizes")
+    finally:
+        browser.close()
+
 def book_shell_checks(p):
     """Tabs, settings and colours of the book layout, on the released game."""
     browser=p.chromium.launch()
@@ -3085,10 +3344,10 @@ def book_shell_checks(p):
         open_tab(page,"diary")
         button(page,"開啟設定").click()
         assert shown()==["trip","set"]
-        dialogs["accept"]=False
+        answer(page,dialogs,False)
         button(page,"新旅程").click()
         assert page.evaluate("!!s")
-        dialogs["accept"]=True
+        answer(page,dialogs,True)
         button(page,"建立新旅程").click()
         expect(page.locator("#title-screen h1")).to_have_text("旅人紀事")
         page.locator("#name").fill("長名稱"*8)
@@ -3162,8 +3421,8 @@ def selected_release_checks(p, mode):
             dialogs["messages"].clear()
             with page.expect_file_chooser() as fc:
                 button(page,"匯入").click()
-            with page.expect_event("dialog"):
-                fc.value.set_files(path)
+            fc.value.set_files(path)
+            wait_for_message(page,dialogs)
             assert dialogs["messages"] and dialogs["messages"][0][0]=="alert"
             assert state(page)==before and page.evaluate("localStorage.getItem('wanderer_sandbox_v5')")=="legacy-v5"
             path.unlink()
@@ -3277,6 +3536,8 @@ if __name__ == "__main__":
                 page_content_checks(p)
                 fight_page_checks(p)
                 journey_diary_checks(p)
+                journey_stress_checks(p)
+                page_question_checks(p)
                 road_entrance_checks(p)
                 map_ui_checks(p)
                 # Preserve the original v5 assertions on an explicit test-only startup variant.
