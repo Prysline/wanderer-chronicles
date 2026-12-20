@@ -190,9 +190,9 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
   const p=s.player,q=p.lifeProgress,kind=a.kind,claim=gather?.get(p.id),units=claim?.units??minutes*roadLifeEfficiency(efficiency),limit=lifeConfig.duration[kind]*100,production=s.playerRoad?.production??q;
   if(s.v===6&&kind==='work'){
     const result=workActivityStep(p,units);a.wage+=result.wage;if(result.completed){a.produced++;a.workGoods=(a.workGoods??0)+Number(result.type==='production');}
-    return result.toolBroken?'生活工具已失效':null;
+    return result.toolBroken?'tool-broken':null;
   }
-  if(kind==='work'&&!playerWorkAvailable(p.loc)){q.work=0;return '工作需求已滿足';}
+  if(kind==='work'&&!playerWorkAvailable(p.loc)){q.work=0;return 'work-full';}
   production[kind]+=units;
   const practice=kind==='work'?'workPractice':'gatherPractice';
   q[practice]+=units;
@@ -201,12 +201,12 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
   if(production[kind]>=limit){
     production[kind]-=limit;
     if(kind==='work'){
-      if(work?.has(p.id)&&work.get(p.id)===null){q.work=0;denied='共同工作需求已由其他人物完成';}
+      if(work?.has(p.id)&&work.get(p.id)===null){q.work=0;denied='work-taken';}
       else{
         const wage=work?.get(p.id)??workWage(p.loc,p);
-        if(!Number.isSafeInteger(p.gold+wage)){q.work=0;denied='財產已達上限';}
+        if(!Number.isSafeInteger(p.gold+wage)){q.work=0;denied='gold-cap';}
         else{const type=settleFundedTownWork(p.loc,p,wage);workType=type;
-          if(!type){q.work=0;denied=s.v===6?'工作需求或支付資金不足':'工作需求已滿足';}
+          if(!type){q.work=0;denied=s.v===6?'work-unfunded':'work-full';}
           else{a.wage+=wage;a.produced++;
             log('完成'+(type==='service'?'基礎服務':'零工')+'，+'+wage+' G'+(type==='production'?'；市集糧食 +1。':'。'));}}
       }
@@ -218,8 +218,8 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
         Number(c.enabled&&abilityScore(p,'herb')>=c.start+c.herbBonusStep&&
           (s.day%c.herbBonusPeriod+p.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);
       const qty=claim?claim.baseGranted:1+extra;
-      if(claim&&!qty){production[kind]=0;denied=claim.tied?'資源競爭平手':'未能取得資源';}
-      else if(!Number.isSafeInteger(p[kind]+qty)){production[kind]=0;denied='物資已達上限';}
+      if(claim&&!qty){production[kind]=0;denied=claim.tied?'gather-tie':'gather-failed';}
+      else if(!Number.isSafeInteger(p[kind]+qty)){production[kind]=0;denied='goods-cap';}
       else{if(kind==='herb'&&extra&&qty>1&&resourceById(claim?.id)?.type!=='cache')q.herbAbilityDay=s.day;
         p[kind]+=qty;a[kind]+=qty;a.produced+=qty;log('採集'+(kind==='food'?'糧食':'藥草')+' ×'+qty+'。');}
     }
@@ -232,13 +232,13 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
       tool.lifeWearUnits-=lifeConfig.practiceUnits;
       const bonus=claim?claim.toolGranted:DATA.equipmentTypes[tool.type].bonus;
       if(!denied&&kind==='work'&&settleWorkToolBonus(p.loc,p,bonus,workType)){a.wage+=bonus;log('勞作工具額外報酬 +'+bonus+' G。');}
-      else if(!denied&&kind==='work'&&s.v===6){denied='工具額外報酬資金不足';}
+      else if(!denied&&kind==='work'&&s.v===6){denied='bonus-unfunded';}
       else if((!denied||claim)&&kind!=='work'&&bonus>0&&Number.isSafeInteger(p[kind]+bonus)){p[kind]+=bonus;a[kind]+=bonus;a.produced+=bonus;log('工具額外採集 ×'+bonus+'。');}
       gearWear(p,kind);
-      if(tool.durability===0)return denied||'生活工具已失效';
+      if(tool.durability===0)return denied||'tool-broken';
     }
   }
-  if(claim&&resourceStock(s,claim.id)===0){production[kind]=0;return resourceById(claim.id)?.type==='cache'?'殘留物資已取完':'資源已耗盡';}
+  if(claim&&resourceStock(s,claim.id)===0){production[kind]=0;return resourceById(claim.id)?.type==='cache'?'cache-empty':'resource-empty';}
   return denied;
 }
 function validLifeStop(kind,stop){
@@ -297,7 +297,7 @@ function validPlayerActivity(w){
   }
   if(Object.hasOwn(w,'activityResult')){
     if(!base(r)||!validGatherTarget(w,w.player,r,false)||!whole(r.endMinute)||r.endMinute<r.startMinute||r.endMinute>w.worldMinute||
-      r.endMinute-r.startMinute>r.duration||!['completed','interrupted','failed','stopped'].includes(r.outcome)||typeof r.reason!=='string')return false;
+      r.endMinute-r.startMinute>r.duration||!['completed','interrupted','failed','stopped'].includes(r.outcome)||!validResultReason(r))return false;
     if(r.outcome==='completed'&&r.stop.mode==='time'&&r.endMinute-r.startMinute!==r.duration)return false;
     if(r.kind==='travel'&&r.outcome==='completed'&&roadRemaining(r.road)!==0)return false;
     if(r.outcome==='completed'&&['amount','income'].includes(r.stop.mode)&&!lifeGoalMet(r,w.player))return false;
@@ -405,7 +405,7 @@ function setRoadContactMode(mode){
   const t=playerTrip();if(!t||s.dead||s.battle||!ROAD_CONTACT_MODES.includes(mode))return false;
   t.contactMode=mode;if(mode==='avoid')releaseRoadContacts();commit();return true;
 }
-function parkPlayerRoad(reason='停留在道路上'){
+function parkPlayerRoad(reason='stopped-on-road'){
   const a=s.playerActivity;if(a?.kind!=='travel')return false;
   clearLifePlayback();
   s.playerRoad={...roadTripSnapshot(a),production:{food:0,herb:0}};
@@ -443,7 +443,7 @@ function settleAdventureActivity(a){
     s.player.loc=a.to;observePlace(s,s.player,'town-'+a.to);reconcileLifeProgress();log('抵達'+towns[a.to].n+'。');
     // Distance-based risk was already settled on the road; no arrival reroll.
   }else if(a.kind==='hunt'){
-    if(banditHuntEnabled()){startBattle(true,null,null,a.banditId);if(!s.battle){observeBanditSite(s,s.player);s.activityResult.outcome='stopped';s.activityResult.reason='原目標已不存在';}}
+    if(banditHuntEnabled()){startBattle(true,null,null,a.banditId);if(!s.battle){observeBanditSite(s,s.player);s.activityResult.outcome='stopped';s.activityResult.reason='target-gone';}}
     else if(s.towns[a.loc].danger>0)startBattle(true);
     else log('當地匪患已被其他冒險者清除，未找到敵人。');
   }
@@ -453,8 +453,8 @@ function advanceLifeActivity(minutes,liveFrame=false){
   if(!a||a.state!=='running'||s.gatherDecision||!Number.isSafeInteger(minutes)||minutes<1)return false;
   const end=a.startMinute+a.duration,target=Math.min(minutes,end-s.worldMinute);
   if(!CONFIG.minuteLife.enabled){advanceWorldTime(target,settleLegacyDay);if(s.dead)finishLifeActivity('failed');else if(s.worldMinute===end)finishLifeActivity('completed');commit();return true;}
-  if(a.kind==='work'&&(s.v===6?!workReservationFor(s,s.player):!playerWorkAvailable(a.loc))){s.player.lifeProgress.work=0;finishLifeActivity('stopped',s.v===6?'未獲聘僱':'工作需求已滿足');commit();return true;}
-  if(gatherRulesEnabled()&&isGatherKind(a.kind)&&!resourceStock(s,a.resourceId)&&(s.worldMinute>a.startMinute||resourceById(a.resourceId).type==='ordinary'||!playerObservationEnabled())){observeKnownResource(s,s.player,a.resourceId);finishLifeActivity('stopped','資源已耗盡');commit();return true;}
+  if(a.kind==='work'&&(s.v===6?!workReservationFor(s,s.player):!playerWorkAvailable(a.loc))){s.player.lifeProgress.work=0;finishLifeActivity('stopped',s.v===6?'not-hired':'work-full');commit();return true;}
+  if(gatherRulesEnabled()&&isGatherKind(a.kind)&&!resourceStock(s,a.resourceId)&&(s.worldMinute>a.startMinute||resourceById(a.resourceId).type==='ordinary'||!playerObservationEnabled())){observeKnownResource(s,s.player,a.resourceId);finishLifeActivity('stopped','resource-empty');commit();return true;}
   let reason=null,riskEncounter=false,reachedEntrance=false,localArrived=false,gatherTie=false;
   advancePlayerTime(target,a.kind==='travel'?'roadTravel':a.kind,{
     nextExtra:()=>a.kind==='travel'?Math.min(roadNextSegment(a.road,s.player.stamina,...actorRoadStats(s.player)).minutes,roadPracticeNode(s.player,a.road),roadRiskNode(a),roadEntranceNode(a),explorationTravelNode(s.player,a.road)):a.kind==='localTravel'?Math.min(localTravelStep(s.playerLocal.path,s.player.stamina,...actorRoadStats(s.player)).minutes,roadPracticeNode(s.player,s.playerLocal.path),explorationTravelNode(s.player,s.playerLocal.path,localLinkById(s.playerLocal.path.roadId))):Math.min(productionNode(a.kind),conditionNode(a),explorationTimeNode(s.player,a.kind),playerObservationEnabled()&&(a.kind==='explore'&&uncheckedPoints(a).length||emptyPointVisit(a))?1:Infinity),
@@ -478,8 +478,8 @@ function advanceLifeActivity(minutes,liveFrame=false){
       if(s.playerRoad?.carriage)s.playerRoad.carriage.shortStopMinutes+=step;
       if((!s.dead||s.v===6&&a.kind==='work')&&LIFE_PRODUCTION.includes(a.kind)){
         reason=productionStep(a,step,efficiency,work,gather);
-        gatherTie=!!gather?.get(s.player.id)?.tied&&(!reason||reason==='資源競爭平手');
-        if(gatherTie&&!reason)reason='資源競爭平手';
+        gatherTie=!!gather?.get(s.player.id)?.tied&&(!reason||reason==='gather-tie');
+        if(gatherTie&&!reason)reason='gather-tie';
       }
       if(!s.dead&&playerObservationEnabled()){
         if(a.kind==='explore')checkSpecialPoint(a);
@@ -489,10 +489,10 @@ function advanceLifeActivity(minutes,liveFrame=false){
     },
     renewWork:()=>a.kind==='work'&&!reason&&!workReservationFor(s,s.player)&&s.worldMinute<end&&!lifeGoalMet(a),
     checkpoint:()=>{
-      if(s.dead)finishLifeActivity('failed','生命耗盡');
-      else if(riskEncounter){parkPlayerRoad('途中遭遇匪徒');startBattle(false,a.risk.district,a.risk.danger);}
-      else if(playerRoadContacts().length){if(a.kind==='travel')parkPlayerRoad('道路相遇');else finishLifeActivity(s.worldMinute>=a.startMinute+a.duration?'stopped':'interrupted','道路相遇');}
-      else if(reachedEntrance){parkPlayerRoad('已抵達已知入口');}
+      if(s.dead)finishLifeActivity('failed','dead');
+      else if(riskEncounter){parkPlayerRoad('bandit-ambush');startBattle(false,a.risk.district,a.risk.danger);}
+      else if(playerRoadContacts().length){if(a.kind==='travel')parkPlayerRoad('road-meeting');else finishLifeActivity(s.worldMinute>=a.startMinute+a.duration?'stopped':'interrupted','road-meeting');}
+      else if(reachedEntrance){parkPlayerRoad('entrance-reached');}
       else if(localArrived){finishLifeActivity('completed');settleLocalArrival();}
       else if((a.stop.mode==='income'||gatherRulesEnabled()&&isGatherKind(a.kind)&&a.stop.mode==='amount')&&lifeGoalMet(a))finishLifeActivity('completed',reason||'');
       else if(gatherTie&&s.worldMinute<end&&resourceStock(s,a.resourceId)>0){
@@ -500,13 +500,13 @@ function advanceLifeActivity(minutes,liveFrame=false){
         a.state='paused';clearLifePlayback();
       }
       else if(reason)finishLifeActivity('stopped',reason);
-      else if(a.kind==='hunt'&&!banditHuntEnabled()&&s.towns[a.loc].danger===0)finishLifeActivity('stopped','當地匪患已被其他人物清除');
+      else if(a.kind==='hunt'&&!banditHuntEnabled()&&s.towns[a.loc].danger===0)finishLifeActivity('stopped','bandits-cleared');
       else if(lifeGoalMet(a))finishLifeActivity('completed');
-      else if(a.kind==='work'&&(s.v===6?!workReservationFor(s,s.player):!playerWorkAvailable(a.loc))){if(s.v===6&&s.worldMinute<end)s.workDeniedAt=s.worldMinute;s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end&&a.stop.mode==='time'?'completed':'stopped',s.worldMinute===end&&a.stop.mode==='time'?'':s.v===6?'未獲下一批聘僱':'工作需求已滿足');}
-      else if(a.stop.mode==='condition'&&a.stop.condition!=='stamina'&&s.player.hp<s.player.maxhp&&s.player.satiety===0&&s.player.food===0)finishLifeActivity('stopped','飢餓，無法恢復生命');
+      else if(a.kind==='work'&&(s.v===6?!workReservationFor(s,s.player):!playerWorkAvailable(a.loc))){if(s.v===6&&s.worldMinute<end)s.workDeniedAt=s.worldMinute;s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end&&a.stop.mode==='time'?'completed':'stopped',s.worldMinute===end&&a.stop.mode==='time'?'':s.v===6?'not-rehired':'work-full');}
+      else if(a.stop.mode==='condition'&&a.stop.condition!=='stamina'&&s.player.hp<s.player.maxhp&&s.player.satiety===0&&s.player.food===0)finishLifeActivity('stopped','starving');
       else if(a.kind==='travel'?roadRemaining(a.road)===0:s.worldMinute===end){
         const adventure=['travel','hunt'].includes(a.kind);
-        finishLifeActivity(a.stop.mode==='time'?'completed':'stopped',a.stop.mode==='time'?'':'已達時間上限');
+        finishLifeActivity(a.stop.mode==='time'?'completed':'stopped',a.stop.mode==='time'?'':'time-limit');
         if(adventure)settleAdventureActivity(a);
       }
       reconcileLifeProgress();pruneRoadContacts();save();

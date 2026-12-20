@@ -18,7 +18,7 @@ const observations={empty:towns.map(()=>[0,0]),noBudget:towns.map(()=>0),lowCash
 for(let d=0;d<days;d++){
  advanceWorldDay();assert(validRelease(s),'invalid day '+d);
  for(let i=0;i<towns.length;i++){const b=townOperatingBudget(i);assert.equal(b.reserve+b.available,b.gold);assert(b.available>=0);observations.noBudget[i]+=Number(b.available===0);for(let g=0;g<2;g++)observations.empty[i][g]+=Number(s.towns[i].stock[g]===0);}
- for(const n of s.npcs){observations.lowCash[n.role]=(observations.lowCash[n.role]||0)+Number(n.gold<5);observations.lowFood[n.role]=(observations.lowFood[n.role]||0)+Number((n.food??0)<3);const k=n.role+':'+n.action;observations.actions[k]=(observations.actions[k]||0)+1;}
+ for(const n of s.npcs){observations.lowCash[n.role]=(observations.lowCash[n.role]||0)+Number(n.gold<5);observations.lowFood[n.role]=(observations.lowFood[n.role]||0)+Number((n.food??0)<3);const k=n.role+':'+n.action.id;observations.actions[k]=(observations.actions[k]||0)+1;}
  if(d===Math.floor(days/2)){const saved=JSON.stringify(s);s=hydrateJourney(JSON.parse(saved));assert.equal(JSON.stringify(s),saved);}
 }
 assert.equal(Number(defenseSupportTotal(s)),Math.floor(days/3)*61);

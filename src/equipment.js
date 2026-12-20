@@ -16,7 +16,7 @@ const Equipment = (function equipmentCore(){
     return {id:e.nextId++,type,durability:config.maxDurability,maxDurability:config.maxDurability};
   }
   function initialType(w,n){
-    return n===w.player||n.role==='傭兵'?'sword':n.role==='獵人'?'herbKnife':null;
+    return n===w.player||n.role==='mercenary'?'sword':n.role==='hunter'?'herbKnife':null;
   }
   function seedActor(w,e,n){
     const gear=empty(),type=initialType(w,n);

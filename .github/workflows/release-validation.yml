@@ -135,6 +135,14 @@ jobs:
           node tests/journey-chronicle.cjs
           node tests/resource-observation.cjs
           node tests/offer-reservation.cjs
+      - name: Saved text IDs match earlier releases
+        if: matrix.part == 'checks'
+        run: |
+          git fetch --no-tags --depth=1 origin 54c792965fb5a5a2df1ab0738c9ab92eaedd5d4f ed77e575ed65e8e50e0685b0330bebebdabc2ee7
+          git show 54c792965fb5a5a2df1ab0738c9ab92eaedd5d4f:index.html > "$RUNNER_TEMP/same-rules.html"
+          git show ed77e575ed65e8e50e0685b0330bebebdabc2ee7:index.html > "$RUNNER_TEMP/older-rules.html"
+          node tests/text-codes.cjs "$RUNNER_TEMP/same-rules.html" 42 99
+          node tests/text-codes.cjs "$RUNNER_TEMP/older-rules.html" 42 7
       - name: Selected v6 annual and five-year world observation
         if: matrix.part == 'v6-world'
         run: |

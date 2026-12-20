@@ -11,7 +11,7 @@ function testPublic(assert){
   assert.equal(publicPurchaseQuote(i,g).remaining,1);assert(settlePublicPurchase(s.player,g,'personal'));assert.equal(publicPurchaseQuote(i,g).qty,0);
   let snap=JSON.stringify(s);assert(!settlePublicPurchase(s.player,g,'personal'));assert.equal(JSON.stringify(s),snap);
   s.towns[i].stock[g]--;let cash=s.economy.accounts[i].gold;s.economy.accounts[i].gold=0;snap=JSON.stringify(s);assert(!settlePublicPurchase(s.player,g,'personal'));assert.equal(JSON.stringify(s),snap);s.economy.accounts[i].gold=cash;
-  const n=s.npcs.find(x=>x.role==='獵人');n.loc=i;delete n.npcActivity;delete n.npcLocal;n.cargo[g]=1;cargoCostAdd(s,n,g,1,0);assert(settlePublicPurchase(n,g,'cargo'));assert.equal(n.cargo[g],0);
+  const n=s.npcs.find(x=>x.role==='hunter');n.loc=i;delete n.npcActivity;delete n.npcLocal;n.cargo[g]=1;cargoCostAdd(s,n,g,1,0);assert(settlePublicPurchase(n,g,'cargo'));assert.equal(n.cargo[g],0);
   s.towns[i].stock[g]--;s.player.herb=1;const src=towns.findIndex((_,j)=>j!==i);s.towns[src].stock[g]=marketTarget(src,g)+1;
   const terms=publicDeliveryTerms(src,i,g,1);assert(terms);const delivery={type:'delivery',from:src,to:i,g,...terms,until:s.day+7,status:'open',procurement:true,id:++s.qid};s.quests.push(delivery);
   assert.equal(publicPurchaseQuote(i,g).remaining,1);s.player.loc=src;observePlace(s,s.player,'town-'+src);reconcileLifeProgress();accept(delivery.id);assert.equal(delivery.status,'active');assert.equal(publicPurchaseQuote(i,g).remaining,0);assert.equal(reservedTownDelivery(s,i,g),1);

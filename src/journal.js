@@ -4,7 +4,7 @@ function journalEntry(parts,category,warning=false){
   for(const part of parts){
     if(typeof part==='string'){t+=part;continue}
     if(!part||!Number.isSafeInteger(part.id))continue;
-    const name=String(part.name),start=t.length;t+=name;
+    const name=String(personText(part)),start=t.length;t+=name;
     if(name.length)refs.push({id:part.id,start,end:t.length});
   }
   const entry={day:s.day,t};

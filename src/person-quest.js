@@ -117,7 +117,7 @@ function contractOffers(n){
   // v5 retains its historical non-emergency reserve rule.
   if(s.v===6?!!personFoodDemand(n)?.missing:personalFood(n)>=CONFIG.survival.dailyFood&&personalFood(n)<npcFoodReserve())
     offers.push({kind:'food',g:0,reward:price(n.loc,0)+c.laborBonus});
-  if(n.role==='商人')for(let g=0;g<goods.length;g++)
+  if(n.role==='merchant')for(let g=0;g<goods.length;g++)
     offers.push({kind:'cargo',g,reward:price(n.loc,g)+c.laborBonus});
   for(const type of personWantedGear(n)){
     const possible=(s.equipment?.markets||[]).flatMap(m=>m.filter(i=>i.type===type&&i.durability>CONFIG.equipment.npcRepairAt));
@@ -349,10 +349,10 @@ function contractFoodSurplus(n){
   return qty;
 }
 function executeLocalContractPlan(q,n,plan){
-  if(plan.kind==='owned'){if(finishContract(q,n))n.action='完成個人委託';return false;}
+  if(plan.kind==='owned'){if(finishContract(q,n))n.action={id:'done-personal'};return false;}
   if(plan.kind==='gather')return startNpcActivity(n,plan.action,'contract',null,plan.resourceId??null);
   const ok=q.kind==='gear'?contractBuyGear(q,n,contractNeed(q,contractActor(q.issuer)),plan.option):contractBuyGood(q,n,plan.option);
-  if(ok&&finishContract(q,n))n.action='完成個人委託';
+  if(ok&&finishContract(q,n))n.action={id:'done-personal'};
   return false;
 }
 function contractNpcCanTry(q,n){
@@ -367,7 +367,7 @@ function contractMove(n,to,q){
   if(n.loc===to)return false;
   const next=adj(n.loc).slice().sort((a,b)=>roadDistance(a,to)-roadDistance(b,to)||a-b)[0];
   if(next===undefined||roadDistance(next,to)>=roadDistance(n.loc,to))return false;
-  delete n.personTradeRoute;if(minuteNpcEnabled()){const contract=q??personalQuests().find(x=>x.carrier===n.id);return startNpcTravel(n,next,'履行個人委託',contract?{deadline:contract.until*MINUTES_PER_DAY-1,target:to}:{});}n.loc=next;n.action='前往'+towns[next].n+'履行個人委託';if(q)finishContract(q,n);return true;
+  delete n.personTradeRoute;if(minuteNpcEnabled()){const contract=q??personalQuests().find(x=>x.carrier===n.id);return startNpcTravel(n,next,'personal-quest',contract?{deadline:contract.until*MINUTES_PER_DAY-1,target:to}:{});}n.loc=next;n.action={id:'travel-contract',to:'town-'+next};if(q)finishContract(q,n);return true;
 }
 function contractBuyGear(q,n,need,selected=null){
   const market=s.equipment.markets[n.loc],options=[];
@@ -406,13 +406,13 @@ function npcContractStep(n){
   }
   const issuer=contractActor(q.issuer),need=contractNeed(q,issuer);
   if(!need){closeContract(q,'需求已消失，取消');return false}
-  if(finishContract(q,n)){n.action='完成個人委託';return false}
+  if(finishContract(q,n)){n.action={id:'done-personal'};return false}
   if(s.v===6&&sameTownPosition(s,n,issuer)){
     const plan=contractNpcPlan(q,n,true);return plan?executeLocalContractPlan(q,n,plan):false;
   }
   if(q.kind==='gear'){
     if(!contractGearItem(q,n,need))contractBuyGear(q,n,need);
-    if(finishContract(q,n)){n.action='完成個人委託';return false}
+    if(finishContract(q,n)){n.action={id:'done-personal'};return false}
     if(contractGearItem(q,n,need))return contractMove(n,issuer.loc,q);
     const market=(s.equipment?.markets||[]).map((m,i)=>({i,m})).filter(o=>o.i!==n.loc&&contractRouteFits(q,n,o.i,issuer.loc)&&o.m.some(i=>i.type===q.type&&i.durability>need.min&&Equipment.buyPrice(i)<q.reward&&n.gold-Equipment.buyPrice(i)>=personReserve(n))).sort((a,b)=>roadDistance(n.loc,a.i)-roadDistance(n.loc,b.i)||a.i-b.i)[0];
     return !!market&&contractMove(n,market.i);
@@ -420,14 +420,14 @@ function npcContractStep(n){
   if(contractSource(q,n))return contractMove(n,issuer.loc,q);
   const g=q.g;
   if(contractBuyGood(q,n)){
-    if(finishContract(q,n)){n.action='完成個人委託';return false}
+    if(finishContract(q,n)){n.action={id:'done-personal'};return false}
     return contractMove(n,issuer.loc,q);
   }
   // Gathering consumes the one existing major action, and uses normal yield/wear.
   if(n.personTradeRoute)return false;
   const action=g===0?'food':'herb';if(minuteNpcEnabled())return startNpcActivity(n,action,'contract');prepareNpcGear(n,action);
   const qty=gatherYield(g,n);if(!Number.isSafeInteger(n.cargo[g]+qty))return false;
-  n.cargo[g]+=qty;trainAbility(n,action);gearWear(n,action);n.action=g===0?'採集委託糧食':'採集委託藥草';
+  n.cargo[g]+=qty;trainAbility(n,action);gearWear(n,action);n.action={id:g===0?'gather-contract-food':'gather-contract-herb'};
   logPeople([n,'採集'+goods[g]+' ×'+qty+'以履行個人委託。']);finishContract(q,n);return true;
 }
 function validPersonQuests(w){

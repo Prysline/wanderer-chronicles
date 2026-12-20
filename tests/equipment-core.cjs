@@ -4,7 +4,7 @@ const source=['config.js','economy.js','equipment.js'].map(p=>fs.readFileSync(pa
 const ctx=vm.createContext({});
 vm.runInContext(source,ctx);
 const E=vm.runInContext('Equipment',ctx),copy=x=>JSON.parse(JSON.stringify(x));
-const make=()=>({day:1,r:123,player:{id:1,loc:0,gold:1000},npcs:[{id:2,role:'獵人',loc:0,gold:100}],dormantVisitors:[{id:3,role:'傭兵',loc:0,gold:100}],towns:[{},{}],battle:null,dead:false});
+const make=()=>({day:1,r:123,player:{id:1,loc:0,gold:1000},npcs:[{id:2,role:'hunter',loc:0,gold:100}],dormantVisitors:[{id:3,role:'mercenary',loc:0,gold:100}],towns:[{},{}],battle:null,dead:false});
 const w=make(),p=w.player,n=w.npcs[0],d=w.dormantVisitors[0];
 assert(E.valid(w));assert(E.initialize(w));assert(E.valid(w));assert.equal(w.r,123);
 const initialized=copy(w),other=make();assert(E.initialize(other));assert.deepEqual(copy(other),initialized);
@@ -36,7 +36,7 @@ for(let max=100;max>=10;max-=10){
 }
 assert(!p.gear.items.some(i=>i.id===swordId));assert.equal(p.gear.slots.weapon,null);assert(E.valid(w));
 const replacement=E.grant(w,p,'sword');assert(replacement.id>swordId);assert(E.valid(w));
-const visitor={id:4,role:'傭兵',loc:1,gold:100};w.npcs.push(visitor);assert(E.initializeActor(w,visitor));assert(!E.initializeActor(w,visitor));assert(E.valid(w));
+const visitor={id:4,role:'mercenary',loc:1,gold:100};w.npcs.push(visitor);assert(E.initializeActor(w,visitor));assert(!E.initializeActor(w,visitor));assert(E.valid(w));
 w.day=5;const previousNext=w.equipment.nextId;assert(E.restock(w)>0);assert(w.equipment.nextId>previousNext);assert.equal(E.restock(w),0);
 assert(E.valid(w));assert(E.valid(copy(w)));assert.equal(w.r,123);
 // A funded gear obligation must be the actual live contract and pay only once.

@@ -7,7 +7,7 @@ function runPolish(src,fixture){
   // Historical exact daily outcomes run in explicit isolation; the multi-seed observations use default rules.
   function engine(seed=12345,initial,liveNpc=false){
     let yes=true;const app={innerHTML:''},mem=new Map(initial?[['wanderer_sandbox_v5',JSON.stringify(initial)]]:[]);
-    const load=new Function('document','localStorage','confirm','alert',(liveNpc?src:src.replace("try{let x=JSON.parse(localStorage.getItem(KEY));","CONFIG.minuteLife.npcEnabled=false;try{let x=JSON.parse(localStorage.getItem(KEY));"))+'\nreturn {newGame,valid,render,trade,log,logPeople,journalText,journalMarkup,logPersonalGoods,startBattle,attack,flee,heal,advanceWorldDay,spawnVisitor,expireVisitors,isVisitor,toggleFollow,accept,complete,abandonTown,quest,contractRow,contractReady,publishPersonContracts,personalQuests,playerContractAction,personTradeAction,playerGearAction,gearChoices,gearWear,battleMessage,roadDistance,Equipment,CONFIG,get s(){return s},get html(){return app.innerHTML}};');
+    const load=new Function('document','localStorage','confirm','alert',(liveNpc?src:src.replace("try{let x=JSON.parse(localStorage.getItem(KEY));","CONFIG.minuteLife.npcEnabled=false;try{let x=JSON.parse(localStorage.getItem(KEY));"))+'\nreturn {personText,newGame,valid,render,trade,log,logPeople,journalText,journalMarkup,logPersonalGoods,startBattle,attack,flee,heal,advanceWorldDay,spawnVisitor,expireVisitors,isVisitor,toggleFollow,accept,complete,abandonTown,quest,contractRow,contractReady,publishPersonContracts,personalQuests,playerContractAction,personTradeAction,playerGearAction,gearChoices,gearWear,battleMessage,roadDistance,Equipment,CONFIG,get s(){return s},get html(){return app.innerHTML}};');
     const e=load({getElementById:()=>app},{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},()=>yes,()=>{});
     if(!initial)e.newGame('紀錄測試',String(seed));e.answer=v=>yes=v;return e;
   }
@@ -22,13 +22,13 @@ function runPolish(src,fixture){
   assert.equal(w.log[0].category,'world');assert.equal(w.log[0].trade.qty,2);assert.equal(w.log[0].trade.total,9);assert.equal(w.log[0].trade.min,4);assert.equal(w.log[0].trade.max,5);
   a.logPersonalGoods(left,right,0,'cargo','cargo',4);assert.equal(w.log[0].trade.qty,1);
   // References use identity, not name. Retaining a journal entry never retains an actor.
-  a.spawnVisitor();const guest=w.npcs.find(a.isVisitor),id=guest.id,name=guest.name;
+  a.spawnVisitor();const guest=w.npcs.find(a.isVisitor),id=guest.id,name=a.personText(guest);
   const arrival=w.log.find(e=>e.refs?.some(r=>r.id===id));
   assert(a.journalText(arrival).includes('openPerson('+id+')'));
   a.toggleFollow(id);setFixtureDay(w,guest.visitorUntil);a.expireVisitors();
   assert((w.dormantVisitors||[]).some(n=>n.id===id));assert(a.journalText(arrival).includes('openPerson('+id+')'));
   a.toggleFollow(id);assert(!(w.dormantVisitors||[]).some(n=>n.id===id));assert(!w.npcs.some(n=>n.id===id));
-  a.spawnVisitor();const other=w.npcs.find(a.isVisitor);other.name=name;assert(other.id!==id);
+  a.spawnVisitor();const other=w.npcs.find(a.isVisitor);other.name=guest.name;assert(other.id!==id);
   const history=a.journalText(arrival);assert(history.includes('historical-person'));assert(history.includes(name));assert(!history.includes('openPerson('));
   a.logPeople([other,'同名新訪客']);assert(a.journalText(w.log[0]).includes('openPerson('+other.id+')'));assert(a.valid(w));
   const prior=copy(w);a.render();assert.deepEqual(copy(w),prior);
@@ -43,7 +43,7 @@ function runPolish(src,fixture){
   b.answer(true);assert(b.abandonTown(q.id));assert.equal(q.status,'abandoned');assert.equal(bp.rep,accepted.player.rep-b.CONFIG.quest.expiryRepLoss);
   assert.equal(bw.day,accepted.day);assert.equal(bw.r,accepted.r);assert.equal(bp.gold,accepted.player.gold);assert.equal(bp.food,accepted.player.food);
   assert(!b.abandonTown(q.id));b.accept(q.id);assert.equal(q.status,'abandoned');assert(bw.log[0].t.includes('運送'));assert(b.valid(bw));
-  const k=engine(),kw=k.s,kp=kw.player,kn=kw.npcs.find(n=>n.role==='傭兵');kn.loc=kp.loc;kn.food=3;kn.gold=200;kn.action='巡邏';
+  const k=engine(),kw=k.s,kp=kw.player,kn=kw.npcs.find(n=>n.role==='mercenary');kn.loc=kp.loc;kn.food=3;kn.gold=200;kn.action={id:'patrol'};
   kw.equipment.markets[kn.loc]=kw.equipment.markets[kn.loc].filter(i=>i.type!=='armor');k.publishPersonContracts();
   const kq=k.personalQuests().find(q=>q.issuer===kn.id&&q.type==='armor');assert(kq);
   const equipped=k.Equipment.grant(kw,kp,'armor'),spare=k.Equipment.grant(kw,kp,'armor');equipped.durability=80;spare.durability=100;k.Equipment.equip(kw,kp,equipped.id);

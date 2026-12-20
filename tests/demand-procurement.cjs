@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 function testDemandProcurement(assert){
   commit=()=>{};render=()=>{};save=()=>{};newGame('S4 採購','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));assert(initializeBandits(s,'bandit-v8'));CONFIG.visitor.maxActive=0;
-  for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
+  for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}
   for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);
   s.quests=[];s.player.loc=0;observePlace(s,s.player,'town-0');reconcileLifeProgress();s.player.food=30;
   for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);
@@ -22,7 +22,7 @@ function testDemandProcurement(assert){
   // No destination funds: cannot accept even when source is wealthy.
   s=hydrateJourney(JSON.parse(initial));active=s.quests.find(x=>x.id===q.id);assert(settleAssetMoves([{from:townGoldCell(s.economy.accounts,1,'market'),to:townGoldCell(s.economy.accounts,0,'market'),amount:destination}]));const refused=JSON.stringify(s);assert(!canReserveTownQuest(active));accept(active.id);assert.equal(JSON.stringify(s),refused);
   // NPC same payer; source receives actual purchase cost, cargo remains in carrier.
-  s=hydrateJourney(JSON.parse(initial));active=s.quests.find(x=>x.id===q.id);const n=s.npcs.find(x=>x.role==='商人');delete n.npcActivity;n.loc=0;resetNpcLocationProduction(n);observePlace(s,n,'town-0');n.placeKnowledge.routes=roadProfiles.map(r=>r.id);n.food=30;n.stamina=6000;n.satiety=6000;
+  s=hydrateJourney(JSON.parse(initial));active=s.quests.find(x=>x.id===q.id);const n=s.npcs.find(x=>x.role==='merchant');delete n.npcActivity;n.loc=0;resetNpcLocationProduction(n);observePlace(s,n,'town-0');n.placeKnowledge.routes=roadProfiles.map(r=>r.id);n.food=30;n.stamina=6000;n.satiety=6000;
   const add=200;assert(settleAssetMoves([{from:townGoldCell(s.economy.accounts,0,'market'),to:goldCell(n),amount:add}]));const a0=s.economy.accounts[0].gold,a1=s.economy.accounts[1].gold,ng=n.gold;
   const plan=publicDeliveryNpcPlan(active,n);assert(plan,'NPC plan');assert(acceptNpcPublicDelivery(active,n));assert.equal(s.economy.accounts[0].gold,a0+plan.cost);assert.equal(s.economy.accounts[1].gold,a1-plan.revenue);assert.equal(n.gold,ng-plan.cost);assert.equal(n.cargo[0],plan.qty);assert(valid(s,6,'bandit-v8'));assert(!townMarketGood(s,n,0,'cargo',false,1,1,marketCap(0,0)));assert(!acceptNpcPublicDelivery(active,n));
   const saved=JSON.stringify(s);s=hydrateJourney(JSON.parse(saved));const nn=s.npcs.find(x=>x.id===n.id);assert(npcPublicDeliveryStep(nn));for(let i=0;i<50&&npcPublicDelivery(s,nn.id);i++){advancePlayerTime(30,'wait',{playerNeeds:false});assert(valid(s,6,'bandit-v8'),'NPC travel '+i);}

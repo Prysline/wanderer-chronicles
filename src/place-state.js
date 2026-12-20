@@ -350,6 +350,6 @@ function validGatherDecision(w){
 function resolveGatherDecision(choice){
   if(!s?.gatherDecision||!validGatherDecision(s)||!['continue','stop'].includes(choice))return false;
   delete s.gatherDecision;
-  if(choice==='stop'){finishLifeActivity('interrupted','採集競爭平手，選擇結束');commit();return true;}
+  if(choice==='stop'){finishLifeActivity('interrupted','gather-tie-stop');commit();return true;}
   s.playerActivity.state='running';commit();playLifeActivity();return true;
 }

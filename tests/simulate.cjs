@@ -59,7 +59,7 @@ function run(seed,mode,days,checkpoints){
       const x=s.towns[i].stock[g],p=ctx.price(i,g),m=markets[i][g];m.stockMin=Math.min(m.stockMin,x);m.stockMax=Math.max(m.stockMax,x);m.buyMin=Math.min(m.buyMin,p);m.buyMax=Math.max(m.buyMax,p);
       if(previous){m.emptyDays+=Number(x===0);m.fullDays+=Number(x===ctx.marketCap(g));const d=x-previous[i][g];m.netRise+=Math.max(d,0);m.netFall+=Math.max(-d,0);}
     }
-    if(previous)for(const n of s.npcs)counts.npcActions[n.role+':'+n.action]=(counts.npcActions[n.role+':'+n.action]||0)+1;
+    if(previous)for(const n of s.npcs)counts.npcActions[n.role+':'+n.action.id]=(counts.npcActions[n.role+':'+n.action.id]||0)+1;
   }
   function snapshot(elapsed){
     return {elapsed,day:s.day,hash:hash(s),player:{gold:s.player.gold,hp:s.player.hp,food:s.player.food,herb:s.player.herb,level:s.player.level,rep:s.player.rep,dead:s.dead,loc:s.player.loc},towns:s.towns.map((t,i)=>({name:data.towns[i].n,danger:t.danger,stock:[...t.stock],buy:data.goods.map((_,g)=>ctx.price(i,g)),sell:data.goods.map((_,g)=>ctx.sellPrice(i,g)),observed:copy(markets[i])})),npcs:s.npcs.map(n=>({id:n.id,name:n.name,role:n.role,loc:n.loc,gold:n.gold,action:n.action,wins:n.wins,cargo:[...n.cargo],personalFood:n.food??0,visitorUntil:n.visitorUntil??null})),npcGold:sum(s.npcs.map(n=>n.gold)),residentGold:sum(s.npcs.filter(n=>!Object.hasOwn(n,'visitorUntil')).map(n=>n.gold)),visitorCount:s.npcs.filter(n=>Object.hasOwn(n,'visitorUntil')).length,questStatus:Object.fromEntries(['open','active','done','expired'].map(k=>[k,s.quests.filter(q=>q.status===k).length])),counts:copy(counts)};

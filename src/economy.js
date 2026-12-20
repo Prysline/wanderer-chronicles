@@ -951,7 +951,7 @@ function npcProcurementOpportunity(n){
     const p=contractNpcPlan(q,n);
     if(p)choices.push({...p,action:p.kind,kind:'personal',questId:q.id});
   }
-  if(CONFIG.personTrade.enabled&&n.role==='商人')for(const g of [0,1]){
+  if(CONFIG.personTrade.enabled&&n.role==='merchant')for(const g of [0,1]){
     for(const p of merchantMarketPlans(n,g,null,true))choices.push({...p,kind:'trade'});
   }
   return choices.sort((a,b)=>b.net-a.net||(a.minutes??Infinity)-(b.minutes??Infinity)||
@@ -997,7 +997,7 @@ function acceptNpcPublicDelivery(q,n){
 function finishNpcPublicDelivery(n){
   const q=npcPublicDelivery(s,n.id);
   if(!q||!settleTownQuestReward(q,n))return false;
-  q.status='done';delete q.carrier;n.action='完成公共委託';
+  q.status='done';delete q.carrier;n.action={id:'done-public'};
   logPeople([n,'完成公共委託：'+questName(q)+'，取得 '+q.reward+' G。']);
   return true;
 }
@@ -1009,5 +1009,5 @@ function npcPublicDeliveryStep(n){
   const routes=publicDeliveryRoutes(n,q.to,(q.until+1)*MINUTES_PER_DAY-1).sort((a,b)=>
     a.mealCost+a.timeCost-b.mealCost-b.timeCost||a.minutes-b.minutes||a.legs.length-b.legs.length);
   const leg=routes[0]?.legs[0];
-  return !!leg&&startNpcTravel(n,leg.to,'履行公共委託',{profit:0,mode:leg.mode});
+  return !!leg&&startNpcTravel(n,leg.to,'public-quest',{profit:0,mode:leg.mode});
 }

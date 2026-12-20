@@ -97,13 +97,13 @@ const DATA = {
     {id:'cache-mine',placeId:'abandoned-mine',kind:'food',capacity:2}
   ],
   goods: ['糧食','藥草'],
-  roles: ['商人','獵人','傭兵'],
-  names: ['伊蓮','羅恩','米拉','格雷','菲恩','莉塔','賽恩','諾拉','卡洛','艾達'],
+  roles: ['merchant','hunter','mercenary'],
+  names: ['person-01','person-02','person-03','person-04','person-05','person-06','person-07','person-08','person-09','person-10'],
   attributeNames:['力量','敏捷','耐力','智識','感知','魅力'],
   skillNames:['近戰','防禦','採集','交易','勞作'],
   // [skill, primary attribute, secondary attribute]
   abilityActions:{attack:[0,0,1],defend:[1,2,1],food:[2,4,2],herb:[2,4,3],trade:[3,5,3],work:[4,0,2]},
-  abilityRoles:{'商人':[3,3,5],'獵人':[2,4,2],'傭兵':[0,0,2]},
+  abilityRoles:{'merchant':[3,3,5],'hunter':[2,4,2],'mercenary':[0,0,2]},
   consumableInfo: [{sub:'食物',description:'旅途中維持日常生活的基本食物。'},{sub:'藥品',description:'可用於簡易療傷的常見植物。'}],
   equipmentTypes: {
     sword:{name:'短劍',description:'構造簡單、便於攜帶的防身短劍。',slot:'weapon',action:'attack',bonus:2,price:32,wear:4},
@@ -112,6 +112,6 @@ const DATA = {
     herbKnife:{name:'採藥刀',description:'適合切取植物根莖與葉片的小刀。',slot:'tool',action:'herb',bonus:1,price:24,wear:8},
     workTool:{name:'勞作工具',description:'供城鎮日常勞動使用的基本工具。',slot:'tool',action:'work',bonus:2,price:20,wear:8}
   },
-  visitorNames: ['洛伊','艾琳','雷恩','露娜','莫爾','希拉','維克','萊娜','提歐','瑟拉']
+  visitorNames: ['visitor-01','visitor-02','visitor-03','visitor-04','visitor-05','visitor-06','visitor-07','visitor-08','visitor-09','visitor-10']
 };
 const {towns,roads,goods,roles,names}=DATA;
