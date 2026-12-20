@@ -537,8 +537,8 @@ function playLifeActivity(){
   const frame=()=>{
     playbackTimer=null;
     if(s!==journey||s.playerActivity!==activity||activity.state!=='running'){clearLifePlayback();return;}
-    // Native dialogs and confirmation block state progression, not merely display.
-    if(!document.getElementById('person-dialog')?.open)advanceLifeActivity(slice,true);
+    // Open dialogs and confirmation block state progression, not merely display.
+    if(!document.getElementById('person-dialog')?.open&&!pageDialogOpen())advanceLifeActivity(slice,true);
     if(s===journey&&s.playerActivity===activity&&activity.state==='running')playbackTimer=setTimeout(frame,70);
     else clearLifePlayback();
   };

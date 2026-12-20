@@ -542,17 +542,17 @@ function marketReasons(i){
   else if(s.v===6&&!townCashAvailable(s,p.loc,p,'market',false,salePriceFor(p,p.loc,i)))reasons.push('市集收購資金不足');
   return reasons;
 }
-// Some embedded viewers silently refuse the native dialog and answer "no" at
-// once, which no person can do. Ask inside the page instead, then repeat the
-// original click, choice or form, which checks all of its own conditions again.
-const BLOCKED_DIALOG_MS=150;
+// Every question and notice is part of the page; the browser's own dialogs are
+// never used, since some viewers refuse them. After a yes, the original click,
+// choice or form is repeated and checks all of its own conditions again.
 let confirmedMessages=[];
 function askConfirm(message,again=null){
   if(confirmedMessages.includes(message))return true;
-  const asked=Date.now();if(confirm(message))return true;
-  if(Date.now()-asked<BLOCKED_DIALOG_MS)openPageConfirm(message,again);
+  openPageConfirm(message,again);
   return false;
 }
+function showNotice(message){openPageDialog(message,'<button type="button" data-answer="ok">知道了</button>');}
+function pageDialogOpen(){return !!document.getElementById('page-confirm')?.open;}
 // The page may have been drawn again meanwhile, so find the control by its action.
 function repeatableAction(event){
   const type=event?.type,name='on'+type,source=['click','change','submit'].includes(type)?event.target?.closest?.('['+name+']'):null;
@@ -565,20 +565,25 @@ function repeatableAction(event){
     target.dispatchEvent(new Event(type,{bubbles:true,cancelable:true}));
   };
 }
-function openPageConfirm(message,again){
-  const repeat=again??repeatableAction(globalThis.event);
-  if(!repeat||!document.body?.append)return false;
-  const agreed=[...confirmedMessages,message];
+function openPageDialog(message,buttons){
+  if(!document.body?.append)return null;
   document.getElementById('page-confirm')?.remove();
   const d=document.createElement('dialog');d.id='page-confirm';d.setAttribute('aria-labelledby','page-confirm-text');
-  d.innerHTML='<p id="page-confirm-text">'+esc(message)+'</p><div class="actions"><button type="button" data-answer="yes">確定</button><button type="button" class="alt" data-answer="no">取消</button></div>';
+  d.innerHTML='<p id="page-confirm-text">'+esc(message)+'</p><div class="actions">'+buttons+'</div>';
   d.addEventListener('close',()=>d.remove());
-  d.querySelector('[data-answer=no]').addEventListener('click',()=>d.close());
+  for(const b of d.querySelectorAll('button'))b.addEventListener('click',()=>d.close());
+  document.body.append(d);d.showModal();d.querySelector('[data-answer=no],[data-answer=ok]').focus();return d;
+}
+function openPageConfirm(message,again){
+  const repeat=again??repeatableAction(globalThis.event);
+  if(!repeat)return false;
+  const agreed=[...confirmedMessages,message],d=openPageDialog(message,'<button type="button" data-answer="yes">確定</button><button type="button" class="alt" data-answer="no">取消</button>');
+  if(!d)return false;
   d.querySelector('[data-answer=yes]').addEventListener('click',()=>{
-    d.close();d.remove();
+    d.remove();
     confirmedMessages=agreed;try{repeat();}finally{confirmedMessages=[];}
   });
-  document.body.append(d);d.showModal();d.querySelector('[data-answer=no]').focus();return true;
+  return true;
 }
 function equipmentMarket(){return CONFIG.equipment.enabled?'<div class="actions">'+btn('裝備市集與維修','openEquipmentMarket()',!!s.battle,'alt')+'</div>':''}
 function equipmentMarketContents(){
