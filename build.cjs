@@ -5,7 +5,30 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = __dirname;
 const read = name => fs.readFileSync(path.join(root, 'src', name), 'utf8');
-const scriptFiles = ['config.js', 'world-time.js', 'road-travel.js', 'places.js', 'place-state.js', 'state.js', 'activity.js', 'npc-life.js', 'journal.js', 'chronicle.js', 'characters.js', 'equipment.js', 'economy.js', 'person-trade.js', 'person-quest.js', 'core.js', 'ui.js', 'storage.js'];
+const scriptFiles = ['text/messages.js', 'text/zh-Hant.js', 'config.js', 'text.js', 'save-text.js', 'world-time.js', 'road-travel.js', 'places.js', 'place-state.js', 'state.js', 'activity.js', 'npc-life.js', 'journal.js', 'chronicle.js', 'characters.js', 'equipment.js', 'economy.js', 'person-trade.js', 'person-quest.js', 'core.js', 'ui.js', 'storage.js'];
+// Every language must have the same message IDs and variables as text/messages.js.
+function checkTexts() {
+  const files = scriptFiles.filter(f => f.startsWith('text/'));
+  const { messages, languages } = new Function(files.map(read).join('') + '\nreturn {messages:TEXT_MESSAGES,languages:TEXT_LANGUAGES};')();
+  const problems = [];
+  for (const [name, table] of Object.entries(languages)) {
+    for (const id of new Set([...Object.keys(messages), ...Object.keys(table)])) {
+      const line = table[id];
+      if (!Object.hasOwn(messages, id)) problems.push(name + ': unknown message ' + id);
+      else if (typeof line !== 'string' || !line.trim()) problems.push(name + ': missing text for ' + id);
+      else {
+        const used = [...new Set(Array.from(line.matchAll(/\{(\w+)\}/g), m => m[1]))].sort().join();
+        if (used !== Object.keys(messages[id]).sort().join()) problems.push(name + ': variables differ in ' + id);
+      }
+    }
+  }
+  // Rules compare IDs. Only save-text.js may recognise the wording of older saves.
+  const quoted = String.raw`(['"])[^'"\n]*[\u4e00-\u9fff][^'"\n]*`, comparison = new RegExp('[=!]==?\\s*' + quoted + '\\1|' + quoted + '\\2\\s*[=!]==?|\\bcase\\s+' + quoted + '\\3');
+  for (const file of scriptFiles) if (file !== 'save-text.js' && !file.startsWith('text/'))
+    read(file).split('\n').forEach((line, i) => { if (comparison.test(line)) problems.push(file + ':' + (i + 1) + ' compares displayed wording'); });
+  if (problems.length) throw new Error('Text check failed\n' + problems.join('\n'));
+}
+checkTexts();
 const template = read('template.html');
 const slots = {
   '@@STYLE@@': read('style.css'),

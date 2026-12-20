@@ -3,9 +3,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 function testSearch(assert){
   commit=()=>{};render=()=>{};save=()=>{};newGame('B2 主動搜索','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));assert(initializeBandits(s,'bandit-v4'));CONFIG.visitor.maxActive=0;CONFIG.placeExploration.activeChance=1;
-  for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
+  for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}
   let g=s.banditState.groups.find(g=>g.site===0)??formBandit(s,0,2);g.strength=2;syncBanditThreat(s);makeBanditHuntOffer(2);
-  const n=s.npcs.find(n=>n.role==='傭兵');delete n.npcActivity;n.loc=2;n.satiety=6000;n.food=30;n.stamina=6000;n.placeKnowledge=initialPlaceKnowledge(s,2);resetNpcLocationProduction(n);n.bold=20;
+  const n=s.npcs.find(n=>n.role==='mercenary');delete n.npcActivity;n.loc=2;n.satiety=6000;n.food=30;n.stamina=6000;n.placeKnowledge=initialPlaceKnowledge(s,2);resetNpcLocationProduction(n);n.bold=20;
   const q=s.quests.find(q=>q.type==='hunt'&&q.banditId===g.id);assert(q);assert(banditClueText(q).includes('青石鎮'));assert(!banditClueText(q).includes('洞穴'));assert(!n.placeKnowledge.routes.includes('path-woodland-cave'));assert(!n.banditSeen);assert(startNpcActiveBanditSearch(n));assert(n.npcLocal.banditSearch);assert.equal(n.npcActivity.kind,'localTravel');assert(!searchDue(n,'town-2'));assert(valid(s,6,'bandit-v4'));
   const start=JSON.stringify(s);let found=false;for(let i=0;i<60;i++){advancePlayerTime(30,'wait',{playerNeeds:false});assert(valid(s,6,'bandit-v4'),'search '+i);if(n.npcActivity?.kind==='hunt'){found=true;break;}}
   assert(found,'natural path search reached hunt');assert.equal(n.npcLocal.placeId,'cave-inner');assert.equal(n.npcActivity.banditId,g.id);assert(n.placeKnowledge.routes.includes('path-woodland-cave'));assert(n.banditSeen['cave-inner'].id===g.id);

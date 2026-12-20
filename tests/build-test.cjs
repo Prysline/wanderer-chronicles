@@ -31,6 +31,23 @@ try {
   ok(run());
   assert.notDeepEqual(fs.readFileSync(target), expected, 'source edits must reach output');
   ok(run('--check'));
+  const zh = path.join(tmp, 'src/text/zh-Hant.js'), rules = path.join(tmp, 'src/core.js');
+  for (const [file, change, message] of [
+    [zh, t => t.replace("'action.rest':'休息恢復體力',", ''), /missing text for action\.rest/],
+    [zh, t => t.replace('抵達{town}', '抵達{place}'), /variables differ in action\.arrive/],
+    [zh, t => t.replace("'action.rest':", "'action.nap':'小睡','action.rest':"), /unknown message action\.nap/],
+    [rules, t => t + "\nfunction wrong(n){return n.role==='商人';}\n", /core\.js:\d+ compares displayed wording/]
+  ]) {
+    const original = fs.readFileSync(file, 'utf8');
+    assert.notEqual(change(original), original);
+    fs.writeFileSync(file, change(original));
+    const failed = run();
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.stderr, message);
+    fs.writeFileSync(file, original);
+  }
+  ok(run());
+  console.log('PASS: text tables and wording comparisons are checked');
   console.log('PASS: single-file generation, reproducibility, missing/stale output rejection and rebuild');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

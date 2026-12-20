@@ -22,7 +22,7 @@ finishContract=function(...args){const result=baseFinish(...args);if(result)obse
     if(!initial)e.newGame('委託測試',String(seed));return e;
   }
   function prepare(e,n=e.s.npcs[0]){
-    const w=e.s,p=w.player;n.loc=p.loc;n.role='傭兵';n.action='巡邏';n.food=1;n.gold=200;p.food=6;
+    const w=e.s,p=w.player;n.loc=p.loc;n.role='mercenary';n.action={id:'patrol'};n.food=1;n.gold=200;p.food=6;
     w.towns[n.loc].stock[0]=0;
     for(const a of w.npcs){a.cargo=[0,0];delete a.personTradeRoute;if(a!==n)a.food=0}
     return n;
@@ -72,7 +72,7 @@ finishContract=function(...args){const result=baseFinish(...args);if(result)obse
   setFixtureDay(gw,gw.day+1);assert(g.npcContractStep(carrier));assert(!g.contractById(gq.id));assert.equal(gn.food,2);
   assert.equal(carrier.gold,100+gq.reward);assert(carrier.cargo[0]>=1);assert.equal(total(gw),fund);assert.deepEqual(copy(gw.player),pc);assert(g.valid(gw));
   // Equipment uses the same unique item and removes a player's equipped reference.
-  const k=engine(),kw=k.s,kn=kw.npcs.find(n=>n.role==='傭兵');kn.loc=kw.player.loc;kn.food=3;kn.gold=200;kn.action='巡邏';
+  const k=engine(),kw=k.s,kn=kw.npcs.find(n=>n.role==='mercenary');kn.loc=kw.player.loc;kn.food=3;kn.gold=200;kn.action={id:'patrol'};
   kw.equipment.markets[kn.loc]=kw.equipment.markets[kn.loc].filter(i=>i.type!=='armor');
   k.publishPersonContracts();const kq=k.personalQuests().find(q=>q.issuer===kn.id);assert(kq&&kq.kind==='gear'&&kq.type==='armor');
   const armor=k.Equipment.grant(kw,kw.player,'armor');assert(k.Equipment.equip(kw,kw.player,armor.id));armor.durability=80;

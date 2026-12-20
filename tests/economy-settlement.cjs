@@ -317,7 +317,7 @@ function exercise(assert){
     render=()=>{};
     const freshWork=(seed=42)=>{
       newGame('聘僱流程整合',String(seed));s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
-      for(const n of s.npcs){n.food=6;assert(startNpcActivity(n,'wait','測試等待',1000));}
+      for(const n of s.npcs){n.food=6;assert(startNpcActivity(n,'wait','unknown',1000));}
       s.towns[s.player.loc].stock[0]=0;
     };
     const competition=(tie=false)=>{
@@ -378,7 +378,7 @@ function exercise(assert){
     // Same activity, different UI frame lengths: exact whole-world equality.
     const playWork=(chunk,frozen)=>{
       newGame('分段播放','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
-      if(frozen)for(const n of s.npcs){n.food=6;assert(startNpcActivity(n,'wait','測試等待',1000));}
+      if(frozen)for(const n of s.npcs){n.food=6;assert(startNpcActivity(n,'wait','unknown',1000));}
       s.towns[s.player.loc].stock[0]=0;assert(startLifeActivity('work',360));
       let steps=0;while(s.playerActivity&&steps++<500){assert(advanceLifeActivity(chunk));assert(valid(s,6));}
       assert.equal(s.playerActivity,undefined);assert.equal(s.activityResult.produced,3);
@@ -390,17 +390,17 @@ function exercise(assert){
     }
     const fresh=()=>{newGame('死亡與訪客','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));};
     fresh();let p=s.player,i=p.loc,t=s.towns[i],n=s.npcs[0];
-    for(const x of s.npcs){x.food=6;startNpcActivity(x,'wait','測試等待',1000);}
+    for(const x of s.npcs){x.food=6;startNpcActivity(x,'wait','unknown',1000);}
     delete n.npcActivity;n.loc=i;n.npcProgress.loc=i;t.stock[0]=0;
-    assert(startNpcActivity(n,'work','測試工作'));p.food=0;p.satiety=0;p.starvationMinutes=330;p.hp=1;
+    assert(startNpcActivity(n,'work','unknown'));p.food=0;p.satiety=0;p.starvationMinutes=330;p.hp=1;
     assert(startLifeActivity('work',120));const g=p.gold,w=workReservationFor(s,p).wage,ng=n.gold,nw=workReservationFor(s,n).wage;
     assert(advanceLifeActivity(30));assert(s.dead&&!s.playerActivity);assert.equal(p.gold,g+Math.floor(w/4));assert.equal(n.gold,ng+Math.floor(nw/4));
     assert(!workReservations(s).length&&!n.npcActivity);assert(valid(s,6));
     for(const retained of [false,true]){
       fresh();s.worldMinute=nextWorldMidnight(s.worldMinute)-60;p=s.player;i=p.loc;t=s.towns[i];t.stock[0]=0;
-      for(const x of s.npcs){x.food=6;startNpcActivity(x,'wait','測試等待',1000);}
+      for(const x of s.npcs){x.food=6;startNpcActivity(x,'wait','unknown',1000);}
       spawnVisitor();const guest=s.npcs.find(isVisitor);assert(guest);guest.visitorUntil=s.day+1;guest.food=6;if(retained)guest.followed=true;
-      assert(startNpcActivity(guest,'work','測試工作'));const wage=workReservationFor(s,guest).wage,gold=guest.gold,old=BigInt(s.economy.ledger.visitorOut);
+      assert(startNpcActivity(guest,'work','unknown'));const wage=workReservationFor(s,guest).wage,gold=guest.gold,old=BigInt(s.economy.ledger.visitorOut);
       advancePlayerTime(60,'wait',{playerNeeds:false});
       assert(!s.npcs.some(n=>n.id===guest.id));assert(!workReservationFor(s,guest));
       if(retained){const d=dormantVisitors().find(n=>n.id===guest.id);assert(d&&d.gold===gold+Math.floor(wage/2)&&d.npcProgress.work===0&&!d.npcActivity);assert.equal(BigInt(s.economy.ledger.visitorOut),old);}
@@ -452,7 +452,7 @@ function exercise(assert){
     assert.equal(personHerbDemand(b),null);b.herbNeedDay=s.day;
     const herb=personHerbDemand(b);assert.equal(herb.missing,1);assert.equal(herb.waitingDays,0);assert.equal(herb.reserve,personReserve(b));
     assert.deepEqual(personGoodNeed(b,1,'herb',1),{qty:1,reserve:herb.reserve});
-    b.action='城鎮工作並補給';const gear=personGearDemand(b,'workTool');
+    b.action={id:'work'};const gear=personGearDemand(b,'workTool');
     assert(gear?.needsReplacement);assert.equal(gear.ownedId,null);assert.equal(personGearDemand(b,'armor'),null);
     assert.deepEqual(contractNeed({kind:'gear',type:'workTool'},b),{min:CONFIG.equipment.npcRepairAt});
     assert(validEconomyState(s));assert(valid(s,6));
@@ -497,7 +497,7 @@ function exercise(assert){
     // Equipment quotations: a funded repair is a genuine competing option.
     newGame('裝備報價','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
     const a=s.npcs[0],b=s.npcs[1],pc=s.player,i=pc.loc,F=s.economy.accounts;
-    a.loc=b.loc=i;a.npcProgress.loc=b.npcProgress.loc=i;a.food=b.food=6;b.action='城鎮工作並補給';
+    a.loc=b.loc=i;a.npcProgress.loc=b.npcProgress.loc=i;a.food=b.food=6;b.action={id:'work'};
     const cash=(n,wanted)=>{const delta=n.gold-wanted;if(delta)assert(settleAssetMoves([{from:delta>0?goldCell(n):townGoldCell(F,1,'market'),to:delta>0?townGoldCell(F,1,'market'):goldCell(n),amount:Math.abs(delta)}]));};
     cash(a,100);cash(b,100);
     const x=Equipment.grant(s,a,'workTool'),y=Equipment.grant(s,a,'workTool');assert(x&&y);
@@ -520,7 +520,7 @@ function exercise(assert){
     newGame('動態委託','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
     const p=s.player,n=s.npcs[0],i=p.loc,F=s.economy.accounts;
     for(const a of s.npcs){a.loc=(i+1)%towns.length;a.npcProgress.loc=a.loc;a.food=6;a.cargo=[0,0];}
-    n.loc=i;n.npcProgress.loc=i;n.role='傭兵';n.action='巡邏';n.food=0;n.satiety=lifeConfig.mealAt;s.towns[i].stock[0]=0;
+    n.loc=i;n.npcProgress.loc=i;n.role='mercenary';n.action={id:'patrol'};n.food=0;n.satiety=lifeConfig.mealAt;s.towns[i].stock[0]=0;
     const cash=(a,wanted)=>{const delta=a.gold-wanted;if(delta)assert(settleAssetMoves([{from:delta>0?goldCell(a):townGoldCell(F,1,'market'),to:delta>0?townGoldCell(F,1,'market'):goldCell(a),amount:Math.abs(delta)}]));};
     cash(n,0);assert.equal(publishUrgentFoodContract(n),null);
     cash(n,50);const wallet=n.gold,opening=JSON.stringify(s),quote=contractRewardQuote({kind:'food',g:0},n);
@@ -547,7 +547,7 @@ function exercise(assert){
     // Locked goods and equipment terms survive later economic changes.
     newGame('委託契約履約','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
     const p=s.player,n=s.npcs[0],i=p.loc,F=s.economy.accounts;
-    n.loc=i;n.npcProgress.loc=i;n.role='商人';n.food=6;n.cargo=[0,0];
+    n.loc=i;n.npcProgress.loc=i;n.role='merchant';n.food=6;n.cargo=[0,0];
     assert(settleAssetMoves([{from:townGoldCell(F,i,'market'),to:goldCell(n),amount:100}]));
     const dest=adj(i)[0];n.loc=dest;n.npcProgress.loc=dest;observePlace(s,n,'town-'+dest);s.towns[dest].stock[0]=0;merchantObserveMarket(n);
     n.loc=i;n.npcProgress.loc=i;observePlace(s,n,'town-'+i);s.towns[i].stock[0]=marketCap(0,i);s.towns[i].serviceWork={day:s.day,used:regionalServiceJobs(i)};
@@ -556,16 +556,16 @@ function exercise(assert){
     n.cargo[1]=2;refreshPersonContracts();assert(personalQuests().includes(q));assert.equal(q.escrow,1);
     p.food=Math.max(1,p.food);const pg=p.gold;assert(finishContract(q,p));assert.equal(n.cargo[0],1);assert.equal(n.cargo[1],2);assert.equal(p.gold,pg+1);
     assert.equal(n.personTradeRoute,undefined);assert(valid(s,6));
-    n.action='城鎮工作並補給';const tool=Equipment.grant(s,p,'workTool');assert(tool);
+    n.action={id:'work'};const tool=Equipment.grant(s,p,'workTool');assert(tool);
     q=postPersonContract(n,{kind:'gear',type:'workTool',reward:20});assert(q);assert(acceptContract(q,p));assert.equal(q.deliveryMin,CONFIG.equipment.npcRepairAt);
     assert(valid(s,6));const save=JSON.parse(JSON.stringify(s));save.personalQuests[0].deliveryMin=-1;assert.equal(valid(save,6),false);
-    n.action='尋找商機';assert(Equipment.grant(s,n,'workTool'));refreshPersonContracts();assert(personalQuests().includes(q));assert.equal(q.escrow,20);
+    n.action={id:'seek-trade'};assert(Equipment.grant(s,n,'workTool'));refreshPersonContracts();assert(personalQuests().includes(q));assert.equal(q.escrow,20);
     assert(finishContract(q,p));assert(n.gear.items.includes(tool));assert(valid(s,6));
     // A visitor on a funded obligation may stay past departure. Once it
     // completes, the next activity decision releases the visitor immediately.
     for(const a of s.npcs){a.loc=i;a.npcProgress.loc=i;a.food=6;}
     spawnVisitor();const guest=s.npcs.find(isVisitor);assert(guest);guest.food=6;guest.visitorUntil=s.day+1;
-    n.role='傭兵';n.food=0;n.satiety=lifeConfig.mealAt;s.towns[i].stock[0]=0;
+    n.role='mercenary';n.food=0;n.satiety=lifeConfig.mealAt;s.towns[i].stock[0]=0;
     q=postPersonContract(n,{kind:'food',g:0,reward:3});assert(q);assert(acceptContract(q,guest));
     assert.equal(personMerchantPlan(guest,1,1),null);
     guest.cargo[0]=1;s.worldMinute=minuteAt(guest.visitorUntil,8);assert(contractActorHeld(guest.id));expireVisitors();assert(s.npcs.includes(guest));
@@ -607,7 +607,7 @@ function exercise(assert){
   {
     // Capital and marginal-price experiment on one observed route.
     newGame('商人資本測試','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
-    const n=s.npcs.find(a=>a.role==='商人'),F=s.economy.accounts,i=2,j=3;
+    const n=s.npcs.find(a=>a.role==='merchant'),F=s.economy.accounts,i=2,j=3;
     for(const a of s.npcs){a.loc=4;a.npcProgress.loc=4;a.food=6;}
     n.loc=j;n.npcProgress.loc=j;observePlace(s,n,'town-'+j);s.towns[j].stock[0]=0;n.food=6;n.stamina=6000;n.satiety=6000;
     assert(merchantObserveMarket(n));n.loc=i;n.npcProgress.loc=i;observePlace(s,n,'town-'+i);s.towns[i].stock[0]=marketCap(0,i);
@@ -636,7 +636,7 @@ function exercise(assert){
   {
     // Firsthand report exchange: actual co-location, original age, no relay.
     newGame('商人混合進貨測試','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
-    const ms=s.npcs.filter(a=>a.role==='商人'),n=ms[0],peer=ms[1],relay=ms[2],seller=s.npcs.find(a=>a.role==='獵人'),F=s.economy.accounts,i=2,j=3;
+    const ms=s.npcs.filter(a=>a.role==='merchant'),n=ms[0],peer=ms[1],relay=ms[2],seller=s.npcs.find(a=>a.role==='hunter'),F=s.economy.accounts,i=2,j=3;
     for(const a of s.npcs){a.loc=4;a.npcProgress.loc=4;a.food=6;a.cargo=[0,0];}
     peer.loc=j;peer.npcProgress.loc=j;observePlace(s,peer,'town-'+j);s.towns[j].stock[0]=0;
     const original=merchantObserveMarket(peer);assert(original);
@@ -683,7 +683,7 @@ function exercise(assert){
     pc.loc=i;pc.lifeProgress.loc=i;
     const cash=F[i].gold;accept(q.id);assert.equal(q.status,'active');assert.equal(F[i].gold,cash-q.reward);
     assert.equal(reservedTownDelivery(s,j,g),2);assert.equal(publicDeliveryDemand(j,g).uncommitted,1);assert.equal(s.towns[j].stock[g],d.stock);
-    const n=s.npcs.find(a=>a.role==='商人');n.loc=j;n.npcProgress.loc=j;observePlace(s,n,'town-'+j);const observation=merchantObserveMarket(n);
+    const n=s.npcs.find(a=>a.role==='merchant');n.loc=j;n.npcProgress.loc=j;observePlace(s,n,'town-'+j);const observation=merchantObserveMarket(n);
     assert.equal(observation.incoming[g],2);assert.equal(observation.stock[g],d.stock);
     const municipal=merchantObservedSales(n,g,j).length-observation.bids[g].length;assert.equal(municipal,1);
     // A second open offer cannot duplicate the already promised demand.
@@ -721,7 +721,7 @@ function exercise(assert){
   {
     // Public route/cost planning must be read-only and use known roads.
     newGame('NPC公共採購規劃','42');
-    const n=s.npcs.find(x=>x.role==='商人'),i=0,j=adj(i)[0];
+    const n=s.npcs.find(x=>x.role==='merchant'),i=0,j=adj(i)[0];
     n.loc=i;n.npcProgress.loc=i;n.food=30;n.gold=200;n.stamina=6000;n.satiety=6000;n.cargo=[0,0];
     delete n.npcActivity;delete n.personTradeRoute;
     s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
@@ -755,7 +755,7 @@ function exercise(assert){
   }
 
   {
-    newGame('NPC公共履約','42');const n=s.npcs.find(x=>x.role==='商人'),i=0,j=adj(i)[0];
+    newGame('NPC公共履約','42');const n=s.npcs.find(x=>x.role==='merchant'),i=0,j=adj(i)[0];
     n.loc=i;n.npcProgress.loc=i;n.food=30;n.gold=200;n.stamina=6000;n.satiety=6000;n.cargo=[0,0];
     delete n.npcActivity;delete n.personTradeRoute;observePlace(s,n,'town-'+i);
     n.placeKnowledge.routes=roadProfiles.map(r=>r.id);
@@ -790,7 +790,7 @@ function exercise(assert){
   }
 
   {
-    newGame('動態公共採購','42');const n=s.npcs.find(x=>x.role==='商人'),i=0,j=adj(i)[0];
+    newGame('動態公共採購','42');const n=s.npcs.find(x=>x.role==='merchant'),i=0,j=adj(i)[0];
     n.loc=i;n.npcProgress.loc=i;n.food=30;n.gold=200;n.stamina=6000;n.satiety=6000;n.cargo=[0,0];
     observePlace(s,n,'town-'+i);n.placeKnowledge.routes=roadProfiles.map(r=>r.id);
     s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
@@ -822,7 +822,7 @@ function exercise(assert){
     // A fed but cash-poor NPC can earn a provision buffer, without invented
     // work or consuming cargo reserved for other obligations.
     newGame('預備補給收入','42');
-    const n=s.npcs.find(x=>x.role==='獵人'),i=n.loc;
+    const n=s.npcs.find(x=>x.role==='hunter'),i=n.loc;
     n.food=3;n.gold=0;n.stamina=6000;n.satiety=6000;n.cargo=[0,0];
     s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));
     s.towns[i].stock[0]=marketTarget(i,0)-2;
@@ -830,7 +830,7 @@ function exercise(assert){
     n.food=3;n.cargo[1]=1;const cargo=JSON.stringify(s);assert.equal(npcPrepareProvisionIncome(n),false);assert.equal(JSON.stringify(s),cargo);
     n.cargo[1]=0;const before=JSON.stringify(s),market=s.economy.accounts[i].gold;
     chooseNpcActivity(n);
-    const q=workReservationFor(s,n);assert(q);assert.equal(q.type,'production');assert.equal(n.npcActivity.kind,'work');assert.equal(n.npcActivity.goal,'預備補給費');
+    const q=workReservationFor(s,n);assert(q);assert.equal(q.type,'production');assert.equal(n.npcActivity.kind,'work');assert.equal(n.npcActivity.goal,'save-provision');
     assert.equal(n.gold,0);assert.equal(s.economy.accounts[i].gold,market-q.escrow);assert(valid(s,6));
     s=hydrateJourney(JSON.parse(before));const actor=s.npcs.find(x=>x.id===n.id);
     const account=s.economy.accounts[i],other=(i+1)%towns.length;

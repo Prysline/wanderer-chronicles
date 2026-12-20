@@ -5,7 +5,7 @@ const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(
 const tail=`
 render=()=>{};playLifeActivity=()=>true;
 const copy=x=>JSON.parse(JSON.stringify(x)),stamps=()=>Object.keys(s.chronicle.stamps).sort(),counts=()=>s.chronicle.counts;
-const journey=()=>{newGame('手札驗收','42');for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}};
+const journey=()=>{newGame('手札驗收','42');for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}};
 const explore=(chance,minutes=120)=>{const keep=CONFIG.placeExploration.activeChance;CONFIG.placeExploration.activeChance=chance;try{assert(startLifeActivity('explore',minutes));advanceLifeActivity(minutes);}finally{CONFIG.placeExploration.activeChance=keep;}dismissActivityResult();};
 journey();
 assert(validRelease(s));assert(chronicleComplete(s));assert.deepEqual(stamps(),[]);

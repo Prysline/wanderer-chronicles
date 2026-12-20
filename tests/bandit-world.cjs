@@ -18,7 +18,7 @@ function exerciseBanditRoad(assert){
   const fresh=()=>{
     commit=()=>{};newGame('B1 道路及群體結算','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));assert(initializeBandits(s));
     let g=s.banditState.groups.find(g=>g.site===0);if(!g)g=formBandit(s,0,2);g.strength=2;syncBanditThreat(s);
-    for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+    for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','unknown',2000);}
     assert(valid(s,6,'bandit-v2'));assert(banditRoadDanger(s,'road-0-1')===2);assert(banditRoadDanger(s,'road-0-2')===2&&banditRoadDanger(s,'road-1-2')===0);
     assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'));s.playerActivity.risk.threshold=roadRiskRate(s.playerActivity)*60*ROAD_UNIT;
     return g.id;
@@ -42,7 +42,7 @@ function exerciseNpcBandit(assert){
   assert.equal(banditExposure({...roadDeparture(0,1),distance:180*ROAD_UNIT},180*ROAD_UNIT),60*ROAD_UNIT);
   assert.equal(banditExposure({...roadDeparture(1,0),distance:300*ROAD_UNIT},180*ROAD_UNIT),60*ROAD_UNIT);
   const n=s.npcs[0];n.loc=0;n.npcProgress.loc=0;n.food=20;n.stamina=6000;
-  assert(startNpcTravel(n,1,'測試道路風險'));assert(n.npcActivity?.kind==='travel');
+  assert(startNpcTravel(n,1,'unknown'));assert(n.npcActivity?.kind==='travel');
   const a=n.npcActivity;riskFixture: {n.banditRoadRisk.threshold=roadRiskRate({...a,risk:n.banditRoadRisk})*60*ROAD_UNIT;}
   assert(valid(s,6,'bandit-v2'));const initial=JSON.stringify(s),risk=n.banditRoadRisk;
   assert.equal(npcBanditRiskNode(n,a)>0,true);

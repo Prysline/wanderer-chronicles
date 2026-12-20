@@ -39,7 +39,7 @@ def expected_v4(old):
     return x
 
 def fixture_v5(page, x):
-    return page.evaluate("w=>initializePlaceState({...w,v:5})", x)
+    return page.evaluate("w=>convertSaveText(initializePlaceState({...w,v:5}))", x)
 
 def clock_fixture(page, x):
     # Test-only construction; the game must reject the unmodified v2 fixture.
@@ -56,6 +56,10 @@ def passed(label):
     results.append(label)
     print("PASS:", label, flush=True)
 
+def shown_name(page, person):
+    """Saves hold a name ID; pages show the name."""
+    return page.evaluate("n => personText(n)", person)
+
 def state(page):
     return page.evaluate("JSON.parse(JSON.stringify(s))")
 
@@ -66,6 +70,10 @@ def equipped_initial(page):
     assert actual["v"] == 5 and "placeState" in actual
     projected.pop("placeState")
     projected["v"] = 4
+    # The original save holds wording; this one holds IDs that must show the same wording.
+    assert projected.pop("textFormat") == 1
+    for n in projected["npcs"]:
+        n.update(page.evaluate("n=>({name:personText(n),role:roleText(n),action:actionText(n.action),npcGoal:textOf('goal.'+n.npcGoal)})", n))
     assert all(e.get('category')=='player' for e in projected['log'])
     for e in projected['log']:
         e.pop('category')
@@ -269,7 +277,7 @@ def personal_trade_checks(p):
         start(page)
         page.evaluate("""() => {
             const n=s.npcs[0]; n.loc=s.player.loc; n.food=0; n.gold=120;
-            n.cargo=[0,2]; n.name='伊蓮・長途商旅'; s.player.gold=120; s.player.food=6;
+            n.cargo=[0,2]; delete n.name; n.nameText='伊蓮・長途商旅'; s.player.gold=120; s.player.food=6;
             const first=Equipment.grant(s,n,'sword'), spare=Equipment.grant(s,n,'sword');
             Equipment.equip(s,n,first.id);
             commit();
@@ -343,7 +351,7 @@ def personal_trade_checks(p):
         expect(d).to_be_hidden()
         page.evaluate("""() => {
             const n=s.npcs[0]; n.loc=s.player.loc; n.cargo=[0,0]; n.food=3;
-            n.role='傭兵'; delete n.herbNeedDay; commit();
+            n.role='mercenary'; delete n.herbNeedDay; commit();
         }""")
         page.locator(f'button[onclick="openPerson({nid})"]').first.click()
         d.get_by_role("button",name="交易",exact=True).click()
@@ -383,8 +391,8 @@ def personal_contract_checks(p):
             const p=s.player; p.food=6;
             const n=s.npcs[0],m=s.npcs[1];
             for(const a of s.npcs){a.cargo=[0,0];a.food=0;delete a.personTradeRoute}
-            for(const a of [n,m]){a.loc=p.loc;a.role='傭兵';a.action='巡邏';a.food=1;a.gold=120}
-            n.name='伊蓮・遠方長途旅人';s.towns[p.loc].stock[0]=0;
+            for(const a of [n,m]){a.loc=p.loc;a.role='mercenary';a.action={id:'patrol'};a.food=1;a.gold=120}
+            delete n.name;n.nameText='伊蓮・遠方長途旅人';s.towns[p.loc].stock[0]=0;
             publishPersonContracts();commit();
         }""")
         raw=state(page)
@@ -562,7 +570,7 @@ def polish_checks(p):
         expect(link).to_be_visible()
         link.click()
         d=page.locator("#person-dialog")
-        expect(d.locator("#person-title")).to_have_text(visitor["name"])
+        expect(d.locator("#person-title")).to_have_text(shown_name(page, visitor))
         d.get_by_role("button",name="關閉人物資訊").click()
         page.locator(f'#local-people button[onclick="toggleFollow({vid})"]').click()
         page.evaluate("id=>{s.worldMinute=(s.npcs.find(n=>n.id===id).visitorUntil-1)*1440+s.worldMinute%1440;expireVisitors();commit()}",vid)
@@ -572,7 +580,7 @@ def polish_checks(p):
         d.get_by_role("button",name="關閉人物資訊").click()
         page.locator(f'button[onclick="toggleFollow({vid})"]').click()
         expect(journal.locator(f'button[onclick="openPerson({vid})"]')).to_have_count(0)
-        expect(journal.locator(".historical-person").filter(has_text=visitor["name"]).first).to_be_visible()
+        expect(journal.locator(".historical-person").filter(has_text=shown_name(page, visitor)).first).to_be_visible()
         # Force only the fixture's generated name pool, then restore it. The recorded
         # arrival itself must contain the identical name without changing an actor later.
         page.evaluate("""name=>{const names=DATA.visitorNames;try{DATA.visitorNames=names.map(()=>name);spawnVisitor()}finally{DATA.visitorNames=names}commit()}""",visitor["name"])
@@ -630,8 +638,8 @@ def polish_checks(p):
         for spare in (True,False):
             start(page)
             ids=page.evaluate("""spare=>{
-                const p=s.player,n=s.npcs.find(n=>n.role==='傭兵');
-                n.loc=p.loc;n.food=3;n.gold=200;n.action='巡邏';
+                const p=s.player,n=s.npcs.find(n=>n.role==='mercenary');
+                n.loc=p.loc;n.food=3;n.gold=200;n.action={id:'patrol'};
                 s.equipment.markets[n.loc]=s.equipment.markets[n.loc].filter(i=>i.type!=='armor');
                 publishPersonContracts();
                 const q=personalQuests().find(q=>q.issuer===n.id&&q.type==='armor');
@@ -836,7 +844,7 @@ def minute_life_ui_checks(p):
         button(page,"略過進度").click()
         limited=state(page)
         assert limited["activityResult"]["outcome"]=="stopped"
-        assert limited["activityResult"]["reason"]=="已達時間上限"
+        assert limited["activityResult"]["reason"]=="time-limit"
         assert limited["player"]["lifeProgress"]["food"]==3000
         assert state(page)==storage(page)
         button(page,"調整採集糧食").click()
@@ -892,7 +900,7 @@ def life_preference_ui_checks(p):
         start(page,42)
         page.evaluate("""() => {
             CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
-            for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+            for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','unknown',2000);}
             s.player.stamina=0;s.player.lifeProgress.food=0;s.towns[s.player.loc].stock[0]=20;
             playLifeActivity=()=>true;commit();
         }""")
@@ -1170,7 +1178,7 @@ def npc_life_ui_checks(p):
         page.evaluate("""() => {
             CONFIG.world.dangerRiseChance=0;
             // Isolate this battle fixture from already running wild excursions.
-            for(const n of s.npcs){delete n.npcActivity;delete n.npcLocal;resetNpcLocationProduction(n);n.food=6;startNpcActivity(n,'wait','測試隔離',1200)}
+            for(const n of s.npcs){delete n.npcActivity;delete n.npcLocal;resetNpcLocationProduction(n);n.food=6;startNpcActivity(n,'wait','unknown',1200)}
             s.towns[s.player.loc].danger=2;commit();
         }""")
         button(page,"討伐匪徒").click()
@@ -1202,7 +1210,7 @@ def road_mode_ui_checks(p):
         # mode/route/contact controls and trade actions use the actual UI.
         page.evaluate("""() => {
             CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
-            for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+            for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','unknown',2000);}
             s.player.stamina=600;playLifeActivity=()=>true;commit();
         }""")
         button(page,"前往白河港").click()
@@ -1226,9 +1234,9 @@ def road_mode_ui_checks(p):
         start(page,123)
         page.evaluate("""() => {
             CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
-            for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+            for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','unknown',2000);}
             const n=s.npcs[0];delete n.npcActivity;n.loc=1;n.npcProgress.loc=1;n.food=6;n.cargo=[0,2];n.gold=100;
-            startNpcTravel(n,0,'巡邏',{deadline:s.worldMinute+2000});
+            startNpcTravel(n,0,'patrol',{deadline:s.worldMinute+2000});
             playLifeActivity=()=>true;commit();
         }""")
         button(page,"前往白河港").click()
@@ -1301,19 +1309,19 @@ def road_mode_ui_checks(p):
             start(page,123)
             page.evaluate("""([kind,stop]) => {
                 CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
-                for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',20000);}
+                for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','unknown',20000);}
                 playLifeActivity=()=>true;
                 startLifeActivity('travel',lifeConfig.roadMinutes,{mode:'time'},1,'steady','active');
                 advanceLifeActivity(120);stopRoadTravel();
                 if(stop.mode==='condition')s.player.stamina=1000;
                 const n=s.npcs[0];delete n.npcActivity;n.loc=1;n.npcProgress.loc=1;n.food=6;n.cargo=[0,2];n.gold=100;
-                startNpcTravel(n,0,'巡邏',{deadline:s.worldMinute+5000});
+                startNpcTravel(n,0,'patrol',{deadline:s.worldMinute+5000});
                 if(!startLifeActivity(kind,600,stop))throw Error('roadside activity did not start');
                 advanceLifeActivity(600);
             }""",[kind,stop])
             broken=state(page)
             outcome=broken["activityResult"]
-            assert (outcome["kind"],outcome["outcome"],outcome["reason"])==(kind,"interrupted","道路相遇"),outcome
+            assert (outcome["kind"],outcome["outcome"],outcome["reason"])==(kind,"interrupted","road-meeting"),outcome
             spent=outcome["endMinute"]-outcome["startMinute"]
             assert 0<spent<600
             result=page.get_by_label("活動結果",exact=True)
@@ -1496,7 +1504,7 @@ def road_entrance_checks(p):
             page.evaluate("""()=>{
                 playLifeActivity=()=>true;newGame('入口驗收旅人','12345');CONFIG.world.travelEncounterPerDanger=0;
                 CONFIG.placeExploration.activeChance=0;CONFIG.placeExploration.passiveChance=0;
-                for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
+                for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}
                 s.player.loc=4;s.player.food=30;observePlace(s,s.player,'town-4');reconcileLifeProgress();commit();
             }""")
             learn=lambda ids:page.evaluate("""ids=>{for(const id of ids){const l=localLinkById(id);if(!s.player.placeKnowledge.routes.includes(id))s.player.placeKnowledge.routes.push(id);
@@ -1540,7 +1548,7 @@ def road_entrance_checks(p):
             expect(page.locator(".hud-location")).to_have_text("北境要塞 → 廢棄礦坑入口（途中）")
             # A meeting on the way resumes towards the entrance, also after a reload.
             advance(30)
-            page.evaluate("()=>{parkPlayerRoad('道路相遇');commit();}")
+            page.evaluate("()=>{parkPlayerRoad('road-meeting');commit();}")
             page.reload()
             page.evaluate("()=>{playLifeActivity=()=>true;CONFIG.world.travelEncounterPerDanger=0;CONFIG.placeExploration.activeChance=0;CONFIG.placeExploration.passiveChance=0;}")
             button(page,"繼續前進").click()
@@ -1593,7 +1601,7 @@ def place_exploration_ui_checks(p):
         start(page,12345)
         page.evaluate("""() => {
             CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;CONFIG.personTrade.enabled=false;
-            for(const n of s.npcs){n.food=8;startNpcActivity(n,'wait','測試隔離',5000);}
+            for(const n of s.npcs){n.food=8;startNpcActivity(n,'wait','unknown',5000);}
             playLifeActivity=()=>true;commit();
         }""")
         nav=page.locator("#road-navigation")
@@ -1690,12 +1698,12 @@ def place_exploration_ui_checks(p):
         start(page,12345)
         page.evaluate("""() => {
             CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;CONFIG.personTrade.enabled=false;CONFIG.equipment.enabled=false;
-            for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','測試隔離',2000);}
+            for(const n of s.npcs){n.food=6;startNpcActivity(n,'wait','unknown',2000);}
             const n=s.npcs[0];delete n.npcActivity;n.loc=0;n.npcProgress.loc=0;n.stamina=6000;
             trainAbility(n,'food');trainAbility(s.player,'food');
             n.ability.attrs.fill(200);n.ability.skills.fill(200);s.player.ability.attrs.fill(200);s.player.ability.skills.fill(200);
             s.placeState.stocks['town-0:food']=1;
-            startLifeActivity('food',120);startNpcActivity(n,'food','補給');
+            startLifeActivity('food',120);startNpcActivity(n,'food','provision');
             s.player.lifeProgress.food=n.npcProgress.food=11975;
             const original=rand,rolls=[50,50];rand=(a,b)=>a===1&&b===100&&rolls.length?rolls.shift():original(a,b);
             advanceLifeActivity(120);rand=original;
@@ -2190,7 +2198,8 @@ def offline_checks(p):
             layout_save = copy.deepcopy(c_save)
             resident = next(n for n in layout_save["npcs"] if "visitorUntil" not in n)
             visitor = next(n for n in layout_save["npcs"] if "visitorUntil" in n)
-            resident.update(name="長姓名的旅人測試" * 3, gold=123456789, food=123456, followed=True)
+            del resident["name"]  # a name without an ID keeps its saved wording
+            resident.update(nameText="長姓名的旅人測試" * 3, gold=123456789, food=123456, followed=True)
             visitor["followed"] = True
             layout_save["player"]["loc"] = visitor["loc"]
             resident["loc"] = visitor["loc"]
@@ -2218,7 +2227,7 @@ def offline_checks(p):
             ):
                 entry.click()
                 expect(ability_view).to_be_visible()
-                expect(ability_view.get_by_role("heading", name=person["name"], exact=True)).to_be_visible()
+                expect(ability_view.get_by_role("heading", name=shown_name(page, person), exact=True)).to_be_visible()
                 expect(ability_view.locator(".person-summary")).to_contain_text(f'財產 {person["gold"]} G')
                 expect(ability_view.locator(".person-summary")).not_to_contain_text("體力")
                 expect(ability_view.locator(".person-summary")).not_to_contain_text("聲望")
@@ -2661,7 +2670,7 @@ def fight_page_checks(p):
         page.goto(LIVE_HTML.as_uri())
         page.evaluate("""()=>{
             playLifeActivity=()=>true;newGame('戰鬥驗收旅人','42');CONFIG.placeExploration.activeChance=1;
-            for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
+            for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}
             const g=s.banditState.groups.find(g=>g.site===0)??formBandit(s,0,2);g.strength=2;syncBanditThreat(s);makeBanditHuntOffer(0);
             const q=s.quests.find(x=>x.type==='hunt'&&x.banditId===g.id);s.player.loc=q.from;observePlace(s,s.player,'town-'+q.from);reconcileLifeProgress();accept(q.id);
             s.player.loc=2;s.player.food=30;observePlace(s,s.player,'town-2');reconcileLifeProgress();
@@ -2821,7 +2830,7 @@ def page_content_checks(p):
         start(page,42)
         page.evaluate("""()=>{
             CONFIG.world.travelEncounterPerDanger=0;playLifeActivity=()=>true;
-            for(const n of s.npcs){n.food=8;startNpcActivity(n,'wait','測試隔離',20000);}
+            for(const n of s.npcs){n.food=8;startNpcActivity(n,'wait','unknown',20000);}
             commit();
         }""")
         assert page.evaluate("validRelease(s)")
@@ -2964,7 +2973,7 @@ def journey_diary_checks(p):
         shots("new")
         # Finish a real job; the open page follows the running activity, and views do not touch the journey.
         view("goals")
-        page.evaluate("()=>{for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}if(!startLifeActivity('work'))throw Error('work');advanceLifeActivity(s.playerActivity.duration-1,true);}")
+        page.evaluate("()=>{for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}if(!startLifeActivity('work'))throw Error('work');advanceLifeActivity(s.playerActivity.duration-1,true);}")
         page.evaluate("()=>{advanceLifeActivity(1);}")
         work=goals.locator(".goal").filter(has_text="第一次打零工")
         expect(work).to_contain_text("第 1 日完成")
@@ -3496,7 +3505,7 @@ def selected_release_checks(p, mode):
         assert_player_wording(page)
         expect(button(page, "打零工")).to_be_visible()
         # Saved NPC action keeps its identifier; only the displayed wording changes.
-        assert page.evaluate("()=>{const n=structuredClone(s.npcs[0]);n.action='城鎮工作並補給';const t=npcRow(n,true);return t.includes('打零工並補給')&&!t.includes('城鎮工作')&&!t.includes('交談')}")
+        assert page.evaluate("()=>{const n=structuredClone(s.npcs[0]);n.action={id:'work'};const t=npcRow(n,true);return t.includes('打零工並補給')&&!t.includes('城鎮工作')&&!t.includes('交談')}")
         assert page.evaluate("s.v===6 && s.banditState.model==='bandit-v23' && validRelease(s)")
         assert page.evaluate("localStorage.getItem('wanderer_sandbox_v5')") == "legacy-v5"
         assert page.evaluate("JSON.parse(localStorage.getItem(KEY)).v") == 6
@@ -3573,7 +3582,7 @@ def selected_economy_ui(page, dialogs):
     expect(row.get_by_role("button",name="出售 1",exact=True)).to_be_disabled()
     shots("purchase-filled")
 
-    transport_setup = "()=>{newGame('正式運送驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);for(const q of s.quests)expireTownQuest(q);s.quests=[];s.player.food=30;for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);s.towns[0].stock[0]+=4;s.towns[1].stock[0]-=3;const terms=publicDeliveryTerms(0,1,0,3);if(!terms)throw Error('transport terms');const q={type:'delivery',from:0,to:1,g:0,...terms,until:s.day+7,status:'open',procurement:true,id:++s.qid};s.quests.push(q);commit();if(!validRelease(s))throw Error('transport fixture');return q.id;}"
+    transport_setup = "()=>{newGame('正式運送驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);for(const q of s.quests)expireTownQuest(q);s.quests=[];s.player.food=30;for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);s.towns[0].stock[0]+=4;s.towns[1].stock[0]-=3;const terms=publicDeliveryTerms(0,1,0,3);if(!terms)throw Error('transport terms');const q={type:'delivery',from:0,to:1,g:0,...terms,until:s.day+7,status:'open',procurement:true,id:++s.qid};s.quests.push(q);commit();if(!validRelease(s))throw Error('transport fixture');return q.id;}"
     qid = page.evaluate(transport_setup)
     quest = page.locator(f'[data-town-quest-id="{qid}"]')
     expect(quest.get_by_role("button",name="承接運送（無需商品本金）",exact=True)).to_be_enabled()
@@ -3593,7 +3602,7 @@ def selected_economy_ui(page, dialogs):
     qid = page.evaluate(transport_setup)
     quest = page.locator(f'[data-town-quest-id="{qid}"]')
     quest.get_by_role("button",name="承接運送（無需商品本金）",exact=True).click()
-    page.evaluate("""()=>{if(!startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'))throw Error('travel');advanceLifeActivity(30);if(!parkPlayerRoad('驗收中途停留'))throw Error('park');commit();}""")
+    page.evaluate("""()=>{if(!startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'))throw Error('travel');advanceLifeActivity(30);if(!parkPlayerRoad())throw Error('park');commit();}""")
     quest.get_by_role("button",name="放棄",exact=True).click()
     expect(quest).to_contain_text("待交還")
     expect(quest.get_by_role("button",name="交還委託貨物",exact=True)).to_be_disabled()
@@ -3607,7 +3616,7 @@ def selected_economy_ui(page, dialogs):
     assert next(q for q in state(page)["quests"] if q["id"]==qid)["status"]=="abandoned"
     shots("transport-returned")
 
-    page.evaluate("()=>{newGame('正式駐防驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}s.player.loc=4;s.player.food=0;observePlace(s,s.player,'town-4');reconcileLifeProgress();s.player.ability=abilityInitial(s.player);s.player.ability.attrs.fill(350);s.player.ability.skills.fill(350);s.player.ability.day=s.day;s.player.ability.uses[0]=1;commit();if(!validRelease(s)||!garrisonQuote(s.player))throw Error('garrison fixture');}")
+    page.evaluate("()=>{newGame('正式駐防驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}s.player.loc=4;s.player.food=0;observePlace(s,s.player,'town-4');reconcileLifeProgress();s.player.ability=abilityInitial(s.player);s.player.ability.attrs.fill(350);s.player.ability.skills.fill(350);s.player.ability.day=s.day;s.player.ability.uses[0]=1;commit();if(!validRelease(s)||!garrisonQuote(s.player))throw Error('garrison fixture');}")
     expect(button(page,"申請駐防")).to_be_enabled()
     shots("garrison-offer")
     button(page,"申請駐防").click()
@@ -3623,7 +3632,7 @@ def selected_economy_ui(page, dialogs):
     expect(button(page,"申請駐防")).to_be_visible()
     shots("garrison-ended")
 
-    page.evaluate("()=>{newGame('正式搜索驗收旅人','42');for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}let g=s.banditState.groups.find(g=>g.site===0)??formBandit(s,0,CONFIG.quest.huntMinDanger);g.strength=Math.max(2,CONFIG.quest.huntMinDanger);syncBanditThreat(s);makeBanditHuntOffer(0);let q=s.quests.find(x=>x.type==='hunt'&&x.banditId===g.id);if(!q)throw Error('hunt offer');s.player.loc=q.from;observePlace(s,s.player,'town-'+q.from);reconcileLifeProgress();accept(q.id);s.player.loc=2;s.player.food=30;observePlace(s,s.player,'town-2');reconcileLifeProgress();const go=id=>{if(!startLocalJourney(id))throw Error('path '+id);advanceLifeActivity(s.playerActivity.duration);};go('path-stream-village');go('path-woodland-stream');let chance=CONFIG.placeExploration.activeChance;CONFIG.placeExploration.activeChance=1;try{if(!startLifeActivity('explore',120))throw Error('explore');advanceLifeActivity(120);go('path-woodland-cave');go('path-cave-inner');}finally{CONFIG.placeExploration.activeChance=chance;}commit();if(!validRelease(s))throw Error('hunt fixture');}")
+    page.evaluate("()=>{newGame('正式搜索驗收旅人','42');for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}let g=s.banditState.groups.find(g=>g.site===0)??formBandit(s,0,CONFIG.quest.huntMinDanger);g.strength=Math.max(2,CONFIG.quest.huntMinDanger);syncBanditThreat(s);makeBanditHuntOffer(0);let q=s.quests.find(x=>x.type==='hunt'&&x.banditId===g.id);if(!q)throw Error('hunt offer');s.player.loc=q.from;observePlace(s,s.player,'town-'+q.from);reconcileLifeProgress();accept(q.id);s.player.loc=2;s.player.food=30;observePlace(s,s.player,'town-2');reconcileLifeProgress();const go=id=>{if(!startLocalJourney(id))throw Error('path '+id);advanceLifeActivity(s.playerActivity.duration);};go('path-stream-village');go('path-woodland-stream');let chance=CONFIG.placeExploration.activeChance;CONFIG.placeExploration.activeChance=1;try{if(!startLifeActivity('explore',120))throw Error('explore');advanceLifeActivity(120);go('path-woodland-cave');go('path-cave-inner');}finally{CONFIG.placeExploration.activeChance=chance;}commit();if(!validRelease(s))throw Error('hunt fixture');}")
     # Unknown targets are intentionally hidden, not displayed as disabled actions.
     expect(button(page,"討伐匪徒")).to_have_count(0)
     assert page.evaluate("!banditKnownHere(s,s.player)")

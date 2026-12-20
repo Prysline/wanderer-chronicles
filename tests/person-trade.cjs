@@ -30,7 +30,7 @@ function runTradeTests(src,fixture){
   bw.towns[0].stock[0]=0;const total=buyer.gold+seller.gold,pc=copy(bw.player);
   assert(b.npcBuyPersonalGood(buyer,0,'food',Infinity));assert.equal(buyer.food,1);assert.equal(seller.food,5);assert.equal(buyer.gold+seller.gold,total);
   assert.equal(bw.towns[0].stock[0],0);assert.deepEqual(copy(bw.player),pc);
-  const h=engine(),hw=h.s,hn=hw.npcs[0];hn.loc=hw.player.loc;hn.food=3;hn.gold=100;hn.action='清剿匪徒';
+  const h=engine(),hw=h.s,hn=hw.npcs[0];hn.loc=hw.player.loc;hn.food=3;hn.gold=100;hn.action={id:'clear-bandits'};
   hw.towns[hn.loc].stock[1]=0;hw.npcs.forEach(x=>x.cargo=[0,0]);assert(!h.npcUseHerb(hn));assert.equal(hn.herbNeedDay,hw.day);
   const pending=copy(hw),re=h.personGoodQuote(hw.player,hn,1,'personal','herb','bid');assert(re);
   assert(h.personTradeAction(hn.id,'sell','good',1,'personal','herb'));assert.equal(hw.player.herb,pending.player.herb-1);
@@ -43,7 +43,7 @@ function runTradeTests(src,fixture){
   const route=copy(mn.personTradeRoute);assert(route&&m.valid(mw));assert.equal(m.personGoodCount(mn,0,'cargo'),0);
   const ms=engine(0,copy(mw));assert.deepEqual(copy(ms.s),copy(mw));ms.npcPersonalMerchant(ms.s.npcs[0]);assert.equal(ms.s.npcs[0].loc,route.to);
   assert.equal(ms.s.npcs[0].personTradeRoute,undefined);
-  const k=engine(),kw=k.s,kp=kw.player,kn=kw.npcs.find(x=>x.role==='傭兵');kn.loc=kp.loc;kn.gold=200;kn.food=3;kp.gold=200;
+  const k=engine(),kw=k.s,kp=kw.player,kn=kw.npcs.find(x=>x.role==='mercenary');kn.loc=kp.loc;kn.gold=200;kn.food=3;kp.gold=200;
   const item=k.Equipment.grant(kw,kp,'armor');assert(k.Equipment.equip(kw,kp,item.id));item.durability=80;
   assert(k.personTradeAction(kn.id,'sell','gear',item.id,'gear','gear'));
   assert(!kp.gear.items.some(x=>x.id===item.id));assert.equal(kp.gear.slots.armor,null);

@@ -14,7 +14,7 @@ const first=engine(),{c,s,config}=first,a=config.ability,initial=copy(c.abilitie
 assert.equal(s.player.ability,undefined);assert.equal(initial.attrs.length,6);assert.equal(initial.skills.length,5);
 const raw=copy(s);c.render();assert.deepEqual(copy(s),raw);assert(first.app.innerHTML.includes('id="person-dialog"')&&first.app.innerHTML.includes('openPerson('+s.player.id+')'));
 assert.deepEqual(copy(engine().s),raw);
-for(const [role,k] of [['商人',3],['獵人',2],['傭兵',0]]){
+for(const [role,k] of [['merchant',3],['hunter',2],['mercenary',0]]){
   const n=s.npcs.find(x=>x.role===role),v=c.abilitiesFor(n);assert(v.skills[k]>a.start);
   assert.deepEqual(copy(v),copy(engine().c.abilitiesFor(n)));
 }
@@ -96,7 +96,7 @@ for(const seed of [1,42,12345,20261208,4294967295]){
    for(const t of w.towns){tally.foodFull+=Number(t.stock[0]===e.c.marketCap(0));tally.foodEmpty+=Number(t.stock[0]===0);tally.herbFull+=Number(t.stock[1]===30);tally.herbEmpty+=Number(t.stock[1]===0)}
  }
  const residents=w.npcs.filter(n=>!e.c.isVisitor(n));
- for(const [role,k] of [['商人',3],['獵人',2],['傭兵',0]])assert(residents.some((n,i)=>n.role===role&&e.c.abilitiesFor(n).skills[k]>start[i].skills[k]),role+' no growth');
+ for(const [role,k] of [['merchant',3],['hunter',2],['mercenary',0]])assert(residents.some((n,i)=>n.role===role&&e.c.abilitiesFor(n).skills[k]>start[i].skills[k]),role+' no growth');
  assert(tally.allFoodEmpty<365&&tally.allHerbEmpty<365);
  world.push({seed,...tally,residents:residents.map(n=>({id:n.id,role:n.role,gold:n.gold,attrs:e.c.abilitiesFor(n).attrs,skills:e.c.abilitiesFor(n).skills,wins:n.wins}))});
  const r=engine(0,copy(w),true);for(let i=0;i<30;i++){e.c.advanceWorldDay();r.c.advanceWorldDay();assert.deepEqual(copy(w),copy(r.s))}

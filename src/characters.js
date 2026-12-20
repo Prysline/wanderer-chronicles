@@ -55,14 +55,14 @@ function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc
   if(eligible.length&&rng()<c.reunionChance){
     const n=eligible[rand(0,eligible.length-1)];
     removeDormant(n.id);
-    const returning={...n,loc,visitorUntil:s.day+c.stayDays,action:'再次抵達城鎮'};
+    const returning={...n,loc,visitorUntil:s.day+c.stayDays,action:{id:'visitor-returned'}};
     // A past local commercial plan is not a binding obligation; re-evaluate after reunion.
     delete returning.personTradeRoute;delete returning.npcActivity;delete returning.npcLocal;delete returning.banditRoadRisk;if(returning.npcProgress)resetNpcLocationProduction(returning);
     observePlace(s,returning,'town-'+loc);s.npcs.push(returning);
     logPeople([n,'（訪客 #'+n.id+'）再次抵達'+towns[loc].n+'。']);
     return;
   }
-  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:'初抵城鎮',visitorUntil:s.day+c.stayDays});s.npcs.push(n);recordEconomyBoundary(s,'visitorIn',n.gold);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);logPeople([n,'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。'])}
+  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:{id:'visitor-arrived'},visitorUntil:s.day+c.stayDays});s.npcs.push(n);recordEconomyBoundary(s,'visitorIn',n.gold);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);logPeople([n,'（訪客 #'+n.id+'）從外地抵達'+towns[loc].n+'。'])}
 
 // Activity-based ability progression. Optional v:2 state; absent means a stable identity-derived initial profile.
 // Reading a profile (including old saves, arrivals and dormant records) never mutates state or world RNG.

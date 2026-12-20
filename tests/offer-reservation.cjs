@@ -11,7 +11,7 @@ function play(code,body,...extra){
 }
 play(source,`
 newGame('委託保留','42');assert.equal(s.banditState.model,'bandit-v23');CONFIG.visitor.maxActive=0;
-for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
+for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}
 for(const q of s.quests)expireTownQuest(q);s.quests=[];s.player.loc=0;observePlace(s,s.player,'town-0');reconcileLifeProgress();s.player.food=30;
 for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);
 s.towns[0].stock[0]+=4;s.towns[1].stock[0]-=4;

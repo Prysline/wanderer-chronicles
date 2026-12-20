@@ -8,7 +8,7 @@ function testB2(assert){
   let g=s.banditState.groups.find(g=>g.site===0)??formBandit(s,0,CONFIG.quest.huntMinDanger);g.strength=Math.max(2,CONFIG.quest.huntMinDanger);syncBanditThreat(s);makeBanditHuntOffer(0);
   const id=g.id,q=s.quests.find(x=>x.type==='hunt'&&x.banditId===id);assert(q);assert(validRelease(s));assert(!valid(s,6,'bandit-v2'));assert(!startLifeActivity('hunt',360));
   s.player.loc=q.from;observePlace(s,s.player,'town-'+q.from);reconcileLifeProgress();const treasury=s.economy.accounts[q.from].gold;accept(q.id);assert.equal(q.status,'active');assert.equal(q.escrow,q.reward);assert.equal(s.economy.accounts[q.from].gold,treasury-q.reward);
-  for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
+  for(const n of s.npcs){n.food=20;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}
   s.player.loc=2;s.player.food=30;observePlace(s,s.player,'town-2');reconcileLifeProgress();assert(!startLifeActivity('hunt',360));
   const go=id=>{assert(startLocalJourney(id),'move '+id);advanceLifeActivity(s.playerActivity.duration);assert(!s.playerActivity,'arrived '+id);};
   go('path-stream-village');go('path-woodland-stream');
@@ -31,7 +31,7 @@ function testB2(assert){
   const paid=JSON.stringify(s);complete(done.id);assert.equal(JSON.stringify(s),paid);
   // Controlled actor fixtures use previously observed paths. Actual movement and
   // combat completion still use the ordinary shared clock and activity functions.
-  const restore=()=>{s=hydrateJourney(JSON.parse(atBase));const group=banditGroupById(s,id);group.strength=1;syncBanditThreat(s);return s.npcs.filter(n=>n.role==='傭兵').slice(0,2);};
+  const restore=()=>{s=hydrateJourney(JSON.parse(atBase));const group=banditGroupById(s,id);group.strength=1;syncBanditThreat(s);return s.npcs.filter(n=>n.role==='mercenary').slice(0,2);};
   const put=(n,known=true,atSite=true)=>{
     delete n.npcActivity;delete n.npcLocal;n.loc=2;n.satiety=6000;n.stamina=6000;n.food=30;resetNpcLocationProduction(n);
     n.placeKnowledge=JSON.parse(JSON.stringify(s.player.placeKnowledge));delete n.banditSeen;
@@ -42,24 +42,24 @@ function testB2(assert){
   for(let i=0;i<24&&n1.npcActivity?.kind!=='hunt';i++){advancePlayerTime(30,'wait',{playerNeeds:false});assert(validRelease(s),'NPC actual path '+i);}
   assert(n1.npcLocal.placeId==='cave-inner'&&n1.npcActivity.kind==='hunt'&&n1.npcActivity.banditId===id,'NPC arrived and locked shared target');
   // Simultaneous PC + two NPC completions: one final loss, one paid NPC, PC refund.
-  [n1,n2]=restore();put(n1,false);assert(!startNpcActivity(n1,'hunt','未發現',360));put(n1);put(n2);mercChance=()=>1;
-  assert(startNpcActivity(n1,'hunt','共同目標',360));assert(startNpcActivity(n2,'hunt','共同目標',360));assert(startLifeActivity('hunt',360));assert(validRelease(s));
+  [n1,n2]=restore();put(n1,false);assert(!startNpcActivity(n1,'hunt','unknown',360));put(n1);put(n2);mercChance=()=>1;
+  assert(startNpcActivity(n1,'hunt','unknown',360));assert(startNpcActivity(n2,'hunt','unknown',360));assert(startLifeActivity('hunt',360));assert(validRelease(s));
   const contract=s.quests.find(x=>x.id===q.id),issuer=s.economy.accounts[contract.from],beforeRefund=issuer.gold,oldEscrow=contract.escrow,oldWins=n1.wins+n2.wins,oldNpcGold=n1.gold+n2.gold,oldLoot=s.economy.ledger.lootIn,oldLoss=s.banditState.losses;
   advanceLifeActivity(360);assert(!banditGroupById(s,id));assert.equal(s.banditState.losses,oldLoss+1);assert.equal(n1.wins+n2.wins,oldWins+1);assert.equal(n1.gold+n2.gold,oldNpcGold+CONFIG.npc.mercIncome);assert(!s.battle);assert.equal(s.activityResult.outcome,'stopped');assert.equal(s.economy.ledger.lootIn,oldLoot);assert.equal(contract.status,'expired');assert.equal(contract.escrow,0);assert.equal(issuer.gold,beforeRefund+oldEscrow);assert(validRelease(s));
   // Zero discretionary budget: elapsed preparation never creates a paid victory.
   [n1]=restore();put(n1);const account=s.economy.accounts[n1.loc];assert(settleAssetMoves([{from:townGoldCell(s.economy.accounts,n1.loc,'background'),to:townGoldCell(s.economy.accounts,4,'background'),amount:account.gold}]));assert.equal(townOperatingBudget(n1.loc).defense,0);const noPay=n1.gold,noWin=n1.wins,noLoss=s.banditState.losses;
-  assert(startNpcActivity(n1,'hunt','零預算',360));advancePlayerTime(360,'wait',{playerNeeds:false});assert.equal(n1.gold,noPay);assert.equal(n1.wins,noWin);assert.equal(s.banditState.losses,noLoss);assert(banditGroupById(s,id));assert(validRelease(s));
+  assert(startNpcActivity(n1,'hunt','unknown',360));advancePlayerTime(360,'wait',{playerNeeds:false});assert.equal(n1.gold,noPay);assert.equal(n1.wins,noWin);assert.equal(s.banditState.losses,noLoss);assert(banditGroupById(s,id));assert(validRelease(s));
   // NPC completes during the player's first actual combat action: no double loss.
-  [n1]=restore();assert(startLifeActivity('hunt',360));advanceLifeActivity(5);put(n1);assert(startNpcActivity(n1,'hunt','共同目標',360));advanceLifeActivity(355);assert(s.battle?.banditId===id);const busyGold=n1.gold,busyWins=n1.wins,busyLoss=s.banditState.losses; s.battle.hp=1;attack();assert(!s.battle);assert(!banditGroupById(s,id));assert.equal(n1.gold,busyGold);assert.equal(n1.wins,busyWins);assert.equal(s.banditState.losses,busyLoss+1);assert(s.quests.find(x=>x.id===q.id).done);assert(validRelease(s));
+  [n1]=restore();assert(startLifeActivity('hunt',360));advanceLifeActivity(5);put(n1);assert(startNpcActivity(n1,'hunt','unknown',360));advanceLifeActivity(355);assert(s.battle?.banditId===id);const busyGold=n1.gold,busyWins=n1.wins,busyLoss=s.banditState.losses; s.battle.hp=1;attack();assert(!s.battle);assert(!banditGroupById(s,id));assert.equal(n1.gold,busyGold);assert.equal(n1.wins,busyWins);assert.equal(s.banditState.losses,busyLoss+1);assert(s.quests.find(x=>x.id===q.id).done);assert(validRelease(s));
   return {group:id,quest:done.id,checks:'actual path, search, NPC competition, escrow, zero budget, battle reservation'};
 }
 
 // Adapted from tests/bandit-search.cjs at 20221a0304ea107b28e5f09c7abe6b9d3ad66673; historical entry unchanged.
 function testSearch(assert){
   commit=()=>{};render=()=>{};save=()=>{};newGame('B2 主動搜索','42');assert(validRelease(s));CONFIG.visitor.maxActive=0;CONFIG.placeExploration.activeChance=1;
-  for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
+  for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}
   let g=s.banditState.groups.find(g=>g.site===0)??formBandit(s,0,2);g.strength=2;syncBanditThreat(s);makeBanditHuntOffer(2);
-  const n=s.npcs.find(n=>n.role==='傭兵');delete n.npcActivity;n.loc=2;n.satiety=6000;n.food=30;n.stamina=6000;n.placeKnowledge=initialPlaceKnowledge(s,2);resetNpcLocationProduction(n);n.bold=20;
+  const n=s.npcs.find(n=>n.role==='mercenary');delete n.npcActivity;n.loc=2;n.satiety=6000;n.food=30;n.stamina=6000;n.placeKnowledge=initialPlaceKnowledge(s,2);resetNpcLocationProduction(n);n.bold=20;
   const q=s.quests.find(q=>q.type==='hunt'&&q.banditId===g.id);assert(q);assert(banditClueText(q).includes('青石鎮'));assert(!banditClueText(q).includes('洞穴'));assert(!n.placeKnowledge.routes.includes('path-woodland-cave'));assert(!n.banditSeen);assert(startNpcActiveBanditSearch(n));assert(n.npcLocal.banditSearch);assert.equal(n.npcActivity.kind,'localTravel');assert(!searchDue(n,'town-2'));assert(validRelease(s));
   const start=JSON.stringify(s);let found=false;for(let i=0;i<60;i++){advancePlayerTime(30,'wait',{playerNeeds:false});assert(validRelease(s),'search '+i);if(n.npcActivity?.kind==='hunt'){found=true;break;}}
   assert(found,'natural path search reached hunt');assert.equal(n.npcLocal.placeId,'cave-inner');assert.equal(n.npcActivity.banditId,g.id);assert(n.placeKnowledge.routes.includes('path-woodland-cave'));assert(n.banditSeen['cave-inner'].id===g.id);
@@ -75,7 +75,7 @@ function testSearch(assert){
 // Adapted from tests/security-duty.cjs at 20221a0304ea107b28e5f09c7abe6b9d3ad66673; historical entry unchanged.
 function testSecurity(assert){
   commit=()=>{};render=()=>{};save=()=>{};newGame('B3 基礎治安','42');assert(validRelease(s));CONFIG.visitor.maxActive=0;
-  for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
+  for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}
   s.player.loc=4;s.player.food=30;observePlace(s,s.player,'town-4');reconcileLifeProgress();const p=s.player,acct=s.economy.accounts[4];
   const ledger=JSON.stringify(s.economy.ledger),gold=p.gold,cash=acct.gold;
   assert.equal(securityCap('guard:4'),2);assert.equal(securityCap('guard:0'),1);assert(!startLifeActivity('guard',120));
@@ -83,7 +83,7 @@ function testSecurity(assert){
   advanceLifeActivity(60);const snap=JSON.stringify(s);s=hydrateJourney(JSON.parse(snap));assert(validRelease(s));s.playerActivity.state='running';advanceLifeActivity(60);
   assert.equal(s.player.gold,gold+3);assert.equal(s.securityState.totals.guard,1);assert.equal(s.securityState.totals.paid,3);assert.equal(securityRiskFactor(s,'road-3-4'),.9);assert.equal(JSON.stringify(s.economy.ledger),ledger);
   assert(startLifeActivity('guard',120,{mode:'time'},null,'steady','avoid',null,'guard'));advanceLifeActivity(120);assert.equal(s.securityState.totals.guard,2);assert(!securityQuote(s.player,'guard'));assert(validRelease(s));
-  const a=s.economy.accounts[4],old=a.gold;assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid',null,'patrol'));assert.equal(a.gold,old-6);advanceLifeActivity(30);assert(parkPlayerRoad('測試中止'));assert.equal(a.gold,old);assert.equal(s.securityState.totals.refunds,6);assert(!securityJob(s,s.player));assert(validRelease(s));
+  const a=s.economy.accounts[4],old=a.gold;assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid',null,'patrol'));assert.equal(a.gold,old-6);advanceLifeActivity(30);assert(parkPlayerRoad());assert.equal(a.gold,old);assert.equal(s.securityState.totals.refunds,6);assert(!securityJob(s,s.player));assert(validRelease(s));
   // Direct test fixture resets only the player to town for the next independent route.
   s=hydrateJourney(JSON.parse(snap));s.playerActivity.state='running';advanceLifeActivity(60);
   assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid',null,'patrol'));
@@ -96,7 +96,7 @@ function testSecurity(assert){
 function testGarrison(assert){
   commit=()=>{};render=()=>{};save=()=>{};newGame('B3 北境駐防','42');assert(validRelease(s));CONFIG.visitor.maxActive=0;
   const qualify=n=>{n.ability=abilityInitial(n);n.ability.attrs.fill(350);n.ability.skills.fill(350);n.ability.day=s.day;n.ability.uses[0]=1;};
-  for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
+  for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}
   s.player.loc=4;s.player.food=0;observePlace(s,s.player,'town-4');reconcileLifeProgress();assert(!garrisonQuote(s.player));qualify(s.player);
   const initial=JSON.stringify(s),p=s.player,stock=s.towns[4].stock[0],cash=s.economy.accounts[4].gold,gold=p.gold,ledger=JSON.stringify(s.economy.ledger);
   assert(validRelease(s),'valid fixture before hire');assert(garrisonQuote(p),'hire quote');assert(hireGarrison(p));assert.equal(s.towns[4].stock[0],stock-10);assert.equal(s.economy.accounts[4].gold,cash-21);assert.equal(garrisonFoodHeld(s,4),10);assert(!garrisonQuote(p));assert(!securityQuote(p,'guard'));assert(validRelease(s),'valid hire');assert(!valid(s,6,'bandit-v5'));
@@ -106,14 +106,14 @@ function testGarrison(assert){
   s=hydrateJourney(JSON.parse(initial));assert(hireGarrison(s.player));for(let d=0;d<3;d++){assert(startLifeActivity('garrison',240));advanceLifeActivity(240);advancePlayerTime(1200,'rest');assert(validRelease(s),'day '+d);}
   assert(!garrisonContract(s,s.player));assert.equal(s.garrisonState.totals.completed,1);assert.equal(s.garrisonState.totals.shifts,3);assert.equal(s.player.gold,gold+21);assert.equal(s.garrisonState.totals.foodConsumed+s.garrisonState.totals.foodReturned,10);
   s=hydrateJourney(JSON.parse(initial));s.towns[4].stock[0]=9;assert(!garrisonQuote(s.player));s=hydrateJourney(JSON.parse(initial));const amount=s.economy.accounts[4].gold;assert(settleAssetMoves([{from:townGoldCell(s.economy.accounts,4,'background'),to:townGoldCell(s.economy.accounts,0,'background'),amount}]));assert(!garrisonQuote(s.player));assert(validRelease(s));
-  s=hydrateJourney(JSON.parse(initial));let n=s.npcs.find(n=>n.role==='傭兵');delete n.npcActivity;n.loc=4;observePlace(s,n,'town-4');resetNpcLocationProduction(n);qualify(n);assert(hireGarrison(n));assert(!garrisonQuote(s.player));assert(garrisonNpcDecision(n));assert.equal(n.npcActivity.kind,'garrison');assert(validRelease(s));advancePlayerTime(240,'wait',{playerNeeds:false});assert.equal(garrisonContract(s,n).mask,1);assert(validRelease(s));
+  s=hydrateJourney(JSON.parse(initial));let n=s.npcs.find(n=>n.role==='mercenary');delete n.npcActivity;n.loc=4;observePlace(s,n,'town-4');resetNpcLocationProduction(n);qualify(n);assert(hireGarrison(n));assert(!garrisonQuote(s.player));assert(garrisonNpcDecision(n));assert.equal(n.npcActivity.kind,'garrison');assert(validRelease(s));advancePlayerTime(240,'wait',{playerNeeds:false});assert.equal(garrisonContract(s,n).mask,1);assert(validRelease(s));
   s=hydrateJourney(JSON.parse(initial));assert(hireGarrison(s.player));assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'));assert(!garrisonContract(s,s.player));assert.equal(s.garrisonState.totals.cancelled,1);assert(validRelease(s));
 }
 
 // Adapted from tests/transport-service.cjs at 20221a0304ea107b28e5f09c7abe6b9d3ad66673; historical entry unchanged.
 function testTransport(assert){
   commit=()=>{};render=()=>{};save=()=>{};newGame('S4-2A 運送','42');assert(validRelease(s));CONFIG.visitor.maxActive=0;
-  for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}
+  for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}
   for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);
   for(const q of s.quests)expireTownQuest(q);s.quests=[];s.player.loc=0;observePlace(s,s.player,'town-0');reconcileLifeProgress();s.player.food=30;
   for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);
@@ -128,7 +128,7 @@ function testTransport(assert){
   s=hydrateJourney(JSON.parse(snap));let active=s.quests.find(x=>x.id===q.id);assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'));advanceLifeActivity(s.playerActivity.duration);assert.equal(s.player.loc,1);const stockAt=s.towns[1].stock[0];complete(active.id);assert.equal(active.status,'done');assert.equal(active.escrow,0);assert(!Object.hasOwn(active,'heldCargo'));assert.equal(s.player.gold,active.reward);assert.equal(s.towns[1].stock[0],stockAt+active.qty);assert.equal(JSON.stringify(s.economy.ledger),ledger);assert(validRelease(s));const done=JSON.stringify(s);complete(active.id);assert.equal(JSON.stringify(s),done);
   s=hydrateJourney(JSON.parse(snap));active=s.quests.find(x=>x.id===q.id);assert(abandonTown(active.id));assert.equal(active.status,'open');assert.equal(active.heldCargo,active.qty);assert.equal(active.escrow,0);assert.equal(s.player.food,food);assert.equal(s.economy.accounts[0].gold,source+cost);assert.equal(s.economy.accounts[1].gold,dest-cost);assert.equal(s.towns[0].stock[0],stock-active.qty);assert.equal(reservedTownDelivery(s,1,0),active.qty);assert.equal(transportPurchaseCost(active),0);assert(validRelease(s),'depot');
   accept(active.id);assert.equal(active.status,'active');assert.equal(s.economy.accounts[0].gold,source+cost);assert.equal(s.economy.accounts[1].gold,dest-cost-active.reward);assert(validRelease(s),'reassigned');
-  assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'));advanceLifeActivity(30);assert(parkPlayerRoad('測試中斷'));assert(abandonTown(active.id));assert(active.returning);assert.equal(active.status,'active');assert.equal(active.escrow,0);assert.equal(active.heldCargo,active.qty);assert(!handoffTransport(active,s.player));assert(validRelease(s),'road return');
+  assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'));advanceLifeActivity(30);assert(parkPlayerRoad());assert(abandonTown(active.id));assert(active.returning);assert.equal(active.status,'active');assert.equal(active.escrow,0);assert.equal(active.heldCargo,active.qty);assert(!handoffTransport(active,s.player));assert(validRelease(s),'road return');
   const roadSnap=JSON.stringify(s);s=hydrateJourney(JSON.parse(roadSnap));active=s.quests.find(x=>x.id===q.id);assert(active.returning);assert(!returnTransport(active));assert.equal(reservedTownDelivery(s,1,0),active.qty);
   // Actually continue to the destination and surrender, without a wage.
   assert(startRoadContinuation());if(s.playerActivity)advanceLifeActivity(s.playerActivity.duration);
@@ -137,7 +137,7 @@ function testTransport(assert){
   // Actual midnight expiry on a parked road keeps ownership and destination
   // capacity; one refund and one reputation consequence, never repeated.
   s=hydrateJourney(JSON.parse(snap));active=s.quests.find(x=>x.id===q.id);active.until=s.day;
-  assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'));advanceLifeActivity(30);assert(parkPlayerRoad('逾期測試'));
+  assert(startLifeActivity('travel',480,{mode:'time'},1,'steady','avoid'));advanceLifeActivity(30);assert(parkPlayerRoad());
   const rep0=s.player.rep;advancePlayerTime(nextWorldMidnight(s.worldMinute)-s.worldMinute,'wait',{playerNeeds:false});
   assert(active.returning);assert.equal(active.escrow,0);assert.equal(active.heldCargo,active.qty);assert.equal(s.player.rep,rep0-CONFIG.quest.expiryRepLoss);assert(validRelease(s),'expiry road');
   advancePlayerTime(MINUTES_PER_DAY,'wait',{playerNeeds:false});assert.equal(s.player.rep,rep0-CONFIG.quest.expiryRepLoss);assert(active.returning);assert(validRelease(s));
@@ -146,7 +146,7 @@ function testTransport(assert){
   assert.equal(s.player.loc,0);complete(active.id);assert.equal(active.status,'open');assert.equal(active.heldCargo,active.qty);assert.equal(transportPurchaseCost(active),0);assert.equal(active.origin,0);assert(validRelease(s),'expiry handoff');
   const walletBefore=s.economy.accounts[0].gold;accept(active.id);assert.equal(active.status,'active');assert.equal(s.economy.accounts[0].gold,walletBefore);assert(validRelease(s));
   s=hydrateJourney(JSON.parse(initial));active=s.quests.find(x=>x.id===q.id);assert(settleAssetMoves([{from:townGoldCell(s.economy.accounts,1,'market'),to:townGoldCell(s.economy.accounts,0,'market'),amount:dest}]));const refused=JSON.stringify(s);assert(!canReserveTownQuest(active));accept(active.id);assert.equal(JSON.stringify(s),refused);
-  s=hydrateJourney(JSON.parse(initial));active=s.quests.find(x=>x.id===q.id);const n=s.npcs.find(x=>x.role==='商人');delete n.npcActivity;n.loc=0;resetNpcLocationProduction(n);observePlace(s,n,'town-0');n.placeKnowledge.routes=roadProfiles.map(r=>r.id);n.food=30;n.stamina=6000;n.satiety=6000;assert(settleAssetMoves([{from:goldCell(n),to:townGoldCell(s.economy.accounts,0,'market'),amount:n.gold}]));
+  s=hydrateJourney(JSON.parse(initial));active=s.quests.find(x=>x.id===q.id);const n=s.npcs.find(x=>x.role==='merchant');delete n.npcActivity;n.loc=0;resetNpcLocationProduction(n);observePlace(s,n,'town-0');n.placeKnowledge.routes=roadProfiles.map(r=>r.id);n.food=30;n.stamina=6000;n.satiety=6000;assert(settleAssetMoves([{from:goldCell(n),to:townGoldCell(s.economy.accounts,0,'market'),amount:n.gold}]));
   const a0=s.economy.accounts[0].gold,a1=s.economy.accounts[1].gold;const plan=publicDeliveryNpcPlan(active,n);assert(plan,'NPC plan');assert.equal(plan.cost,0);assert(acceptNpcPublicDelivery(active,n));assert.equal(n.gold,0);assert.equal(n.cargo[0],0);assert.equal(s.economy.accounts[0].gold,a0+cost);assert.equal(s.economy.accounts[1].gold,a1-cost-active.reward);assert.equal(active.heldCargo,active.qty);assert(validRelease(s));assert(!acceptNpcPublicDelivery(active,n));
   const saved=JSON.stringify(s);s=hydrateJourney(JSON.parse(saved));const nn=s.npcs.find(x=>x.id===n.id);assert(npcPublicDeliveryStep(nn));for(let i=0;i<50&&npcPublicDelivery(s,nn.id);i++){advancePlayerTime(30,'wait',{playerNeeds:false});assert(validRelease(s),'NPC travel '+i);}
   assert.equal(s.quests.find(x=>x.id===q.id).status,'done');assert.equal(nn.loc,1);assert.equal(nn.cargo[0],0);assert(validRelease(s));
@@ -189,7 +189,7 @@ function testPublic(assert){
   assert.equal(publicPurchaseQuote(i,g).remaining,1);assert(settlePublicPurchase(s.player,g,'personal'));assert.equal(publicPurchaseQuote(i,g).qty,0);
   let snap=JSON.stringify(s);assert(!settlePublicPurchase(s.player,g,'personal'));assert.equal(JSON.stringify(s),snap);
   s.towns[i].stock[g]--;let cash=s.economy.accounts[i].gold;s.economy.accounts[i].gold=0;snap=JSON.stringify(s);assert(!settlePublicPurchase(s.player,g,'personal'));assert.equal(JSON.stringify(s),snap);s.economy.accounts[i].gold=cash;
-  const n=s.npcs.find(x=>x.role==='獵人');n.loc=i;delete n.npcActivity;delete n.npcLocal;n.cargo[g]=1;cargoCostAdd(s,n,g,1,0);assert(settlePublicPurchase(n,g,'cargo'));assert.equal(n.cargo[g],0);
+  const n=s.npcs.find(x=>x.role==='hunter');n.loc=i;delete n.npcActivity;delete n.npcLocal;n.cargo[g]=1;cargoCostAdd(s,n,g,1,0);assert(settlePublicPurchase(n,g,'cargo'));assert.equal(n.cargo[g],0);
   s.towns[i].stock[g]--;s.player.herb=1;const src=towns.findIndex((_,j)=>j!==i);s.towns[src].stock[g]=marketTarget(src,g)+1;
   const terms=publicDeliveryTerms(src,i,g,1);assert(terms);const delivery={type:'delivery',from:src,to:i,g,...terms,until:s.day+7,status:'open',procurement:true,id:++s.qid};s.quests.push(delivery);
   assert.equal(publicPurchaseQuote(i,g).remaining,1);s.player.loc=src;observePlace(s,s.player,'town-'+src);reconcileLifeProgress();accept(delivery.id);assert.equal(delivery.status,'active');assert.equal(publicPurchaseQuote(i,g).remaining,0);assert.equal(reservedTownDelivery(s,i,g),1);
@@ -279,7 +279,7 @@ function testLocalScale(assert){
 // may only repeat what the player personally observed.
 function testHintGaps(assert){
   commit=()=>{};render=()=>{};save=()=>{};
-  const fresh=(loc=4)=>{newGame('提示','42');CONFIG.visitor.maxActive=0;for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}s.player.loc=loc;s.player.food=30;observePlace(s,s.player,'town-'+loc);reconcileLifeProgress();assert(validRelease(s));};
+  const fresh=(loc=4)=>{newGame('提示','42');CONFIG.visitor.maxActive=0;for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}s.player.loc=loc;s.player.food=30;observePlace(s,s.player,'town-'+loc);reconcileLifeProgress();assert(validRelease(s));};
   const drain=i=>assert(settleAssetMoves([{from:townGoldCell(s.economy.accounts,i,'background'),to:townGoldCell(s.economy.accounts,i===0?1:0,'background'),amount:s.economy.accounts[i].gold}]));
   const agree=label=>{
     const before=JSON.stringify(s),p=s.player;
@@ -300,7 +300,7 @@ function testHintGaps(assert){
   fresh();const weak=agree('ability');assert(weak.includes('攻擊能力不足')&&weak.includes('防禦能力不足'));
   able();assert(!garrisonHireReasons().length);agree('hire');
   const stock=s.towns[4].stock[0];s.towns[4].stock[0]=0;assert(agree('stock').includes('要塞糧食庫存不足'));s.towns[4].stock[0]=stock;
-  const rival=s.npcs.find(n=>n.role==='傭兵');s.garrisonState.contracts.push({actor:rival.id,started:s.worldMinute,until:s.worldMinute+4320,mask:0,escrow:0,food:0});assert(agree('slot').includes('駐防名額已滿'));s.garrisonState.contracts.pop();
+  const rival=s.npcs.find(n=>n.role==='mercenary');s.garrisonState.contracts.push({actor:rival.id,started:s.worldMinute,until:s.worldMinute+4320,mask:0,escrow:0,food:0});assert(agree('slot').includes('駐防名額已滿'));s.garrisonState.contracts.pop();
   assert(playerHireGarrison());assert(agree('contract').includes('駐防契約期間不能承接治安勤務'));assert(!garrisonShiftReasons().length);
   const q=garrisonContract(s,s.player);
   for(let i=0;i<GARRISON.days;i++){

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 function testLivelihood(assert){
  commit=()=>{};render=()=>{};save=()=>{};newGame('S5-A','42');s.v=6;assert(initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening)));assert(initializeBandits(s,'bandit-v12'));assert(valid(s,6,'bandit-v12'));assert(!valid(s,6,'bandit-v11'));
- const n=s.npcs.find(x=>x.role==='獵人'),i=n.loc,g=1;n.food=npcFoodReserve();n.cargo[g]=2;cargoCostAdd(s,n,g,2,0);s.quests=[];s.towns[i].stock[g]=marketTarget(i,g)-2;
+ const n=s.npcs.find(x=>x.role==='hunter'),i=n.loc,g=1;n.food=npcFoodReserve();n.cargo[g]=2;cargoCostAdd(s,n,g,2,0);s.quests=[];s.towns[i].stock[g]=marketTarget(i,g)-2;
  // Isolate private buyers without changing the town's actual sale kernel.
  const privateSale=npcSellPersonalGood;npcSellPersonalGood=()=>false;
  const initial=JSON.stringify(s),gold=n.gold,town=s.economy.accounts[i].gold,stock=s.towns[i].stock[g],q=publicPurchaseQuote(i,g);
