@@ -150,5 +150,22 @@
  "trade.person-range": "伊蓮向自取的名字購買糧食 ×2，9 G。（單價 4～5 G）",
  "trade.person-herb-use": "伊蓮向自取的名字購買並使用糧食 ×1，4 G。",
  "trade.person-herb-use-same": "伊蓮向自取的名字購買並使用糧食 ×2，8 G。（單價 4 G）",
- "trade.person-herb-use-range": "伊蓮向自取的名字購買並使用糧食 ×2，9 G。（單價 4～5 G）"
+ "trade.person-herb-use-range": "伊蓮向自取的名字購買並使用糧食 ×2，9 G。（單價 4～5 G）",
+ "journal.rumor-market-town": "城裡的人說：白河港糧食買 8 G、藥草缺貨（第 12 日）。",
+ "journal.rumor-market-person": "獵人伊蓮說：白河港糧食買 8 G、藥草缺貨（第 12 日看到）。",
+ "journal.rumor-road-bandits": "城裡的人說：白河港往白河港的路上有盜匪出沒（第 12 日）。",
+ "journal.rumor-road-quiet": "城裡的人說：白河港往白河港的路上，最近沒再聽說有盜匪（第 12 日）。",
+ "journal.rumor-site-bandits": "獵人伊蓮說：白河港有盜匪（第 12 日看到）。",
+ "journal.rumor-site-empty": "獵人伊蓮說：白河港沒有盜匪（第 12 日看到）。",
+ "journal.rumor-resource-available-town": "城裡的人說：青石鎮—白河港道路的糧食很充足（第 12 日）。",
+ "journal.rumor-resource-available-person": "獵人伊蓮說：青石鎮—白河港道路的糧食很充足（第 12 日看到）。",
+ "journal.rumor-resource-scarce-town": "城裡的人說：青石鎮—白河港道路的糧食快採光了（第 12 日）。",
+ "journal.rumor-resource-scarce-person": "獵人伊蓮說：青石鎮—白河港道路的糧食快採光了（第 12 日看到）。",
+ "journal.rumor-resource-depleted-town": "城裡的人說：青石鎮—白河港道路的糧食已經採光了（第 12 日）。",
+ "journal.rumor-resource-depleted-person": "獵人伊蓮說：青石鎮—白河港道路的糧食已經採光了（第 12 日看到）。",
+ "journal.rumor-point": "獵人伊蓮說：白河港有隱蔽藥草點（藥草）稀少（第 12 日看到）。",
+ "journal.rumor-place-town": "城裡的人說：附近有一處白河港。",
+ "journal.rumor-place-person": "獵人伊蓮說：曾經去過白河港。",
+ "journal.rumor-none-town": "你打聽了一陣，沒有聽到新的消息。",
+ "journal.rumor-none-person": "你和伊蓮聊了一陣，沒有聽到新的消息。"
 }

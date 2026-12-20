@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = __dirname;
 const read = name => fs.readFileSync(path.join(root, 'src', name), 'utf8');
-const scriptFiles = ['text/messages.js', 'text/zh-Hant.js', 'config.js', 'text.js', 'save-text.js', 'world-time.js', 'road-travel.js', 'places.js', 'place-state.js', 'state.js', 'activity.js', 'npc-life.js', 'journal.js', 'chronicle.js', 'characters.js', 'equipment.js', 'economy.js', 'person-trade.js', 'person-quest.js', 'core.js', 'ui.js', 'storage.js'];
+const scriptFiles = ['text/messages.js', 'text/zh-Hant.js', 'config.js', 'text.js', 'save-text.js', 'world-time.js', 'road-travel.js', 'places.js', 'place-state.js', 'state.js', 'activity.js', 'npc-life.js', 'journal.js', 'chronicle.js', 'rumors.js', 'characters.js', 'equipment.js', 'economy.js', 'person-trade.js', 'person-quest.js', 'core.js', 'ui.js', 'storage.js'];
 // Languages still being written are checked on every build but stay out of index.html.
 // node build.cjs --preview-lang=en writes a local, uncommitted page to look at.
 const unreleased = { en: ['text/en.js', 'text/en-names.js'] };
@@ -31,7 +31,7 @@ function checkTexts() {
     read(file).split('\n').forEach((line, i) => {
       if (comparison.test(line)) problems.push(file + ':' + (i + 1) + ' compares displayed wording');
       if (/\b(?:log|battleMessage|endBattleRecord)\([^)]*[\u4e00-\u9fff]/.test(line)) problems.push(file + ':' + (i + 1) + ' writes wording into the journal');
-      for (const m of line.matchAll(/['"]((?:journal|battle|trade)\.[a-z-]*[a-z])['"]/g)) if (!Object.hasOwn(messages, m[1])) problems.push(file + ':' + (i + 1) + ' uses unknown message ' + m[1]);
+      for (const m of line.matchAll(/['"]((?:journal|battle|trade|rumor)\.[a-z-]*[a-z])['"]/g)) if (!Object.hasOwn(messages, m[1])) problems.push(file + ':' + (i + 1) + ' uses unknown message ' + m[1]);
     });
   if (untranslated.length) console.warn('Not translated yet\n' + untranslated.join('\n'));
   if (problems.length) throw new Error('Text check failed\n' + problems.join('\n'));

@@ -163,12 +163,12 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
     expireGarrisons();
     if(s.dead){closeNpcWorkOnDeath();if(garrisonEnabled()){for(const n of [s.player,...s.npcs])if(garrisonContract(s,n)){closeGarrison(n);if(n!==s.player&&['garrison','barracks'].includes(n.npcActivity?.kind))delete n.npcActivity;}}}
     if(!s.dead)settlePostedOffers();
-    if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();reconcileLifeProgress();settlePostedOffers();}
+    if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();recordPublicNews();reconcileLifeProgress();settlePostedOffers();}
     if(!s.dead&&minuteNpcEnabled()){settleRoadMeetings(roadBefore);prepareNpcActivities(s.v===6&&renewWork());}
     // Demand and location progress must be reconciled at every settlement, not
     // only at UI commits or the world-only adapter's daily endpoint.
     reconcileLifeProgress();
-    if(playerNeeds)observeSurroundings();
+    if(playerNeeds){observeSurroundings();refreshRumors();}
     if(checkpoint()===false)break;
   }
   return s.worldMinute;
@@ -309,7 +309,7 @@ function validPlayerActivity(w){
 function hydrateJourney(w){
   attachWorldClock(w);
   if(w.playerActivity)w.playerActivity.state='paused';
-  return ensureChronicle(w);
+  return ensureRumors(ensureChronicle(w));
 }
 function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelMode='steady',contactMode='passive',targetResource=null,securityType=null,entryTarget=null){
   if(!s||blocked()||kind==='localTravel'||!localTravelAllowed(kind)||!Object.hasOwn(lifeConfig.duration,kind)||!validLifeStop(kind,stop))return false;

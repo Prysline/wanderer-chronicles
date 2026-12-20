@@ -302,8 +302,9 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
 /* The page shows the life of both sides, so the status bar leaves it out meanwhile. */
 #journey-status:has(+.book.fighting) .hud-primary .stat:first-of-type{display:none}
 #journey-end{border-bottom:1px solid var(--line)}
-/* The diary's three pages. The switch already names the open one, so its heading is kept for assistive technology only. */
-.diary-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:340px;margin-bottom:10px}.diary-switch button{padding:7px 4px;white-space:nowrap}[data-diary]>.panel>h2{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* The diary's pages. The switch already names the open one, so its heading is kept for assistive technology only. */
+.rumor{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 14px;padding:7px 0;border-bottom:1px solid var(--line)}.rumor>span{min-width:0;overflow-wrap:anywhere}.rumor>small{margin-left:auto;text-align:right}.rumor-group h3{margin:14px 0 2px}.rumor-reply{margin:8px 0;padding:8px 10px;border-left:3px solid var(--line);background:var(--paper2)}
+.diary-switch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:440px;margin-bottom:10px}.diary-switch button{padding:7px 4px;white-space:nowrap}@media(max-width:374px){.diary-switch{grid-template-columns:repeat(2,minmax(0,1fr))}}[data-diary]>.panel>h2{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .goal-list,.recap-stamps{list-style:none;margin:8px 0 0;padding:0}.goal{display:flex;align-items:center;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}.goal strong{flex:1 1 auto;min-width:0}.goal small{flex:none;text-align:right;font-variant-numeric:tabular-nums}
 .goal-stamp{flex:none;display:grid;place-items:center;width:46px;height:46px;text-align:center;font:700 16px/1.1 var(--serif);color:var(--dim);border:1px dashed var(--dim)}.goal-stamp.done{background:var(--seal);color:var(--onseal);border:0;transform:rotate(-3deg)}
 .recap{margin:8px 0 0}.recap .row{flex-wrap:nowrap;align-items:baseline}.recap dt{flex:none}.recap dd{margin:0;text-align:right;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

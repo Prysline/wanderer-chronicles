@@ -3051,6 +3051,92 @@ def journey_diary_checks(p):
         browser.close()
 
 
+def rumor_ui_checks(p):
+    """Asking in town and talking to people with real clicks, the rumors page, and an older save."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    rumors,reply=page.locator("#rumors"),page.locator(".rumor-reply")
+    def shots(name):
+        for width,height,theme,size in ((1280,800,"paper","normal"),(390,760,"paper","normal"),(320,640,"night","large")):
+            page.set_viewport_size({"width":width,"height":height})
+            page.evaluate("([t,s])=>{setDisplay('theme',t);setDisplay('size',s)}",[theme,size])
+            page.wait_for_function("n=>document.querySelectorAll('.page:not([hidden])').length===n",arg=2 if width>820 else 1)
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(name,width)
+            page.screenshot(path=OUT/f"rumors-{name}-{width}.png",full_page=True)
+        page.evaluate("()=>{setDisplay('theme','paper');setDisplay('size','normal')}")
+        page.set_viewport_size({"width":1280,"height":800})
+    def view():
+        open_tab(page,"diary")
+        page.locator('[data-diary-view="rumors"]').click()
+        expect(rumors).to_be_visible()
+    try:
+        page.goto(LIVE_HTML.as_uri())
+        start(page)
+        page.evaluate("""()=>{s.player.food=30;const n=s.npcs.find(n=>n.role==='merchant');n.loc=s.player.loc;delete n.npcActivity;delete n.npcLocal;n.food=40;
+            for(const x of s.npcs){x.food=40;x.stamina=6000;startNpcActivity(x,'wait','unknown',20000);}
+            observePlace(s,n,'town-'+n.loc);n.placeKnowledge.places['cave-inner']={located:true,visited:true,observedAt:0};n.banditSeen={'cave-inner':{id:s.banditState.groups[0].id,observedAt:0}};window.MET=n.id;commit();}""")
+        # Town: the answer appears beside the button and in the journal, thirty minutes later.
+        open_tab(page,"town")
+        before=state(page)["worldMinute"]
+        ask=page.locator('button[onclick="askTown()"]')
+        ask.click()
+        assert state(page)["worldMinute"]==before+30 and state(page)==storage(page)
+        expect(reply).to_be_visible()
+        assert page.evaluate("s.log[0].m.startsWith('journal.rumor-')")
+        shots("town")
+        # A person: names the place they saw, which is marked without a route.
+        open_tab(page,"people")
+        talk=page.locator('#local-people button[onclick="talkTo('+str(page.evaluate("MET"))+')"]')
+        talk.click()
+        assert state(page)["worldMinute"]==before+40
+        expect(reply).to_contain_text("洞穴深處")
+        assert state(page)["player"]["placeKnowledge"]["places"]["cave-inner"]=={"located":True,"visited":False,"observedAt":None}
+        shots("person")
+        view()
+        expect(rumors.locator(".rumor-group").filter(has_text="洞穴深處")).to_have_count(1)
+        assert "#" not in rumors.inner_text()
+        rumors.locator(".person-name").first.click()
+        expect(page.locator("#person-dialog")).to_be_visible()
+        page.keyboard.press("Escape")
+        # During an activity nobody can be asked.
+        page.evaluate("()=>{playLifeActivity=()=>true;startLifeActivity('wait',60);render();}")
+        open_tab(page,"town")
+        expect(ask).to_be_disabled()
+        page.evaluate("()=>{advanceLifeActivity(60);dismissActivityResult();}")
+        # Met on the road: the hint to trade first, then the meeting ends.
+        page.evaluate("""()=>{const n=s.npcs.find(n=>n.id===MET);
+            delete n.npcActivity;if(!startNpcTravel(n,1,'seek-chance',{mode:'steady'}))throw Error('npc travel');
+            if(!startLifeActivity('travel',480,{mode:'time'},1,'steady'))throw Error('travel');advanceLifeActivity(60);if(!parkPlayerRoad())throw Error('park');
+            n.npcActivity.road.distance=s.playerRoad.road.distance;refreshRoadEta(n);if(!validNpcLife(s))throw Error('npc');
+            s.roadContacts=[{a:s.player.id,b:n.id,roadId:s.playerRoad.road.roadId,range:ROAD_UNIT,at:s.worldMinute,status:'open'}];render();}""")
+        open_tab(page,"town")
+        expect(page.locator(".rumor-hint")).to_be_visible()
+        shots("road")
+        talk.click()
+        assert page.evaluate("!playerRoadContacts().length&&validRelease(s)")
+        view()
+        shots("page")
+        # A save from before rumors opens with an empty page and can start asking.
+        old=state(page)
+        for key in ("rumors","publicNews"):
+            old.pop(key)
+        page.evaluate("x=>{localStorage.setItem(KEY,JSON.stringify(x))}",old)
+        page.reload()
+        opened=state(page)
+        assert opened.pop("rumors")==[] and len(opened.pop("publicNews"))==1 and opened==old
+        view()
+        shots("older-save")
+        assert not errors,errors
+        passed("rumors: asking in town, talking in town and on the road, the rumors page and an older save")
+    except Exception:
+        page.screenshot(path=OUT/"rumors-failure.png",full_page=True)
+        raise
+    finally:
+        browser.close()
+
+
 def page_question_checks(p):
     """Every question and notice is part of the page, also in an embedded viewer that refuses browser dialogs."""
     browser=p.chromium.launch()
@@ -3531,7 +3617,7 @@ def selected_release_checks(p, mode):
         assert_player_wording(page)
         expect(button(page, "打零工")).to_be_visible()
         # Saved NPC action keeps its identifier; only the displayed wording changes.
-        assert page.evaluate("()=>{const n=structuredClone(s.npcs[0]);n.action={id:'work'};const t=npcRow(n,true);return t.includes('打零工並補給')&&!t.includes('城鎮工作')&&!t.includes('交談')}")
+        assert page.evaluate("()=>{const n=structuredClone(s.npcs[0]);n.action={id:'work'};const t=npcRow(n,true);return t.includes('打零工並補給')&&!t.includes('城鎮工作')&&!t.includes('>交談<')}")
         assert page.evaluate("s.v===6 && s.banditState.model==='bandit-v23' && validRelease(s)")
         assert page.evaluate("localStorage.getItem('wanderer_sandbox_v5')") == "legacy-v5"
         assert page.evaluate("JSON.parse(localStorage.getItem(KEY)).v") == 6
@@ -3687,6 +3773,7 @@ if __name__ == "__main__":
                 page_content_checks(p)
                 fight_page_checks(p)
                 journey_diary_checks(p)
+                rumor_ui_checks(p)
                 journey_stress_checks(p)
                 page_question_checks(p)
                 resource_observation_ui_checks(p)
