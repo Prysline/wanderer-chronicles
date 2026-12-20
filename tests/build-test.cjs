@@ -36,7 +36,9 @@ try {
     [zh, t => t.replace("'action.rest':'休息恢復體力',", ''), /missing text for action\.rest/],
     [zh, t => t.replace('抵達{town}', '抵達{place}'), /variables differ in action\.arrive/],
     [zh, t => t.replace("'action.rest':", "'action.nap':'小睡','action.rest':"), /unknown message action\.nap/],
-    [rules, t => t + "\nfunction wrong(n){return n.role==='商人';}\n", /core\.js:\d+ compares displayed wording/]
+    [rules, t => t + "\nfunction wrong(n){return n.role==='商人';}\n", /core\.js:\d+ compares displayed wording/],
+    [rules, t => t + "\nfunction wrong(){log('下雨了。');}\n", /core\.js:\d+ writes wording into the journal/],
+    [rules, t => t + "\nfunction wrong(){log('journal.rain');}\n", /core\.js:\d+ uses unknown message journal\.rain/]
   ]) {
     const original = fs.readFileSync(file, 'utf8');
     assert.notEqual(change(original), original);

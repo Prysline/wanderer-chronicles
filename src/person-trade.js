@@ -349,7 +349,7 @@ function merchantLiquidate(n){
     offers.sort((a,b)=>b.cost-a.cost||a.b.id-b.b.id);
     const o=offers[0];
     if(!o||!movePersonGood(n,o.b,g,'cargo',purpose,null,[{from:goldCell(o.b),to:goldCell(n),amount:o.cost}]))break;
-    trainAbility(n,'trade');trainAbility(o.b,'trade');logPeople([n,'清理滯銷商貨 '+goods[g]+' ×1，'+o.cost+' G。']);sold++;
+    trainAbility(n,'trade');trainAbility(o.b,'trade');log('journal.stock-cleared',{who:n,good:goodIds[g],cost:o.cost});sold++;
   }
   return sold;
 }
@@ -372,7 +372,7 @@ function npcFundedMerchant(n){
     const options=[...merchantMarketPlans(n,0,null,true),...merchantMarketPlans(n,1,null,true)];
     const p=options.sort((a,b)=>b.net-a.net||a.cost-b.cost||a.g-b.g||a.to-b.to)[0];
     if(p&&merchantPurchaseBatch(n,p)){
-      logPeople([n,'採購商貨 '+goods[p.g]+' ×'+p.qty+'，成本 '+p.cost+' G，預計前往'+towns[p.to].n+'。']);
+      log('journal.stock-bought-for',{who:n,good:goodIds[p.g],qty:p.qty,cost:p.cost,town:townId(p.to)});
       startNpcTravel(n,p.to,'haul-goods',{profit:0});return;
     }
   }
@@ -532,7 +532,7 @@ function settlePersonGear(seller,buyer,id,side){
   if(!ensureEquipment()||!Equipment.transfer(s,seller,buyer,id,q.cost,buyer===s.player?0:personReserve(buyer)))return false;
   if(buyer!==s.player)Equipment.equip(s,buyer,id);
   trainAbility(seller,'trade');trainAbility(buyer,'trade');
-  logPeople([buyer,'向',seller,'購買'+Equipment.types[q.item.type].name+' #'+id+'，'+q.cost+' G。']);
+  log('journal.gear-traded',{buyer,seller,gear:q.item.type,item:id,cost:q.cost});
   return true;
 }
 function npcBuyPersonalGear(n,type,marketOffer,reserve){
@@ -583,7 +583,7 @@ function npcPersonalMerchant(n){
     const route=n.personTradeRoute;delete n.personTradeRoute;
     if(minuteNpcEnabled()){const profit=Math.max(0,(salePriceFor(n,route.to,route.g)-price(i,route.g))*n.cargo[route.g]);startNpcTravel(n,route.to,'haul-goods',{profit});return;}
     n.loc=route.to;n.action={id:'haul',good:['food','herb'][route.g],to:'town-'+route.to};
-    logPeople([n,'帶著'+goods[route.g]+'離開'+towns[i].n+'。']);return;
+    log('journal.left-with-goods',{who:n,good:goodIds[route.g],town:townId(i)});return;
   }
   if(g>=0){
     let sold=0;
@@ -621,7 +621,7 @@ function npcPersonalMerchant(n){
       }
       if(minuteNpcEnabled()){startNpcTravel(n,o.to,'haul-goods',{profit:Math.max(0,o.profit*n.cargo[o.g])});return;}
       n.loc=o.to;n.action={id:'haul',good:['food','herb'][o.g],to:'town-'+o.to};
-      logPeople([n,'帶著'+goods[o.g]+'離開'+towns[i].n+'。']);return;
+      log('journal.left-with-goods',{who:n,good:goodIds[o.g],town:townId(i)});return;
     }
   }
   n.action={id:'seek-trade'};if(rng()<CONFIG.npc.seekChance){const to=adj(i)[rand(0,adj(i).length-1)];if(minuteNpcEnabled())startNpcTravel(n,to,'seek-trade');else n.loc=to;}

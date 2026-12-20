@@ -20,7 +20,7 @@ function valid(x,version=5,securityModel='legacy'){
   if(!Array.isArray(x.quests)||!x.quests.every(q=>obj(q)&&integer(q.id,1,x.qid)&&town(q.from)&&town(q.to)&&integer(q.reward)&&integer(q.until,1)&&['open','active','done','expired','abandoned'].includes(q.status)&&(q.type==='delivery'?good(q.g)&&integer(q.qty,1)&&(CONFIG.quest.longDistance?q.from!==q.to&&Number.isFinite(roadDistance(q.from,q.to)):adj(q.from).includes(q.to)):q.type==='hunt'&&q.from===q.to&&typeof q.done==='boolean')))return false;
   if(x.quests.some(q=>Object.hasOwn(q,'procurement')&&(version!==6||q.procurement!==true||q.type!=='delivery')))return false;
   if(new Set(x.quests.map(q=>q.id)).size!==x.quests.length||x.quests.filter(playerTownQuest).length>CONFIG.quest.activeMax||!validNpcPublicDeliveries(x)||!validPublicDeliveryTerms(x))return false;
-  if(!Array.isArray(x.log)||!x.log.every(e=>obj(e)&&integer(e.day,1,x.day)&&text(e.t)))return false;
+  if(!Array.isArray(x.log)||!x.log.every(e=>obj(e)&&integer(e.day,1,x.day)&&(Object.hasOwn(e,'m')?!Object.hasOwn(e,'t'):text(e.t))))return false;
   if(x.battle!==null&&(!obj(x.battle)||x.dead||!integer(x.battle.max,1)||!integer(x.battle.hp,1,x.battle.max)||!integer(x.battle.atk,1)||typeof x.battle.hunt!=='boolean'))return false;
   if(x.battle&&Object.hasOwn(x.battle,'district')&&(!town(x.battle.district)||x.battle.hunt||!x.playerRoad?.risk?.triggered||x.playerRoad.risk.district!==x.battle.district))return false;
   if(x.battle&&x.playerRoad&&!Object.hasOwn(x.battle,'district'))return false;

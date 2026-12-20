@@ -3,24 +3,61 @@
 const TEXT_FORMAT=1;
 let textLanguage='zh-Hant';
 function hasText(group,id){return typeof id==='string'&&Object.hasOwn(TEXT_MESSAGES,group+'.'+id);}
+const goodIds=['food','herb'];
+function townId(i){return 'town-'+i;}
+// How each kind of variable is checked in a save (w) and shown.
+const wholeNumber={valid:v=>Number.isSafeInteger(v)&&v>=0,show:String};
 const TEXT_VARIABLES={
   place:{valid:v=>!!placeById(v),show:v=>placeById(v).name},
+  entry:{valid:v=>!!(placeById(v)||roadById(v)),show:v=>{const r=roadById(v);return r?textOf('entry.road',{a:townId(r.a),b:townId(r.b)}):placeById(v).name;}},
   goal:{valid:v=>hasText('goal',v),show:v=>textOf('goal.'+v)},
-  good:{valid:v=>['food','herb'].includes(v),show:v=>goods[v==='food'?0:1]},
+  good:{valid:v=>goodIds.includes(v),show:v=>goods[goodIds.indexOf(v)]},
+  gear:{valid:v=>typeof v==='string'&&Object.hasOwn(Equipment.types,v),show:v=>Equipment.types[v].name},
+  quest:{valid:v=>validCoded('quest',v),show:v=>textOf('quest.'+v.id,v)},
+  // The player is an ID alone; others keep the name they had, even after leaving.
+  person:{valid:validPersonValue,show:v=>v.nameText??(v.name?textOf('person.'+v.name):s.player.name)},
+  count:wholeNumber,
+  money:wholeNumber,
+  // Stamina is saved in sixtieths of a percent.
+  stamina:{valid:v=>Number.isSafeInteger(v),show:v=>(v>0?'+':'')+(v/60).toFixed(1).replace(/\.0$/,'')+'%'},
+  stamp:{valid:v=>JOURNEY_GOALS.some(g=>g.id===v),show:v=>JOURNEY_GOALS.find(g=>g.id===v).stamp},
+  stampGoal:{valid:v=>JOURNEY_GOALS.some(g=>g.id===v),show:v=>JOURNEY_GOALS.find(g=>g.id===v).name},
+  condition:{valid:v=>typeof v==='string'&&Object.hasOwn(resourceStateNames,v),show:v=>resourceStateNames[v]},
+  resources:{valid:validPointList,show:list=>list.map(pointText).join(textOf('list.separator'))},
   text:{valid:v=>typeof v==='string',show:v=>v}
 };
-function textOf(id,values={}){
-  return TEXT_LANGUAGES[textLanguage][id].replace(/\{(\w+)\}/g,(_,key)=>TEXT_VARIABLES[TEXT_MESSAGES[id][key]].show(values[key]));
+function validPersonValue(v,w){
+  if(!v||typeof v!=='object'||Array.isArray(v)||!Number.isSafeInteger(v.id)||v.id<1||v.id>=w.nextCharacterId)return false;
+  return v.id===w.player.id?Object.keys(v).length===1:Object.keys(v).length===2&&validPersonText(v);
 }
+function validPointList(list){
+  return Array.isArray(list)&&list.length>0&&new Set(list.map(p=>p?.id)).size===list.length&&
+    list.every(p=>p&&typeof p==='object'&&Object.keys(p).length===2&&['special','cache'].includes(resourceById(p.id)?.type)&&TEXT_VARIABLES.condition.valid(p.condition));
+}
+function pointText(p){const d=resourceById(p.id);return textOf('point.'+d.type,{good:d.kind,condition:p.condition});}
+function validValues(id,values,w){
+  const kinds=Object.entries(TEXT_MESSAGES[id]);
+  return Object.keys(values).length===kinds.length&&kinds.every(([key,kind])=>Object.hasOwn(values,key)&&TEXT_VARIABLES[kind].valid(values[key],w));
+}
+// {id, ...variables}, where the ID belongs to one group.
+function validCoded(group,v){
+  if(!v||typeof v!=='object'||Array.isArray(v)||!hasText(group,v.id))return false;
+  const {id,...values}=v;return validValues(group+'.'+id,values);
+}
+// The sentence in order: plain text, and {id, text} wherever a person is named.
+function textPieces(id,values={}){
+  return TEXT_LANGUAGES[textLanguage][id].split(/\{(\w+)\}/).map((part,i)=>{
+    if(i%2===0)return part;
+    const kind=TEXT_MESSAGES[id][part],text=TEXT_VARIABLES[kind].show(values[part]);
+    return kind==='person'?{id:values[part].id,text}:text;
+  });
+}
+function textOf(id,values){return textPieces(id,values).map(p=>p.text??p).join('');}
 // Only the player has no role; that name is the player's own words.
 function personText(n){return Object.hasOwn(n,'role')?n.nameText??textOf('person.'+n.name):n.name;}
 function validPersonText(n){return Object.hasOwn(n,'nameText')?typeof n.nameText==='string'&&!Object.hasOwn(n,'name'):hasText('person',n.name);}
 function roleText(n){return textOf('role.'+n.role);}
 function actionText(action){return textOf('action.'+action.id,action);}
-function validAction(action){
-  if(!action||typeof action!=='object'||Array.isArray(action)||!hasText('action',action.id))return false;
-  const kinds=Object.entries(TEXT_MESSAGES['action.'+action.id]);
-  return Object.keys(action).length===kinds.length+1&&kinds.every(([key,kind])=>Object.hasOwn(action,key)&&TEXT_VARIABLES[kind].valid(action[key]));
-}
+function validAction(action){return validCoded('action',action);}
 function resultReasonText(r){return r.reasonText??(r.reason?textOf('reason.'+r.reason):'');}
 function validResultReason(r){return Object.hasOwn(r,'reasonText')?r.reason===''&&typeof r.reasonText==='string'&&!!r.reasonText:r.reason===''||hasText('reason',r.reason);}

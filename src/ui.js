@@ -865,19 +865,25 @@ function localPeople(){
 }
 let journalView='player';
 function setJournalView(view){if(['player','world','all'].includes(view)){const log=document.querySelector?.('#journey-journal .log');if(log)log.scrollTop=0;journalView=view;render()}}
+function personMention(id,text){
+  const name=esc(text),n=[s.player,...s.npcs,...dormantVisitors()].find(n=>n.id===id);
+  return n?btn(name,'openPerson('+id+')',!!s.battle,'person-name'):'<span class="historical-person" title="人物已離開，無保留資料" aria-label="'+name+'（已離開，無保留資料）">'+name+'</span>';
+}
+// Older sentences mark people by position.
+function journalPieces(e){
+  if(e.m)return messagePieces(e);
+  let at=0;const pieces=[];
+  for(const r of e.refs??[]){pieces.push(e.t.slice(at,r.start),{id:r.id,text:e.t.slice(r.start,r.end)});at=r.end;}
+  return [...pieces,e.t.slice(at)];
+}
+// Amounts are coloured across the whole text between two names.
 function journalText(e){
-  if(!e.refs?.length)return moneyMarkup(e.t);
-  let at=0,html='';
-  for(const r of e.refs){
-    const name=esc(e.t.slice(r.start,r.end)),n=[s.player,...s.npcs,...dormantVisitors()].find(n=>n.id===r.id);
-    html+=moneyMarkup(e.t.slice(at,r.start));
-    html+=n?btn(name,'openPerson('+r.id+')',!!s.battle,'person-name'):'<span class="historical-person" title="人物已離開，無保留資料" aria-label="'+name+'（已離開，無保留資料）">'+name+'</span>';
-    at=r.end;
-  }
-  return html+moneyMarkup(e.t.slice(at));
+  let plain='',html='';
+  for(const p of journalPieces(e))if(typeof p==='string')plain+=p;else{html+=moneyMarkup(plain)+personMention(p.id,p.text);plain='';}
+  return html+moneyMarkup(plain);
 }
 function battleLines(b){
-  return '<div class="battle-lines" tabindex="0" aria-label="戰鬥訊息">'+((b?.lines||[]).map((t,i)=>'<div'+(b.warningLines?.[i]?' class="journal-warning"':'')+'>'+moneyMarkup(t)+'</div>').join('')||'<small>尚無新的戰鬥訊息。</small>')+'</div>';
+  return '<div class="battle-lines" tabindex="0" aria-label="戰鬥訊息">'+((b?.lines||[]).map((t,i)=>'<div'+(b.warningLines?.[i]?' class="journal-warning"':'')+'>'+moneyMarkup(messageText(t))+'</div>').join('')||'<small>尚無新的戰鬥訊息。</small>')+'</div>';
 }
 function journalMarkup(){
   const tabs=['player','world','all'],labels=['我的旅程','世界動態','全部'];
@@ -1020,8 +1026,8 @@ function activityGoal(a){
   return '';
 }
 function activitySummary(x){
-  const parts=[],quiet=quietExplorationText(x);
-  for(const id of x.checked??[])parts.push(checkedPointText(id));
+  const parts=[],quiet=quietExploration(x);
+  for(const id of x.checked??[])parts.push(pointText(checkedPoint(id)));
   if(x.discoveries)parts.push('新發現 '+x.discoveries+' 項');
   else if(x.kind==='explore'&&x.stop?.condition!=='points'&&!quiet&&!(banditHuntEnabled()&&banditKnownHere(s,s.player)))parts.push('尚無新發現');
   if(x.kind==='food')parts.push('糧食 +'+x.food);
@@ -1033,7 +1039,7 @@ function activitySummary(x){
   // A search without finds states its cost in the same sentence.
   if(!quiet)parts.push(staminaChangeText(x));
   if(x.cost)parts.push('已付 '+x.cost+' G（中斷不退）');
-  if(quiet)parts.push(quiet);
+  if(quiet)parts.push(textOf(quiet,{stamina:x.staminaChange}));
   return parts.join(' · ');
 }
 // A roadside activity broken off by an encounter resumes with only its remaining time and goal.
@@ -1246,7 +1252,7 @@ function lastSeenText(d){
   const r=s.player.placeKnowledge.resources[d.id];
   return '上次看到'+(resourceStateNames[r.condition]??'狀況不明')+(r.observedAt===null?'':'，'+worldTimeLabel(r.observedAt));
 }
-function checkedPointText(id){const d=resourceById(id);return gatherTargetName(d)+'（'+(d.kind==='food'?'糧食':'藥草')+'）'+resourceStateNames[s.player.placeKnowledge.resources[id].condition];}
+function checkedPoint(id){return {id,condition:s.player.placeKnowledge.resources[id].condition};}
 function checkKnownPoints(){runLifeActivity('explore',Math.max(1,knownSpecialPoints().length),{mode:'condition',condition:'points'});}
 // What can never happen here is left out; what is only unavailable right now stays and says why.
 function lifeActionOffered(kind){

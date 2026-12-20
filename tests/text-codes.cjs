@@ -103,9 +103,27 @@ async function opening(old){
   }
 }
 
-// The only Chinese left in a save is whole journal sentences and the player's own name.
+// A journal entry or battle line as an earlier release saved it: one sentence, with people marked by position.
+function sentence(e){
+  let t='';const refs=[];
+  for(const p of now.run('messagePieces')(e)){const start=t.length;t+=p.text??p;if(p.text)refs.push({id:p.id,start,end:t.length});}
+  return {t,refs};
+}
+function earlierEntry(e){
+  if(!e.m)return e;
+  const {m,a,trade,...rest}=e,{t,refs}=sentence(e),x={...rest,t};
+  if(refs.length)x.refs=refs;
+  if(trade)x.trade={key:trade,qty:a.qty,total:a.total,min:a.min??a.price??a.total,max:a.max??a.price??a.total};
+  return x;
+}
+function earlierRecords(w){
+  const x={...w,log:w.log.map(earlierEntry)};
+  if(w.battleRecord)x.battleRecord={...w.battleRecord,lines:w.battleRecord.lines.map(e=>sentence(e).t)};
+  return x;
+}
+// The only Chinese left in a new save is the player's own name.
 function savedChinese(w){
-  const x=copy(w);delete x.log;delete x.battleRecord;delete x.player.name;
+  const x=copy(w);delete x.player.name;
   return JSON.stringify(x).match(/[\u4e00-\u9fff]+/g);
 }
 function play(games,seed,steps,seen,check){
@@ -133,6 +151,7 @@ function play(games,seed,steps,seen,check){
 }
 function note(mine,seen){
   for(const n of mine.npcs)seen.add('action.'+n.action.id).add('goal.'+n.npcGoal);
+  for(const e of [...mine.log,...(mine.battleRecord?.lines??[])])if(e.m)seen.add(e.m);
   if(mine.activityResult?.reason)seen.add('reason.'+mine.activityResult.reason);
   for(const k of ['dormantVisitors','roadContacts','playerLocal','battle'])if(mine[k])seen.add(k);
 }
@@ -148,19 +167,27 @@ function earlierButtons(html,seen){
   swap(/上次暫無，可能已恢復/g,'上次稀少','remembered');
   return html;
 }
+function samePage(old,seen,where){
+  const a=earlierButtons(now.app.innerHTML,seen),b=earlierButtons(old.app.innerHTML,seen);if(a===b)return;
+  let i=0;while(a[i]===b[i])i++;
+  assert.fail(where+'\n now: '+a.slice(Math.max(0,i-80),i+120)+'\n was: '+b.slice(Math.max(0,i-80),i+120));
+}
 // Same rules: every step must give the same save and the same page.
 function compare(old,seed,steps,seen){
   play([old,now],seed,steps,seen,step=>{
     // The earlier release's save, converted, is exactly this release's save.
     const converted=now.upgradeRelease(copy(old.s)),mine=copy(now.s);
-    assert.deepEqual(converted,mine,`seed ${seed} step ${step}`);
-    assert.equal(earlierButtons(now.app.innerHTML,seen),old.app.innerHTML,`page, seed ${seed} step ${step}`);
+    assert.deepEqual(converted,copy(earlierRecords(mine)),`seed ${seed} step ${step}`);
+    samePage(old,seen,`page, seed ${seed} step ${step}`);
     assert(!/"legacy"|"unknown"|nameText|reasonText/.test(JSON.stringify(mine)));assert.equal(savedChinese(mine),null);
     if(step%10===0)assert(now.validRelease(mine)&&old.validRelease(copy(old.s)));
     if(step%10===5)assert.equal(people(now),people(old),'people');
     note(mine,seen);
     if(step%40===39){// Continue from the converted save, as a returning player would.
-      now.s=now.hydrateJourney(converted);old.s=old.hydrateJourney(copy(old.s));
+      // Its older sentences look the same; the new entries then go on, so later trades can still be merged and compared.
+      const {log,battleRecord}=mine;
+      now.s=now.hydrateJourney(converted);now.render();old.s=old.hydrateJourney(copy(old.s));old.render();samePage(old,seen,`older sentences, seed ${seed} step ${step}`);
+      now.s.log=log;if(battleRecord)now.s.battleRecord=battleRecord;
     }
   });
 }
@@ -182,12 +209,56 @@ async function continueSaves(old,seed,steps,seen){
   });
   assert(continued>1);for(const was of opened)await opening(was);return saves;
 }
+// One value for every kind of variable, as it is saved.
+const SAMPLE={place:'town-1',entry:'road-0-1',good:'food',gear:'sword',quest:{id:'delivery',good:'herb',to:'town-2'},count:12,money:34,stamina:-450,stamp:'afar',stampGoal:'afar',
+  condition:'scarce',resources:[{id:'point-woodland-herb',condition:'scarce'}]};
+function journal(){
+  now.newGame('自取的名字','42');
+  const g=now,w=g.s,ids=Object.keys(g.run('TEXT_MESSAGES')).filter(id=>/^(journal|battle|trade)\./.test(id)),kinds=g.run('TEXT_MESSAGES'),npc=w.npcs[0];
+  const value=(kind,key)=>kind==='person'?(key==='seller'||key==='issuer'?{id:w.player.id}:{id:npc.id,name:npc.name}):SAMPLE[kind];
+  const entry=id=>{
+    const a=Object.fromEntries(Object.entries(kinds[id]).map(([key,kind])=>[key,value(kind,key)])),e={day:w.day,m:id,category:'player'};
+    if(id.startsWith('trade.')){e.trade='x';Object.assign(a,id.endsWith('-same')?{qty:2,total:8,price:4}:id.endsWith('-range')?{qty:2,total:9,min:4,max:5}:{qty:1,total:4});}
+    if(Object.keys(a).length)e.a=a;return e;
+  };
+  const save=e=>({...copy(w),log:[copy(e)]}),ok=e=>g.validRelease(save(e));
+  // Every sentence is pinned here, including ones a simulation rarely reaches.
+  const shown=Object.fromEntries(ids.map(id=>[id,g.run('messageText')(entry(id))])),file=path.join(__dirname,'fixtures/journal-wording.json');
+  if(process.env.UPDATE_JOURNAL_WORDING)fs.writeFileSync(file,JSON.stringify(shown,null,1)+'\n');
+  assert.deepEqual(shown,JSON.parse(fs.readFileSync(file,'utf8')));
+  for(const id of ids){
+    const e=entry(id);assert(ok(e),id);assert(!/undefined|null|NaN|\{/.test(shown[id]),id);
+    assert(!ok({...e,t:'兩種寫法'}),id+' with a sentence');assert(!ok({...e,refs:[]}),id+' with positions');assert(!ok({...e,a:{...e.a,extra:1}}),id+' extra');
+    for(const key of Object.keys(e.a??{})){
+      const {[key]:gone,...rest}=e.a;assert(!ok({...e,a:rest}),id+' without '+key);
+      for(const wrong of [null,-1.5,'沒有這個代號',{},[]])assert(!ok({...e,a:{...e.a,[key]:wrong}}),id+' wrong '+key+JSON.stringify(wrong));
+    }
+  }
+  const bought=entry('trade.market-buy'),many=entry('trade.market-buy-range'),seen=entry('journal.points-checked'),who=entry('journal.went-wild');
+  for(const e of [{...bought,m:'journal.nothing'},{...bought,m:'person.person-01',a:undefined},{...bought,m:'constructor'},{...bought,m:3},{...bought,trade:undefined},{...entry('journal.meal'),trade:'x'},{...entry('journal.meal'),a:{}},
+    {...many,a:{...many.a,total:11}},{...many,a:{...many.a,min:5}},{...many,a:{...many.a,qty:1}},{...seen,a:{points:[]}},{...seen,a:{points:[...seen.a.points,...seen.a.points]}},{...seen,a:{points:[{id:'town-0:food',condition:'scarce'}]}},
+    {...who,a:{who:{id:w.nextCharacterId,name:'person-01'}}},{...who,a:{who:{id:npc.id}}},{...who,a:{who:{id:w.player.id,name:'person-01'}}},{...who,a:{who:{id:npc.id,name:'伊蓮'}}},{day:w.day,category:'player'}])
+    assert(!ok(e),JSON.stringify(e));
+  // A person who has left keeps the name they had; the player's own name is read from the player.
+  w.log=[{...who,a:{who:{id:w.nextCharacterId-1,nameText:'外地人'}}},entry('trade.person')];assert(g.validRelease(copy(w)));
+  assert(g.run('journalText(s.log[0])').includes('外地人'));assert(g.run('journalText(s.log[1])').includes('自取的名字'));
+  // A trade right after an older sentence starts a new entry and leaves the sentence alone.
+  g.newGame('合併','42');g.trade(0,true);g.trade(0,true);
+  const old=copy(g.s);assert.equal(old.log[0].a.qty,2);old.log=old.log.map(earlierEntry);const was=old.log[0];
+  g.s=g.hydrateJourney(old);g.trade(0,true);assert.equal(g.s.log[0].a.qty,1);assert.deepEqual(g.s.log[1],was);g.trade(0,true);assert.equal(g.s.log[0].a.qty,2);assert(g.validRelease(copy(g.s)));
+  // A fight saved halfway by an earlier release goes on with its older lines in place.
+  const records=x=>g.run('validJournal')(x);g.run("s.battle={hp:9,max:9,atk:2,hunt:false};beginBattleRecord(false);battleMessage('battle.hit',{damage:1})");
+  const fight=earlierRecords(copy(g.s));assert(fight.battleRecord.lines.every(t=>typeof t==='string'));assert(records(copy(fight)));
+  g.s=g.hydrateJourney(copy(fight));g.run("battleMessage('battle.flee-failed',{},true)");
+  assert.deepEqual(copy(g.s.battleRecord.lines),[...fight.battleRecord.lines,{m:'battle.flee-failed'}]);assert(records(copy(g.s)));
+  for(const line of [{m:'journal.meal'},{m:'battle.hit'},{m:'battle.fled',a:{}},{t:'句子'},null,3]){const x=copy(g.s);x.battleRecord.lines[0]=line;assert(!records(x),JSON.stringify(line));}
+}
 (async()=>{
-tables();conversion();renaming();now.newGame('舊旅人','42');await opening(oldWording(now.s));console.log('PASS: wording table, old-save conversion, unknown wording and malformed text IDs');
+tables();conversion();renaming();now.newGame('舊旅人','42');await opening(oldWording(now.s));journal();console.log('PASS: wording table, old-save conversion, unknown wording and malformed text IDs');console.log('PASS: every journal sentence, its variables, trade merging and older sentences');
 const [file,...seeds]=process.argv.slice(2);
 if(file){
-  earlierNames(now);
-  const seen=new Set(),old=load(file),same=old.run('RELEASE_MODEL')===now.run('RELEASE_MODEL');
+  const seen=new Set(),old=load(file),renamed=old.run("typeof TEXT_LANGUAGES!=='undefined'&&TEXT_LANGUAGES['zh-Hant']['person.person-02']!=='羅恩'"),same=old.run('RELEASE_MODEL')===now.run('RELEASE_MODEL');
+  if(!renamed)earlierNames(now);
   for(const seed of (seeds.length?seeds:['42']).map(Number)){
     if(same){compare(old,seed,900,seen);console.log('PASS: same saves and pages as the earlier release, seed '+seed);}
     else console.log('PASS: '+await continueSaves(old,seed,900,seen)+' saves from older rules converted and continued, seed '+seed);

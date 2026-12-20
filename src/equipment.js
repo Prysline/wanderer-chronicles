@@ -182,9 +182,9 @@ function gearWear(n,action){
   if(!CONFIG.equipment.enabled)return;
   const worn=Equipment.wear(s,n,action);
   if(worn&&(worn.retired||worn.durability===0)){
-    const suffix='的'+Equipment.types[worn.type].name+' #'+worn.id+(worn.retired?' 已永久損毀。':' 已失效，需要維修。');
-    logPeople([n,suffix],undefined,true);
-    if(n===s.player&&s.battle&&CONFIG.journal.categorized)battleMessage('你'+suffix,true);
+    const kind=worn.retired?'gear-retired':'gear-broken',gear={gear:worn.type,item:worn.id};
+    log('journal.'+kind,{who:n,...gear},undefined,true);
+    if(n===s.player&&s.battle&&CONFIG.journal.categorized)battleMessage('battle.'+kind,gear,true);
   }
 }
 function gearWorldView(){
@@ -216,7 +216,7 @@ function npcEquipmentDecision(n){
     const owned=bestOwned(n,type),item=owned[0];
     if(item){
       if(item.durability<=c.npcRepairAt&&Equipment.repair(s,n,item.id,reserve)){
-        Equipment.equip(s,n,item.id);logPeople([n,'維修'+Equipment.types[type].name+' #'+item.id+'。']);return;
+        Equipment.equip(s,n,item.id);log('journal.gear-repaired',{who:n,gear:type,item:item.id});return;
       }
       if(item.durability>0&&Equipment.equip(s,n,item.id))return;
       if(!CONFIG.personTrade.enabled||item.durability>0)continue;
@@ -226,7 +226,7 @@ function npcEquipmentDecision(n){
     if(CONFIG.personTrade.enabled&&npcBuyPersonalGear(n,type,offer,reserve))return;
     if(offer&&Equipment.buy(s,n,offer.id,reserve)){
       Equipment.equip(s,n,offer.id);trainAbility(n,'trade');
-      logPeople([n,'購買'+Equipment.types[type].name+' #'+offer.id+'。']);return;
+      log('journal.gear-bought',{who:n,gear:type,item:offer.id});return;
     }
   }
   // Sell only duplicate spare gear (never a currently equipped item).
@@ -234,7 +234,7 @@ function npcEquipmentDecision(n){
     if(Object.values(n.gear.slots).includes(item.id)||bestOwned(n,item.type).length<2)continue;
     if(CONFIG.personTrade.enabled&&npcSellPersonalGear(n,item))return;
     if(Equipment.sell(s,n,item.id)){
-      trainAbility(n,'trade');logPeople([n,'出售備用'+Equipment.types[item.type].name+' #'+item.id+'。']);return;
+      trainAbility(n,'trade');log('journal.gear-sold',{who:n,gear:item.type,item:item.id});return;
     }
   }
 }
@@ -244,7 +244,7 @@ function equipmentDrop(n){
   const hash=(s.r^Math.imul(s.day>>>0,2654435761)^Math.imul(n.id>>>0,2246822519))>>>0;
   if(hash/4294967296>=CONFIG.equipment.dropChance)return;
   const type=(hash&1)?'armor':'sword',item=Equipment.grant(s,n,type);
-  if(item)logPeople([n,'在戰鬥中取得'+Equipment.types[type].name+' #'+item.id+'。']);
+  if(item)log('journal.gear-looted',{who:n,gear:type,item:item.id});
 }
 function confirmEquippedTransfer(n,id,verb){
   const g=gearActorView(n).gear;
@@ -266,8 +266,7 @@ function playerGearAction(action,id,tab){
   if(!ok)return false;
   s=w;
   if(action==='buy'||action==='sell')trainAbility(s.player,'trade');
-  const message={equip:'裝備',unequip:'卸下',buy:'購買',sell:'出售',repair:'維修'}[action];
-  log('你'+message+(item?Equipment.types[item.type].name+' #'+item.id:'裝備欄位')+'。');
+  log('journal.gear-'+action+'-own',{gear:item.type,item:item.id});
   commit();
   if(tab===2||tab===3){openPerson(s.player.id);personTab(tab);restorePersonUI(view)}
   else if(['buy','sell','repair'].includes(action))document.getElementById('equipment-market')?.setAttribute?.('open','');

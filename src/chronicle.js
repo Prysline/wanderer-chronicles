@@ -31,7 +31,7 @@ function countChronicle(key){
 function stampGoals(){
   if(!s?.chronicle)return;
   for(const g of JOURNEY_GOALS)if(!Object.hasOwn(s.chronicle.stamps,g.id)&&g.value(s)>=g.need){
-    s.chronicle.stamps[g.id]=s.day;log('手札蓋上「'+g.stamp+'」印章：'+g.name+'。');
+    s.chronicle.stamps[g.id]=s.day;log('journal.stamp',{stamp:g.id,goal:g.id});
   }
 }
 function recordSurvey(a){
