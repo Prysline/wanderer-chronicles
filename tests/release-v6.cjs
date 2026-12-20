@@ -6,7 +6,7 @@ const days=Number(process.argv[2]||7);
 const seeds=[1,42,12345,20261208,4294967295,...(days===30?[77777,20261217,314159265]:[])];
 const tail=`
 render=()=>{};newGame('正式模型驗收',String(seed));
-assert.equal(KEY,'wanderer_sandbox_v6');assert.equal(s.v,6);assert.equal(s.banditState.model,RELEASE_MODEL);assert.equal(RELEASE_MODEL,'bandit-v22');
+assert.equal(KEY,'wanderer_sandbox_v6');assert.equal(s.v,6);assert.equal(s.banditState.model,RELEASE_MODEL);assert.equal(RELEASE_MODEL,'bandit-v23');
 assert(validRelease(s));assert.equal(localStorage.getItem('wanderer_sandbox_v5'),'legacy');
 assert.deepEqual(JSON.parse(localStorage.getItem(KEY)),JSON.parse(JSON.stringify(s)));
 assert.equal(validRelease({...s,v:5}),false);assert.equal(validRelease({...s,banditState:{...s.banditState,model:'bandit-v17'}}),false);
@@ -31,4 +31,4 @@ for(const seed of seeds){
  const result=run({getElementById:()=>({innerHTML:''})},{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)},()=>true,()=>{},assert,seed,days);
  runs.push(result);console.log('PASS v6 selected release',seed,days,result.funds);
 }
-if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify({model:'bandit-v22',days,seeds,runs},null,2)+'\n');
+if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify({model:'bandit-v23',days,seeds,runs},null,2)+'\n');

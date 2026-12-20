@@ -28,7 +28,7 @@ const BANDIT_SITES=[
   {placeId:'riverbank',roads:['road-1-3'],segments:{'road-1-3':[120,360]}},
   {placeId:'abandoned-mine',roads:['road-3-4'],segments:{'road-3-4':[120,360]}}
 ];
-function banditEnabled(w=s){return w?.v===6&&['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function banditEnabled(w=s){return w?.v===6&&['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function banditRoll(b){b.r=(Math.imul(b.r,1664525)+1013904223)>>>0;return b.r/4294967296;}
 function banditSiteTowns(site){return [...new Set(site.roads.flatMap(id=>{const road=roadById(id);return [road.a,road.b];}))];}
 function banditTownGroups(w,i){return w.banditState.groups.filter(g=>banditSiteTowns(BANDIT_SITES[g.site]).includes(i));}
@@ -46,7 +46,7 @@ function settleNpcBanditRisk(n,a,distance){if(!banditEnabled()||!settleRoadRisk(
 function syncBanditThreat(w){for(let i=0;i<towns.length;i++)w.towns[i].danger=banditThreat(banditTownGroups(w,i));}
 function formBandit(w,site,strength){const b=w.banditState;if(b.nextId>=Number.MAX_SAFE_INTEGER)throw Error('bandit ID exhausted');const g={id:b.nextId++,site,strength,formedDay:w.day,lastActivityDay:w.day,recoverAfterDay:w.day};b.groups.push(g);b.formed++;return g;}
 function initializeBandits(w,model='bandit-v2'){
-  if(!['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||w!==s||w.v!==6||!validEconomyState(w)||!minuteNpcEnabled()||Object.hasOwn(w,'banditState')||w.worldMinute!==minuteAt(CONFIG.start.day,8)||w.playerActivity||w.battle||w.quests.some(q=>q.type==='hunt'&&q.status==='active'))return false;
+  if(!['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||w!==s||w.v!==6||!validEconomyState(w)||!minuteNpcEnabled()||Object.hasOwn(w,'banditState')||w.worldMinute!==minuteAt(CONFIG.start.day,8)||w.playerActivity||w.battle||w.quests.some(q=>q.type==='hunt'&&q.status==='active'))return false;
   w.banditState={model,r:(w.seed^0x9e3779b9)>>>0,roadR:(w.seed^0x85ebca6b)>>>0,npcEncounters:0,npcEncounterStamina:0,nextId:1,lastDay:w.day,availableDay:BANDIT_SITES.map(()=>w.day),groups:[],formed:0,disbanded:0,losses:0};
   if(marketVolumeScale(w)>1)for(const t of w.towns)t.stock=t.stock.map(q=>q*marketVolumeScale(w));
   for(let i=0;i<BANDIT_SITES.length;i++)if(banditRoll(w.banditState)<BANDIT_RULES.initialChance)formBandit(w,i,BANDIT_RULES.initialStrength);
@@ -82,7 +82,7 @@ function loseBanditStrength(w,id){
   syncBanditThreat(w);return true;
 }
 // B2: actors retain their own last observation, never a live remote target list.
-function banditHuntEnabled(w=s){return w?.v===6&&['bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function banditHuntEnabled(w=s){return w?.v===6&&['bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function banditGroupById(w,id){return w.banditState?.groups.find(g=>g.id===id)??null;}
 function banditLocalPlace(w,actor){return actor===w.player?w.playerLocal?.placeId:actor.npcLocal?.placeId;}
 function banditKnownHere(w,actor){const place=banditLocalPlace(w,actor);return actor.banditSeen?.[place]?.id??null;}
@@ -135,7 +135,7 @@ function resolveNpcBanditHunt(n,a){
 // B2 active search uses public local danger and an actor's own known routes.
 // Two-day retry interval per search origin / road / entry; no exact hidden target routing.
 const BANDIT_SEARCH_GOAL='搜索地方威脅';
-function banditSearchEnabled(w=s){return w?.v===6&&['bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function banditSearchEnabled(w=s){return w?.v===6&&['bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function searchDue(n,key){return s.day-(n.banditSearchDay?.[key]??-100)>=2;}
 function markBanditSearch(n,key){(n.banditSearchDay??={})[key]=s.day;}
 function banditSearchReady(n){return n.role==='傭兵'&&!n.personTradeRoute&&!contractActorHeld(n.id)&&!personalQuests().some(q=>q.issuer===n.id||q.carrier===n.id)&&personalFood(n)>=lifeConfig.npcBuyBelow&&n.stamina>=lifeConfig.npcRestBelow&&townOperatingBudget(n.loc).defense>=CONFIG.npc.mercIncome;}
@@ -176,17 +176,17 @@ function banditClueText(q){
 function validBanditSearch(w,model){
   for(const n of [w.player,...w.npcs,...dormantVisitors(w)]){
     if(Object.hasOwn(n,'banditSearchDay')){
-      if(!['bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||n===w.player||n.role!=='傭兵')return false;
+      if(!['bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||n===w.player||n.role!=='傭兵')return false;
       const map=n.banditSearchDay;if(!map||typeof map!=='object'||Array.isArray(map)||!Object.entries(map).every(([k,v])=>(roadById(k)||localLinkById(k)||towns.some((_,i)=>k==='town-'+i))&&Number.isSafeInteger(v)&&v>=1&&v<=w.day))return false;
     }
-    if(Object.hasOwn(n.npcLocal??{},'banditSearch')&&(!['bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||n.role!=='傭兵'||n.npcLocal.banditSearch!==true||n.npcLocal.purpose!=='explore'))return false;
+    if(Object.hasOwn(n.npcLocal??{},'banditSearch')&&(!['bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||n.role!=='傭兵'||n.npcLocal.banditSearch!==true||n.npcLocal.purpose!=='explore'))return false;
   }
   return true;
 }
 // B3-1: escrowed finite short duties; no new treasury and no automatic enemy losses.
 const SECURITY_DUTIES=Object.freeze({guard:{minutes:120,wage:3},patrol:{wage:6},search:{minutes:120,wage:4}});
 const SECURITY_PATROL_GOAL='受聘道路巡邏';
-function securityEnabled(w=s){return w?.v===6&&['bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function securityEnabled(w=s){return w?.v===6&&['bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function securityKey(type,loc,road=null){return type==='patrol'?'patrol:'+road:type+':'+loc;}
 function securityCap(key){const [type,id]=key.split(':');if(type==='patrol')return roadById(id)?1:0;const i=Number(id);if(!Number.isSafeInteger(i)||i<0||i>=towns.length||String(i)!==id)return 0;return type==='guard'?Math.max(1,Math.round(CONFIG.regionalEconomy.defense[i]/100)):type==='search'?1:0;}
 function rollSecurityDay(w){const b=w.securityState;if(b.day!==w.day){b.day=w.day;b.used={};}}
@@ -263,7 +263,7 @@ function startPlayerSecurity(type,to=null){
 }
 function validSecurityState(w,model){
   const actors=[w.player,...w.npcs,...dormantVisitors(w)],b=w.securityState;
-  if(!['bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return !Object.hasOwn(w,'securityState')&&actors.every(a=>a.npcActivity?.kind!=='guard')&&w.playerActivity?.kind!=='guard'&&w.activityResult?.kind!=='guard';
+  if(!['bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return !Object.hasOwn(w,'securityState')&&actors.every(a=>a.npcActivity?.kind!=='guard')&&w.playerActivity?.kind!=='guard'&&w.activityResult?.kind!=='guard';
   const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
   if(!b||Object.keys(b).length!==4||!int(b.day,1,w.day)||b.day!==w.day&&!w.dead||!b.used||typeof b.used!=='object'||Array.isArray(b.used)||!Array.isArray(b.jobs)||!b.totals||Object.keys(b.totals).length!==5||!['guard','patrol','search','paid','refunds'].every(k=>int(b.totals[k]))||b.totals.paid!==3*b.totals.guard+6*b.totals.patrol+4*b.totals.search)return false;
   if(!Object.entries(b.used).every(([k,v])=>securityCap(k)>0&&int(v,1,securityCap(k))))return false;
@@ -282,7 +282,7 @@ function validSecurityState(w,model){
 }
 // B3-2: a finite North Fort station contract, with real wage and ration escrow.
 const GARRISON=Object.freeze({loc:4,slots:1,days:3,shift:240,wage:7,food:10,attack:250,defend:210,barracks:120});
-function garrisonEnabled(w=s){return w?.v===6&&['bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function garrisonEnabled(w=s){return w?.v===6&&['bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function garrisonContract(w,n){return Array.isArray(w?.garrisonState?.contracts)?w.garrisonState.contracts.find(q=>q?.actor===n.id):undefined;}
 function garrisonFoodHeld(w,i){return i===GARRISON.loc&&Array.isArray(w?.garrisonState?.contracts)?w.garrisonState.contracts.reduce((sum,q)=>sum+(Number.isSafeInteger(q?.food)&&q.food>=0?q.food:0),0):0;}
 function garrisonCount(mask){return (mask&1)+((mask>>1)&1)+((mask>>2)&1);}
@@ -375,7 +375,7 @@ function playerHireGarrison(){if(hireGarrison(s.player)){commit();return true;}r
 function playerCancelGarrison(){if(blocked()||!garrisonContract(s,s.player)||!askConfirm('提前解除駐防契約？已完成班次保留報酬。'))return false;if(closeGarrison(s.player)){commit();return true;}return false;}
 function validGarrisonState(w,model){
   const acts=[w.playerActivity,w.activityResult,...w.npcs.map(n=>n.npcActivity),...dormantVisitors(w).map(n=>n.npcActivity)].filter(Boolean);
-  if(!['bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return !Object.hasOwn(w,'garrisonState')&&acts.every(a=>!['garrison','barracks'].includes(a.kind));
+  if(!['bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return !Object.hasOwn(w,'garrisonState')&&acts.every(a=>!['garrison','barracks'].includes(a.kind));
   const b=w.garrisonState,c=GARRISON,int=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max,
     keys=['hired','completed','missed','cancelled','shifts','paid','refundGold','foodConsumed','foodReturned'];
   if(!b||Object.keys(b).length!==3||!int(b.coverageDay,0,w.day)||!Array.isArray(b.contracts)||b.contracts.length>c.slots||!b.totals||Object.keys(b.totals).length!==keys.length||!keys.every(k=>int(b.totals[k])))return false;
@@ -396,7 +396,7 @@ function validGarrisonState(w,model){
 function validBanditObjectives(w,model){
   if(!validBanditSearch(w,model)||!validSecurityState(w,model)||!validGarrisonState(w,model)||!validExternalEconomy(w))return false;
   const actors=[w.player,...w.npcs,...dormantVisitors(w)],activities=[w.playerActivity,w.activityResult,...actors.slice(1).map(n=>n.npcActivity)].filter(Boolean);
-  if(!['bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return actors.every(n=>!Object.hasOwn(n,'banditSeen')&&!Object.hasOwn(n.npcLocal??{},'banditDestination'))&&w.quests.every(q=>!Object.hasOwn(q,'banditId')&&!Object.hasOwn(q,'banditSite'))&&activities.every(a=>!Object.hasOwn(a,'banditId'));
+  if(!['bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return actors.every(n=>!Object.hasOwn(n,'banditSeen')&&!Object.hasOwn(n.npcLocal??{},'banditDestination'))&&w.quests.every(q=>!Object.hasOwn(q,'banditId')&&!Object.hasOwn(q,'banditSite'))&&activities.every(a=>!Object.hasOwn(a,'banditId'));
   const b=w.banditState,int=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max,idOK=id=>int(id,1,b.nextId-1);
   for(const n of actors){
     if(Object.hasOwn(n,'banditSeen')){
@@ -423,7 +423,7 @@ function validBanditObjectives(w,model){
 function validBanditState(w,model){
   if(model==='legacy')return validBanditObjectives(w,model)&&![...w.npcs,...dormantVisitors(w)].some(n=>Object.hasOwn(n,'banditRoadRisk'))&&!Object.hasOwn(w,'banditState')&&!Object.hasOwn(w.battle??{},'banditId')&&[w.playerActivity,w.playerRoad,w.activityResult].every(t=>!Object.hasOwn(t?.risk??{},'banditId'));
   const b=w.banditState,integer=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
-  if(!['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||!banditEnabled(w)||!b||b.model!==model||!integer(b.roadR,0,0xffffffff)||!integer(b.npcEncounters)||!integer(b.npcEncounterStamina)||b.npcEncounterStamina>b.npcEncounters*600||!integer(b.r,0,0xffffffff)||!integer(b.nextId,1)||!integer(b.lastDay,1,w.day)||(b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1))||!integer(b.formed)||!integer(b.disbanded)||!integer(b.losses)||b.nextId!==b.formed+1||!Array.isArray(b.groups)||b.formed-b.disbanded!==b.groups.length||!Array.isArray(b.availableDay)||b.availableDay.length!==BANDIT_SITES.length||!b.availableDay.every(d=>integer(d,1,w.day+BANDIT_RULES.reformationDays)))return false;
+  if(!['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||!banditEnabled(w)||!b||b.model!==model||!integer(b.roadR,0,0xffffffff)||!integer(b.npcEncounters)||!integer(b.npcEncounterStamina)||b.npcEncounterStamina>b.npcEncounters*600||!integer(b.r,0,0xffffffff)||!integer(b.nextId,1)||!integer(b.lastDay,1,w.day)||(b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1))||!integer(b.formed)||!integer(b.disbanded)||!integer(b.losses)||b.nextId!==b.formed+1||!Array.isArray(b.groups)||b.formed-b.disbanded!==b.groups.length||!Array.isArray(b.availableDay)||b.availableDay.length!==BANDIT_SITES.length||!b.availableDay.every(d=>integer(d,1,w.day+BANDIT_RULES.reformationDays)))return false;
   if(new Set(b.groups.map(g=>g?.id)).size!==b.groups.length||new Set(b.groups.map(g=>g?.site)).size!==b.groups.length)return false;
   if(!b.groups.every(g=>g&&integer(g.id,1,b.nextId-1)&&integer(g.site,0,BANDIT_SITES.length-1)&&integer(g.strength,1,BANDIT_RULES.maxStrength)&&integer(g.formedDay,1,b.lastDay)&&integer(g.lastActivityDay,g.formedDay,b.lastDay)&&integer(g.recoverAfterDay,g.formedDay,w.day+BANDIT_RULES.recoveryDays)&&b.availableDay[g.site]<=g.formedDay))return false;
   if(!w.towns.every((t,i)=>t.danger===banditThreat(banditTownGroups(w,i)))||!validBanditObjectives(w,model))return false;

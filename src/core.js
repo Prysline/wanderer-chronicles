@@ -8,7 +8,7 @@ function workAvailable(i,n=s.player){if(CONFIG.minuteLife.enabled&&(n===s.player
 // S6-A: independent wage candidate on S4-2C (no S5-A early sales).
 // Four two-hour effective work results cover three daily rations at the quote.
 // Preserve the legacy minimum and skill/tool bonuses; admission locks the wage.
-function livelihoodWageEnabled(w=s){return w?.v===6&&['bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function livelihoodWageEnabled(w=s){return w?.v===6&&['bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function baseTownWorkWage(foodPrice,w=s){
   const legacy=Math.floor((foodPrice+CONFIG.life.workWageExtra)/2);
   return livelihoodWageEnabled(w)?Math.max(legacy,Math.ceil(3*foodPrice/4)):legacy;

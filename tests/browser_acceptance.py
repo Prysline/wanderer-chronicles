@@ -3381,7 +3381,7 @@ def selected_release_checks(p, mode):
         expect(button(page, "打零工")).to_be_visible()
         # Saved NPC action keeps its identifier; only the displayed wording changes.
         assert page.evaluate("()=>{const n=structuredClone(s.npcs[0]);n.action='城鎮工作並補給';const t=npcRow(n,true);return t.includes('打零工並補給')&&!t.includes('城鎮工作')&&!t.includes('交談')}")
-        assert page.evaluate("s.v===6 && s.banditState.model==='bandit-v22' && validRelease(s)")
+        assert page.evaluate("s.v===6 && s.banditState.model==='bandit-v23' && validRelease(s)")
         assert page.evaluate("localStorage.getItem('wanderer_sandbox_v5')") == "legacy-v5"
         assert page.evaluate("JSON.parse(localStorage.getItem(KEY)).v") == 6
         for width in (1280,390,320):
@@ -3446,7 +3446,7 @@ def selected_economy_ui(page, dialogs):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         page.set_viewport_size({"width":1280,"height":800})
 
-    page.evaluate("()=>{newGame('正式收購驗收旅人','42');s.quests=[];s.towns[s.player.loc].stock[1]=marketTarget(s.player.loc,1)-1;s.player.herb=1;commit();if(!validRelease(s)||!canPublicPurchase(s.player,1,'personal'))throw Error('public purchase fixture');}")
+    page.evaluate("()=>{newGame('正式收購驗收旅人','42');for(const q of s.quests)expireTownQuest(q);s.quests=[];s.towns[s.player.loc].stock[1]=marketTarget(s.player.loc,1)-1;s.player.herb=1;commit();if(!validRelease(s)||!canPublicPurchase(s.player,1,'personal'))throw Error('public purchase fixture');}")
     before = state(page)
     row = page.locator(".goods-market-row").filter(has=button(page,"出售 1")).filter(has_text="藥草")
     expect(row.get_by_role("button",name="出售 1",exact=True)).to_be_enabled()
@@ -3457,7 +3457,7 @@ def selected_economy_ui(page, dialogs):
     expect(row.get_by_role("button",name="出售 1",exact=True)).to_be_disabled()
     shots("purchase-filled")
 
-    transport_setup = "()=>{newGame('正式運送驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);s.quests=[];s.player.food=30;for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);s.towns[0].stock[0]+=4;s.towns[1].stock[0]-=3;const terms=publicDeliveryTerms(0,1,0,3);if(!terms)throw Error('transport terms');const q={type:'delivery',from:0,to:1,g:0,...terms,until:s.day+7,status:'open',procurement:true,id:++s.qid};s.quests.push(q);commit();if(!validRelease(s))throw Error('transport fixture');return q.id;}"
+    transport_setup = "()=>{newGame('正式運送驗收旅人','42');for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','測試隔離',20000);}for(const g of s.banditState.groups.slice())while(banditGroupById(s,g.id))loseBanditStrength(s,g.id);for(const q of s.quests)expireTownQuest(q);s.quests=[];s.player.food=30;for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);s.towns[0].stock[0]+=4;s.towns[1].stock[0]-=3;const terms=publicDeliveryTerms(0,1,0,3);if(!terms)throw Error('transport terms');const q={type:'delivery',from:0,to:1,g:0,...terms,until:s.day+7,status:'open',procurement:true,id:++s.qid};s.quests.push(q);commit();if(!validRelease(s))throw Error('transport fixture');return q.id;}"
     qid = page.evaluate(transport_setup)
     quest = page.locator(f'[data-town-quest-id="{qid}"]')
     expect(quest.get_by_role("button",name="承接運送（無需商品本金）",exact=True)).to_be_enabled()

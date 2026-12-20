@@ -2,7 +2,7 @@
 'use strict';
 // Only the explicit legacy regression fixture changes this release switch.
 const RELEASE_VERSION=6;
-const RELEASE_MODEL='bandit-v22';
+const RELEASE_MODEL='bandit-v23';
 const KEY='wanderer_sandbox_v'+RELEASE_VERSION;
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {
