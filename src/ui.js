@@ -373,8 +373,9 @@ function localConnectionButtons(){
 function localNavigationMarkup(){
   const l=s.playerLocal,p=l.path;
   if(!p)return '<div class="road-setup"><strong>'+esc(playerLocalLabel())+'</strong>'+localConnectionButtons()+'<small>依已知通路實際移動。</small></div>';
+  const link=localLinkById(p.roadId),[behind,ahead]=p.direction===1?[link.a,link.b]:[link.b,link.a];
   return '<div class="road-setup"><strong>'+esc(playerLocalLabel())+'</strong><small>距目的地 '+(localRemaining(p)/ROAD_UNIT).toFixed(1)+' 路程</small>'+
-    (s.playerActivity?'':'<div class="actions">'+btn('繼續移動','continueLocalJourney()',blocked())+btn('原路折返','turnLocalJourney()',blocked()||localRemaining(localTurn(p))===0,'alt')+'</div>')+'</div>';
+    (s.playerActivity?'':'<div class="actions">'+btn('繼續前往'+esc(endpointName(ahead)),'continueLocalJourney()',blocked())+btn('回頭前往'+esc(endpointName(behind)),'if(turnLocalJourney())continueLocalJourney()',blocked()||localRemaining(localTurn(p))===0,'alt')+'</div>')+'</div>';
 }
 function roadEntranceMarkup(t){
   if(!s.playerRoad||blocked())return '';
@@ -398,6 +399,12 @@ function knownPlacesMarkup(){
   const routes=k.routes.filter(id=>localLinkById(id)).map(id=>{const l=localLinkById(id);return '<div class="muted">'+esc(endpointName(l.a)+' ↔ '+endpointName(l.b))+'</div>';});
   return '<details id="known-places"><summary>已知場所</summary>'+items.join('')+(routes.length?'<small>已知通路</small>'+routes.join(''):'')+'</details>';
 }
+// Each button names its destination and leaves at once, like the same place on the map.
+function roadStopActions(t){
+  const r=roadById(t.road.roadId),back=t.to===r.a?r.b:r.a,fee=t.carriage?roadFare(roadRemaining(roadTurn(t.road)),false):0,poor=s.player.gold<fee;
+  return '<div class="actions">'+btn('繼續前往'+towns[t.to].n,'continueRoadTrip()',blocked())+btn('回頭前往'+towns[back].n+(fee?'（加付 '+moneyText(fee)+'）':''),'if(turnRoadTrip())continueRoadTrip()',blocked()||poor,'alt')+'</div>'+
+    actionReasons(poor&&!blocked()?['回頭前往'+towns[back].n+'：車資不足']:[]);
+}
 function roadNavigationMarkup(){
   if(s.playerLocal)return localNavigationMarkup();
   const t=playerTrip();
@@ -405,7 +412,7 @@ function roadNavigationMarkup(){
   const parked=!!s.playerRoad,disabled=s.dead||!!s.battle||!!s.playerActivity&&s.playerActivity.kind!=='travel',modes=ROAD_MODES.filter(v=>v!=='carriage'||t.road.mode==='carriage');
   return '<div class="road-setup" aria-label="道路狀態"><strong>'+esc(roadRouteLabel(t))+' · '+(parked?'道路停留':'旅行中')+'</strong><small id="road-position-summary">'+roadPositionSummary(t)+'</small><div class="road-fields">'+roadSelect('移動方式',modes,t.road.mode,roadModeNames,'chooseRoadMode',disabled)+roadSelect('接觸意願',ROAD_CONTACT_MODES,t.contactMode,roadContactNames,'chooseRoadContact',disabled)+'</div>'+
     (t.carriage?'<small>車資已支付 '+moneyText(t.cost)+' · 自主短停剩餘 '+durationText(ROAD_SHORT_STOP-t.carriage.shortStopMinutes)+'</small>':'')+
-    (parked?'<div class="actions">'+btn('繼續旅行','continueRoadTrip()',blocked())+btn('原路折返','turnRoadTrip()',blocked(),'alt')+'</div>':'')+roadEntranceMarkup(t)+'<small>途中停留不等於抵達城鎮。徒步可改變移動方式；馬車提前下車不退款。</small></div>';
+    (parked?roadStopActions(t):'')+roadEntranceMarkup(t)+'<small>途中停留不等於抵達城鎮。徒步可改變移動方式；馬車提前下車不退款。</small></div>';
 }
 // What the traveller personally knows about the current place or road, and nothing about the rest.
 function placeIntelMarkup(){
@@ -594,14 +601,23 @@ function openPageConfirm(message,again){
   return true;
 }
 function equipmentMarket(){return CONFIG.equipment.enabled?'<div class="actions">'+btn('裝備市集與維修','openEquipmentMarket()',!!s.battle,'alt')+'</div>':''}
+// Notes sit beside the buttons they explain. A normal condition (true) is not shown as an alert.
+function gearNotes(notes){
+  const shown=notes.filter(([text])=>text);
+  return shown.length?'<div class="gear-notes">'+shown.map(([text,normal])=>'<div class="action-reason'+(normal?' normal':'')+'">'+esc(text)+'</div>').join('')+'</div>':'';
+}
 function equipmentMarketContents(){
   const w=gearWorldView(),market=w.equipment?.markets[w.player.loc]||[],p=w.player,g=p.gear;
   if(!g)return '';
-  const rows=gearGroups(market,i=>'<div class="gear-row">'+gearItemText(i,p.id,'stock')+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn('購買裝備',"runMarketGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+(blocked()||p.gold<Equipment.buyPrice(i)?'<small class="action-reason gear-reason">'+esc(blockedReason()||'資金不足')+'</small>':'')+'</div>');
+  const rows=gearGroups(market,i=>'<div class="gear-row">'+gearItemText(i,p.id,'stock')+gearNotes([[blockedReason()||(p.gold<Equipment.buyPrice(i)?'資金不足':'')]])+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn('購買裝備',"runMarketGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+'</div>');
   const own=gearGroups(g.items,i=>{
     const cost=Equipment.repairPrice(i),value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType,
       poor=!!value&&!full&&!townCashAvailable(w,p.loc,p,'market',false,value);
-    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full||poor,'alt')+'</div>'+actionReasons(blocked()?[blockedReason()]:[p.gold<cost?'維修資金不足':'',i.maxDurability-CONFIG.equipment.repairLoss<=i.durability?'目前無法提升耐久':'',!value?'無出售價值':full?'市集同類裝備已滿':poor?'市集收購資金不足':''].filter(Boolean))+'</div>';
+    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+gearNotes(blocked()?[[blockedReason()]]:[
+      [p.gold<cost?'維修：資金不足':''],
+      [i.maxDurability-CONFIG.equipment.repairLoss<=i.durability?'維修：目前無法提升耐久':'',true],
+      [!value?'出售：無出售價值':full?'出售：市集同類裝備已滿':poor?'出售：市集收購資金不足':'']
+    ])+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full||poor,'alt')+'</div></div>';
   });
   return '<section id="equipment-market"><small>有限個體庫存。維修降低最大耐久；買賣與維修不推進時間。</small>'+actionReasons(blocked()?[blockedReason()+'，僅可查看']:[])+'<h3>市集庫存</h3><div class="gear-list">'+(rows||'<small>目前沒有裝備商品。</small>')+'</div><h3>我的裝備物品</h3><div class="gear-list">'+(own||'<small>沒有可管理的裝備。</small>')+'</div></section>';
 }
@@ -1265,8 +1281,9 @@ function lifeActionsPanel(){
         if(est.met||est.invalid)mainReason=est.text;
         else if(est.zero)warning=est.short;
         if(d&&playerObservationEnabled()&&!mainReason){
-          const known=believedCondition(d),name=resourceStateNames[known];
-          if(name)condition=' · <span class="resource-condition'+(known==='scarce'?' alert':'')+'">'+(d.type==='ordinary'?'':'上次')+name+'</span>';
+          // A remembered point shows what was seen; the guess that it has regrown is said as a guess.
+          const known=believedCondition(d),seen=d.type==='ordinary'?known:s.player.placeKnowledge.resources[d.id].condition,name=resourceStateNames[seen];
+          if(name)condition=' · <span class="resource-condition'+(known==='scarce'?' alert':'')+'">'+(d.type==='ordinary'?'':'上次')+name+(seen===known?'':'，可能已恢復')+'</span>';
         }
       }
     }
