@@ -80,4 +80,4 @@ function run(seed,mode,days){
 const seeds=[1,42,12345,20261208,4294967295],modes=['trade','quest','mixed'],runs=[];
 for(const mode of modes)assert.deepEqual(run(42,mode,30),run(42,mode,30));
 for(const seed of seeds)for(const mode of modes){const {final,...result}=run(seed,mode,90);runs.push({...result,sha256:crypto.createHash('sha256').update(final).digest('hex')});console.log('PASS selected v6 policy',seed,mode,result.elapsed,result.dead,result.money);}
-if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify({model:'bandit-v22',sourceSHA256:crypto.createHash('sha256').update(html).digest('hex'),seeds,modes,notes:'Illustrative policies with diagnostic price knowledge; actual actions and elapsed time, death is an observation.',runs},null,2)+'\n');
+if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify({model:'bandit-v23',sourceSHA256:crypto.createHash('sha256').update(html).digest('hex'),seeds,modes,notes:'Illustrative policies with diagnostic price knowledge; actual actions and elapsed time, death is an observation.',runs},null,2)+'\n');

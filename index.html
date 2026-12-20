@@ -338,7 +338,7 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
 'use strict';
 // Only the explicit legacy regression fixture changes this release switch.
 const RELEASE_VERSION=6;
-const RELEASE_MODEL='bandit-v22';
+const RELEASE_MODEL='bandit-v23';
 const KEY='wanderer_sandbox_v'+RELEASE_VERSION;
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {
@@ -1697,7 +1697,7 @@ const BANDIT_SITES=[
   {placeId:'riverbank',roads:['road-1-3'],segments:{'road-1-3':[120,360]}},
   {placeId:'abandoned-mine',roads:['road-3-4'],segments:{'road-3-4':[120,360]}}
 ];
-function banditEnabled(w=s){return w?.v===6&&['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function banditEnabled(w=s){return w?.v===6&&['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function banditRoll(b){b.r=(Math.imul(b.r,1664525)+1013904223)>>>0;return b.r/4294967296;}
 function banditSiteTowns(site){return [...new Set(site.roads.flatMap(id=>{const road=roadById(id);return [road.a,road.b];}))];}
 function banditTownGroups(w,i){return w.banditState.groups.filter(g=>banditSiteTowns(BANDIT_SITES[g.site]).includes(i));}
@@ -1715,7 +1715,7 @@ function settleNpcBanditRisk(n,a,distance){if(!banditEnabled()||!settleRoadRisk(
 function syncBanditThreat(w){for(let i=0;i<towns.length;i++)w.towns[i].danger=banditThreat(banditTownGroups(w,i));}
 function formBandit(w,site,strength){const b=w.banditState;if(b.nextId>=Number.MAX_SAFE_INTEGER)throw Error('bandit ID exhausted');const g={id:b.nextId++,site,strength,formedDay:w.day,lastActivityDay:w.day,recoverAfterDay:w.day};b.groups.push(g);b.formed++;return g;}
 function initializeBandits(w,model='bandit-v2'){
-  if(!['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||w!==s||w.v!==6||!validEconomyState(w)||!minuteNpcEnabled()||Object.hasOwn(w,'banditState')||w.worldMinute!==minuteAt(CONFIG.start.day,8)||w.playerActivity||w.battle||w.quests.some(q=>q.type==='hunt'&&q.status==='active'))return false;
+  if(!['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||w!==s||w.v!==6||!validEconomyState(w)||!minuteNpcEnabled()||Object.hasOwn(w,'banditState')||w.worldMinute!==minuteAt(CONFIG.start.day,8)||w.playerActivity||w.battle||w.quests.some(q=>q.type==='hunt'&&q.status==='active'))return false;
   w.banditState={model,r:(w.seed^0x9e3779b9)>>>0,roadR:(w.seed^0x85ebca6b)>>>0,npcEncounters:0,npcEncounterStamina:0,nextId:1,lastDay:w.day,availableDay:BANDIT_SITES.map(()=>w.day),groups:[],formed:0,disbanded:0,losses:0};
   if(marketVolumeScale(w)>1)for(const t of w.towns)t.stock=t.stock.map(q=>q*marketVolumeScale(w));
   for(let i=0;i<BANDIT_SITES.length;i++)if(banditRoll(w.banditState)<BANDIT_RULES.initialChance)formBandit(w,i,BANDIT_RULES.initialStrength);
@@ -1751,7 +1751,7 @@ function loseBanditStrength(w,id){
   syncBanditThreat(w);return true;
 }
 // B2: actors retain their own last observation, never a live remote target list.
-function banditHuntEnabled(w=s){return w?.v===6&&['bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function banditHuntEnabled(w=s){return w?.v===6&&['bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function banditGroupById(w,id){return w.banditState?.groups.find(g=>g.id===id)??null;}
 function banditLocalPlace(w,actor){return actor===w.player?w.playerLocal?.placeId:actor.npcLocal?.placeId;}
 function banditKnownHere(w,actor){const place=banditLocalPlace(w,actor);return actor.banditSeen?.[place]?.id??null;}
@@ -1804,7 +1804,7 @@ function resolveNpcBanditHunt(n,a){
 // B2 active search uses public local danger and an actor's own known routes.
 // Two-day retry interval per search origin / road / entry; no exact hidden target routing.
 const BANDIT_SEARCH_GOAL='搜索地方威脅';
-function banditSearchEnabled(w=s){return w?.v===6&&['bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function banditSearchEnabled(w=s){return w?.v===6&&['bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function searchDue(n,key){return s.day-(n.banditSearchDay?.[key]??-100)>=2;}
 function markBanditSearch(n,key){(n.banditSearchDay??={})[key]=s.day;}
 function banditSearchReady(n){return n.role==='傭兵'&&!n.personTradeRoute&&!contractActorHeld(n.id)&&!personalQuests().some(q=>q.issuer===n.id||q.carrier===n.id)&&personalFood(n)>=lifeConfig.npcBuyBelow&&n.stamina>=lifeConfig.npcRestBelow&&townOperatingBudget(n.loc).defense>=CONFIG.npc.mercIncome;}
@@ -1845,17 +1845,17 @@ function banditClueText(q){
 function validBanditSearch(w,model){
   for(const n of [w.player,...w.npcs,...dormantVisitors(w)]){
     if(Object.hasOwn(n,'banditSearchDay')){
-      if(!['bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||n===w.player||n.role!=='傭兵')return false;
+      if(!['bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||n===w.player||n.role!=='傭兵')return false;
       const map=n.banditSearchDay;if(!map||typeof map!=='object'||Array.isArray(map)||!Object.entries(map).every(([k,v])=>(roadById(k)||localLinkById(k)||towns.some((_,i)=>k==='town-'+i))&&Number.isSafeInteger(v)&&v>=1&&v<=w.day))return false;
     }
-    if(Object.hasOwn(n.npcLocal??{},'banditSearch')&&(!['bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||n.role!=='傭兵'||n.npcLocal.banditSearch!==true||n.npcLocal.purpose!=='explore'))return false;
+    if(Object.hasOwn(n.npcLocal??{},'banditSearch')&&(!['bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||n.role!=='傭兵'||n.npcLocal.banditSearch!==true||n.npcLocal.purpose!=='explore'))return false;
   }
   return true;
 }
 // B3-1: escrowed finite short duties; no new treasury and no automatic enemy losses.
 const SECURITY_DUTIES=Object.freeze({guard:{minutes:120,wage:3},patrol:{wage:6},search:{minutes:120,wage:4}});
 const SECURITY_PATROL_GOAL='受聘道路巡邏';
-function securityEnabled(w=s){return w?.v===6&&['bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function securityEnabled(w=s){return w?.v===6&&['bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function securityKey(type,loc,road=null){return type==='patrol'?'patrol:'+road:type+':'+loc;}
 function securityCap(key){const [type,id]=key.split(':');if(type==='patrol')return roadById(id)?1:0;const i=Number(id);if(!Number.isSafeInteger(i)||i<0||i>=towns.length||String(i)!==id)return 0;return type==='guard'?Math.max(1,Math.round(CONFIG.regionalEconomy.defense[i]/100)):type==='search'?1:0;}
 function rollSecurityDay(w){const b=w.securityState;if(b.day!==w.day){b.day=w.day;b.used={};}}
@@ -1932,7 +1932,7 @@ function startPlayerSecurity(type,to=null){
 }
 function validSecurityState(w,model){
   const actors=[w.player,...w.npcs,...dormantVisitors(w)],b=w.securityState;
-  if(!['bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return !Object.hasOwn(w,'securityState')&&actors.every(a=>a.npcActivity?.kind!=='guard')&&w.playerActivity?.kind!=='guard'&&w.activityResult?.kind!=='guard';
+  if(!['bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return !Object.hasOwn(w,'securityState')&&actors.every(a=>a.npcActivity?.kind!=='guard')&&w.playerActivity?.kind!=='guard'&&w.activityResult?.kind!=='guard';
   const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
   if(!b||Object.keys(b).length!==4||!int(b.day,1,w.day)||b.day!==w.day&&!w.dead||!b.used||typeof b.used!=='object'||Array.isArray(b.used)||!Array.isArray(b.jobs)||!b.totals||Object.keys(b.totals).length!==5||!['guard','patrol','search','paid','refunds'].every(k=>int(b.totals[k]))||b.totals.paid!==3*b.totals.guard+6*b.totals.patrol+4*b.totals.search)return false;
   if(!Object.entries(b.used).every(([k,v])=>securityCap(k)>0&&int(v,1,securityCap(k))))return false;
@@ -1951,7 +1951,7 @@ function validSecurityState(w,model){
 }
 // B3-2: a finite North Fort station contract, with real wage and ration escrow.
 const GARRISON=Object.freeze({loc:4,slots:1,days:3,shift:240,wage:7,food:10,attack:250,defend:210,barracks:120});
-function garrisonEnabled(w=s){return w?.v===6&&['bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function garrisonEnabled(w=s){return w?.v===6&&['bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function garrisonContract(w,n){return Array.isArray(w?.garrisonState?.contracts)?w.garrisonState.contracts.find(q=>q?.actor===n.id):undefined;}
 function garrisonFoodHeld(w,i){return i===GARRISON.loc&&Array.isArray(w?.garrisonState?.contracts)?w.garrisonState.contracts.reduce((sum,q)=>sum+(Number.isSafeInteger(q?.food)&&q.food>=0?q.food:0),0):0;}
 function garrisonCount(mask){return (mask&1)+((mask>>1)&1)+((mask>>2)&1);}
@@ -2044,7 +2044,7 @@ function playerHireGarrison(){if(hireGarrison(s.player)){commit();return true;}r
 function playerCancelGarrison(){if(blocked()||!garrisonContract(s,s.player)||!askConfirm('提前解除駐防契約？已完成班次保留報酬。'))return false;if(closeGarrison(s.player)){commit();return true;}return false;}
 function validGarrisonState(w,model){
   const acts=[w.playerActivity,w.activityResult,...w.npcs.map(n=>n.npcActivity),...dormantVisitors(w).map(n=>n.npcActivity)].filter(Boolean);
-  if(!['bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return !Object.hasOwn(w,'garrisonState')&&acts.every(a=>!['garrison','barracks'].includes(a.kind));
+  if(!['bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return !Object.hasOwn(w,'garrisonState')&&acts.every(a=>!['garrison','barracks'].includes(a.kind));
   const b=w.garrisonState,c=GARRISON,int=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max,
     keys=['hired','completed','missed','cancelled','shifts','paid','refundGold','foodConsumed','foodReturned'];
   if(!b||Object.keys(b).length!==3||!int(b.coverageDay,0,w.day)||!Array.isArray(b.contracts)||b.contracts.length>c.slots||!b.totals||Object.keys(b.totals).length!==keys.length||!keys.every(k=>int(b.totals[k])))return false;
@@ -2065,7 +2065,7 @@ function validGarrisonState(w,model){
 function validBanditObjectives(w,model){
   if(!validBanditSearch(w,model)||!validSecurityState(w,model)||!validGarrisonState(w,model)||!validExternalEconomy(w))return false;
   const actors=[w.player,...w.npcs,...dormantVisitors(w)],activities=[w.playerActivity,w.activityResult,...actors.slice(1).map(n=>n.npcActivity)].filter(Boolean);
-  if(!['bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return actors.every(n=>!Object.hasOwn(n,'banditSeen')&&!Object.hasOwn(n.npcLocal??{},'banditDestination'))&&w.quests.every(q=>!Object.hasOwn(q,'banditId')&&!Object.hasOwn(q,'banditSite'))&&activities.every(a=>!Object.hasOwn(a,'banditId'));
+  if(!['bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model))return actors.every(n=>!Object.hasOwn(n,'banditSeen')&&!Object.hasOwn(n.npcLocal??{},'banditDestination'))&&w.quests.every(q=>!Object.hasOwn(q,'banditId')&&!Object.hasOwn(q,'banditSite'))&&activities.every(a=>!Object.hasOwn(a,'banditId'));
   const b=w.banditState,int=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max,idOK=id=>int(id,1,b.nextId-1);
   for(const n of actors){
     if(Object.hasOwn(n,'banditSeen')){
@@ -2092,7 +2092,7 @@ function validBanditObjectives(w,model){
 function validBanditState(w,model){
   if(model==='legacy')return validBanditObjectives(w,model)&&![...w.npcs,...dormantVisitors(w)].some(n=>Object.hasOwn(n,'banditRoadRisk'))&&!Object.hasOwn(w,'banditState')&&!Object.hasOwn(w.battle??{},'banditId')&&[w.playerActivity,w.playerRoad,w.activityResult].every(t=>!Object.hasOwn(t?.risk??{},'banditId'));
   const b=w.banditState,integer=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
-  if(!['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||!banditEnabled(w)||!b||b.model!==model||!integer(b.roadR,0,0xffffffff)||!integer(b.npcEncounters)||!integer(b.npcEncounterStamina)||b.npcEncounterStamina>b.npcEncounters*600||!integer(b.r,0,0xffffffff)||!integer(b.nextId,1)||!integer(b.lastDay,1,w.day)||(b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1))||!integer(b.formed)||!integer(b.disbanded)||!integer(b.losses)||b.nextId!==b.formed+1||!Array.isArray(b.groups)||b.formed-b.disbanded!==b.groups.length||!Array.isArray(b.availableDay)||b.availableDay.length!==BANDIT_SITES.length||!b.availableDay.every(d=>integer(d,1,w.day+BANDIT_RULES.reformationDays)))return false;
+  if(!['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(model)||!banditEnabled(w)||!b||b.model!==model||!integer(b.roadR,0,0xffffffff)||!integer(b.npcEncounters)||!integer(b.npcEncounterStamina)||b.npcEncounterStamina>b.npcEncounters*600||!integer(b.r,0,0xffffffff)||!integer(b.nextId,1)||!integer(b.lastDay,1,w.day)||(b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1))||!integer(b.formed)||!integer(b.disbanded)||!integer(b.losses)||b.nextId!==b.formed+1||!Array.isArray(b.groups)||b.formed-b.disbanded!==b.groups.length||!Array.isArray(b.availableDay)||b.availableDay.length!==BANDIT_SITES.length||!b.availableDay.every(d=>integer(d,1,w.day+BANDIT_RULES.reformationDays)))return false;
   if(new Set(b.groups.map(g=>g?.id)).size!==b.groups.length||new Set(b.groups.map(g=>g?.site)).size!==b.groups.length)return false;
   if(!b.groups.every(g=>g&&integer(g.id,1,b.nextId-1)&&integer(g.site,0,BANDIT_SITES.length-1)&&integer(g.strength,1,BANDIT_RULES.maxStrength)&&integer(g.formedDay,1,b.lastDay)&&integer(g.lastActivityDay,g.formedDay,b.lastDay)&&integer(g.recoverAfterDay,g.formedDay,w.day+BANDIT_RULES.recoveryDays)&&b.availableDay[g.site]<=g.formedDay))return false;
   if(!w.towns.every((t,i)=>t.danger===banditThreat(banditTownGroups(w,i)))||!validBanditObjectives(w,model))return false;
@@ -2126,7 +2126,7 @@ function reconcileLifeProgress(){
   if(CONFIG.minuteLife.enabled&&!playerWorkAvailable(s.player.loc))q.work=0;
   if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;v.food=v.herb=v.work=0;}if(v&&!playerWorkAvailable(n.loc,n))v.work=0;}
 }
-function productionWorkSlots(i){return Math.max(0,Math.min(s.v===6?marketTarget(i,0):lifeConfig.workDemand,marketCap(0,i)-garrisonFoodHeld(s,i))-s.towns[i].stock[0]-reservedWorkCount(s,i,'production')-reservedTownDelivery(s,i,0));}
+function productionWorkSlots(i){return Math.max(0,Math.min(s.v===6?marketTarget(i,0):lifeConfig.workDemand,marketCap(0,i)-garrisonFoodHeld(s,i)-postedSourceHeld(s,i,0))-s.towns[i].stock[0]-reservedWorkCount(s,i,'production')-reservedTownDelivery(s,i,0));}
 function serviceWorkSlots(i){
   if(!minuteNpcEnabled())return 0;
   const q=s.towns[i].serviceWork;
@@ -2247,10 +2247,11 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
   if(!Number.isSafeInteger(minutes)||minutes<0||!Number.isSafeInteger(s.worldMinute+minutes))throw RangeError('無效活動時長');
   const end=s.worldMinute+minutes;
   if(minutes&&!s.dead&&playerNeeds){const food=s.player.food;settlePlayerMeal();before(food-s.player.food);}
+  if(minutes&&!s.dead)settlePostedOffers();
   if(minutes&&!s.dead&&minuteNpcEnabled())prepareNpcActivities();
   while(!s.dead&&s.worldMinute<end){
     const roadBefore=minuteNpcEnabled()?roadActors():[];
-    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,nextGarrisonNode(),playerNeeds?nextNeedNode(kind):Infinity,nextExtra(),minuteNpcEnabled()?Math.min(nextNpcLifeNode(),roadMeetingNode(roadBefore)):Infinity);
+    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,nextGarrisonNode(),nextOfferNode(),playerNeeds?nextNeedNode(kind):Infinity,nextExtra(),minuteNpcEnabled()?Math.min(nextNpcLifeNode(),roadMeetingNode(roadBefore)):Infinity);
     if(!Number.isSafeInteger(step)||step<1)throw Error('無效活動結算節點');
     const efficiency=lifeEfficiency(s.player.stamina),food=s.player.food,stamina=s.player.stamina;
     const playerGather=playerNeeds&&isGatherKind(kind)?gatherRate(s,s.player,kind,roadLifeEfficiency(efficiency),s.playerActivity):null;
@@ -2265,7 +2266,8 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
     if(minuteNpcEnabled()){settleNpcActivities(npcSteps,work,gather);refreshHuntObjectives();}
     expireGarrisons();
     if(s.dead){closeNpcWorkOnDeath();if(garrisonEnabled()){for(const n of [s.player,...s.npcs])if(garrisonContract(s,n)){closeGarrison(n);if(n!==s.player&&['garrison','barracks'].includes(n.npcActivity?.kind))delete n.npcActivity;}}}
-    if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();reconcileLifeProgress();}
+    if(!s.dead)settlePostedOffers();
+    if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();reconcileLifeProgress();settlePostedOffers();}
     if(!s.dead&&minuteNpcEnabled()){settleRoadMeetings(roadBefore);prepareNpcActivities(s.v===6&&renewWork());}
     // Demand and location progress must be reconciled at every settlement, not
     // only at UI commits or the world-only adapter's daily endpoint.
@@ -3935,12 +3937,12 @@ function initializeNewEconomy(world,opening){
 }
 
 // S3 outside-region boundary. No second cash account, no balance-based refill.
-function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 const EXTERNAL_FIELDS=['revenue','maintenance','unmetMaintenance','importGold','exportGold','imports','exports'];
 function externalEmptyRow(){return {revenue:'0',maintenance:'0',unmetMaintenance:'0',importGold:['0','0'],exportGold:['0','0'],imports:['0','0'],exports:['0','0']};}
 // S4-2B: fixed national contribution to the existing local treasury.
 // No cash balance, current danger, occupancy or completion trigger.
-function defenseSupportEnabled(w=s){return w?.v===6&&['bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function defenseSupportEnabled(w=s){return w?.v===6&&['bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function defenseSupportQuote(){
   const c=CONFIG.defenseSupport,g=GARRISON,cycles=c.periodDays/g.days;
   const wages=g.slots*g.days*g.wage*cycles,rations=g.slots*g.food*towns[c.rationReferenceTown].food*cycles;
@@ -4027,12 +4029,12 @@ function advanceExternalEconomy(w,access){
 function regionalScale(i,n){return Math.max(1,Math.ceil(n*CONFIG.regionalEconomy.size[i]/100));}
 // S6-C: separate market volume from daily abstract throughput.
 // These candidates do not scale the opening treasury, actor needs or natural resources.
-function marketVolumeScale(w=s){return w?.v===6&&['bandit-v17','bandit-v22','bandit-v18','bandit-v20'].includes(w.banditState?.model)?2:1;}
+function marketVolumeScale(w=s){return w?.v===6&&['bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v20'].includes(w.banditState?.model)?2:1;}
 // v22 freezes the selected v17 + Gray Rock local background trial; other towns unchanged.
-function backgroundThroughputScale(w=s,i=-1){return w?.v===6&&w.banditState?.model==='bandit-v22'&&i===3?2:w?.v===6&&['bandit-v18','bandit-v20'].includes(w.banditState?.model)?2:1;}
+function backgroundThroughputScale(w=s,i=-1){return w?.v===6&&['bandit-v22','bandit-v23'].includes(w.banditState?.model)&&i===3?2:w?.v===6&&['bandit-v18','bandit-v20'].includes(w.banditState?.model)?2:1;}
 function marketTarget(i,g,world=s){const base=minuteNpcEnabled()&&g===0?lifeConfig.foodTarget:CONFIG.market.stockTarget;return world?.v===6?regionalScale(i,base)*marketVolumeScale(world):base;}
 // S6-B: trial additional abstract local service demand; same funded job kernel.
-function livelihoodServiceEnabled(w=s){return w?.v===6&&['bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function livelihoodServiceEnabled(w=s){return w?.v===6&&['bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function regionalServiceJobs(i,world=s){
   const base=lifeConfig.serviceJobs*(livelihoodServiceEnabled(world)?2:1);
   return world?.v===6?Math.max(1,Math.round(base*CONFIG.regionalEconomy.size[i]/100)):lifeConfig.serviceJobs;
@@ -4149,11 +4151,11 @@ function reservedWorkCount(world,i,type){return world.v===6?workReservations(wor
 // Funded public deliveries reserve receiving space, not physical stock.
 function reservedTownDelivery(world,i,g,except=null){
   if(world.v!==6)return 0;
-  return (world.quests??[]).filter(q=>q!==except&&q?.type==='delivery'&&(transportQuest(q,world)?['open','active'].includes(q.status)&&q.heldCargo===q.qty:q.status==='active'&&q.reward>0&&q.escrow===q.reward)&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
+  return (world.quests??[]).filter(q=>q!==except&&q?.type==='delivery'&&(transportQuest(q,world)?['open','active'].includes(q.status)&&!postedOffer(q,world)&&q.heldCargo===q.qty:q.status==='active'&&q.reward>0&&q.escrow===q.reward)&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
 }
 function reservedMarketCapacity(world,i,g,capacity,except=null){
   const held=g===0?garrisonFoodHeld(world,i):0;
-  return (held?Math.min(capacity,marketCap(g,i,world)-held):capacity)-(g===0?reservedWorkCount(world,i,'production'):0)-reservedTownDelivery(world,i,g,except);
+  return (held?Math.min(capacity,marketCap(g,i,world)-held):capacity)-(g===0?reservedWorkCount(world,i,'production'):0)-reservedTownDelivery(world,i,g,except)-postedSourceHeld(world,i,g)-postedRoomHeld(world,i,g,except);
 }
 function validTownDeliveryCapacity(world){
   if(world.v!==6)return true;
@@ -4176,7 +4178,7 @@ function validWorkReservations(world){
     if(!a||a.loc!==q.loc||!workTownPosition(world,a))return false;
     ids.add(q.actor);
   }
-  return world.towns.every((t,i)=>t.stock[0]+reservedWorkCount(world,i,'production')+reservedTownDelivery(world,i,0)+garrisonFoodHeld(world,i)<=marketCap(0,i,world)&&
+  return world.towns.every((t,i)=>t.stock[0]+reservedWorkCount(world,i,'production')+reservedTownDelivery(world,i,0)+garrisonFoodHeld(world,i)+postedSourceHeld(world,i,0)<=marketCap(0,i,world)&&
     workServiceUsed(world,i)+reservedWorkCount(world,i,'service')<=regionalServiceJobs(i,world));
 }
 // Do not invoke travel geometry on untrusted save input.
@@ -4211,7 +4213,7 @@ function reserveTownWork(world,actor,wage,bonus=0){
      workReservationFor(world,actor)||!Number.isSafeInteger(wage)||wage<=0||!Number.isSafeInteger(bonus)||bonus<0||
      !Number.isSafeInteger(wage+bonus)||!Number.isSafeInteger(actor.gold+wage+bonus))return null;
   const i=actor.loc,total=wage+bonus,t=world.towns[i];
-  const production=t.stock[0]+reservedWorkCount(world,i,'production')+reservedTownDelivery(world,i,0)<Math.min(marketTarget(i,0,world),marketCap(0,i,world)-garrisonFoodHeld(world,i));
+  const production=t.stock[0]+reservedWorkCount(world,i,'production')+reservedTownDelivery(world,i,0)<Math.min(marketTarget(i,0,world),marketCap(0,i,world)-garrisonFoodHeld(world,i)-postedSourceHeld(world,i,0));
   const service=minuteNpcEnabled()&&workServiceUsed(world,i)+reservedWorkCount(world,i,'service')<regionalServiceJobs(i,world);
   const payer=service?servicePaymentAccount(world,i,total):null;
   const type=production&&townCashAvailable(world,i,actor,'market',false,total)?'production':
@@ -4300,11 +4302,11 @@ function settleWorkToolBonus(i,actor,bonus,type=null){
 // and paid production cover forecast demand but never increase real stock.
 function publicDeliveryDemand(i,g,except=null){
   const stock=s.towns[i].stock[g],target=marketTarget(i,g),work=g===0?reservedWorkCount(s,i,'production'):0,
-    accepted=reservedTownDelivery(s,i,g,except),open=s.quests.filter(q=>q!==except&&q.type==='delivery'&&q.status==='open'&&q.until>=s.day&&!(transportQuest(q)&&q.heldCargo===q.qty)&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
+    accepted=reservedTownDelivery(s,i,g,except),open=s.quests.filter(q=>q!==except&&q.type==='delivery'&&q.status==='open'&&q.until>=s.day&&(postedOffer(q)||!(transportQuest(q)&&q.heldCargo===q.qty))&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0);
   return {stock,target,work,accepted,open,missing:Math.max(0,target-stock),uncommitted:Math.max(0,target-stock-work-accepted)};
 }
 // S4-2C: live public buy order, independent of contracts and ordinary retail.
-function publicPurchaseEnabled(w=s){return w?.v===6&&['bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function publicPurchaseEnabled(w=s){return w?.v===6&&['bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function publicPurchaseQuote(i,g){
   if(!publicPurchaseEnabled()||!Number.isSafeInteger(i)||i<0||i>=towns.length||![0,1].includes(g))return null;
   const d=publicDeliveryDemand(i,g),stock=s.towns[i].stock[g],
@@ -4362,9 +4364,9 @@ function publicTransportFee(from,to){
   }
   visit(from,stamina,0,new Set([from]));return best;
 }
-function demandProcurementEnabled(w=s){return w?.v===6&&['bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function demandProcurementEnabled(w=s){return w?.v===6&&['bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 // S4-2A: buyer-owned consignment; no commodity capital from carrier.
-function transportServiceEnabled(w=s){return w?.v===6&&['bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function transportServiceEnabled(w=s){return w?.v===6&&['bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function transportQuest(q,w=s){return transportServiceEnabled(w)&&q?.type==='delivery'&&q.transportOnly===true;}
 function transportPurchaseCost(q){
   if(q.heldCargo===q.qty)return 0;
@@ -4374,8 +4376,78 @@ function transportPurchaseCost(q){
   return Number.isSafeInteger(total)&&total>0?total:null;
 }
 function transportDeadline(from,to){return s.day+CONFIG.quest.deliveryDays+(roadDistance(from,to)-1)*CONFIG.quest.extraRoadDays;}
+// Offer reservation (bandit-v23). A published offer already owns its cargo and
+// the demand town's purchase money and fee, so the board never shows an offer
+// whose goods were sold meanwhile. The purchase is paid only on acceptance.
+function offerReservationEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v23';}
+function postedOffer(q,w=s){return offerReservationEnabled(w)&&q?.status==='open'&&Object.hasOwn(q,'posted');}
+// Withheld cargo stays in the source warehouse and keeps using its space.
+function postedSourceHeld(world,i,g){
+  return offerReservationEnabled(world)?(world.quests??[]).filter(q=>postedOffer(q,world)&&q.from===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0):0;
+}
+// The destination also keeps room from publication, so a full market never
+// blocks the board. Only room: goods nobody has taken yet are not on their way,
+// and counting them as arriving would make a town produce less food.
+function postedRoomHeld(world,i,g,except=null){
+  return offerReservationEnabled(world)?(world.quests??[]).filter(q=>q!==except&&postedOffer(q,world)&&q.to===i&&q.g===g).reduce((sum,q)=>sum+q.qty,0):0;
+}
+function postDeliveryOffer(q){
+  const cost=transportPurchaseCost(q);if(cost===null)return false;
+  const stock=s.towns[q.from].stock,total=q.reward+cost;
+  if(townOperatingBudget(q.to).procurement<total||!settleAssetMoves([
+    {from:townGoldCell(s.economy.accounts,q.to,'background'),to:assetCell(q,'escrow','gold',total,true),amount:total},
+    {from:goodCell(stock,q.g,q.g,marketCap(q.g,q.from)),to:goodCell(q,'heldCargo',q.g,q.qty,true),amount:q.qty}]))return false;
+  q.goodsCost=cost;q.origin=q.from;q.posted={notice:null};return true;
+}
+// Return all but keep units to the source and their share of the money.
+function shrinkPostedOffer(q,keep=0){
+  if(!postedOffer(q)||!Number.isSafeInteger(keep)||keep<0||keep>=q.qty)return false;
+  const cost=Math.ceil(q.goodsCost*keep/q.qty),refund=keep?q.goodsCost-cost:q.escrow,units=q.qty-keep;
+  const moves=[{from:goodCell(q,'heldCargo',q.g,q.qty),to:goodCell(s.towns[q.from].stock,q.g,q.g,marketCap(q.g,q.from)),amount:units}];
+  if(refund)moves.push({from:goldCell(q,'escrow',q.escrow),to:townGoldCell(s.economy.accounts,q.to,'background'),amount:refund});
+  if(!settleAssetMoves(moves))return false;
+  if(keep){q.qty=keep;q.goodsCost=cost;}else{delete q.heldCargo;delete q.origin;delete q.posted;}
+  return true;
+}
+function withdrawPostedOffer(q){if(!shrinkPostedOffer(q))throw Error('offer withdrawal failed');q.status='expired';}
+function townDayFoodNeed(i){return Math.ceil(lifeConfig.foodConsumption[1]*CONFIG.regionalEconomy.size[i]/100)*backgroundThroughputScale(s,i);}
+function nextOfferNode(){
+  if(!offerReservationEnabled())return Infinity;
+  return Math.min(Infinity,...s.quests.filter(q=>postedOffer(q)&&q.posted.notice&&q.posted.notice.at>s.worldMinute).map(q=>q.posted.notice.at-s.worldMinute));
+}
+// The source town knows its own hunger at once. A fall in remote demand is
+// noticed there and reaches this board only after the shortest walk.
+function settlePostedOffers(){
+  if(!offerReservationEnabled())return;
+  for(const q of s.quests.filter(q=>postedOffer(q))){
+    if(q.g===0&&s.towns[q.from].stock[0]<townDayFoodNeed(q.from)){withdrawPostedOffer(q);continue;}
+    const p=q.posted;
+    if(p.notice&&p.notice.at<=s.worldMinute){
+      const keep=p.notice.qty;p.notice=null;
+      if(!keep){withdrawPostedOffer(q);continue;}
+      if(!shrinkPostedOffer(q,keep))throw Error('offer reduction failed');
+    }
+    if(!p.notice){
+      const need=publicDeliveryDemand(q.to,q.g,q).uncommitted;
+      if(need<q.qty)p.notice={at:s.worldMinute+roadDistance(q.from,q.to)*lifeConfig.roadMinutes,qty:need};
+    }
+  }
+}
+function validPostedOffers(w){
+  return w.quests.every(q=>{
+    if(!Object.hasOwn(q,'posted'))return true;
+    const int=x=>Number.isSafeInteger(x)&&x>=0,p=q.posted,n=p?.notice;
+    return postedOffer(q,w)&&transportQuest(q,w)&&q.origin===q.from&&q.heldCargo===q.qty&&!Object.hasOwn(q,'carrier')&&
+      int(q.goodsCost)&&q.goodsCost>0&&q.escrow===q.reward+q.goodsCost&&p!==null&&typeof p==='object'&&Object.keys(p).length===1&&Object.hasOwn(p,'notice')&&
+      (n===null||typeof n==='object'&&Object.keys(n).length===2&&int(n.at)&&n.at>w.worldMinute&&n.at<=w.worldMinute+roadDistance(q.from,q.to)*lifeConfig.roadMinutes&&int(n.qty)&&n.qty<q.qty);
+  });
+}
 function reserveTransport(q,n){
   if(!transportQuest(q)||!s.quests.includes(q)||!workTownPosition(s,n)||q.from!==n.loc||!canReserveTownQuest(q)||q.until<s.day)return false;
+  if(postedOffer(q)){
+    if(!settleAssetMoves([{from:goldCell(q,'escrow',q.escrow),to:townGoldCell(s.economy.accounts,q.from,'market'),amount:q.goodsCost}]))return false;
+    delete q.posted;return true;
+  }
   const cost=transportPurchaseCost(q);if(cost===null)return false;
   const accounts=s.economy.accounts,stock=s.towns[q.from].stock,payer=townGoldCell(accounts,q.to,'background');
   const moves=[{from:payer,to:assetCell(q,'escrow','gold',q.reward,true),amount:q.reward}];
@@ -4467,6 +4539,7 @@ function refreshPublicDeliveryOffers(){
   const claimed=new Map(),usedSources=new Set();
   for(const q of s.quests.filter(q=>q.type==='delivery'&&q.status==='open').sort((a,b)=>a.id-b.id)){
     if(transportQuest(q)&&q.heldCargo===q.qty){usedSources.add(q.from);continue;}
+    if(offerReservationEnabled()){expireTownQuest(q);continue;}
     const key=q.to+':'+q.g,already=claimed.get(key)??0,d=publicDeliveryDemand(q.to,q.g,q);
     const limit=publicDeliveryLimit(q.from,q.to,q.g,d.uncommitted-already,q);
     if(!q.procurement||usedSources.has(q.from)||!limit){expireTownQuest(q);continue;}
@@ -4487,13 +4560,16 @@ function makeFundedDeliveryQuest(i){
   }
   const best=offers.sort((a,b)=>b.priority-a.priority||a.reward-b.reward||a.to-b.to||a.g-b.g)[0];
   if(!best||!Number.isSafeInteger(s.qid+1))return null;
-  const {priority,...offer}=best,q={...offer,id:++s.qid};s.quests.push(q);return q;
+  const {priority,...offer}=best,q={...offer,id:s.qid+1};
+  if(offerReservationEnabled()&&!postDeliveryOffer(q))return null;
+  s.qid++;s.quests.push(q);return q;
 }
 function townQuestCapacityAvailable(q){
   return s.v!==6||q.type!=='delivery'||Number.isSafeInteger(q.qty)&&q.qty>0&&s.towns[q.to].stock[q.g]+q.qty<=reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q);
 }
 function canReserveTownQuest(q){
   if(s.v!==6)return true;
+  if(postedOffer(q))return townQuestCapacityAvailable(q);
   if(!q||q.status!=='open'||!Number.isSafeInteger(q.reward)||q.reward<=0||
     (q.escrow??0)!==0||!s.economy)return false;
   const payer=townQuestPayer(q),cell=townGoldCell(s.economy.accounts,payer,'background');
@@ -4539,6 +4615,7 @@ function refundTownQuest(q){
   return true;
 }
 function expireTownQuest(q){
+  if(postedOffer(q)){withdrawPostedOffer(q);return;}
   if(transportQuest(q)&&q.heldCargo===q.qty){
     if(q.status==='open'){q.until=transportDeadline(q.from,q.to);return;}
     if(q.status==='active'){if(!q.returning&&!returnTransport(q))throw Error('transport expiry failed');return;}
@@ -5816,7 +5893,7 @@ function workAvailable(i,n=s.player){if(CONFIG.minuteLife.enabled&&(n===s.player
 // S6-A: independent wage candidate on S4-2C (no S5-A early sales).
 // Four two-hour effective work results cover three daily rations at the quote.
 // Preserve the legacy minimum and skill/tool bonuses; admission locks the wage.
-function livelihoodWageEnabled(w=s){return w?.v===6&&['bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
+function livelihoodWageEnabled(w=s){return w?.v===6&&['bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function baseTownWorkWage(foodPrice,w=s){
   const legacy=Math.floor((foodPrice+CONFIG.life.workWageExtra)/2);
   return livelihoodWageEnabled(w)?Math.max(legacy,Math.ceil(3*foodPrice/4)):legacy;
@@ -6022,7 +6099,7 @@ function procurementActions(q,reasons){
   const cost=playerProcurementCost(q),own=s.player[inventory(q.g)]>=q.qty;
   return btn('採購貨物並承接'+(cost===null?'':' · '+cost+' G'),`accept(${q.id})`,!!reasons.length||cost===null||s.player.gold<cost)+btn('以自備貨物承接',`accept(${q.id},true)`,!!reasons.length||!own,'alt');
 }
-function quest(q){const active=q.status==='active',reasons=townQuestReasons(q);return `<div class="quest" data-town-quest-id="${q.id}"><strong>${questName(q)}</strong><div class="muted">${q.type==='delivery'?goods[q.g]+' ×'+q.qty+(transportQuest(q)?'（委託方貨物）':demandProcurementEnabled()?(active?'（貨物已鎖定）':'（採購或自備）'):'（自備）')+' · '+(active?deliveryEtaMarkup(q.to):'最短移動 '+roadTimeText(roadDistance(q.from,q.to)))+' · ':''}${moneyText(q.reward)} · ${questDateHint(q)} ${q.done?'· 已討伐':''}</div>${transportQuest(q)?'<div class="muted">委託方：'+towns[q.to].n+' · '+(q.returning?'待交還：至實際抵達的任一城鎮交還貨物，不取得運費。':(q.heldCargo===q.qty?'貨款已付 ':'預計貨款 ')+(q.heldCargo===q.qty?q.goodsCost:transportPurchaseCost(q)??q.goodsCost)+' G（委託方負擔） · 運費 '+q.reward+' G · 無需商品本金')+'</div>':demandProcurementEnabled()&&q.type==='delivery'?'<div class="muted">付款：'+towns[q.to].n+' · 貨款 '+q.unitReward*q.qty+' G · 運費 '+q.transportReward+' G'+(active?'':' · 承接時鎖定貨物；取消退回貨物，不退已支付採購價')+'</div>':''}${banditClueText(q)?'<div class="muted">'+esc(banditClueText(q))+'</div>':''}${actionReasons(reasons)}<div class="actions">${active?(transportQuest(q)&&q.returning?btn('交還委託貨物',`complete(${q.id})`,!!reasons.length):btn('交付委託',`complete(${q.id})`,!!reasons.length)+btn('放棄',`abandonTown(${q.id})`,blocked()||q.until<s.day,'alt')):demandProcurementEnabled()&&q.type==='delivery'?procurementActions(q,reasons):btn('接受',`accept(${q.id})`,!!reasons.length)}</div></div>`}
+function quest(q){const active=q.status==='active',reasons=townQuestReasons(q);return `<div class="quest" data-town-quest-id="${q.id}"><strong>${questName(q)}</strong><div class="muted">${q.type==='delivery'?goods[q.g]+' ×'+q.qty+(transportQuest(q)?'（委託方貨物）':demandProcurementEnabled()?(active?'（貨物已鎖定）':'（採購或自備）'):'（自備）')+' · '+(active?deliveryEtaMarkup(q.to):'最短移動 '+roadTimeText(roadDistance(q.from,q.to)))+' · ':''}${moneyText(q.reward)} · ${questDateHint(q)} ${q.done?'· 已討伐':''}</div>${transportQuest(q)?'<div class="muted">委託方：'+towns[q.to].n+' · '+(q.returning?'待交還：至實際抵達的任一城鎮交還貨物，不取得運費。':(postedOffer(q)?'貨物與款項已預留 · 貨款 ':q.heldCargo===q.qty?'貨款已付 ':'預計貨款 ')+(q.heldCargo===q.qty?q.goodsCost:transportPurchaseCost(q)??q.goodsCost)+' G（委託方負擔） · 運費 '+q.reward+' G · 無需商品本金')+'</div>':demandProcurementEnabled()&&q.type==='delivery'?'<div class="muted">付款：'+towns[q.to].n+' · 貨款 '+q.unitReward*q.qty+' G · 運費 '+q.transportReward+' G'+(active?'':' · 承接時鎖定貨物；取消退回貨物，不退已支付採購價')+'</div>':''}${banditClueText(q)?'<div class="muted">'+esc(banditClueText(q))+'</div>':''}${actionReasons(reasons)}<div class="actions">${active?(transportQuest(q)&&q.returning?btn('交還委託貨物',`complete(${q.id})`,!!reasons.length):btn('交付委託',`complete(${q.id})`,!!reasons.length)+btn('放棄',`abandonTown(${q.id})`,blocked()||q.until<s.day,'alt')):demandProcurementEnabled()&&q.type==='delivery'?procurementActions(q,reasons):btn('接受',`accept(${q.id})`,!!reasons.length)}</div></div>`}
 // Date hints are presentation-only; all dates and countdowns derive from the current journey.
 function dateHint(label,detail,id,urgent=false){
   const tipId='date-tip-'+id;
@@ -7419,14 +7496,20 @@ function valid(x,version=5,securityModel='legacy'){
   if(x.battle!==null&&(!obj(x.battle)||x.dead||!integer(x.battle.max,1)||!integer(x.battle.hp,1,x.battle.max)||!integer(x.battle.atk,1)||typeof x.battle.hunt!=='boolean'))return false;
   if(x.battle&&Object.hasOwn(x.battle,'district')&&(!town(x.battle.district)||x.battle.hunt||!x.playerRoad?.risk?.triggered||x.playerRoad.risk.district!==x.battle.district))return false;
   if(x.battle&&x.playerRoad&&!Object.hasOwn(x.battle,'district'))return false;
-  if(version===6&&(!validEconomyState(x)||!x.quests.every(q=>q.status==='active'?(transportQuest(q,x)&&q.returning?q.escrow===0:q.escrow===q.reward&&q.reward>0):(q.escrow??0)===0)))return false;
+  if(version===6&&(!validEconomyState(x)||!x.quests.every(q=>q.status==='active'?(transportQuest(q,x)&&q.returning?q.escrow===0:q.escrow===q.reward&&q.reward>0):postedOffer(q,x)||(q.escrow??0)===0)||!validPostedOffers(x)))return false;
   if(!validWorkActivityLinks(x)||!validBanditState(x,securityModel))return false;
   return validPlaceState(x)&&validGatherDecision(x)&&validNpcLife(x)&&validPlayerLife(p,x)&&validPlayerActivity(x)&&validJournal(x)&&validChronicle(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x)&&validRoadContacts(x);
 }
 
 function validRelease(x){return valid(x,RELEASE_VERSION,RELEASE_VERSION===6?RELEASE_MODEL:'legacy');}
+// bandit-v22 journeys continue under the reserved offer rule. Offers already on
+// a board keep their old terms until the next daily refresh replaces them.
+function upgradeRelease(x){
+  if(RELEASE_MODEL==='bandit-v23'&&x?.banditState?.model==='bandit-v22'&&valid(x,RELEASE_VERSION,'bandit-v22'))x.banditState.model=RELEASE_MODEL;
+  return x;
+}
 function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}save();render()}
-function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){showNotice('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!validRelease(x))throw Error();if(s&&!askConfirm('以匯入存檔取代目前旅程？',()=>installJourney(x)))return;installJourney(x)}catch(e){showNotice('存檔無法讀取或格式不符。')}};f.click()}
+function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){showNotice('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!validRelease(upgradeRelease(x)))throw Error();if(s&&!askConfirm('以匯入存檔取代目前旅程？',()=>installJourney(x)))return;installJourney(x)}catch(e){showNotice('存檔無法讀取或格式不符。')}};f.click()}
 function resetGame(){if(askConfirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
-try{let x=JSON.parse(localStorage.getItem(KEY));if(validRelease(x))s=hydrateJourney(x)}catch(e){}render();
+try{let x=JSON.parse(localStorage.getItem(KEY));if(validRelease(upgradeRelease(x)))s=hydrateJourney(x)}catch(e){}render();
 </script></body></html>
