@@ -20,6 +20,11 @@ const page=path.join(__dirname,'../index.html'),now=load(page);
 const RENAMED={'person-02':'羅南','person-07':'賽門','visitor-03':'雷蒙','visitor-05':'莫里','visitor-08':'海柔'};
 // Comparisons with an earlier release show its names, so everything else must match exactly.
 function earlierNames(g){g.run("for(const [name,id] of Object.entries(SAVED_TEXT.people))TEXT_LANGUAGES['zh-Hant']['person.'+id]=name");}
+// Earlier releases also reported what people did far away; tests/remote-knowledge.cjs covers the difference.
+function earlierReports(g,old){
+  if(old.run("typeof playerSees!=='undefined'"))return;
+  g.run('playerSees=()=>true;npcActionText=n=>actionText(n.action);contractPlace='+old.run('contractPlace.toString()'));
+}
 // An old save shows the new name for the person, while sentences already written keep the old one.
 function renaming(){
   now.newGame('改名','42');
@@ -261,6 +266,7 @@ const [file,...seeds]=process.argv.slice(2);
 if(file){
   const seen=new Set(),old=load(file),renamed=old.run("typeof TEXT_LANGUAGES!=='undefined'&&TEXT_LANGUAGES['zh-Hant']['person.person-02']!=='羅恩'"),same=old.run('RELEASE_MODEL')===now.run('RELEASE_MODEL');
   if(!renamed)earlierNames(now);
+  earlierReports(now,old);
   for(const seed of (seeds.length?seeds:['42']).map(Number)){
     if(same){compare(old,seed,900,seen);console.log('PASS: same saves and pages as the earlier release, seed '+seed);}
     else console.log('PASS: '+await continueSaves(old,seed,900,seen)+' saves from older rules converted and continued, seed '+seed);
