@@ -87,13 +87,15 @@ function banditGroupById(w,id){return w.banditState?.groups.find(g=>g.id===id)??
 function banditLocalPlace(w,actor){return actor===w.player?w.playerLocal?.placeId:actor.npcLocal?.placeId;}
 function banditKnownHere(w,actor){const place=banditLocalPlace(w,actor);return actor.banditSeen?.[place]?.id??null;}
 function banditGroupAt(w,actor,id){const g=banditGroupById(w,id);return g&&BANDIT_SITES[g.site].placeId===banditLocalPlace(w,actor)?g:null;}
+// The player learns what someone does in the wild only by being at the same site.
+function playerSees(n,w=s){return n===w.player||!n.npcLocal||sameSitePosition(w,w.player,n);}
 function observeBanditSite(w,actor){
   if(!banditHuntEnabled(w))return false;
   const place=banditLocalPlace(w,actor),site=BANDIT_SITES.findIndex(x=>x.placeId===place);
   if(site<0||!actor.placeKnowledge.places[place]?.visited)return false;
   const id=w.banditState.groups.find(g=>g.site===site)?.id??null,prior=actor.banditSeen?.[place];
   (actor.banditSeen??={})[place]={id,observedAt:w.worldMinute};
-  if(!prior||prior.id!==id){
+  if((!prior||prior.id!==id)&&playerSees(actor,w)){
     log((id===null?'journal.site-empty':'journal.site-bandits')+(actor===w.player?'-own':''),{who:actor,place,group:id});
   }
   return id!==null;
@@ -129,7 +131,7 @@ function resolveNpcBanditHunt(n,a){
   if(!success){log('journal.raid-failed',{who:n});return false;}
   if(!settleTownCash(s,n.loc,n,'background',false,CONFIG.npc.mercIncome))return false;
   if(!loseBanditStrength(s,g.id))throw Error('missing NPC group');
-  n.wins++;equipmentDrop(n);observeBanditSite(s,n);log('journal.raid-won',{who:n,group:g.id});return true;
+  n.wins++;equipmentDrop(n);observeBanditSite(s,n);if(playerSees(n))log('journal.raid-won',{who:n,group:g.id});else log('journal.bandits-cleared',{who:n,town:townId(n.loc)});return true;
 }
 // B2 active search uses public local danger and an actor's own known routes.
 // Two-day retry interval per search origin / road / entry; no exact hidden target routing.
