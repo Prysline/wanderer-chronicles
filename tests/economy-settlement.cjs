@@ -447,7 +447,7 @@ function exercise(assert){
     assert.equal(covered.wallet,14);assert.equal(covered.affordable,2);assert.equal(covered.uncommittedAffordable,2);
     obs=townFoodDemand(i,5);assert.equal(obs.visitors.people,1);assert.equal(obs.total.missing,13);assert.equal(obs.total.pending,1);
     assert.equal(obs.total.uncommittedAffordable,4);
-    assert(contractNeed(order,visitor));assert(closeContract(order,'測試退款'));assert.equal(visitor.gold,20);assert.equal(personFoodDemand(visitor).pending,0);
+    assert(contractNeed(order,visitor));assert(closeContract(order,'withdrawn'));assert.equal(visitor.gold,20);assert.equal(personFoodDemand(visitor).pending,0);
     // No invented herb urgency or HP. Existing need and reserve are preserved.
     assert.equal(personHerbDemand(b),null);b.herbNeedDay=s.day;
     const herb=personHerbDemand(b);assert.equal(herb.missing,1);assert.equal(herb.waitingDays,0);assert.equal(herb.reserve,personReserve(b));

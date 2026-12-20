@@ -92,7 +92,7 @@ for(const seed of [1,42,12345,20261208,4294967295]){
  for(let i=0;i<365;i++){
    e.c.advanceWorldDay();assert(e.c.valid(w),'invalid world '+seed+'/'+w.day);
    tally.allFoodEmpty+=Number(w.towns.every(t=>t.stock[0]===0));tally.allHerbEmpty+=Number(w.towns.every(t=>t.stock[1]===0));
-   tally.herbUses+=w.log.filter(x=>x.day===w.day&&x.t.includes('購買並使用藥草')).length;
+   tally.herbUses+=w.log.filter(x=>x.day===w.day&&x.m==='journal.herb-used').length;
    for(const t of w.towns){tally.foodFull+=Number(t.stock[0]===e.c.marketCap(0));tally.foodEmpty+=Number(t.stock[0]===0);tally.herbFull+=Number(t.stock[1]===30);tally.herbEmpty+=Number(t.stock[1]===0)}
  }
  const residents=w.npcs.filter(n=>!e.c.isVisitor(n));

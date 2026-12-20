@@ -77,6 +77,9 @@ def equipped_initial(page):
     assert all(e.get('category')=='player' for e in projected['log'])
     for e in projected['log']:
         e.pop('category')
+        e['t']=page.evaluate("e=>messageText(e)",e)
+        for key in ('m','a'):
+            e.pop(key,None)
     for actor in [projected["player"], *projected["npcs"]]:
         actor.pop("gear")
         actor.pop("placeKnowledge")
@@ -539,8 +542,8 @@ def polish_checks(p):
         for _ in range(4):
             buy.click()
         after=state(page)
-        assert after["log"][0]["trade"]["qty"]==4
-        assert after["log"][0]["trade"]["total"]==before["player"]["gold"]-after["player"]["gold"]
+        assert after["log"][0]["a"]["qty"]==4
+        assert after["log"][0]["a"]["total"]==before["player"]["gold"]-after["player"]["gold"]
         expect(page.get_by_text(f'持有 {after["player"]["food"]} · 庫存',exact=False)).to_be_visible()
         assert page.evaluate("document.activeElement.getAttribute('onclick')")=="trade(0,true)"
         expect(page.locator("#journey-journal .log").get_by_text("購入糧食 ×4",exact=False)).to_be_visible()
@@ -619,7 +622,7 @@ def polish_checks(p):
         popup.get_by_role("button",name="攻擊",exact=True).click()
         expect(page.locator("#page-lines .battle-lines").get_by_text("你造成",exact=False)).to_be_visible()
         combat=state(page);assert combat["battleRecord"]["outcome"]=="active"
-        assert not any("你造成 " in x["t"] for x in combat["log"])
+        assert not any(x["m"]=="battle.hit" for x in combat["log"])
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
             popup.screenshot(path=OUT / f"polish-battle-{width}.png")
@@ -783,7 +786,7 @@ def interaction_refinement_checks(p):
         assert state(page)["player"]["gear"]["slots"]["tool"] is None
         expect(items.locator("select")).to_have_value("gear")
         expect(d.get_by_role("tab",name="物品",exact=True)).to_have_attribute("aria-selected","true")
-        assert "卸下採藥刀" in state(page)["log"][0]["t"]
+        assert state(page)["log"][0]["m"]=="journal.gear-unequip-own" and state(page)["log"][0]["a"]["gear"]=="herbKnife"
         assert state(page)["day"]==before["day"] and state(page)["r"]==before["r"]
         assert state(page)["player"]["gold"]==before["player"]["gold"]
         d.screenshot(path=OUT / "refinement-items-320.png")
@@ -1657,15 +1660,15 @@ def place_exploration_ui_checks(p):
             page.locator("#journey-status").screenshot(path=OUT/f"place-quiet-{width}.png")
         expect(result).not_to_contain_text("洞穴")
         assert result.inner_text().count("體力")==1
-        assert sum(x["t"]==quiet for x in state(page)["log"])==1
+        assert page.evaluate("t=>s.log.filter(e=>messageText(e)===t).length",quiet)==1
         assert state(page)["player"]["placeKnowledge"]["routes"]==rolls["player"]["placeKnowledge"]["routes"]
         assert page.evaluate("valid(s)") and state(page)==storage(page)
         # Every wilderness place and the roadside have their own words; finds and early stops have none.
         texts=page.evaluate("""() => {
-            const keep=s.playerLocal,r={kind:'explore',outcome:'completed',staminaChange:-480};
-            const all=DATA.placeSites.map(p=>{s.playerLocal={placeId:p.id};return quietExplorationText(r);});
-            delete s.playerLocal;all.push(quietExplorationText(r));s.playerLocal=keep;
-            return {all,none:[{...r,discoveries:1},{...r,outcome:'interrupted'},{...r,outcome:'failed'},{...r,kind:'wait'}].map(quietExplorationText)};
+            const keep=s.playerLocal,text=a=>{const id=quietExploration(a);return id&&textOf(id,{stamina:a.staminaChange});},r={kind:'explore',outcome:'completed',staminaChange:-480};
+            const all=DATA.placeSites.map(p=>{s.playerLocal={placeId:p.id};return text(r);});
+            delete s.playerLocal;all.push(text(r));s.playerLocal=keep;
+            return {all,none:[{...r,discoveries:1},{...r,outcome:'interrupted'},{...r,outcome:'failed'},{...r,kind:'wait'}].map(text)};
         }""")
         assert len(set(texts["all"]))==7 and all(x.endswith("沒有新的發現，體力 -8%。") for x in texts["all"]) and not any(texts["none"])
         page.evaluate("saved=>{installJourney(saved);playLifeActivity=()=>true;CONFIG.placeExploration.activeChance=1;commit();}",arrived)
@@ -2167,7 +2170,7 @@ def offline_checks(p):
             wait_until_next_day(page)
             daily = state(page)
             assert any("food" in n for n in daily["npcs"])
-            assert any(e["day"] == daily["day"] and "購買並使用藥草" in e["t"] for e in daily["log"])
+            assert any(e["day"] == daily["day"] and e.get("m") == "journal.herb-used" for e in daily["log"])
             button(page,"世界動態").click()
             expect(page.locator("#journey-journal .log").get_by_text("購買並使用藥草", exact=False).first).to_be_visible()
             button(page, "一般休息").click()
@@ -3356,7 +3359,7 @@ def journey_stress_checks(p):
             const g=p.gear.items[0];for(const type of Object.keys(Equipment.types))for(let i=0;i<5;i++)p.gear.items.push({...g,id:900+p.gear.items.length,type});
             for(const n of s.npcs){n.followed=true;n.gear.items.push({...g,id:800+n.id,type:'labortool' in Equipment.types?'labortool':Object.keys(Equipment.types).at(-1)});}
             s.dormantVisitors=Array.from({length:CONFIG.visitor.maxRetained},(_,i)=>({...structuredClone(s.npcs[i%s.npcs.length]),id:5000+i,visitorUntil:s.day,followed:true}));
-            for(let i=0;i<90;i++)log(long+'在漫長旅程中的第 '+i+' 則紀錄');
+            for(let i=0;i<90;i++)pushJournal({day:s.day,t:long+'在漫長旅程中的第 '+i+' 則紀錄',category:'player'});
             p.gold=99999999;render();
         }""")
         for width in (1280,985,830,390,320):

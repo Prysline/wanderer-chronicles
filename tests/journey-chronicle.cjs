@@ -14,7 +14,7 @@ assert.deepEqual(Object.values(counts()),CHRONICLE_COUNTS.map(()=>0));
 // A stamp stays after the money is spent, is dated, and is written to the journal once.
 s.player.gold=200;commit();assert.deepEqual(stamps(),['savings']);assert.equal(s.chronicle.stamps.savings,s.day);
 s.player.gold=0;commit();s.player.gold=250;commit();
-assert.deepEqual(stamps(),['savings']);assert.equal(s.log.filter(e=>e.t.includes('「積蓄」')).length,1);
+assert.deepEqual(stamps(),['savings']);assert.equal(s.log.filter(e=>e.m==='journal.stamp'&&e.a.stamp==='savings').length,1);
 
 // One finished job is one tally; NPC work is not counted.
 journey();assert(startLifeActivity('work'));advanceLifeActivity(s.playerActivity.duration);
@@ -26,7 +26,7 @@ for(let i=0;i<towns.length;i++){observePlace(s,s.player,'town-'+i);commit();asse
 // Both kinds of commission use the same tally; a victory and a flight are told apart.
 for(let i=0;i<3;i++){const q={id:++s.qid,type:'hunt',from:s.player.loc,to:s.player.loc,reward:1,until:s.day+1,status:'active',done:true};
   const keep=settleTownQuestReward;settleTownQuestReward=()=>true;try{s.quests.push(q);complete(q.id);}finally{settleTownQuestReward=keep;}s.quests=s.quests.filter(x=>x!==q);assert.equal(counts().quests,i+1);assert.equal(stamps().includes('trust'),i===2);}
-for(const [outcome,key] of [['fled','fled'],['victory','won'],['dead',null]]){const before=copy(counts());s.battle={hp:1,max:1,atk:1,hunt:false};beginBattleRecord(false);endBattleRecord(outcome,'測試');s.battle=null;if(key)before[key]++;assert.deepEqual(counts(),before);}
+for(const [outcome,key] of [['fled','fled'],['victory','won'],['dead',null]]){const before=copy(counts());s.battle={hp:1,max:1,atk:1,hunt:false};beginBattleRecord(false);endBattleRecord(outcome,'battle.fled');s.battle=null;if(key)before[key]++;assert.deepEqual(counts(),before);}
 commit();assert(stamps().includes('victory'));
 
 // Duties: a completed one counts, a cancelled one does not.

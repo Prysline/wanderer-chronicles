@@ -218,7 +218,7 @@ function settleGatherClaims(claims){
         const top=rolled.filter(x=>x.roll===rolled[0].roll);rolled.splice(0,top.length);
         if(top.length>1&&top.reduce((v,x)=>v+x.c.requested,0)>resourceStock(s,id)){
           for(const x of top)x.c.tied=true;
-          log('同時採集競爭平手，爭議資源未分配。',top.some(x=>x.c.actor===s.player)?'player':'world');disputed=true;break;
+          log('journal.gather-tie',{},top.some(x=>x.c.actor===s.player)?'player':'world');disputed=true;break;
         }
         for(const x of top)grant(x.c,x.c.requested);
       }
@@ -247,7 +247,7 @@ function discoverLink(world,actor,link){
   k.routes.push(link.id);
   for(const e of [link.a,link.b])if(e.kind==='place'&&!k.places[e.placeId])
     k.places[e.placeId]={located:true,visited:false,observedAt:null};
-  if(actor===world.player)log('發現通路：'+endpointName(link.a)+' ↔ '+endpointName(link.b)+'。');
+  if(actor===world.player)log('journal.path-found',{from:endpointId(link.a),to:endpointId(link.b)});
   return true;
 }
 function visiblePlaceLinks(world,actor,position){
@@ -270,7 +270,7 @@ function discoverResource(world,actor,d){
   if(d.generated)generateResourcePoint(world,d.id);
   if(!resourceExists(world,d.id))return false;
   observeKnownResource(world,actor,d.id);
-  if(actor===world.player)log('發現'+(d.type==='special'?'隱蔽藥草資源點':'殘留物資：'+(d.kind==='food'?'糧食':'藥草'))+'。');
+  if(actor===world.player)log(d.type==='special'?'journal.spot-found':'journal.cache-found',{good:d.kind});
   return true;
 }
 function explorationEvents(world,actor,position){

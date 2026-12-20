@@ -5,7 +5,8 @@ function contractActorHeld(id){return !!npcPublicDelivery(s,id)||CONFIG.personQu
 function contractActor(id){return id===s.player.id?s.player:s.npcs.find(n=>n.id===id)}
 function contractOpenActor(n){return !!n&&(!isVisitor(n)||s.day<n.visitorUntil)}
 function contractById(id){return personalQuests().find(q=>q.id===id)}
-function contractLabel(q){return q.kind==='gear'?'取得'+Equipment.types[q.type].name:'採購'+goods[q.g]+' ×1'}
+function contractValue(q){return q.kind==='gear'?{id:'gear',gear:q.type}:{id:'purchase',good:goodIds[q.g]}}
+function contractLabel(q){return TEXT_VARIABLES.quest.show(contractValue(q))}
 function contractNeed(q,n){
   if(!n)return null;
   // A funded food delivery remains a promise even if another purchase fills
@@ -84,7 +85,7 @@ function postPersonContract(n,q,firstPosted=s.day){
   const posted={...q,id:s.personalQuestId,issuer:n.id,carrier:null,created:s.day,until:s.day+CONFIG.personQuest.days,escrow:0,
     ...(s.v===6?{firstPosted}:{})};
   (s.personalQuests??=[]).push(posted);
-  logPeople([n,'發布個人委託：'+contractLabel(q)+'，'+q.reward+' G。']);
+  log('journal.contract-posted',{who:n,quest:contractValue(q),reward:q.reward});
   return posted;
 }
 // Refresh an open order only, never an accepted one. Expired orders receive
@@ -92,14 +93,14 @@ function postPersonContract(n,q,firstPosted=s.day){
 function reviewOpenContract(q,n,renew=false){
   if(q.carrier!==null||!personalQuests().includes(q))return false;
   const first=q.firstPosted??q.created,reward=contractRewardQuote(q,n,first),next={...q,reward};
-  if(!contractOpenActor(n)||!contractOfferUsable(next,n)){closeContract(q,'需求、供應或支付能力已改變，撤回');return false;}
+  if(!contractOpenActor(n)||!contractOfferUsable(next,n)){closeContract(q,'unsupported');return false;}
   if(renew){
     const spec=q.kind==='gear'?{kind:q.kind,type:q.type,reward}:{kind:q.kind,g:q.g,reward};
-    if(!Number.isSafeInteger((s.personalQuestId||0)+1)||!Number.isSafeInteger(s.day+CONFIG.personQuest.days)){closeContract(q,'到期撤回');return false;}
-    closeContract(q,'到期重新發布');
+    if(!Number.isSafeInteger((s.personalQuestId||0)+1)||!Number.isSafeInteger(s.day+CONFIG.personQuest.days)){closeContract(q,'lapsed');return false;}
+    closeContract(q,'renewed');
     return !!postPersonContract(n,spec,first);
   }
-  if(reward!==q.reward){const old=q.reward;q.reward=reward;logPeople([n,'調整尚未承接的個人委託報酬：'+old+' → '+reward+' G。']);}
+  if(reward!==q.reward){const old=q.reward;q.reward=reward;log('journal.contract-repriced',{who:n,before:old,reward});}
   return true;
 }
 function publishUrgentFoodContract(n){
@@ -155,7 +156,7 @@ function acceptContract(q,n){
   if(!settleAssetMoves([{from:goldCell(issuer),to:goldCell(q,'escrow',q.reward),amount:q.reward}]))return false;
   q.carrier=n.id;
   if(s.v===6&&q.kind==='gear')q.deliveryMin=need.min;
-  logPeople([n,'接受',issuer,'的個人委託：'+contractLabel(q)+'，報酬已預留。']);
+  log('journal.contract-accepted',{who:n,issuer,quest:contractValue(q)});
   return true;
 }
 function removeContract(q){s.personalQuests=personalQuests().filter(x=>x!==q)}
@@ -166,7 +167,8 @@ function closeContract(q,reason,penalty=false){
     if(!issuer||!settleAssetMoves([{from:goldCell(q,'escrow',q.reward),to:goldCell(issuer),amount:q.escrow}]))return false;
   }
   if(penalty&&carrier===s.player)s.player.rep-=CONFIG.quest.expiryRepLoss;
-  logPeople([issuer||'委託人','的個人委託「'+contractLabel(q)+'」'+reason+(penalty&&carrier===s.player?'，聲望 −'+CONFIG.quest.expiryRepLoss:'')+'。'],carrier===s.player?'player':'world',penalty);
+  // A contract can only close without its issuer because the need went with them.
+  log('journal.contract-'+(issuer?reason+(penalty&&carrier===s.player?'-own':''):'issuer-gone'),{issuer,quest:contractValue(q),rep:CONFIG.quest.expiryRepLoss},carrier===s.player?'player':'world',penalty);
   removeContract(q);return true;
 }
 function contractReady(q,n){
@@ -187,7 +189,7 @@ function finishContract(q,n){
   }
   trainAbility(n,'trade');trainAbility(issuer,'trade');
   if(n===s.player){s.player.rep+=CONFIG.quest.completeRep;countChronicle('quests');}
-  logPeople([n,'完成',issuer,'的個人委託：'+contractLabel(q)+'，+'+q.reward+' G。']);
+  log('journal.contract-done',{who:n,issuer,quest:contractValue(q),reward:q.reward});
   removeContract(q);return true;
 }
 function refreshPersonContracts(){
@@ -195,21 +197,21 @@ function refreshPersonContracts(){
   for(const q of personalQuests().slice()){
     const issuer=contractActor(q.issuer);
     if(s.v===6&&q.carrier===null&&issuer){
-      if(!contractOpenActor(issuer)||!contractNeed(q,issuer)){closeContract(q,'需求已消失或委託人離開，撤回');continue;}
-      if(s.day>q.until){if(personNpcCanAct(issuer))reviewOpenContract(q,issuer,true);else closeContract(q,'到期撤回');continue;}
+      if(!contractOpenActor(issuer)||!contractNeed(q,issuer)){closeContract(q,'unneeded');continue;}
+      if(s.day>q.until){if(personNpcCanAct(issuer))reviewOpenContract(q,issuer,true);else closeContract(q,'lapsed');continue;}
       const available=contractAvailableReward(q,issuer);
-      if(!available)closeContract(q,'可支配資金不足，撤回');
-      else if(q.reward>available){q.reward=available;logPeople([issuer,'可支配資金改變，尚未承接的委託報酬調整為 '+available+' G。']);}
+      if(!available)closeContract(q,'unfunded');
+      else if(q.reward>available){q.reward=available;log('journal.contract-reduced',{who:issuer,reward:available});}
       continue;
     }
-    if(!issuer||!contractNeed(q,issuer))closeContract(q,'需求已消失，取消');
-    else if(q.carrier===null&&(!contractOpenActor(issuer)||issuer.gold-q.reward<personReserve(issuer)))closeContract(q,'撤回');
-    else if(s.day>q.until)closeContract(q,q.carrier===null?'到期撤回':'逾期失敗',q.carrier!==null);
+    if(!issuer||!contractNeed(q,issuer))closeContract(q,'cancelled');
+    else if(q.carrier===null&&(!contractOpenActor(issuer)||issuer.gold-q.reward<personReserve(issuer)))closeContract(q,'withdrawn');
+    else if(s.day>q.until)closeContract(q,q.carrier===null?'lapsed':'overdue',q.carrier!==null);
   }
 }
 function withdrawIssuerContracts(n){
   if(!CONFIG.personQuest.enabled)return;
-  for(const q of personalQuests().slice())if(q.issuer===n.id&&q.carrier===null)closeContract(q,'委託人離開，撤回');
+  for(const q of personalQuests().slice())if(q.issuer===n.id&&q.carrier===null)closeContract(q,'issuer-left');
 }
 function contractIssuerMoved(n,from){
   if(!CONFIG.personQuest.enabled||from===n.loc)return;
@@ -218,7 +220,7 @@ function contractIssuerMoved(n,from){
     const carrier=contractActor(q.carrier);if(!carrier)continue;
     const remaining=minuteNpcEnabled()?q.until*MINUTES_PER_DAY-1-s.worldMinute:q.until-s.day+Number(carrier!==s.player&&s.npcs.indexOf(carrier)>s.npcs.indexOf(n));
     const eta=to=>minuteNpcEnabled()?roadActorEta(carrier,to):roadDistance(carrier.loc,to);
-    if(eta(from)<=remaining&&eta(n.loc)>remaining)closeContract(q,'委託人移動造成無法按期交付，無責取消');
+    if(eta(from)<=remaining&&eta(n.loc)>remaining)closeContract(q,'issuer-moved');
   }
 }
 function playerContractAction(id,action){
@@ -226,7 +228,7 @@ function playerContractAction(id,action){
   const q=contractById(id),p=s.player;if(!q)return false;
   if(action==='finish'){const ready=contractReady(q,p);if(ready?.item&&!confirmEquippedTransfer(p,ready.item.id,'交付'))return false}
   const ok=action==='accept'?acceptContract(q,p):action==='finish'?finishContract(q,p):
-    action==='abandon'&&q.carrier===p.id?closeContract(q,'承接人放棄',true):false;
+    action==='abandon'&&q.carrier===p.id?closeContract(q,'abandoned',true):false;
   if(ok){refreshPersonContracts();expireVisitors();commit()}return !!ok;
 }
 function contractRouteFits(q,n,via,to){
@@ -345,7 +347,7 @@ function contractNpcPlan(q,n,accepted=false){
 function contractFoodSurplus(n){
   if(s.v!==6||n.personTradeRoute||contractActorHeld(n.id))return 0;
   const qty=Math.min(n.cargo[0],Math.max(0,npcFoodReserve()-personalFood(n)));
-  if(qty>0){n.cargo[0]-=qty;n.food=personalFood(n)+qty;cargoCostRemove(s,n,0,qty);logPeople([n,'將委託採集剩餘糧食 ×'+qty+'轉為自用口糧。']);}
+  if(qty>0){n.cargo[0]-=qty;n.food=personalFood(n)+qty;cargoCostRemove(s,n,0,qty);log('journal.contract-food-kept',{who:n,qty});}
   return qty;
 }
 function executeLocalContractPlan(q,n,plan){
@@ -378,7 +380,7 @@ function contractBuyGear(q,n,need,selected=null){
   const o=selected??options.filter(o=>o.cost<q.reward&&n.gold-o.cost>=personReserve(n)).sort((a,b)=>a.cost-b.cost||a.item.id-b.item.id)[0];
   if(!o)return false;
   const ok=o.p?Equipment.transfer(s,o.p,n,o.item.id,o.cost,personReserve(n)):Equipment.buy(s,n,o.item.id,personReserve(n));
-  if(ok){trainAbility(n,'trade');if(o.p)trainAbility(o.p,'trade');logPeople([n,'採購委託所需'+Equipment.types[q.type].name+' #'+o.item.id+'。'])}
+  if(ok){trainAbility(n,'trade');if(o.p)trainAbility(o.p,'trade');log('journal.gear-for-contract',{who:n,gear:q.type,item:o.item.id})}
   return ok;
 }
 function contractBuyGood(q,n,selected=null){
@@ -390,7 +392,7 @@ function contractBuyGood(q,n,selected=null){
   if(!o||n.personTradeRoute||!Number.isSafeInteger(n.cargo[g]+1))return false;
   if(o.p){if(!movePersonGood(o.p,n,g,o.source,'cargo',undefined,[{from:goldCell(n),to:goldCell(o.p),amount:o.cost}]))return false;trainAbility(o.p,'trade')}
   else if(!townMarketGood(s,n,g,'cargo',true,1,o.cost,marketCap(g,n.loc),personReserve(n)))return false;
-  trainAbility(n,'trade');logPeople([n,'購入委託所需'+goods[g]+'。']);return true;
+  trainAbility(n,'trade');log('journal.goods-for-contract',{who:n,good:goodIds[g]});return true;
 }
 function npcContractStep(n){
   if(!CONFIG.personQuest.enabled)return false;
@@ -405,7 +407,7 @@ function npcContractStep(n){
     q=personalQuests().find(q=>contractNpcCanTry(q,n));if(!q||!acceptContract(q,n))return false
   }
   const issuer=contractActor(q.issuer),need=contractNeed(q,issuer);
-  if(!need){closeContract(q,'需求已消失，取消');return false}
+  if(!need){closeContract(q,'cancelled');return false}
   if(finishContract(q,n)){n.action={id:'done-personal'};return false}
   if(s.v===6&&sameTownPosition(s,n,issuer)){
     const plan=contractNpcPlan(q,n,true);return plan?executeLocalContractPlan(q,n,plan):false;
@@ -428,7 +430,7 @@ function npcContractStep(n){
   const action=g===0?'food':'herb';if(minuteNpcEnabled())return startNpcActivity(n,action,'contract');prepareNpcGear(n,action);
   const qty=gatherYield(g,n);if(!Number.isSafeInteger(n.cargo[g]+qty))return false;
   n.cargo[g]+=qty;trainAbility(n,action);gearWear(n,action);n.action={id:g===0?'gather-contract-food':'gather-contract-herb'};
-  logPeople([n,'採集'+goods[g]+' ×'+qty+'以履行個人委託。']);finishContract(q,n);return true;
+  log('journal.gathered-for-contract',{who:n,good:goodIds[g],qty});finishContract(q,n);return true;
 }
 function validPersonQuests(w){
   const has=Object.hasOwn(w,'personalQuests'),hasId=Object.hasOwn(w,'personalQuestId');

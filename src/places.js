@@ -67,10 +67,8 @@ function localArrival(p){
 
 function localEstimate(p,stamina,stats){return roadEstimate(p,stamina,...stats,localLinkById(p.roadId));}
 function localRemaining(p){return roadRemaining(p,localLinkById(p.roadId));}
-function endpointName(p){
-  if(p.kind==='place')return placeById(p.placeId).name;
-  const r=roadById(p.roadId);return towns[r.a].n+'—'+towns[r.b].n+' 道路入口';
-}
+function endpointId(p){return p.kind==='place'?p.placeId:p.roadId;}
+function endpointName(p){return TEXT_VARIABLES.entry.show(endpointId(p));}
 function localRouteLabel(p){
   const l=localLinkById(p.roadId);return endpointName(p.direction===1?l.a:l.b)+' → '+endpointName(p.direction===1?l.b:l.a);
 }
@@ -154,7 +152,7 @@ function settleLocalArrival(){
     }
     s.player.loc=t.loc;s.playerRoad=t;delete s.playerLocal;clearLocationProduction();reconcileLifeProgress();
   }
-  log('抵達'+endpointName(arrival)+'。');
+  log('journal.arrived',{place:endpointId(arrival)});
 }
 function knownRoadEntrances(t){
   return localLinks.flatMap(l=>{
@@ -280,7 +278,7 @@ function startNpcRoadDetour(n){
   const oldGoal=n.npcGoal;n.npcGoal=searching?BANDIT_SEARCH_GOAL:survival?'wild-provision':'explore';
   if(startNpcLocalTravel(n,e.id,{home:n.loc,purpose,returning:false,visited:[],surveyed:[],returnRoad,...(searching?{banditSearch:true}:{})},a)){
     if(searching)markBanditSearch(n,e.id);
-    logPeople([n,survival?'在途中轉往野外尋找補給。':'在途中轉往野外探索。']);return true;
+    log(survival?'journal.detour-food':'journal.detour-explore',{who:n});return true;
   }
   n.npcGoal=oldGoal;return false;
 }
@@ -370,7 +368,7 @@ function startNpcExpedition(n,purpose){
   const goal=purpose==='food'?'wild-provision':purpose==='herb'?'seek-herb':'explore';
   const oldGoal=n.npcGoal;n.npcGoal=goal;
   if(startNpcLocalTravel(n,candidate.route.links[0],{home:n.loc,purpose,returning:false,visited:[],surveyed:[]})){
-    logPeople([n,'離開城鎮前往野外。']);return true;
+    log('journal.went-wild',{who:n});return true;
   }
   n.npcGoal=oldGoal;return false;
 }
@@ -383,11 +381,11 @@ function settleNpcLocalArrival(n){
     const road={...r.road,staminaRemainder:p.staminaRemainder};
     delete n.npcLocal;resetNpcLocationProduction(n);n.npcGoal=r.goal;
     n.npcActivity={kind:'travel',goal:r.goal,loc:r.loc,to:r.to,road,startMinute:s.worldMinute,endMinute:s.worldMinute+roadEstimate(road,n.stamina,...actorRoadStats(n)).minutes,...(r.goal===NPC_SUPPLY_GOAL?{supplyChecked:true}:{})};
-    n.action={id:'travel-resume'};logPeople([n,'回到原道路入口，繼續旅行。']);return;
+    n.action={id:'travel-resume'};log('journal.back-on-road',{who:n});return;
   }
   const place=placeById(arrival.placeId);observePlace(s,n,place.id);resetNpcLocationProduction(n);
   if(place.kind==='town'){
-    n.loc=place.town;delete n.npcLocal;delete n.banditRoadRisk;n.npcProgress.loc=n.loc;n.action={id:'return-town'};logPeople([n,'返回'+place.name+'。']);
+    n.loc=place.town;delete n.npcLocal;delete n.banditRoadRisk;n.npcProgress.loc=n.loc;n.action={id:'return-town'};log('journal.back-in-town',{who:n,town:place.id});
   }else{
     const {path,...state}=l;n.npcLocal={...state,placeId:place.id,visited:[...new Set([...state.visited,place.id])]};
     n.action={id:'arrive-site'};

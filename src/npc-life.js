@@ -160,7 +160,7 @@ function npcSellHerbs(n){
     if(!townMarketGood(s,n,1,'cargo',false,1,value,marketCap(1,n.loc)))break;
     sold++;trainAbility(n,'trade');
   }
-  if(sold)logPeople([n,'出售藥草 ×'+sold+'。']);
+  if(sold)log('journal.herb-sold',{who:n,qty:sold});
   return sold;
 }
 // When regular purchases cannot cover basic provisions, use only the
@@ -171,7 +171,7 @@ function npcEmergencyProvision(n){
   const qty=Math.min(n.cargo[0],lifeConfig.npcReserve-personalFood(n));
   if(qty>0){
     n.cargo[0]-=qty;n.food=personalFood(n)+qty;if(s.v===6)cargoCostRemove(s,n,0,qty);
-    logPeople([n,'將自有貨物糧食 ×'+qty+'轉為口糧。']);
+    log('journal.cargo-to-food',{who:n,qty});
   }
   if(personalFood(n)<lifeConfig.npcBuyBelow&&n.cargo[1]>0)npcSellHerbs(n);
   buyNpcFood(n);npcMeal(n);
@@ -262,7 +262,7 @@ function chooseNpcActivity(n){
       if(!npcPublicDeliveryStep(n))startNpcActivity(n,'wait','await-provision',60);return;
     }
     if(p?.kind==='trade'&&merchantPurchaseBatch(n,p)){
-      logPeople([n,'採購商貨 '+goods[p.g]+' ×'+p.qty+'，成本 '+p.cost+' G。']);
+      log('journal.stock-bought',{who:n,good:goodIds[p.g],qty:p.qty,cost:p.cost});
       if(!startNpcTravel(n,p.to,'haul-goods',{profit:0}))startNpcActivity(n,'wait','seek-chance',60);return;
     }
   }
@@ -335,7 +335,7 @@ function startNpcRoadGather(n){
   resetNpcLocationProduction(n);n.npcProgress.foodPurpose='personal';n.npcProgress.foodTarget=id;
   prepareNpcGear(n,'food');
   n.npcActivity={kind:'food',goal:NPC_SUPPLY_GOAL,loc:n.loc,startMinute:s.worldMinute,resourceId:id,roadStop};
-  n.action={id:'gather-road-food'};logPeople([n,'在道路上停留尋找糧食。']);return true;
+  n.action={id:'gather-road-food'};log('journal.road-forage',{who:n});return true;
 }
 function resumeNpcRoadGather(n,a){
   const {to,road}=a.roadStop;
@@ -361,7 +361,7 @@ function admitWorkRequests(requests){
       }
       if(booked.length!==j-i){
         for(const x of booked)if(!releaseUnstartedTownWork(s,x.actor))throw Error('work tie rollback failed');
-        if(j-i>1){log('城鎮聘僱競爭平手，未分配爭議名額。','world');break;}
+        if(j-i>1){log('journal.hiring-tie',{},'world');break;}
       }else for(const x of booked)awarded.add(x.actor.id);
       i=j;
     }
@@ -473,7 +473,7 @@ function sharedWorkResults(steps,step,playerEfficiency){
     let cutoff=slots;
     if(cutoff>0&&cutoff<ranked.length&&ranked[cutoff-1].score===ranked[cutoff].score&&ranked[cutoff-1].roll===ranked[cutoff].roll){
       const tie=ranked[cutoff];while(cutoff>0&&ranked[cutoff-1].score===tie.score&&ranked[cutoff-1].roll===tie.roll)cutoff--;
-      log('零工競爭平手，有爭議的名額未分配。','world');
+      log('journal.work-tie',{},'world');
     }
     for(let i=0;i<ranked.length;i++){const n=ranked[i].n;result.set(n.id,i<cutoff?workWage(loc,n):null);}
   }
@@ -499,10 +499,10 @@ function npcProduce(n,a,units,work,gather){
     if(k==='work'){
       const wage=work?.get(n.id)??workWage(n.loc,n);
       const type=!denied?settleFundedTownWork(n.loc,n,wage):null;workType=type;
-      if(type){logPeople([n,'完成'+(type==='service'?'基礎服務':'零工')+'，+'+wage+' G。']);}
+      if(type){log(type==='service'?'journal.service-done':'journal.work-paid',{who:n,wage});}
       else{q.work=0;unpaid=true;}
     }else{
-      const c=CONFIG.ability,bonus=k==='food'?abilityBonus(n,'food',c.gatherStep,c.gatherMax):Number(c.enabled&&abilityScore(n,'herb')>=c.start+c.herbBonusStep&&(s.day%c.herbBonusPeriod+n.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);const qty=claim?claim.baseGranted:1+bonus;if(k==='herb'&&bonus&&qty>1)q.herbAbilityDay=s.day;if(qty){give(qty);logPeople([n,'採集'+(k==='food'?'糧食':'藥草')+' ×'+qty+'。']);}
+      const c=CONFIG.ability,bonus=k==='food'?abilityBonus(n,'food',c.gatherStep,c.gatherMax):Number(c.enabled&&abilityScore(n,'herb')>=c.start+c.herbBonusStep&&(s.day%c.herbBonusPeriod+n.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);const qty=claim?claim.baseGranted:1+bonus;if(k==='herb'&&bonus&&qty>1)q.herbAbilityDay=s.day;if(qty){give(qty);log('journal.gathered',{who:n,good:k,qty});}
     }
   }
   if(q[practice]>=lifeConfig.practiceUnits){q[practice]-=lifeConfig.practiceUnits;trainAbility(n,k);}
@@ -531,7 +531,7 @@ function settleNpcActivities(steps,work,gather){
       if(garrisonEnabled())finishGarrisonShift(n,a,true);
       if(a.kind==='travel'){
         const from=n.loc;n.loc=a.to;observePlace(s,n,'town-'+a.to);resetNpcLocationProduction(n);n.action={id:'arrive',town:'town-'+n.loc};
-        delete n.npcActivity;delete n.banditRoadRisk;contractIssuerMoved(n,from);logPeople([n,'抵達'+towns[n.loc].n+'。']);if(s.v===6)finishNpcPublicDelivery(n);
+        delete n.npcActivity;delete n.banditRoadRisk;contractIssuerMoved(n,from);log('journal.person-arrived',{who:n,town:townId(n.loc)});if(s.v===6)finishNpcPublicDelivery(n);
       }else if(a.kind==='localTravel'){
         settleNpcLocalArrival(n);
       }else if(a.kind==='explore'){
@@ -540,7 +540,7 @@ function settleNpcActivities(steps,work,gather){
         n.npcDayKind='hunt';
         const t=s.towns[n.loc],g=banditEnabled()&&!banditHuntEnabled()?banditTarget(s,banditTownGroups(s,n.loc)):null;
         if(banditHuntEnabled()){resolveNpcBanditHunt(n,a);if(banditSearchEnabled()&&n.npcLocal?.banditSearch)n.npcLocal.returning=true;}
-        else if(t.danger>0&&(!banditEnabled()||g)&&rng()<mercChance(n)&&(s.v!==6||townOperatingBudget(n.loc).defense>=CONFIG.npc.mercIncome)&&settleTownCash(s,n.loc,n,'background',false,CONFIG.npc.mercIncome)){if(g){if(!loseBanditStrength(s,g.id))throw Error('missing NPC group');}else t.danger--;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);logPeople([n,'在'+towns[n.loc].n+'附近清剿匪徒。']);}
+        else if(t.danger>0&&(!banditEnabled()||g)&&rng()<mercChance(n)&&(s.v!==6||townOperatingBudget(n.loc).defense>=CONFIG.npc.mercIncome)&&settleTownCash(s,n.loc,n,'background',false,CONFIG.npc.mercIncome)){if(g){if(!loseBanditStrength(s,g.id))throw Error('missing NPC group');}else t.danger--;n.wins++;trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);log('journal.bandits-cleared',{who:n,town:townId(n.loc)});}
       }
     }
     if(complete){if(n.npcActivity===a){if(a.roadStop)resumeNpcRoadGather(n,a);else delete n.npcActivity;}npcMeal(n);if(a.goal==='contract'||a.goal==='personal-quest'){const q=personalQuests().find(q=>q.carrier===n.id);if(q&&finishContract(q,n)&&s.v===6&&a.kind==='food'&&a.goal==='contract')contractFoodSurplus(n);}}

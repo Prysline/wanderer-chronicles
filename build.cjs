@@ -25,7 +25,11 @@ function checkTexts() {
   // Rules compare IDs. Only save-text.js may recognise the wording of older saves.
   const quoted = String.raw`(['"])[^'"\n]*[\u4e00-\u9fff][^'"\n]*`, comparison = new RegExp('[=!]==?\\s*' + quoted + '\\1|' + quoted + '\\2\\s*[=!]==?|\\bcase\\s+' + quoted + '\\3');
   for (const file of scriptFiles) if (file !== 'save-text.js' && !file.startsWith('text/'))
-    read(file).split('\n').forEach((line, i) => { if (comparison.test(line)) problems.push(file + ':' + (i + 1) + ' compares displayed wording'); });
+    read(file).split('\n').forEach((line, i) => {
+      if (comparison.test(line)) problems.push(file + ':' + (i + 1) + ' compares displayed wording');
+      if (/\b(?:log|battleMessage|endBattleRecord)\([^)]*[\u4e00-\u9fff]/.test(line)) problems.push(file + ':' + (i + 1) + ' writes wording into the journal');
+      for (const m of line.matchAll(/['"]((?:journal|battle|trade)\.[a-z-]*[a-z])['"]/g)) if (!Object.hasOwn(messages, m[1])) problems.push(file + ':' + (i + 1) + ' uses unknown message ' + m[1]);
+    });
   if (problems.length) throw new Error('Text check failed\n' + problems.join('\n'));
 }
 checkTexts();

@@ -38,7 +38,7 @@ hn.action={id:'gather-sell-herb'};assert.equal(h.c.npcHerbChance(hn),h.config.li
 hn.action={id:'patrol'};assert.equal(h.c.npcHerbChance(hn),h.config.life.herbOtherChance);
 hn.action={id:'clear-bandits'};hn.gold=herbCost+rationCost-1;assert(!h.c.npcUseHerb(hn));assert.equal(hn.gold,herbCost+rationCost-1);assert.equal(ht.stock[1],10);
 hn.gold=herbCost+rationCost;assert(h.c.npcUseHerb(hn));assert.equal(hn.gold,rationCost);assert.equal(ht.stock[1],9);assert.equal(ht.stock[0],10);assert.equal(hn.food,0);assert.deepEqual(copy(hn.cargo),herbCargo);
-assert(h.s.log[0].t.includes('購買並使用藥草'));assert.equal(hn.action.id,'clear-bandits');
+assert(h.s.log[0].m==='journal.herb-used');assert.equal(hn.action.id,'clear-bandits');
 ht.stock[1]=0;hn.gold=100;assert(!h.c.npcUseHerb(hn));assert.equal(hn.gold,100);
 ht.stock[1]=10;hn.food=1;hn.gold=herbCost;assert(h.c.npcUseHerb(hn));assert.equal(hn.gold,0);assert.equal(hn.food,1);
 h.config.life.herbCombatChance=0;hn.gold=100;const noNeed=copy(h.s);assert(!h.c.npcUseHerb(hn));assert.deepEqual(copy(h.s),noNeed);
@@ -47,7 +47,7 @@ const save=copy(ns);for(const bad of [x=>x.npcs[0].food=-1,x=>x.npcs[0].food=nul
 let reports=[];
 for(const seed of [1,42,12345,20261208,4294967295]){
  const e=engine(seed,undefined,true),a=e.s;let empty=0,full=0,jobs=0,provision=0,allEmptyDays=0,herbEmpty=0,herbFull=0,herbUses=0,allHerbEmpty=0;
- for(let i=0;i<365;i++){e.c.advanceWorldDay();assert(e.c.valid(a));allEmptyDays+=Number(a.towns.every(t=>t.stock[0]===0));allHerbEmpty+=Number(a.towns.every(t=>t.stock[1]===0));herbUses+=a.log.filter(x=>x.day===a.day&&x.t.includes('購買並使用藥草')).length;for(const t of a.towns){empty+=Number(t.stock[0]===0);full+=Number(t.stock[0]===e.c.marketCap(0));jobs+=Number(t.workDay===a.day);herbEmpty+=Number(t.stock[1]===0);herbFull+=Number(t.stock[1]===config.market.stockCap)}provision+=a.npcs.filter(n=>['buy-food','work','gather-food'].includes(n.action.id)).length}
+ for(let i=0;i<365;i++){e.c.advanceWorldDay();assert(e.c.valid(a));allEmptyDays+=Number(a.towns.every(t=>t.stock[0]===0));allHerbEmpty+=Number(a.towns.every(t=>t.stock[1]===0));herbUses+=a.log.filter(x=>x.day===a.day&&x.m==='journal.herb-used').length;for(const t of a.towns){empty+=Number(t.stock[0]===0);full+=Number(t.stock[0]===e.c.marketCap(0));jobs+=Number(t.workDay===a.day);herbEmpty+=Number(t.stock[1]===0);herbFull+=Number(t.stock[1]===config.market.stockCap)}provision+=a.npcs.filter(n=>['buy-food','work','gather-food'].includes(n.action.id)).length}
  assert(provision>0);assert(allEmptyDays<365,'all markets empty every day');assert(herbUses>0);assert(allHerbEmpty<365);reports.push({seed,emptyTownDays:empty,fullTownDays:full,allEmptyDays,npcWorkDays:jobs,provisionDays:provision,herbEmptyTownDays:herbEmpty,herbFullTownDays:herbFull,allHerbEmpty,herbUses});
  const resumed=engine(seed,copy(a),true);for(let i=0;i<30;i++){e.c.advanceWorldDay();resumed.c.advanceWorldDay();assert.deepEqual(copy(a),copy(resumed.s))}
 }

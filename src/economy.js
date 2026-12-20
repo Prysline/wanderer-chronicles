@@ -560,8 +560,8 @@ function settlePublicPurchase(n,g,source){
   const q=publicPurchaseQuote(n.loc,g);
   if(!townMarketGood(s,n,g,source,false,1,q.unitPrice,marketCap(g,n.loc)))return false;
   trainAbility(n,'trade');
-  if(n===s.player)log('公開收購：出售'+goods[g]+'，+'+q.unitPrice+' G。');
-  else logPeople([n,'向城鎮公開收購出售'+goods[g]+'，'+q.unitPrice+' G。']);
+  if(n===s.player)log('journal.public-sale-own',{good:goodIds[g],price:q.unitPrice});
+  else log('journal.public-sale',{who:n,good:goodIds[g],price:q.unitPrice});
   return true;
 }
 function sellPublicGood(g){
@@ -701,7 +701,7 @@ function handoffTransport(q,n){
     q.from=i;q.reward=q.transportReward=publicTransportFee(i,q.to);q.until=transportDeadline(i,q.to);q.status='open';
   }
   delete q.returning;delete q.carrier;
-  if(n===s.player)log('已在'+towns[i].n+'交還委託貨物，未取得運費。');else logPeople([n,'交還委託貨物，未取得運費。']);
+  if(n===s.player)log('journal.cargo-returned-own',{town:townId(i)});else log('journal.cargo-returned',{who:n});
   return true;
 }
 function returnTransport(q){
@@ -854,7 +854,7 @@ function expireTownQuest(q){
     if(q.status==='active'){if(!q.returning&&!returnTransport(q))throw Error('transport expiry failed');return;}
   }
   if(!refundTownQuest(q))throw Error('town quest refund failed');
-  if(q.carrier!==undefined){const n=contractActor(q.carrier);if(n)logPeople([n,'公共委託逾期：'+questName(q)+'，報酬退回。']);delete q.carrier;}
+  if(q.carrier!==undefined){const n=contractActor(q.carrier);if(n)log('journal.public-expired',{who:n,quest:questValue(q)});delete q.carrier;}
   q.status='expired';
 }
 function settleTownQuestReward(q,actor){
@@ -980,7 +980,7 @@ function acceptNpcPublicDelivery(q,n){
   if(!p||!Number.isSafeInteger(n.gold-p.cost+p.revenue))return false;
   if(transportQuest(q)){
     if(!reserveTransport(q,n))return false;
-    q.carrier=n.id;q.status='active';logPeople([n,'承接公共運送：'+questName(q)+'，貨物由需求方提供，運費已預留。']);return true;
+    q.carrier=n.id;q.status='active';log('journal.public-delivery',{who:n,quest:questValue(q)});return true;
   }
   const terms={...q,qty:p.qty,reward:p.revenue};
   if(!canReserveTownQuest(terms))return false;
@@ -991,14 +991,14 @@ function acceptNpcPublicDelivery(q,n){
   if(!settleAssetMoves(moves))return false;
   for(const o of p.sources){cargoCostAdd(s,n,q.g,1,o.cost);trainAbility(n,'trade');}
   q.qty=p.qty;q.reward=p.revenue;q.carrier=n.id;q.status='active';
-  logPeople([n,'接受公共委託：'+questName(q)+'，採購 '+goods[q.g]+' ×'+q.qty+'，支出 '+p.cost+' G，報酬已預留。']);
+  log('journal.public-accepted',{who:n,quest:questValue(q),good:goodIds[q.g],qty:q.qty,cost:p.cost});
   return true;
 }
 function finishNpcPublicDelivery(n){
   const q=npcPublicDelivery(s,n.id);
   if(!q||!settleTownQuestReward(q,n))return false;
   q.status='done';delete q.carrier;n.action={id:'done-public'};
-  logPeople([n,'完成公共委託：'+questName(q)+'，取得 '+q.reward+' G。']);
+  log('journal.public-done',{who:n,quest:questValue(q),reward:q.reward});
   return true;
 }
 function npcPublicDeliveryStep(n){

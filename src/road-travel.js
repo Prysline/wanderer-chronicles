@@ -330,7 +330,7 @@ function settleRoadMeetings(before){
       let request=false;roadOfferProbe=true;
       try{request=!!(roadContactContract(s.player,npc)||roadProvisionOffer(s.player,npc,'bid'));}finally{roadOfferProbe=false;}
       if(s.dead||s.battle||mode==='avoid'||!request&&(mode!=='active'||roadContactUrgent(npc)))c.status='passed';
-      else logPeople([npc,request?'在道路上提出交易或委託需求。':'在道路上與你相遇。']);
+      else log(request?'journal.contact-request':'journal.contact-met',{who:npc});
     }else{
       const pairs=[[a.n,b.n],[b.n,a.n]].sort((x,y)=>x[1].id-y[1].id);
       const q=roadContactContract(a.n,b.n);
