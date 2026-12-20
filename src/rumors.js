@@ -78,7 +78,7 @@ function hearRumor(c,source,n=null){
   else if(c.kind==='place')log(n?'journal.rumor-place-person':'journal.rumor-place-town',{...who,place:c.target},'player');
   else if(c.kind==='market')log(n?'journal.rumor-market-person':'journal.rumor-market-town',{...who,place:c.target,prices:c.value,day},'player');
   else if(d.type==='ordinary')log('journal.rumor-resource-'+c.value+(n?'-person':'-town'),{...who,place:d.scope,good:d.kind,day},'player');
-  else log('journal.rumor-point',{...who,place:d.scope,points:[{id:d.id,condition:c.value}],day},'player');
+  else log('journal.rumor-point-'+c.value,{...who,place:d.scope,point:d.id,day},'player');
 }
 // People say it first, then the time passes; it cannot be called off halfway.
 let rumorReply=null;

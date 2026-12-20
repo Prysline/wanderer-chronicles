@@ -28,6 +28,8 @@ const TEXT_VARIABLES={
   stampGoal:{valid:v=>JOURNEY_GOALS.some(g=>g.id===v),show:v=>nameOf('stampGoal',v,JOURNEY_GOALS.find(g=>g.id===v).name)},
   condition:{valid:v=>typeof v==='string'&&Object.hasOwn(resourceStateNames,v),show:v=>nameOf('condition',v,resourceStateNames[v])},
   resources:{valid:validPointList,show:list=>list.map(pointText).join(textOf('list.separator'))},
+  // A hidden herb spot or leftover goods, by name alone.
+  point:{valid:v=>typeof v==='string'&&['special','cache'].includes(resourceById(v)?.type),show:v=>{const d=resourceById(v);return d.type==='special'?textOf('point.name-special'):textOf('point.name-cache',{good:d.kind});}},
   role:{valid:v=>hasText('role',v),show:v=>textOf('role.'+v)},
   // A place or a whole road.
   area:{valid:v=>!!(placeById(v)||roadById(v)),show:v=>{const r=roadById(v);return r?textOf('rumor.road',{a:townId(r.a),b:townId(r.b)}):placeText(v);}},

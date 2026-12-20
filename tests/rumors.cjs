@@ -60,7 +60,7 @@ const pass=minutes=>{advancePlayerTime(minutes,'wait');commit();assert(validRele
   n.marketKnowledge={3:seen(3,200),2:seen(2,300,{observer:s.npcs.find(x=>x!==n).id})};n.placeKnowledge.places['town-3']={located:true,visited:true,observedAt:200};
   n.placeKnowledge.resources={'cache-cave-inner':{observedAt:100,condition:'scarce'},'road-0-1:food':{observedAt:50,condition:'depleted'}};
   assert(validRelease(copy(s)));
-  const want=[['site','cave-inner'],['place','cave'],['market','town-3'],['resource','cache-cave-inner'],['resource','road-0-1:food']],ids=['site-bandits','place-person','market-person','point','resource-depleted-person','none-person'];
+  const want=[['site','cave-inner'],['place','cave'],['market','town-3'],['resource','cache-cave-inner'],['resource','road-0-1:food']],ids=['site-bandits','place-person','market-person','point-scarce','resource-depleted-person','none-person'];
   // Standing in town, the merchant also knows this market, which the player can see for themselves.
   for(const [i,m] of ids.entries()){
     const t=s.worldMinute;assert(talkTo(n.id),m);assert.equal(s.worldMinute,t+10);assert.equal(told(1)[0],'journal.rumor-'+m);

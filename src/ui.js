@@ -942,7 +942,7 @@ function rumorContent(r){
   if(r.kind==='site')return textOf('rumor.site-'+(r.value?'bandits':'empty'));
   if(r.kind==='place')return textOf('rumor.place');
   const d=resourceById(r.target);
-  return d.type==='ordinary'?textOf('rumor.resource-'+r.value,{good:d.kind}):textOf('rumor.point',{points:[{id:d.id,condition:r.value}]});
+  return d.type==='ordinary'?textOf('rumor.resource-'+r.value,{good:d.kind}):textOf('rumor.point-'+r.value,{point:d.id});
 }
 function rumorSource(r){
   const html=(id,a)=>textPieces(id,a).map(p=>p.text?personMention(p.id,p.text):esc(p)).join('');
