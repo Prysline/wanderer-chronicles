@@ -1001,7 +1001,7 @@ function activitySummary(x){
   const parts=[],quiet=quietExplorationText(x);
   for(const id of x.checked??[])parts.push(checkedPointText(id));
   if(x.discoveries)parts.push('新發現 '+x.discoveries+' 項');
-  else if(x.kind==='explore'&&x.stop.condition!=='points'&&!quiet&&!(banditHuntEnabled()&&banditKnownHere(s,s.player)))parts.push('尚無新發現');
+  else if(x.kind==='explore'&&x.stop?.condition!=='points'&&!quiet&&!(banditHuntEnabled()&&banditKnownHere(s,s.player)))parts.push('尚無新發現');
   if(x.kind==='food')parts.push('糧食 +'+x.food);
   if(x.kind==='herb')parts.push('藥草 +'+x.herb);
   if(x.wage&&x.kind!=='work')parts.push('勤務報酬 '+x.wage+' G');

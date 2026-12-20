@@ -35,7 +35,7 @@ function stampGoals(){
   }
 }
 function recordSurvey(a){
-  if(!s.chronicle||a.kind!=='explore'||a.endMinute<=a.startMinute||a.stop.condition==='points'&&!a.discoveries)return;
+  if(!s.chronicle||a.kind!=='explore'||a.endMinute<=a.startMinute||a.stop?.condition==='points'&&!a.discoveries)return;
   const scope=positionScope(actorPlacePosition(s,s.player));if(!scope)return;
   const row=s.chronicle.surveys[scope]??={count:0,recent:[]};
   row.count++;row.recent=[{at:a.endMinute,minutes:a.endMinute-a.startMinute,found:a.discoveries??0},...row.recent].slice(0,SURVEY_RECENT);

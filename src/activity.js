@@ -371,7 +371,7 @@ const QUIET_EXPLORATION={
 };
 function staminaChangeText(a){return '體力 '+(a.staminaChange>0?'+':'')+(a.staminaChange/60).toFixed(1).replace(/\.0$/,'')+'%';}
 function quietExplorationText(a){
-  if(a?.kind!=='explore'||a.stop.condition==='points'||a.discoveries||!['completed','stopped'].includes(a.outcome))return '';
+  if(a?.kind!=='explore'||a.stop?.condition==='points'||a.discoveries||!['completed','stopped'].includes(a.outcome))return '';
   if(banditHuntEnabled()&&banditKnownHere(s,s.player))return '你在附近仔細查看，除了盜匪的蹤跡，沒有新的發現，'+staminaChangeText(a)+'。';
   return (QUIET_EXPLORATION[s.playerLocal?.placeId]??'你在路旁四處查看，只見荒草與車轍')+'，沒有新的發現，'+staminaChangeText(a)+'。';
 }
@@ -384,7 +384,7 @@ function finishLifeActivity(outcome,reason=''){
   delete s.playerActivity;delete s.gatherDecision;
   recordSurvey(s.activityResult);
   const quiet=quietExplorationText(s.activityResult);if(quiet)log(quiet);
-  else if(s.activityResult.stop.condition==='points'&&s.activityResult.checked)log('查看特殊點：'+s.activityResult.checked.map(checkedPointText).join('、')+'。');
+  else if(s.activityResult.stop?.condition==='points'&&s.activityResult.checked)log('查看特殊點：'+s.activityResult.checked.map(checkedPointText).join('、')+'。');
 }
 function disembarkRoadTrip(t){
   t.road=roadSetMode(t.road,'steady');delete t.carriage;

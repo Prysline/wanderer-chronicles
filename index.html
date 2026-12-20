@@ -2475,7 +2475,7 @@ const QUIET_EXPLORATION={
 };
 function staminaChangeText(a){return '體力 '+(a.staminaChange>0?'+':'')+(a.staminaChange/60).toFixed(1).replace(/\.0$/,'')+'%';}
 function quietExplorationText(a){
-  if(a?.kind!=='explore'||a.stop.condition==='points'||a.discoveries||!['completed','stopped'].includes(a.outcome))return '';
+  if(a?.kind!=='explore'||a.stop?.condition==='points'||a.discoveries||!['completed','stopped'].includes(a.outcome))return '';
   if(banditHuntEnabled()&&banditKnownHere(s,s.player))return '你在附近仔細查看，除了盜匪的蹤跡，沒有新的發現，'+staminaChangeText(a)+'。';
   return (QUIET_EXPLORATION[s.playerLocal?.placeId]??'你在路旁四處查看，只見荒草與車轍')+'，沒有新的發現，'+staminaChangeText(a)+'。';
 }
@@ -2488,7 +2488,7 @@ function finishLifeActivity(outcome,reason=''){
   delete s.playerActivity;delete s.gatherDecision;
   recordSurvey(s.activityResult);
   const quiet=quietExplorationText(s.activityResult);if(quiet)log(quiet);
-  else if(s.activityResult.stop.condition==='points'&&s.activityResult.checked)log('查看特殊點：'+s.activityResult.checked.map(checkedPointText).join('、')+'。');
+  else if(s.activityResult.stop?.condition==='points'&&s.activityResult.checked)log('查看特殊點：'+s.activityResult.checked.map(checkedPointText).join('、')+'。');
 }
 function disembarkRoadTrip(t){
   t.road=roadSetMode(t.road,'steady');delete t.carriage;
@@ -3331,7 +3331,7 @@ function stampGoals(){
   }
 }
 function recordSurvey(a){
-  if(!s.chronicle||a.kind!=='explore'||a.endMinute<=a.startMinute||a.stop.condition==='points'&&!a.discoveries)return;
+  if(!s.chronicle||a.kind!=='explore'||a.endMinute<=a.startMinute||a.stop?.condition==='points'&&!a.discoveries)return;
   const scope=positionScope(actorPlacePosition(s,s.player));if(!scope)return;
   const row=s.chronicle.surveys[scope]??={count:0,recent:[]};
   row.count++;row.recent=[{at:a.endMinute,minutes:a.endMinute-a.startMinute,found:a.discoveries??0},...row.recent].slice(0,SURVEY_RECENT);
@@ -6902,7 +6902,7 @@ function activitySummary(x){
   const parts=[],quiet=quietExplorationText(x);
   for(const id of x.checked??[])parts.push(checkedPointText(id));
   if(x.discoveries)parts.push('新發現 '+x.discoveries+' 項');
-  else if(x.kind==='explore'&&x.stop.condition!=='points'&&!quiet&&!(banditHuntEnabled()&&banditKnownHere(s,s.player)))parts.push('尚無新發現');
+  else if(x.kind==='explore'&&x.stop?.condition!=='points'&&!quiet&&!(banditHuntEnabled()&&banditKnownHere(s,s.player)))parts.push('尚無新發現');
   if(x.kind==='food')parts.push('糧食 +'+x.food);
   if(x.kind==='herb')parts.push('藥草 +'+x.herb);
   if(x.wage&&x.kind!=='work')parts.push('勤務報酬 '+x.wage+' G');
