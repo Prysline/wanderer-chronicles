@@ -1153,7 +1153,8 @@ def npc_life_ui_checks(p):
         assert parked["player"]["gold"]==gold-8
         assert page.evaluate("valid(s)") and parked==storage(page)
         expect(button(page,"裝備市集與維修")).to_have_count(0)
-        expect(button(page,"原路折返")).to_be_visible()
+        onward=button(page,"繼續前往青石鎮");back=page.get_by_role("button",name=re.compile(r"^回頭前往白河港（加付 \d+ G）$"))
+        expect(onward).to_be_visible();expect(back).to_be_visible()
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
             panel=page.locator("#road-navigation")
@@ -1161,8 +1162,9 @@ def npc_life_ui_checks(p):
             panel.screenshot(path=OUT/f"travel-parked-{width}.png")
         page.reload()
         assert state(page)==parked
-        button(page,"原路折返").click()
-        button(page,"繼續旅行").click()
+        # Turning back leaves at once; no second press is needed.
+        back.click()
+        assert state(page)["playerActivity"]["to"]==1
         button(page,"略過進度").click()
         assert state(page)["player"]["loc"]==1 and "playerRoad" not in state(page)
         assert page.evaluate("valid(s)")
@@ -1332,7 +1334,7 @@ def road_mode_ui_checks(p):
                 expect(resume).to_be_visible()
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             page.locator("#journey-status").screenshot(path=OUT/f"interrupted-{kind}-{stop['mode']}-320.png")
-            expect(button(page,"繼續旅行")).to_be_visible()
+            expect(page.get_by_role("button",name=re.compile("^繼續前往"))).to_be_visible()
             resume.click()
             again=state(page)
             activity=again["playerActivity"]
@@ -2382,6 +2384,11 @@ def offline_checks(p):
             for width in (1280,390,320):
                 page.set_viewport_size({"width":width,"height":760})
                 assert ability_view.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+                # Each note stays inside its own row, level with or just above the buttons it names.
+                notes=market.evaluate("""m=>[...m.querySelectorAll('.gear-notes')].map(n=>{const r=n.getBoundingClientRect(),row=n.closest('.gear-row'),
+                    b=row.querySelector(':scope>.actions,:scope>button').getBoundingClientRect(),q=row.getBoundingClientRect(),line=row.querySelector('.gear-line').getBoundingClientRect();
+                    return [n.textContent,r.top>=line.bottom-1&&r.bottom<=q.bottom&&(r.right<=b.left+1||r.bottom<=b.top+1)];})""")
+                assert any("維修：" in t for t,_ in notes) and all(ok for _,ok in notes),(width,notes)
                 ability_view.screenshot(path=OUT/f"equipment-market-{width}.png")
                 page.set_viewport_size({"width":width,"height":480})
                 heading=ability_view.locator(".person-modal-heading")
@@ -3120,8 +3127,12 @@ def page_question_checks(p):
     expect(frame.get_by_label("移動方式",exact=True)).to_have_value("carriage")
     frame.get_by_label("移動方式",exact=True).select_option("steady")
     yes("改為徒步");assert frame.evaluate("[s.playerRoad.road.mode,!!s.playerRoad.carriage]")==["steady",False]
-    again();frame.get_by_role("button",name="原路折返",exact=True).click()
-    yes("馬車折返追加");assert frame.evaluate("s.playerRoad.to")==1
+    again();frame.get_by_role("button",name=re.compile("^回頭前往")).click()
+    yes("馬車折返追加");assert frame.evaluate("[s.playerActivity?.kind,s.playerActivity?.to]")==["travel",1]
+    # Without the extra fare the button says so instead of doing nothing.
+    again();frame.evaluate("s.player.gold=0;render()")
+    expect(frame.get_by_role("button",name=re.compile("^回頭前往"))).to_be_disabled()
+    expect(frame.locator("#road-navigation")).to_contain_text("車資不足")
     again();frame.locator("#life-actions .life-main").filter(has_text="等待").click()
     yes("短停額度");assert frame.evaluate("s.playerActivity?.kind")=="wait" and not frame.evaluate("!!s.playerRoad?.carriage")
     # Time stands still while the question to end an activity is open.
@@ -3179,6 +3190,18 @@ def resource_observation_ui_checks(p):
     expect(target).to_contain_text("隱蔽藥草點（上次看到充足")
     target.select_option("point-woodland-herb")
     expect(page.locator("#life-estimate")).to_contain_text("上次看到充足")
+    # An empty point may have regrown by the next day; the button still reports what was seen, like the list.
+    page.evaluate("""()=>{rememberLifeAdjustment(lifeAdjust);const r=s.player.placeKnowledge.resources['point-woodland-herb'];
+        window.seen={...r,minute:s.worldMinute};r.condition='depleted';s.worldMinute+=1440;s.day=worldDayAt(s.worldMinute);render();}""")
+    expect(target).to_contain_text("上次看到暫無")
+    herb=page.locator("#life-actions .life-main").filter(has_text="隱蔽藥草點")
+    expect(herb.locator(".resource-condition")).to_have_text("上次暫無，可能已恢復")
+    for width in (1280,390,320):
+        page.set_viewport_size({"width":width,"height":800})
+        assert page.locator("#life-actions").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        page.locator("#life-actions").screenshot(path=OUT/f"special-point-empty-{width}.png")
+    page.set_viewport_size({"width":1280,"height":800})
+    page.evaluate("()=>{const {minute,...r}=window.seen;s.player.placeKnowledge.resources['point-woodland-herb']=r;s.worldMinute=minute;s.day=worldDayAt(minute);localStorage.removeItem(LIFE_ADJUST_PREF_KEY);lifeAdjustPrefs={};render();}")
     page.get_by_role("button",name="調整採集藥草",exact=True).click()
     page.get_by_role("button",name="調整探索",exact=True).click()
     stop=page.get_by_label("停止方式",exact=True)

@@ -137,13 +137,24 @@ function note(mine,seen){
   for(const k of ['dormantVisitors','roadContacts','playerLocal','battle'])if(mine[k])seen.add(k);
 }
 const people=g=>[g.s.player,...g.s.npcs,...(g.s.dormantVisitors??[])].map(n=>g.run('n=>personInfoMarkup(n)')(n)).join('\n');
+// Buttons worded differently since the earlier release are put back to its wording, so everything else must match exactly.
+// Where turning back costs more than the traveller has, only this release disables the button and says why.
+function earlierButtons(html,seen){
+  const swap=(pattern,text,name)=>{html=html.replace(pattern,(...m)=>{seen.add('button.'+name);return typeof text==='function'?text(...m):text.replace(/\$(\d)/g,(_,i)=>m[i]);});};
+  swap(/(<button[^>]*onclick="if\(turnRoadTrip\(\)\)continueRoadTrip\(\)"[^>]*?) ?disabled([^>]*>[^<]*<\/button><\/div>)<div class="action-reason">回頭前往[^<]*：車資不足<\/div>/g,(_,a,b)=>a+' '+b,'fare-short');
+  swap(/(onclick="continueRoadTrip\(\)"[^>]*>)繼續前往[^<]+/g,'$1繼續旅行','road');
+  swap(/(onclick="continueLocalJourney\(\)"[^>]*>)繼續前往[^<]+/g,'$1繼續移動','path');
+  swap(/onclick="if\((turnRoadTrip|turnLocalJourney)\(\)\)continue(?:RoadTrip|LocalJourney)\(\)"([^>]*>)回頭前往[^<]+/g,'onclick="$1()"$2原路折返','back');
+  swap(/上次暫無，可能已恢復/g,'上次稀少','remembered');
+  return html;
+}
 // Same rules: every step must give the same save and the same page.
 function compare(old,seed,steps,seen){
   play([old,now],seed,steps,seen,step=>{
     // The earlier release's save, converted, is exactly this release's save.
     const converted=now.upgradeRelease(copy(old.s)),mine=copy(now.s);
     assert.deepEqual(converted,mine,`seed ${seed} step ${step}`);
-    assert.equal(now.app.innerHTML,old.app.innerHTML,`page, seed ${seed} step ${step}`);
+    assert.equal(earlierButtons(now.app.innerHTML,seen),old.app.innerHTML,`page, seed ${seed} step ${step}`);
     assert(!/"legacy"|"unknown"|nameText|reasonText/.test(JSON.stringify(mine)));assert.equal(savedChinese(mine),null);
     if(step%10===0)assert(now.validRelease(mine)&&old.validRelease(copy(old.s)));
     if(step%10===5)assert.equal(people(now),people(old),'people');
