@@ -79,6 +79,36 @@ function observePlace(world,actor,id){
   visiblePlaceLinks(world,actor,{kind:'place',placeId:id});
   return true;
 }
+// The player keeps ordinary resources around them in view whenever time passes.
+// A special point or cache must be visited: gathered at, or confirmed by a search.
+function playerObservationEnabled(){return s?.v===6&&gatherRulesEnabled()&&explorationEnabled();}
+function observeSurroundings(){
+  if(!playerObservationEnabled()||s.dead)return;
+  const scope=positionScope(actorPlacePosition(s,s.player));
+  for(const d of resourceDefinitions)if(d.scope===scope&&d.type==='ordinary'&&resourceExists(s,d.id))observeKnownResource(s,s.player,d.id);
+}
+// Known points here that can still change; a cache seen empty stays empty.
+function knownSpecialPoints(p=s.player){
+  if(!playerObservationEnabled())return [];
+  const scope=positionScope(actorPlacePosition(s,p)),seen=p.placeKnowledge.resources;
+  return resourceDefinitions.filter(d=>d.scope===scope&&d.type!=='ordinary'&&seen[d.id]&&(d.recovery>0||seen[d.id].condition!=='depleted'));
+}
+function uncheckedPoints(a,p=s.player){return knownSpecialPoints(p).filter(d=>!(a.checked??[]).includes(d.id));}
+// Each searched minute confirms one point not yet seen during this search.
+function checkSpecialPoint(a){
+  const list=uncheckedPoints(a);
+  if(list.length)a.checked=[...(a.checked??[]),list[list.length>1?Math.floor(rng()*list.length):0].id];
+  for(const id of a.checked??[])observeKnownResource(s,s.player,id);
+}
+// Nothing was left when the player reached a point believed to hold something.
+function emptyPointVisit(a){return isGatherKind(a.kind)&&resourceById(a.resourceId).type!=='ordinary'&&!a.produced&&!resourceStock(s,a.resourceId);}
+// What the player believes, never the hidden stock. A point that regrows may
+// hold something again on a later day.
+function believedCondition(d){
+  if(d.type==='ordinary'||!playerObservationEnabled())return resourceCondition(s,d.id);
+  const r=s.player.placeKnowledge.resources[d.id];
+  return r.condition==='depleted'&&d.recovery>0&&worldDayAt(r.observedAt)<s.day?'scarce':r.condition;
+}
 function observeKnownResource(world,actor,id){
   if(!actor.placeKnowledge||!resourceExists(world,id))return false;
   actor.placeKnowledge.resources[id]={observedAt:world.worldMinute,condition:resourceCondition(world,id)};
