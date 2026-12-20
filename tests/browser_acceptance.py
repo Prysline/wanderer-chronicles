@@ -3214,6 +3214,12 @@ def playtest_fix_ui_checks(p):
         for(let i=before;i>0&&resourceCondition(s,d.id)!=='scarce';i--)s.placeState.stocks[d.id]=i;commit();}""")
     expect(card("採集糧食").locator(".resource-condition.alert")).to_have_text("稀少")
     page.locator("#life-actions").screenshot(path=OUT/"gather-condition.png")
+    # Towns offer no hunt; a full-health herb stays with its reason because that can change.
+    names=lambda:page.evaluate("[...document.querySelectorAll('#life-actions .life-main')].map(e=>e.getAttribute('aria-label'))")
+    assert not [n for n in names() if "討伐" in n],names()
+    assert [n for n in names() if "打零工" in n] and [n for n in names() if "旅館" in n]
+    expect(card("使用藥草")).to_be_disabled()
+    expect(card("使用藥草")).to_contain_text("生命已滿")
     # Stop exactly at the woodland entrance.
     page.evaluate("""()=>{CONFIG.world.travelEncounterPerDanger=0;CONFIG.placeExploration.passiveChance=0;CONFIG.visitor.maxActive=0;
         s.player.food=30;discoverLink(s,s.player,localLinkById('path-woodland-entry'));commit();}""")
@@ -3221,6 +3227,9 @@ def playtest_fix_ui_checks(p):
     button(page,"開始旅行").click()
     page.evaluate("()=>{for(let i=0;i<40&&s.playerActivity;i++)advanceLifeActivity(60);render();}")
     assert page.evaluate("!!s.playerRoad&&playerTrip().road.distance===240*ROAD_UNIT"),page.evaluate("JSON.stringify([s.playerRoad,s.playerActivity])")
+    assert not [n for n in names() if any(x in n for x in ("討伐","打零工","旅館"))],names()
+    for name in ("探索","一般休息","等待","使用藥草"):
+        expect(card(name)).to_have_count(1)
     before=state(page)
     expect(heading).to_have_text("附近地圖")
     entry=page.locator('#road-map [data-map="entry-path-woodland-entry"]')
@@ -3249,6 +3258,11 @@ def playtest_fix_ui_checks(p):
     page.evaluate("""()=>{s.playerLocal={placeId:'woodland'};delete s.playerRoad;observePlace(s,s.player,'woodland');discoverResource(s,s.player,resourceById('point-woodland-herb'));
         s.placeState.stocks['point-woodland-herb']=1;localStorage.setItem(LIFE_ADJUST_PREF_KEY,JSON.stringify({herb:{...readLifeAdjustment('herb'),resourceId:'point-woodland-herb'}}));render();}""")
     expect(card("採集藥草").locator(".resource-condition")).to_have_text("上次充足")
+    # The hunt appears once the traveller has found bandits at the site itself.
+    playwright_expect(card("討伐匪徒")).to_have_count(0)
+    page.evaluate("""()=>{const g=s.banditState.groups[0],place=BANDIT_SITES[g.site].placeId;s.playerLocal={placeId:place};observePlace(s,s.player,place);
+        (s.player.banditSeen??={})[place]={id:g.id,observedAt:s.worldMinute};render();}""")
+    expect(card("討伐匪徒")).to_be_enabled()
     assert not errors,errors
     browser.close()
     passed("Playtest fixes: close-up map heading and whole view, standing at an entrance, known resource condition on gathering")

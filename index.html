@@ -7213,6 +7213,13 @@ function lastSeenText(d){
 }
 function checkedPointText(id){const d=resourceById(id);return gatherTargetName(d)+'（'+(d.kind==='food'?'糧食':'藥草')+'）'+resourceStateNames[s.player.placeKnowledge.resources[id].condition];}
 function checkKnownPoints(){runLifeActivity('explore',Math.max(1,knownSpecialPoints().length),{mode:'condition',condition:'points'});}
+// What can never happen here is left out; what is only unavailable right now stays and says why.
+function lifeActionOffered(kind){
+  if(kind==='hunt'&&banditHuntEnabled()&&!banditKnownHere(s,s.player))return false;
+  const trip=s.playerLocal?null:playerTrip();
+  if(trip?.road&&kind!=='heal'&&!roadLifeAllowed(trip,kind))return false;
+  return !gatherRulesEnabled()||(!isGatherKind(kind)||knownGatherTargets(s,s.player,kind).length>0)&&(!s.playerLocal||localTravelAllowed(kind));
+}
 function lifeActionsPanel(){
   const specs=[
     ...(playerExplorationAvailable()?[['explore','探索',durationText(lifeConfig.duration.explore),"runRememberedLifeAdjustment('explore')"]]:[]),
@@ -7226,7 +7233,7 @@ function lifeActionsPanel(){
     ['wait','等待',durationText(lifeConfig.duration.wait),'waitHour()'],
     ['heal','使用藥草','即時 · 生命 +'+CONFIG.survival.herbRecovery,'heal()']
   ];
-  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">生活行動 <small>'+dateHint('說明',s.v===6?'採集保留符合條件的進度。工作須先受聘並預留報酬，完成一批後重新聘僱；中止按有效工時比例結算整數工資，未完成的商品不入庫。預估依目前效率與需求，實際結果可能改變。旅館固定時長，一次付費。':'採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>!gatherRulesEnabled()||(!isGatherKind(kind)||knownGatherTargets(s,s.player,kind).length>0)&&(!s.playerLocal||localTravelAllowed(kind))).map(([kind,label,sub,action,plain])=>{
+  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">生活行動 <small>'+dateHint('說明',s.v===6?'採集保留符合條件的進度。工作須先受聘並預留報酬，完成一批後重新聘僱；中止按有效工時比例結算整數工資，未完成的商品不入庫。預估依目前效率與需求，實際結果可能改變。旅館固定時長，一次付費。':'採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>lifeActionOffered(kind)).map(([kind,label,sub,action,plain])=>{
     const remembered=lifeAdjustable(kind)?readLifeAdjustment(kind):null,reason=lifeActionReason(kind,remembered?.resourceId),adjust=!plain&&lifeAdjustable(kind),canAdjust=!reason||!blocked()&&gatherRulesEnabled()&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).some(d=>believedCondition(d)!=='depleted');
     let mainReason=reason,warning='',condition='';
     if(adjust&&CONFIG.minuteLife.enabled){
