@@ -174,10 +174,12 @@ function samePage(old,seen,where){
 }
 // Same rules: every step must give the same save and the same page.
 function compare(old,seed,steps,seen){
+  // Releases that already save journal codes are compared as they are.
+  const records=old.run("typeof TEXT_MESSAGES!=='undefined'&&Object.hasOwn(TEXT_MESSAGES,'journal.died')")?w=>w:earlierRecords;
   play([old,now],seed,steps,seen,step=>{
     // The earlier release's save, converted, is exactly this release's save.
     const converted=now.upgradeRelease(copy(old.s)),mine=copy(now.s);
-    assert.deepEqual(converted,copy(earlierRecords(mine)),`seed ${seed} step ${step}`);
+    assert.deepEqual(converted,copy(records(mine)),`seed ${seed} step ${step}`);
     samePage(old,seen,`page, seed ${seed} step ${step}`);
     assert(!/"legacy"|"unknown"|nameText|reasonText/.test(JSON.stringify(mine)));assert.equal(savedChinese(mine),null);
     if(step%10===0)assert(now.validRelease(mine)&&old.validRelease(copy(old.s)));

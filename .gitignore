@@ -12,3 +12,5 @@ browser-smoke.json
 simulation-results.json
 
 /acceptance-results/
+# Language previews
+/index.*.html

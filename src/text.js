@@ -5,14 +5,18 @@ let textLanguage='zh-Hant';
 function hasText(group,id){return typeof id==='string'&&Object.hasOwn(TEXT_MESSAGES,group+'.'+id);}
 const goodIds=['food','herb'];
 function townId(i){return 'town-'+i;}
+// A name in the current language, or the game data's Chinese name.
+function nameOf(kind,id,name){return TEXT_NAMES[textLanguage]?.[kind][id]??name;}
+function withArticle(name){return (TEXT_NAMES[textLanguage]?.the??'')+name;}
+function placeText(id){const p=placeById(id),name=nameOf('place',id,p.name);return p.kind==='town'?name:withArticle(name);}
 // How each kind of variable is checked in a save (w) and shown.
 const wholeNumber={valid:v=>Number.isSafeInteger(v)&&v>=0,show:String};
 const TEXT_VARIABLES={
-  place:{valid:v=>!!placeById(v),show:v=>placeById(v).name},
-  entry:{valid:v=>!!(placeById(v)||roadById(v)),show:v=>{const r=roadById(v);return r?textOf('entry.road',{a:townId(r.a),b:townId(r.b)}):placeById(v).name;}},
+  place:{valid:v=>!!placeById(v),show:placeText},
+  entry:{valid:v=>!!(placeById(v)||roadById(v)),show:v=>{const r=roadById(v);return r?withArticle(textOf('entry.road',{a:townId(r.a),b:townId(r.b)})):placeText(v);}},
   goal:{valid:v=>hasText('goal',v),show:v=>textOf('goal.'+v)},
-  good:{valid:v=>goodIds.includes(v),show:v=>goods[goodIds.indexOf(v)]},
-  gear:{valid:v=>typeof v==='string'&&Object.hasOwn(Equipment.types,v),show:v=>Equipment.types[v].name},
+  good:{valid:v=>goodIds.includes(v),show:v=>nameOf('good',v,goods[goodIds.indexOf(v)])},
+  gear:{valid:v=>typeof v==='string'&&Object.hasOwn(Equipment.types,v),show:v=>nameOf('gear',v,Equipment.types[v].name)},
   quest:{valid:v=>validCoded('quest',v),show:v=>textOf('quest.'+v.id,v)},
   // The player is an ID alone; others keep the name they had, even after leaving.
   person:{valid:validPersonValue,show:v=>v.nameText??(v.name?textOf('person.'+v.name):s.player.name)},
@@ -20,9 +24,9 @@ const TEXT_VARIABLES={
   money:wholeNumber,
   // Stamina is saved in sixtieths of a percent.
   stamina:{valid:v=>Number.isSafeInteger(v),show:v=>(v>0?'+':'')+(v/60).toFixed(1).replace(/\.0$/,'')+'%'},
-  stamp:{valid:v=>JOURNEY_GOALS.some(g=>g.id===v),show:v=>JOURNEY_GOALS.find(g=>g.id===v).stamp},
-  stampGoal:{valid:v=>JOURNEY_GOALS.some(g=>g.id===v),show:v=>JOURNEY_GOALS.find(g=>g.id===v).name},
-  condition:{valid:v=>typeof v==='string'&&Object.hasOwn(resourceStateNames,v),show:v=>resourceStateNames[v]},
+  stamp:{valid:v=>JOURNEY_GOALS.some(g=>g.id===v),show:v=>nameOf('stamp',v,JOURNEY_GOALS.find(g=>g.id===v).stamp)},
+  stampGoal:{valid:v=>JOURNEY_GOALS.some(g=>g.id===v),show:v=>nameOf('stampGoal',v,JOURNEY_GOALS.find(g=>g.id===v).name)},
+  condition:{valid:v=>typeof v==='string'&&Object.hasOwn(resourceStateNames,v),show:v=>nameOf('condition',v,resourceStateNames[v])},
   resources:{valid:validPointList,show:list=>list.map(pointText).join(textOf('list.separator'))},
   text:{valid:v=>typeof v==='string',show:v=>v}
 };

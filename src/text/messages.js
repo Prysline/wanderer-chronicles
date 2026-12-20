@@ -288,3 +288,5 @@ const TEXT_MESSAGES={
 };
 // Each language file adds one table with exactly the same IDs and variables.
 const TEXT_LANGUAGES={};
+// Other languages' names for places, goods, gear and the like. Chinese names stay with the game data.
+const TEXT_NAMES={};

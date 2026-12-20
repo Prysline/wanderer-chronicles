@@ -127,7 +127,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'journal.meal':'自動進食：糧食 −1，飽食恢復。',
   'journal.no-meal':'糧食不足，無法自動進食。',
   'journal.starving':'持續飢餓，生命 −{hp}。',
-  'journal.hunger':'缺少糧食，體力 −{hp}。',
+  'journal.hunger':'缺少糧食，生命 −{hp}。',
   'journal.inn-rest':'在旅館休息，體力恢復。',
   'journal.herb-healed':'使用藥草，恢復生命。',
   'journal.herb-used':'{who}購買並使用藥草，−{cost} G。',
