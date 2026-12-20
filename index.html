@@ -769,6 +769,10 @@ function pruneRoadContacts(w=s){
   if(w.dead)for(const c of w.roadContacts)c.status='passed';
   if(!w.roadContacts.length)delete w.roadContacts;
 }
+function releaseDepartedContacts(w=s){
+  w.roadContacts=w.roadContacts.filter(c=>contactActors(c,w).every(Boolean));
+  if(!w.roadContacts.length)delete w.roadContacts;
+}
 function releaseRoadContacts(){for(const c of playerRoadContacts())c.status='passed';}
 function declineRoadContact(id){
   if(!s||blocked())return false;
@@ -2609,8 +2613,8 @@ function playLifeActivity(){
   const frame=()=>{
     playbackTimer=null;
     if(s!==journey||s.playerActivity!==activity||activity.state!=='running'){clearLifePlayback();return;}
-    // Native dialogs and confirmation block state progression, not merely display.
-    if(!document.getElementById('person-dialog')?.open)advanceLifeActivity(slice,true);
+    // Open dialogs and confirmation block state progression, not merely display.
+    if(!document.getElementById('person-dialog')?.open&&!pageDialogOpen())advanceLifeActivity(slice,true);
     if(s===journey&&s.playerActivity===activity&&activity.state==='running')playbackTimer=setTimeout(frame,70);
     else clearLifePlayback();
   };
@@ -3326,7 +3330,7 @@ function toggleFollow(id){
     if(n.followed===true)delete n.followed;
     else{
       if(isVisitor(n)&&!sameTownPosition(s,n,s.player))return;
-      if(isVisitor(n)&&retainedCount()>=CONFIG.visitor.maxRetained){alert('保留訪客名額已滿，請先管理人物名冊。');return}
+      if(isVisitor(n)&&retainedCount()>=CONFIG.visitor.maxRetained){showNotice('保留訪客名額已滿，請先管理人物名冊。');return}
       n.followed=true;
     }
   }else{
@@ -3362,6 +3366,8 @@ function expireVisitors(){
     if(n.followed!==true)recordEconomyBoundary(s,'visitorOut',n.gold);
     return false;
   });
+  // Someone met on the road in this same minute may have just left the region.
+  if(s.roadContacts)releaseDepartedContacts();
 }
 function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc=s.player.loc;if(s.npcs.filter(isVisitor).length>=c.maxActive||s.npcs.some(n=>isVisitor(n)&&n.loc===loc)||s.nextCharacterId>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(s.day+c.stayDays))return;
   const eligible=dormantVisitors().filter(n=>eligibleForReunion(n,loc));
@@ -6474,17 +6480,17 @@ function marketReasons(i){
   else if(s.v===6&&!townCashAvailable(s,p.loc,p,'market',false,salePriceFor(p,p.loc,i)))reasons.push('市集收購資金不足');
   return reasons;
 }
-// Some embedded viewers silently refuse the native dialog and answer "no" at
-// once, which no person can do. Ask inside the page instead, then repeat the
-// original click, choice or form, which checks all of its own conditions again.
-const BLOCKED_DIALOG_MS=150;
+// Every question and notice is part of the page; the browser's own dialogs are
+// never used, since some viewers refuse them. After a yes, the original click,
+// choice or form is repeated and checks all of its own conditions again.
 let confirmedMessages=[];
 function askConfirm(message,again=null){
   if(confirmedMessages.includes(message))return true;
-  const asked=Date.now();if(confirm(message))return true;
-  if(Date.now()-asked<BLOCKED_DIALOG_MS)openPageConfirm(message,again);
+  openPageConfirm(message,again);
   return false;
 }
+function showNotice(message){openPageDialog(message,'<button type="button" data-answer="ok">知道了</button>');}
+function pageDialogOpen(){return !!document.getElementById('page-confirm')?.open;}
 // The page may have been drawn again meanwhile, so find the control by its action.
 function repeatableAction(event){
   const type=event?.type,name='on'+type,source=['click','change','submit'].includes(type)?event.target?.closest?.('['+name+']'):null;
@@ -6497,20 +6503,25 @@ function repeatableAction(event){
     target.dispatchEvent(new Event(type,{bubbles:true,cancelable:true}));
   };
 }
-function openPageConfirm(message,again){
-  const repeat=again??repeatableAction(globalThis.event);
-  if(!repeat||!document.body?.append)return false;
-  const agreed=[...confirmedMessages,message];
+function openPageDialog(message,buttons){
+  if(!document.body?.append)return null;
   document.getElementById('page-confirm')?.remove();
   const d=document.createElement('dialog');d.id='page-confirm';d.setAttribute('aria-labelledby','page-confirm-text');
-  d.innerHTML='<p id="page-confirm-text">'+esc(message)+'</p><div class="actions"><button type="button" data-answer="yes">確定</button><button type="button" class="alt" data-answer="no">取消</button></div>';
+  d.innerHTML='<p id="page-confirm-text">'+esc(message)+'</p><div class="actions">'+buttons+'</div>';
   d.addEventListener('close',()=>d.remove());
-  d.querySelector('[data-answer=no]').addEventListener('click',()=>d.close());
+  for(const b of d.querySelectorAll('button'))b.addEventListener('click',()=>d.close());
+  document.body.append(d);d.showModal();d.querySelector('[data-answer=no],[data-answer=ok]').focus();return d;
+}
+function openPageConfirm(message,again){
+  const repeat=again??repeatableAction(globalThis.event);
+  if(!repeat)return false;
+  const agreed=[...confirmedMessages,message],d=openPageDialog(message,'<button type="button" data-answer="yes">確定</button><button type="button" class="alt" data-answer="no">取消</button>');
+  if(!d)return false;
   d.querySelector('[data-answer=yes]').addEventListener('click',()=>{
-    d.close();d.remove();
+    d.remove();
     confirmedMessages=agreed;try{repeat();}finally{confirmedMessages=[];}
   });
-  document.body.append(d);d.showModal();d.querySelector('[data-answer=no]').focus();return true;
+  return true;
 }
 function equipmentMarket(){return CONFIG.equipment.enabled?'<div class="actions">'+btn('裝備市集與維修','openEquipmentMarket()',!!s.battle,'alt')+'</div>':''}
 function equipmentMarketContents(){
@@ -7447,7 +7458,7 @@ function upgradeRelease(x){
   return x;
 }
 function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}save();render()}
-function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){alert('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!validRelease(upgradeRelease(x)))throw Error();if(s&&!askConfirm('以匯入存檔取代目前旅程？',()=>installJourney(x)))return;installJourney(x)}catch(e){alert('存檔無法讀取或格式不符。')}};f.click()}
+function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){showNotice('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}if(!validRelease(upgradeRelease(x)))throw Error();if(s&&!askConfirm('以匯入存檔取代目前旅程？',()=>installJourney(x)))return;installJourney(x)}catch(e){showNotice('存檔無法讀取或格式不符。')}};f.click()}
 function resetGame(){if(askConfirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
 try{let x=JSON.parse(localStorage.getItem(KEY));if(validRelease(upgradeRelease(x)))s=hydrateJourney(x)}catch(e){}render();
 </script></body></html>
