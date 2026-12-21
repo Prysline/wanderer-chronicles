@@ -56,7 +56,7 @@ function personGearDemand(n,type){
   if(!n||n===s.player||!s.npcs.includes(n)||!CONFIG.equipment.enabled||!personWantedGear(n).includes(type))return null;
   const item=bestOwned(gearActorView(n),type)[0],threshold=CONFIG.equipment.npcRepairAt,
     reserve=personReserve(n),needsReplacement=!item||item.durability<=threshold;
-  const repairCost=item?Equipment.repairPrice(item):null;
+  const repairCost=item?Equipment.repairPrice(item,s,n):null;
   const repairPossible=!!item&&item.maxDurability-CONFIG.equipment.repairLoss>item.durability;
   return {type,ownedId:item?.id??null,durability:item?.durability??null,needsReplacement,reserve,
     repairCost,repairPossible,repairAffordable:repairPossible&&n.gold-repairCost>=reserve,

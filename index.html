@@ -553,9 +553,11 @@ const TEXT_MESSAGES={
   'journal.public-delivery':{who:'person',quest:'quest'},
   'journal.public-accepted':{who:'person',quest:'quest',good:'good',qty:'count',cost:'money'},
   'journal.public-done':{who:'person',quest:'quest',reward:'money'},
+  'journal.goods-sold':{who:'person',good:'good',qty:'count'},
   'journal.gear-retired':{who:'person',gear:'gear',item:'count'},
   'journal.gear-broken':{who:'person',gear:'gear',item:'count'},
   'journal.gear-repaired':{who:'person',gear:'gear',item:'count'},
+  'journal.gear-repaired-material':{who:'person',good:'good',gear:'gear',item:'count'},
   'journal.gear-bought':{who:'person',gear:'gear',item:'count'},
   'journal.gear-sold':{who:'person',gear:'gear',item:'count'},
   'journal.gear-looted':{who:'person',gear:'gear',item:'count'},
@@ -565,6 +567,7 @@ const TEXT_MESSAGES={
   'journal.gear-buy-own':{gear:'gear',item:'count'},
   'journal.gear-sell-own':{gear:'gear',item:'count'},
   'journal.gear-repair-own':{gear:'gear',item:'count'},
+  'journal.gear-repair-material-own':{good:'good',gear:'gear',item:'count'},
   'journal.gear-traded':{buyer:'person',seller:'person',cost:'money',gear:'gear',item:'count'},
   'journal.stock-bought':{who:'person',good:'good',qty:'count',cost:'money'},
   'journal.stock-bought-for':{who:'person',good:'good',qty:'count',cost:'money',town:'place'},
@@ -893,9 +896,11 @@ TEXT_LANGUAGES['zh-Hant']={
   'journal.public-delivery':'{who}承接公共運送：{quest}，貨物由需求方提供，運費已預留。',
   'journal.public-accepted':'{who}接受公共委託：{quest}，採購 {good} ×{qty}，支出 {cost} G，報酬已預留。',
   'journal.public-done':'{who}完成公共委託：{quest}，取得 {reward} G。',
+  'journal.goods-sold':'{who}出售{good} ×{qty}。',
   'journal.gear-retired':'{who}的{gear} #{item} 已永久損毀。',
   'journal.gear-broken':'{who}的{gear} #{item} 已失效，需要維修。',
   'journal.gear-repaired':'{who}維修{gear} #{item}。',
+  'journal.gear-repaired-material':'{who}用自備{good}維修{gear} #{item}。',
   'journal.gear-bought':'{who}購買{gear} #{item}。',
   'journal.gear-sold':'{who}出售備用{gear} #{item}。',
   'journal.gear-looted':'{who}在戰鬥中取得{gear} #{item}。',
@@ -905,6 +910,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'journal.gear-buy-own':'你購買{gear} #{item}。',
   'journal.gear-sell-own':'你出售{gear} #{item}。',
   'journal.gear-repair-own':'你維修{gear} #{item}。',
+  'journal.gear-repair-material-own':'你用自備{good}維修{gear} #{item}。',
   'journal.gear-traded':'{buyer}向{seller}購買{gear} #{item}，{cost} G。',
   'journal.stock-bought':'{who}採購商貨 {good} ×{qty}，成本 {cost} G。',
   'journal.stock-bought-for':'{who}採購商貨 {good} ×{qty}，成本 {cost} G，預計前往{town}。',
@@ -1049,14 +1055,18 @@ const CONFIG = {
   externalEconomy:{
     revenue:[6,10,5,8,6],maintenance:[3,5,2,5,4],
     imports:[[0,1,0,0],[1,1,0,0],[0,0,0,0],[1,1,0,0],[2,1,0,0]],
-    exports:[[2,0,0,0],[1,1,0,0],[1,2,0,0],[0,0,0,0],[0,0,0,0]]
+    exports:[[2,0,0,0],[1,1,0,1],[1,2,0,0],[0,0,0,0],[0,0,0,0]]
   },
-  // Goods used up only by gear. target, cap and priceStep follow the same regional scale as
-  // other goods; opening is the stock each town starts with, also when an older save is converted.
+  // Goods used up only by gear. target, cap, priceStep and production follow the same regional scale
+  // as other goods; opening is the stock each town starts with, also when an older save is converted.
   materials:{
-    iron:{target:12,cap:30,priceStep:3,opening:[24,30,18,36,24]},
-    fur:{target:3,cap:8,priceStep:1,opening:[4,6,6,6,4]}
+    iron:{target:12,cap:30,priceStep:3,production:[0,0,0,1,0],opening:[24,30,18,36,24]},
+    fur:{target:3,cap:8,priceStep:1,production:[0,0,1,0,0],opening:[4,6,6,6,4]}
   },
+  // One piece per repair or new item. The repair price includes it: bringing one takes off its local
+  // price, at most half the repair, and a town without any charges shortagePercent. A market that
+  // needs new gear but has no material is stocked only every other restock.
+  gearMaterial:{shortagePercent:150,types:{armor:'fur',sword:'iron',huntingKnife:'iron',herbKnife:'iron',workTool:'iron'}},
   // v0.4-C reversible initial resource / discovery parameters.
   placeExploration: {
     townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],
@@ -3675,6 +3685,16 @@ function npcSellHerbs(n){
   if(sold)log('journal.herb-sold',{who:n,qty:sold});
   return sold;
 }
+// Materials someone other than a merchant came by: one sale of whatever the town takes.
+function npcSellMaterials(n){
+  if(n.role==='merchant'||contractActorHeld(n.id)||npcPublicDelivery(s,n.id))return;
+  for(const g of goodIds.keys()){
+    if(!materialRule(g)||!n.cargo[g])continue;
+    let sold=0;
+    while(n.cargo[g]>0&&(settlePublicPurchase(n,g,'cargo')||townMarketGood(s,n,g,'cargo',false,1,salePriceFor(n,n.loc,g),marketCap(g,n.loc))&&++sold));
+    if(sold)log('journal.goods-sold',{who:n,good:goodIds[g],qty:sold});
+  }
+}
 // When regular purchases cannot cover basic provisions, use only the
 // actor's uncommitted stock and ordinary sales. Never consume escrow cargo
 // or cancel a commercial delivery merely to obtain food.
@@ -3768,6 +3788,7 @@ function chooseNpcActivity(n){
   if(livelihoodSaleEnabled()&&npcSellReadyPublicGoods(n))n.action={id:'sell-own'};
   if(CONFIG.life.enabled&&personHerbNeed(n))npcUseHerb(n,false);
   if(CONFIG.equipment.enabled)npcEquipmentDecision(n);
+  npcSellMaterials(n);
   if(s.v===6&&s.quests.some(q=>publicDeliveryNpcPlan(q,n))){
     const p=npcProcurementOpportunity(n);
     if(p?.kind==='public'&&acceptNpcPublicDelivery(s.quests.find(q=>q.id===p.questId),n)){
@@ -4576,7 +4597,25 @@ const Equipment = (function equipmentCore(){
   }
   function buyPrice(item){return Math.max(1,Math.ceil(types[item.type].price*(config.maxDurability+item.durability)/(2*config.maxDurability)))}
   function sellPrice(item){return Math.floor(types[item.type].price*item.durability/(2*config.maxDurability))}
-  function repairPrice(item){return Math.ceil(types[item.type].price/2)}
+  const plainRepair=item=>Math.ceil(types[item.type].price/2);
+  // The good that gear of this type uses up, or -1 where only food and herbs exist.
+  function materialOf(type){return MATERIAL_GOODS?goodIds.indexOf(CONFIG.gearMaterial.types[type]):-1}
+  // An NPC does not use goods that are on their way to someone.
+  function ownMaterial(w,n,g){
+    if(n===w.player)return n[goodIds[g]]>0;
+    return w.npcs.includes(n)&&n.cargo[g]>0&&!n.personTradeRoute&&!contractActorHeld(n.id)&&!npcPublicDelivery(w,n.id);
+  }
+  // What a repair costs this person in the town they are in, and whose material it uses.
+  function repairQuote(w,n,item){
+    const g=materialOf(item.type),plain=plainRepair(item);
+    if(g<0)return {g,from:null,cost:plain,saved:0};
+    const stock=w.towns[n.loc].stock[g];
+    if(ownMaterial(w,n,g)){const saved=Math.min(price(n.loc,g,stock),Math.floor(plain/2));return {g,from:'own',cost:plain-saved,saved};}
+    return stock>0?{g,from:'town',cost:plain,saved:0}:{g,from:'none',cost:Math.ceil(plain*CONFIG.gearMaterial.shortagePercent/100),saved:0};
+  }
+  // Without a person: the price where the town has the material.
+  function repairPrice(item,w=null,n=null){return n?repairQuote(w,n,item).cost:plainRepair(item)}
+  function useMaterial(holder,key,g){return settleAssetMoves([{from:goodCell(holder,key,g),to:null,amount:1,reason:'gear-material'}])}
   const marketFor=(w,n)=>w.equipment?.markets[n.loc];
   function buy(w,n,id,reserve=0){
     if(!manage(w,n)||!n.gear||!int(reserve))return false;
@@ -4612,10 +4651,15 @@ const Equipment = (function equipmentCore(){
   function repair(w,n,id,reserve=0){
     if(!manage(w,n)||!int(reserve))return false;
     const item=find(n,id);if(!item)return false;
-    const cap=item.maxDurability-config.repairLoss,cost=repairPrice(item);
+    const cap=item.maxDurability-config.repairLoss,quote=repairQuote(w,n,item),{g,from}=quote;
     // A repair must restore useful durability; it cannot improve resale without cost.
-    if(cap<=item.durability||!settleTownCash(w,n.loc,n,'background',true,cost,reserve))return false;
-    item.maxDurability=cap;item.durability=cap;return true;
+    if(cap<=item.durability||!settleTownCash(w,n.loc,n,'background',true,quote.cost,reserve))return false;
+    // The quote has just counted the piece, so using it cannot fail after payment.
+    if(from==='own'){
+      if(n===w.player)useMaterial(n,goodIds[g],g);
+      else{useMaterial(n.cargo,g,g);cargoCostRemove(w,n,g,1);}
+    }else if(from==='town')useMaterial(w.towns[n.loc].stock,g,g);
+    item.maxDurability=cap;item.durability=cap;return quote;
   }
   // Call after a completed victory only. The battle settlement is responsible for
   // awarding at most once. No automatic equip or extra world RNG.
@@ -4628,10 +4672,15 @@ const Equipment = (function equipmentCore(){
     const e=w.equipment;
     if(!e||w.dead||w.day-e.restockDay<config.restockDays)return 0;
     let count=0;
-    for(const market of e.markets)for(const type of keys){
-      if(market.some(i=>i.type===type))continue;
-      const item=allocate(e,type);if(item){market.push(item);count++}
-    }
+    const lateTurn=Math.floor((w.day-CONFIG.start.day)/config.restockDays)%2===1;
+    e.markets.forEach((market,i)=>{for(const type of keys){
+      if(market.some(x=>x.type===type))continue;
+      const g=materialOf(type),stock=w.towns[i].stock;
+      if(g>=0&&!stock[g]&&lateTurn)continue;
+      const item=allocate(e,type);if(!item)continue;
+      if(g>=0&&stock[g])useMaterial(stock,g,g);
+      market.push(item);count++;
+    }});
     e.restockDay=w.day;return count;
   }
   // Optional additive v:2 state. Reject partial schemas and duplicate identities
@@ -4660,7 +4709,7 @@ const Equipment = (function equipmentCore(){
     }
     return e.markets.every(m=>Array.isArray(m)&&m.every(itemOK)&&keys.every(k=>m.filter(i=>i.type===k).length<=config.stockPerType));
   }
-  return Object.freeze({types,config,initialize,initializeActor,equip,unequip,bonus,wear,buyPrice,sellPrice,repairPrice,buy,sell,transfer,repair,grant,restock,valid});
+  return Object.freeze({types,config,initialize,initializeActor,equip,unequip,bonus,wear,buyPrice,sellPrice,repairPrice,repairQuote,buy,sell,transfer,repair,grant,restock,valid});
 })();
 
 /* Game integration: read-only previews do not materialize an old save.
@@ -4704,8 +4753,10 @@ function npcEquipmentDecision(n){
   for(const type of wanted){
     const owned=bestOwned(n,type),item=owned[0];
     if(item){
-      if(item.durability<=c.npcRepairAt&&Equipment.repair(s,n,item.id,reserve)){
-        Equipment.equip(s,n,item.id);log('journal.gear-repaired',{who:n,gear:type,item:item.id});return;
+      const repaired=item.durability<=c.npcRepairAt&&Equipment.repair(s,n,item.id,reserve);
+      if(repaired){
+        const own=repaired.from==='own';
+        Equipment.equip(s,n,item.id);log(own?'journal.gear-repaired-material':'journal.gear-repaired',{who:n,gear:type,item:item.id,...(own?{good:goodIds[repaired.g]}:{})});return;
       }
       if(item.durability>0&&Equipment.equip(s,n,item.id))return;
       if(!CONFIG.personTrade.enabled||item.durability>0)continue;
@@ -4755,7 +4806,8 @@ function playerGearAction(action,id,tab){
   if(!ok)return false;
   s=w;
   if(action==='buy'||action==='sell')trainAbility(s.player,'trade');
-  log('journal.gear-'+action+'-own',{gear:item.type,item:item.id});
+  if(ok.from==='own')log('journal.gear-repair-material-own',{gear:item.type,item:item.id,good:goodIds[ok.g]});
+  else log('journal.gear-'+action+'-own',{gear:item.type,item:item.id});
   commit();
   if(tab===2||tab===3){openPerson(s.player.id);personTab(tab);restorePersonUI(view)}
   else if(['buy','sell','repair'].includes(action))document.getElementById('equipment-market')?.setAttribute?.('open','');
@@ -4774,7 +4826,8 @@ function goodCell(holder,key,g,capacity=Number.MAX_SAFE_INTEGER,missingZero=fals
 }
 // Validate all gross outgoing quantities and final capacities before any write.
 // Incoming funds in this transaction cannot finance another outgoing leg.
-// The only permitted non-transfer here is the existing immediate herb use.
+// The only permitted non-transfers here are the immediate herb use and the piece of
+// material that a repair or new gear uses up.
 function settleAssetMoves(moves){
   if(!Array.isArray(moves)||!moves.length)return false;
   const integer=v=>Number.isSafeInteger(v)&&v>=0,holders=new Map(),rows=[];
@@ -4795,7 +4848,7 @@ function settleAssetMoves(moves){
     if(!m||!integer(m.amount)||m.amount===0)return false;
     const from=row(m.from);if(!from)return false;
     if(m.to===null){
-      if(m.reason!=='herb-use'||from.unit!=='herb')return false;
+      if(m.reason==='gear-material'?!Object.hasOwn(CONFIG.materials,from.unit):m.reason!=='herb-use'||from.unit!=='herb')return false;
     }else{
       const to=row(m.to);
       if(!to||to===from||from.unit!==to.unit||m.reason!==undefined)return false;
@@ -5833,7 +5886,7 @@ function personGearDemand(n,type){
   if(!n||n===s.player||!s.npcs.includes(n)||!CONFIG.equipment.enabled||!personWantedGear(n).includes(type))return null;
   const item=bestOwned(gearActorView(n),type)[0],threshold=CONFIG.equipment.npcRepairAt,
     reserve=personReserve(n),needsReplacement=!item||item.durability<=threshold;
-  const repairCost=item?Equipment.repairPrice(item):null;
+  const repairCost=item?Equipment.repairPrice(item,s,n):null;
   const repairPossible=!!item&&item.maxDurability-CONFIG.equipment.repairLoss>item.durability;
   return {type,ownedId:item?.id??null,durability:item?.durability??null,needsReplacement,reserve,
     repairCost,repairPossible,repairAffordable:repairPossible&&n.gold-repairCost>=reserve,
@@ -6456,7 +6509,7 @@ function contractNeed(q,n){
   const item=bestOwned(gearActorView(n),q.type)[0];
   if(item&&item.durability>CONFIG.equipment.npcRepairAt)return null;
   if(item&&item.maxDurability-CONFIG.equipment.repairLoss>item.durability&&
-     n.gold-Equipment.repairPrice(item)>=personReserve(n))return null;
+     n.gold-Equipment.repairPrice(item,s,n)>=personReserve(n))return null;
   return {min:Math.max(CONFIG.equipment.npcRepairAt,item?item.durability+CONFIG.equipment.repairLoss:0)};
 }
 function contractGearItem(q,n,need){
@@ -6963,7 +7016,7 @@ function townWork(){
   log('journal.work-done-own',{wage,stock:CONFIG.life.workOutput});tick();commit();
 }
 function refreshHuntObjectives(){for(const q of s.quests){if(q.type==='hunt'&&!q.done&&['open','active'].includes(q.status)&&huntObjectiveGone(q)){if(q.status==='active')log('journal.quest-cancelled',{quest:questValue(q)});expireTownQuest(q);}}}
-function updateWorld(){const externalAccessToday=externalEconomyEnabled()?towns.map((_,i)=>externalAccess(s,i)):null;if(banditEnabled())advanceBanditDay(s);recoverResourceStocks(s);ensureEquipment();refreshPersonContracts();expireVisitors();if(CONFIG.equipment.enabled)Equipment.restock(s);for(let i=0;i<towns.length;i++){let t=s.towns[i];for(let g=0;g<goods.length;g++){if(materialRule(g))continue;let food=minuteNpcEnabled()&&g===0,cheap=goodBasePrice(i,g)<=CONFIG.market.cheapBaseMax;let production=food?(cheap?lifeConfig.foodCheapProduction:lifeConfig.foodProduction):(cheap?CONFIG.market.cheapProduction:CONFIG.market.normalProduction);const requested=rand(...(food?lifeConfig.foodConsumption:CONFIG.market.consumption));if(s.v===6){if(!settleRegionalBackground(s,i,g,requested,production))throw Error('invalid background settlement')}else t.stock[g]=clamp(t.stock[g]+production-requested,0,marketCap(g))}if(!banditEnabled()&&rng()<CONFIG.world.dangerRiseChance){t.danger=clamp(t.danger+CONFIG.world.dangerRise,0,CONFIG.world.dangerMax);log('journal.bandits-appeared',{town:townId(i)},'world')}}if(externalAccessToday)advanceExternalEconomy(s,externalAccessToday);if(!minuteNpcEnabled())for(let n of s.npcs){const from=n.loc;try{if(CONFIG.life.enabled&&npcProvision(n))continue;if(npcContractStep(n))continue;let i=n.loc,t=s.towns[i];if(n.role==='merchant'){if(CONFIG.personTrade.enabled){npcPersonalMerchant(n);continue}let g=n.cargo[0]>0?0:n.cargo[1]>0?1:-1;if(g>=0&&t.stock[g]<CONFIG.npc.sellStockBelow){let amt=Math.min(n.cargo[g],CONFIG.market.stockCap-t.stock[g]),revenue=salePriceFor(n,i,g)*amt;if(amt>0&&Number.isSafeInteger(n.gold+revenue)){n.gold+=revenue;t.stock[g]+=amt;n.cargo[g]-=amt;n.action={id:'sell',good:goodIds[g]};trainAbility(n,'trade')}else n.action={id:'seek-trade'};}else{let opts=[];for(let j of adj(i))for(let k=0;k<goods.length;k++)opts.push({j,k,profit:salePriceFor(n,j,k)-price(i,k)});opts.sort((a,b)=>b.profit-a.profit);let o=opts[0];if(g<0&&o.profit>0&&t.stock[o.k]>=CONFIG.npc.tradeQty&&n.gold>=price(i,o.k)*CONFIG.npc.tradeQty){n.gold-=price(i,o.k)*CONFIG.npc.tradeQty;t.stock[o.k]-=CONFIG.npc.tradeQty;n.cargo[o.k]=CONFIG.npc.tradeQty;trainAbility(n,'trade');n.loc=o.j;n.action={id:'haul',good:goodIds[o.k],to:'town-'+(o.j)};log('journal.left-with-goods',{who:n,good:goodIds[o.k],town:townId(i)})}else{n.action={id:'seek-trade'};if(rng()<CONFIG.npc.seekChance)n.loc=adj(i)[rand(0,adj(i).length-1)]}}}else if(n.role==='hunter'){if(CONFIG.personTrade.enabled){npcPersonalHunter(n);continue}if(t.stock[1]<CONFIG.market.stockCap){prepareNpcGear(n,'herb');let qty=Math.min(CONFIG.market.stockCap-t.stock[1],CONFIG.ability.enabled?gatherYield(1,n):1);t.stock[1]+=qty;n.gold+=CONFIG.npc.hunterIncome*qty;n.action={id:'gather-sell-herb'};trainAbility(n,'herb');gearWear(n,'herb')}else{n.action={id:'relocate'};n.loc=adj(i)[rand(0,adj(i).length-1)]}}else{if(t.danger>0){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend')}if(t.danger>0&&rng()<mercChance(n)){t.danger--;n.gold+=CONFIG.npc.mercIncome;n.wins++;n.action={id:'clear-bandits'};trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);log('journal.bandits-cleared',{who:n,town:townId(i)})}else{n.action={id:'patrol'};if(rng()<CONFIG.npc.patrolMoveChance)n.loc=adj(i)[rand(0,adj(i).length-1)]}}}finally{contractIssuerMoved(n,from);refreshPersonContracts()}}if(CONFIG.life.enabled)for(const n of s.npcs){npcUseHerb(n);if(minuteNpcEnabled())delete n.npcDayKind;}if(CONFIG.equipment.enabled)for(const n of s.npcs)if(!npcInTransit(n)&&(!minuteNpcEnabled()||!n.npcActivity))npcEquipmentDecision(n);for(let q of s.quests){if(q.type==='hunt'&&!q.done&&['open','active'].includes(q.status)&&huntObjectiveGone(q)){if(q.status==='active')log('journal.quest-cancelled',{quest:questValue(q)});expireTownQuest(q);continue}if(['open','active'].includes(q.status)&&s.day>q.until&&!(transportQuest(q)&&q.returning)){if(playerTownQuest(q)){s.player.rep-=CONFIG.quest.expiryRepLoss;log('journal.quest-expired',{quest:questValue(q),rep:CONFIG.quest.expiryRepLoss},'player',true)}expireTownQuest(q)}}s.quests=s.quests.filter(q=>['open','active'].includes(q.status)||s.day-q.until<CONFIG.quest.historyDays);if(s.v===6)refreshPublicDeliveryOffers();for(let i=0;i<towns.length;i++)makeQuests(i);refreshPersonContracts();expireVisitors();publishPersonContracts();spawnVisitor()}
+function updateWorld(){const externalAccessToday=externalEconomyEnabled()?towns.map((_,i)=>externalAccess(s,i)):null;if(banditEnabled())advanceBanditDay(s);recoverResourceStocks(s);ensureEquipment();refreshPersonContracts();expireVisitors();if(CONFIG.equipment.enabled)Equipment.restock(s);for(let i=0;i<towns.length;i++){let t=s.towns[i];for(let g=0;g<goods.length;g++){if(materialRule(g)){if(!settleRegionalBackground(s,i,g,0,materialRule(g).production[i]))throw Error('invalid background settlement');continue}let food=minuteNpcEnabled()&&g===0,cheap=goodBasePrice(i,g)<=CONFIG.market.cheapBaseMax;let production=food?(cheap?lifeConfig.foodCheapProduction:lifeConfig.foodProduction):(cheap?CONFIG.market.cheapProduction:CONFIG.market.normalProduction);const requested=rand(...(food?lifeConfig.foodConsumption:CONFIG.market.consumption));if(s.v===6){if(!settleRegionalBackground(s,i,g,requested,production))throw Error('invalid background settlement')}else t.stock[g]=clamp(t.stock[g]+production-requested,0,marketCap(g))}if(!banditEnabled()&&rng()<CONFIG.world.dangerRiseChance){t.danger=clamp(t.danger+CONFIG.world.dangerRise,0,CONFIG.world.dangerMax);log('journal.bandits-appeared',{town:townId(i)},'world')}}if(externalAccessToday)advanceExternalEconomy(s,externalAccessToday);if(!minuteNpcEnabled())for(let n of s.npcs){const from=n.loc;try{if(CONFIG.life.enabled&&npcProvision(n))continue;if(npcContractStep(n))continue;let i=n.loc,t=s.towns[i];if(n.role==='merchant'){if(CONFIG.personTrade.enabled){npcPersonalMerchant(n);continue}let g=n.cargo[0]>0?0:n.cargo[1]>0?1:-1;if(g>=0&&t.stock[g]<CONFIG.npc.sellStockBelow){let amt=Math.min(n.cargo[g],CONFIG.market.stockCap-t.stock[g]),revenue=salePriceFor(n,i,g)*amt;if(amt>0&&Number.isSafeInteger(n.gold+revenue)){n.gold+=revenue;t.stock[g]+=amt;n.cargo[g]-=amt;n.action={id:'sell',good:goodIds[g]};trainAbility(n,'trade')}else n.action={id:'seek-trade'};}else{let opts=[];for(let j of adj(i))for(let k=0;k<goods.length;k++)opts.push({j,k,profit:salePriceFor(n,j,k)-price(i,k)});opts.sort((a,b)=>b.profit-a.profit);let o=opts[0];if(g<0&&o.profit>0&&t.stock[o.k]>=CONFIG.npc.tradeQty&&n.gold>=price(i,o.k)*CONFIG.npc.tradeQty){n.gold-=price(i,o.k)*CONFIG.npc.tradeQty;t.stock[o.k]-=CONFIG.npc.tradeQty;n.cargo[o.k]=CONFIG.npc.tradeQty;trainAbility(n,'trade');n.loc=o.j;n.action={id:'haul',good:goodIds[o.k],to:'town-'+(o.j)};log('journal.left-with-goods',{who:n,good:goodIds[o.k],town:townId(i)})}else{n.action={id:'seek-trade'};if(rng()<CONFIG.npc.seekChance)n.loc=adj(i)[rand(0,adj(i).length-1)]}}}else if(n.role==='hunter'){if(CONFIG.personTrade.enabled){npcPersonalHunter(n);continue}if(t.stock[1]<CONFIG.market.stockCap){prepareNpcGear(n,'herb');let qty=Math.min(CONFIG.market.stockCap-t.stock[1],CONFIG.ability.enabled?gatherYield(1,n):1);t.stock[1]+=qty;n.gold+=CONFIG.npc.hunterIncome*qty;n.action={id:'gather-sell-herb'};trainAbility(n,'herb');gearWear(n,'herb')}else{n.action={id:'relocate'};n.loc=adj(i)[rand(0,adj(i).length-1)]}}else{if(t.danger>0){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend')}if(t.danger>0&&rng()<mercChance(n)){t.danger--;n.gold+=CONFIG.npc.mercIncome;n.wins++;n.action={id:'clear-bandits'};trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);log('journal.bandits-cleared',{who:n,town:townId(i)})}else{n.action={id:'patrol'};if(rng()<CONFIG.npc.patrolMoveChance)n.loc=adj(i)[rand(0,adj(i).length-1)]}}}finally{contractIssuerMoved(n,from);refreshPersonContracts()}}if(CONFIG.life.enabled)for(const n of s.npcs){npcUseHerb(n);if(minuteNpcEnabled())delete n.npcDayKind;}if(CONFIG.equipment.enabled)for(const n of s.npcs)if(!npcInTransit(n)&&(!minuteNpcEnabled()||!n.npcActivity))npcEquipmentDecision(n);for(let q of s.quests){if(q.type==='hunt'&&!q.done&&['open','active'].includes(q.status)&&huntObjectiveGone(q)){if(q.status==='active')log('journal.quest-cancelled',{quest:questValue(q)});expireTownQuest(q);continue}if(['open','active'].includes(q.status)&&s.day>q.until&&!(transportQuest(q)&&q.returning)){if(playerTownQuest(q)){s.player.rep-=CONFIG.quest.expiryRepLoss;log('journal.quest-expired',{quest:questValue(q),rep:CONFIG.quest.expiryRepLoss},'player',true)}expireTownQuest(q)}}s.quests=s.quests.filter(q=>['open','active'].includes(q.status)||s.day-q.until<CONFIG.quest.historyDays);if(s.v===6)refreshPublicDeliveryOffers();for(let i=0;i<towns.length;i++)makeQuests(i);refreshPersonContracts();expireVisitors();publishPersonContracts();spawnVisitor()}
 function travel(i){if(townBlocked()||!adj(s.player.loc).includes(i))return;if(minuteNpcEnabled()){if(startLifeActivity('travel',lifeConfig.roadMinutes,{mode:'time'},i))playLifeActivity();return;}s.player.loc=i;reconcileLifeProgress();tick('travel');if(!s.dead){log('journal.arrived',{place:townId(i)});if(rng()<s.towns[i].danger*CONFIG.world.travelEncounterPerDanger)startBattle(false)}commit()}
 function trade(g,buy){if(townBlocked()||!validGood(g))return;let t=s.towns[s.player.loc],k=inventory(g),p=buy?price(s.player.loc,g):salePriceFor(s.player,s.player.loc,g);if(townMarketGood(s,s.player,g,'personal',buy,1,p,marketCap(g,s.player.loc))){trainAbility(s.player,'trade');logMarketTrade(g,buy,p)}commit()}
 function rest(){if(playerOutsideTown())return;if(CONFIG.minuteLife.enabled){runLifeActivity('inn');return;}if(blocked()||!settleTownCash(s,s.player.loc,s.player,'background',true,CONFIG.survival.innCost))return;tick();if(!s.dead){s.player.hp=s.player.maxhp;log('journal.inn-rest')}commit()}// Legacy daily test/simulation entry, until all action policies use minute activities.

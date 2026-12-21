@@ -163,6 +163,16 @@ function npcSellHerbs(n){
   if(sold)log('journal.herb-sold',{who:n,qty:sold});
   return sold;
 }
+// Materials someone other than a merchant came by: one sale of whatever the town takes.
+function npcSellMaterials(n){
+  if(n.role==='merchant'||contractActorHeld(n.id)||npcPublicDelivery(s,n.id))return;
+  for(const g of goodIds.keys()){
+    if(!materialRule(g)||!n.cargo[g])continue;
+    let sold=0;
+    while(n.cargo[g]>0&&(settlePublicPurchase(n,g,'cargo')||townMarketGood(s,n,g,'cargo',false,1,salePriceFor(n,n.loc,g),marketCap(g,n.loc))&&++sold));
+    if(sold)log('journal.goods-sold',{who:n,good:goodIds[g],qty:sold});
+  }
+}
 // When regular purchases cannot cover basic provisions, use only the
 // actor's uncommitted stock and ordinary sales. Never consume escrow cargo
 // or cancel a commercial delivery merely to obtain food.
@@ -256,6 +266,7 @@ function chooseNpcActivity(n){
   if(livelihoodSaleEnabled()&&npcSellReadyPublicGoods(n))n.action={id:'sell-own'};
   if(CONFIG.life.enabled&&personHerbNeed(n))npcUseHerb(n,false);
   if(CONFIG.equipment.enabled)npcEquipmentDecision(n);
+  npcSellMaterials(n);
   if(s.v===6&&s.quests.some(q=>publicDeliveryNpcPlan(q,n))){
     const p=npcProcurementOpportunity(n);
     if(p?.kind==='public'&&acceptNpcPublicDelivery(s.quests.find(q=>q.id===p.questId),n)){

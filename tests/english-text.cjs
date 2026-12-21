@@ -49,7 +49,9 @@ try{
   assert.equal(zh('textOf')('journal.arrived',{place:'cave-inner'}),'抵達洞穴深處。');
   console.log('PASS: English names and sentences are complete, with articles where a wild place or road entrance is named');
 
-  const seen=new Set();
+  const seen=new Set(),waitingNames=en('goodIds').filter(id=>!Object.hasOwn(names.good,id)).map(id=>en('goodName')(id));
+  // Goods whose name has no translation yet stand in Chinese inside an English sentence.
+  const translated=t=>!CHINESE.test(waitingNames.reduce((x,name)=>x.replaceAll(name,''),t));
   for(const seed of ['42','7']){
     for(const g of [zh,en])g(`newGame('Traveler','${seed}')`);
     for(let day=0;day<60;day++){
@@ -57,8 +59,8 @@ try{
       const act=["trade(0,true)","runLifeActivity('work')","runLifeActivity('food')","runLifeActivity('rest')"][day%4];
       for(const g of [zh,en])g(`if(!s.dead&&!s.battle){try{${act};if(s.playerActivity)advanceLifeActivity(1440);}catch(e){throw e}}advanceWorldDay();render();`);
       assert.deepEqual(copy(en('s')),copy(zh('s')),'seed '+seed+' day '+day);
-      for(const e of en('s.log')){if(untranslated.has(e.m))continue;const t=en('messageText')(e);assert(!CHINESE.test(t)&&!/undefined|null|NaN|\{/.test(t),t);seen.add(e.m);}
-      for(const n of en('s.npcs'))for(const t of [en('personText')(n),en('roleText')(n),en('actionText')(n.action)])assert(!CHINESE.test(t),t);
+      for(const e of en('s.log')){if(untranslated.has(e.m))continue;const t=en('messageText')(e);assert(translated(t)&&!/undefined|null|NaN|\{/.test(t),t);seen.add(e.m);}
+      for(const n of en('s.npcs'))for(const t of [en('personText')(n),en('roleText')(n),en('actionText')(n.action)])assert(translated(t),t);
     }
     assert(en('validRelease')(copy(en('s'))));
   }

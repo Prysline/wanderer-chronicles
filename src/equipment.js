@@ -87,7 +87,25 @@ const Equipment = (function equipmentCore(){
   }
   function buyPrice(item){return Math.max(1,Math.ceil(types[item.type].price*(config.maxDurability+item.durability)/(2*config.maxDurability)))}
   function sellPrice(item){return Math.floor(types[item.type].price*item.durability/(2*config.maxDurability))}
-  function repairPrice(item){return Math.ceil(types[item.type].price/2)}
+  const plainRepair=item=>Math.ceil(types[item.type].price/2);
+  // The good that gear of this type uses up, or -1 where only food and herbs exist.
+  function materialOf(type){return MATERIAL_GOODS?goodIds.indexOf(CONFIG.gearMaterial.types[type]):-1}
+  // An NPC does not use goods that are on their way to someone.
+  function ownMaterial(w,n,g){
+    if(n===w.player)return n[goodIds[g]]>0;
+    return w.npcs.includes(n)&&n.cargo[g]>0&&!n.personTradeRoute&&!contractActorHeld(n.id)&&!npcPublicDelivery(w,n.id);
+  }
+  // What a repair costs this person in the town they are in, and whose material it uses.
+  function repairQuote(w,n,item){
+    const g=materialOf(item.type),plain=plainRepair(item);
+    if(g<0)return {g,from:null,cost:plain,saved:0};
+    const stock=w.towns[n.loc].stock[g];
+    if(ownMaterial(w,n,g)){const saved=Math.min(price(n.loc,g,stock),Math.floor(plain/2));return {g,from:'own',cost:plain-saved,saved};}
+    return stock>0?{g,from:'town',cost:plain,saved:0}:{g,from:'none',cost:Math.ceil(plain*CONFIG.gearMaterial.shortagePercent/100),saved:0};
+  }
+  // Without a person: the price where the town has the material.
+  function repairPrice(item,w=null,n=null){return n?repairQuote(w,n,item).cost:plainRepair(item)}
+  function useMaterial(holder,key,g){return settleAssetMoves([{from:goodCell(holder,key,g),to:null,amount:1,reason:'gear-material'}])}
   const marketFor=(w,n)=>w.equipment?.markets[n.loc];
   function buy(w,n,id,reserve=0){
     if(!manage(w,n)||!n.gear||!int(reserve))return false;
@@ -123,10 +141,15 @@ const Equipment = (function equipmentCore(){
   function repair(w,n,id,reserve=0){
     if(!manage(w,n)||!int(reserve))return false;
     const item=find(n,id);if(!item)return false;
-    const cap=item.maxDurability-config.repairLoss,cost=repairPrice(item);
+    const cap=item.maxDurability-config.repairLoss,quote=repairQuote(w,n,item),{g,from}=quote;
     // A repair must restore useful durability; it cannot improve resale without cost.
-    if(cap<=item.durability||!settleTownCash(w,n.loc,n,'background',true,cost,reserve))return false;
-    item.maxDurability=cap;item.durability=cap;return true;
+    if(cap<=item.durability||!settleTownCash(w,n.loc,n,'background',true,quote.cost,reserve))return false;
+    // The quote has just counted the piece, so using it cannot fail after payment.
+    if(from==='own'){
+      if(n===w.player)useMaterial(n,goodIds[g],g);
+      else{useMaterial(n.cargo,g,g);cargoCostRemove(w,n,g,1);}
+    }else if(from==='town')useMaterial(w.towns[n.loc].stock,g,g);
+    item.maxDurability=cap;item.durability=cap;return quote;
   }
   // Call after a completed victory only. The battle settlement is responsible for
   // awarding at most once. No automatic equip or extra world RNG.
@@ -139,10 +162,15 @@ const Equipment = (function equipmentCore(){
     const e=w.equipment;
     if(!e||w.dead||w.day-e.restockDay<config.restockDays)return 0;
     let count=0;
-    for(const market of e.markets)for(const type of keys){
-      if(market.some(i=>i.type===type))continue;
-      const item=allocate(e,type);if(item){market.push(item);count++}
-    }
+    const lateTurn=Math.floor((w.day-CONFIG.start.day)/config.restockDays)%2===1;
+    e.markets.forEach((market,i)=>{for(const type of keys){
+      if(market.some(x=>x.type===type))continue;
+      const g=materialOf(type),stock=w.towns[i].stock;
+      if(g>=0&&!stock[g]&&lateTurn)continue;
+      const item=allocate(e,type);if(!item)continue;
+      if(g>=0&&stock[g])useMaterial(stock,g,g);
+      market.push(item);count++;
+    }});
     e.restockDay=w.day;return count;
   }
   // Optional additive v:2 state. Reject partial schemas and duplicate identities
@@ -171,7 +199,7 @@ const Equipment = (function equipmentCore(){
     }
     return e.markets.every(m=>Array.isArray(m)&&m.every(itemOK)&&keys.every(k=>m.filter(i=>i.type===k).length<=config.stockPerType));
   }
-  return Object.freeze({types,config,initialize,initializeActor,equip,unequip,bonus,wear,buyPrice,sellPrice,repairPrice,buy,sell,transfer,repair,grant,restock,valid});
+  return Object.freeze({types,config,initialize,initializeActor,equip,unequip,bonus,wear,buyPrice,sellPrice,repairPrice,repairQuote,buy,sell,transfer,repair,grant,restock,valid});
 })();
 
 /* Game integration: read-only previews do not materialize an old save.
@@ -215,8 +243,10 @@ function npcEquipmentDecision(n){
   for(const type of wanted){
     const owned=bestOwned(n,type),item=owned[0];
     if(item){
-      if(item.durability<=c.npcRepairAt&&Equipment.repair(s,n,item.id,reserve)){
-        Equipment.equip(s,n,item.id);log('journal.gear-repaired',{who:n,gear:type,item:item.id});return;
+      const repaired=item.durability<=c.npcRepairAt&&Equipment.repair(s,n,item.id,reserve);
+      if(repaired){
+        const own=repaired.from==='own';
+        Equipment.equip(s,n,item.id);log(own?'journal.gear-repaired-material':'journal.gear-repaired',{who:n,gear:type,item:item.id,...(own?{good:goodIds[repaired.g]}:{})});return;
       }
       if(item.durability>0&&Equipment.equip(s,n,item.id))return;
       if(!CONFIG.personTrade.enabled||item.durability>0)continue;
@@ -266,7 +296,8 @@ function playerGearAction(action,id,tab){
   if(!ok)return false;
   s=w;
   if(action==='buy'||action==='sell')trainAbility(s.player,'trade');
-  log('journal.gear-'+action+'-own',{gear:item.type,item:item.id});
+  if(ok.from==='own')log('journal.gear-repair-material-own',{gear:item.type,item:item.id,good:goodIds[ok.g]});
+  else log('journal.gear-'+action+'-own',{gear:item.type,item:item.id});
   commit();
   if(tab===2||tab===3){openPerson(s.player.id);personTab(tab);restorePersonUI(view)}
   else if(['buy','sell','repair'].includes(action))document.getElementById('equipment-market')?.setAttribute?.('open','');

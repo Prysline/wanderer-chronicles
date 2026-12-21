@@ -11,7 +11,8 @@ function goodCell(holder,key,g,capacity=Number.MAX_SAFE_INTEGER,missingZero=fals
 }
 // Validate all gross outgoing quantities and final capacities before any write.
 // Incoming funds in this transaction cannot finance another outgoing leg.
-// The only permitted non-transfer here is the existing immediate herb use.
+// The only permitted non-transfers here are the immediate herb use and the piece of
+// material that a repair or new gear uses up.
 function settleAssetMoves(moves){
   if(!Array.isArray(moves)||!moves.length)return false;
   const integer=v=>Number.isSafeInteger(v)&&v>=0,holders=new Map(),rows=[];
@@ -32,7 +33,7 @@ function settleAssetMoves(moves){
     if(!m||!integer(m.amount)||m.amount===0)return false;
     const from=row(m.from);if(!from)return false;
     if(m.to===null){
-      if(m.reason!=='herb-use'||from.unit!=='herb')return false;
+      if(m.reason==='gear-material'?!Object.hasOwn(CONFIG.materials,from.unit):m.reason!=='herb-use'||from.unit!=='herb')return false;
     }else{
       const to=row(m.to);
       if(!to||to===from||from.unit!==to.unit||m.reason!==undefined)return false;

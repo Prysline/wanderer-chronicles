@@ -25,7 +25,7 @@ function contractNeed(q,n){
   const item=bestOwned(gearActorView(n),q.type)[0];
   if(item&&item.durability>CONFIG.equipment.npcRepairAt)return null;
   if(item&&item.maxDurability-CONFIG.equipment.repairLoss>item.durability&&
-     n.gold-Equipment.repairPrice(item)>=personReserve(n))return null;
+     n.gold-Equipment.repairPrice(item,s,n)>=personReserve(n))return null;
   return {min:Math.max(CONFIG.equipment.npcRepairAt,item?item.durability+CONFIG.equipment.repairLoss:0)};
 }
 function contractGearItem(q,n,need){

@@ -32,14 +32,18 @@ const CONFIG = {
   externalEconomy:{
     revenue:[6,10,5,8,6],maintenance:[3,5,2,5,4],
     imports:[[0,1,0,0],[1,1,0,0],[0,0,0,0],[1,1,0,0],[2,1,0,0]],
-    exports:[[2,0,0,0],[1,1,0,0],[1,2,0,0],[0,0,0,0],[0,0,0,0]]
+    exports:[[2,0,0,0],[1,1,0,1],[1,2,0,0],[0,0,0,0],[0,0,0,0]]
   },
-  // Goods used up only by gear. target, cap and priceStep follow the same regional scale as
-  // other goods; opening is the stock each town starts with, also when an older save is converted.
+  // Goods used up only by gear. target, cap, priceStep and production follow the same regional scale
+  // as other goods; opening is the stock each town starts with, also when an older save is converted.
   materials:{
-    iron:{target:12,cap:30,priceStep:3,opening:[24,30,18,36,24]},
-    fur:{target:3,cap:8,priceStep:1,opening:[4,6,6,6,4]}
+    iron:{target:12,cap:30,priceStep:3,production:[0,0,0,1,0],opening:[24,30,18,36,24]},
+    fur:{target:3,cap:8,priceStep:1,production:[0,0,1,0,0],opening:[4,6,6,6,4]}
   },
+  // One piece per repair or new item. The repair price includes it: bringing one takes off its local
+  // price, at most half the repair, and a town without any charges shortagePercent. A market that
+  // needs new gear but has no material is stocked only every other restock.
+  gearMaterial:{shortagePercent:150,types:{armor:'fur',sword:'iron',huntingKnife:'iron',herbKnife:'iron',workTool:'iron'}},
   // v0.4-C reversible initial resource / discovery parameters.
   placeExploration: {
     townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],

@@ -1,6 +1,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=['config.js','economy.js','equipment.js'].map(p=>fs.readFileSync(path.join(__dirname,'../src',p),'utf8')).join('');
+const source=['config.js','economy.js','equipment.js'].map(p=>fs.readFileSync(path.join(__dirname,'../src',p),'utf8')).join('')
+  // Repairs and restocking with materials need whole towns: tests/materials.cjs covers them.
+  .replace("RELEASE_MODEL='bandit-v24'","RELEASE_MODEL='bandit-v23'");
 const ctx=vm.createContext({});
 vm.runInContext(source,ctx);
 const E=vm.runInContext('Equipment',ctx),copy=x=>JSON.parse(JSON.stringify(x));
