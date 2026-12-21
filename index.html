@@ -314,7 +314,7 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
 #title-screen .title-map{position:absolute;inset:0;width:100%;height:100%;background:none;opacity:.3}
 #title-screen h1{position:relative;writing-mode:vertical-rl;font-size:clamp(58px,11vh,104px);line-height:1;letter-spacing:.14em;white-space:nowrap;color:var(--ink);margin:9vh 0 0 9vw}
 #title-screen .intro{position:relative;place-self:end;width:min(380px,100% - 48px);margin:24px 9vw 9vh 24px;padding:22px 24px;background:var(--paper);border:1px solid var(--ink)}
-.intro .title-lead{margin:0 0 16px;font-family:var(--serif);font-size:18px}.intro label{display:block;margin:10px 0}.intro small{display:block;margin-top:8px}
+.intro .title-lead{margin:0 0 16px;font-family:var(--serif);font-size:18px}.intro label{display:block;margin:10px 0}.intro small{display:block;margin-top:8px}.unreadable-save{margin:14px 0;padding:10px 12px;border:1px solid var(--alert)}.unreadable-save p{margin:0 0 8px}
 @media(max-width:820px){
   body{background:var(--paper)}
   html{scroll-padding-bottom:70px}
@@ -519,7 +519,10 @@ const TEXT_MESSAGES={
   'journal.visitor-arrived':{who:'person',number:'count',town:'place'},
   'journal.visitor-returned':{who:'person',number:'count',town:'place'},
   'journal.visitor-kept':{who:'person',number:'count'},
+  // Saves from before iron and fur; now one of the two below.
   'journal.visitor-left':{who:'person',number:'count',gold:'money',food:'count',herb:'count',own:'count'},
+  'journal.visitor-left-goods':{who:'person',number:'count',gold:'money',goods:'goods',own:'count'},
+  'journal.visitor-left-empty':{who:'person',number:'count',gold:'money',own:'count'},
   'journal.bandits-appeared':{town:'place'},
   'journal.bandits-gone':{},
   'journal.bandits-found':{},
@@ -633,6 +636,7 @@ const TEXT_MESSAGES={
   'point.name-special':{},
   'point.name-cache':{good:'good'},
   'list.separator':{},
+  'list.good':{good:'good',qty:'count'},
   // 傳聞：聽到時的旅程紀錄
   'journal.rumor-market-town':{place:'place',prices:'prices',day:'count'},
   'journal.rumor-market-person':{role:'role',who:'person',place:'place',prices:'prices',day:'count'},
@@ -654,6 +658,13 @@ const TEXT_MESSAGES={
   'journal.rumor-none-town':{},
   'journal.rumor-none-person':{who:'person'},
   // 傳聞頁、按鈕與說明
+  'repair.own':{good:'good',saved:'money'},
+  'repair.town':{good:'good'},
+  'repair.none':{good:'good'},
+  'save.unreadable':{},
+  'save.unreadable-export':{},
+  'save.unreadable-new':{},
+  'save.unreadable-import':{},
   'rumor.market':{prices:'prices'},
   'rumor.road-bandits':{},
   'rumor.road-quiet':{},
@@ -867,6 +878,8 @@ TEXT_LANGUAGES['zh-Hant']={
   'journal.visitor-returned':'{who}（訪客 #{number}）再次抵達{town}。',
   'journal.visitor-kept':'{who}（訪客 #{number}）的資料已保留於人物名冊。',
   'journal.visitor-left':'{who}（訪客 #{number}）帶著 {gold} G、糧食 {food}、藥草 {herb}、自用糧食 {own} 離開地區。',
+  'journal.visitor-left-goods':'{who}（訪客 #{number}）帶著 {gold} G、{goods}、自用糧食 {own} 離開地區。',
+  'journal.visitor-left-empty':'{who}（訪客 #{number}）帶著 {gold} G、自用糧食 {own} 離開地區。',
   'journal.bandits-appeared':'{town}附近出現新的匪徒。',
   'journal.bandits-gone':'當地匪患已被其他冒險者清除，未找到敵人。',
   'journal.bandits-found':'你找到一夥匪徒。',
@@ -980,6 +993,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'point.name-special':'隱蔽藥草點',
   'point.name-cache':'殘留物資（{good}）',
   'list.separator':'、',
+  'list.good':'{good} {qty}',
   // 傳聞：聽到時的旅程紀錄
   'journal.rumor-market-town':'城裡的人說，第 {day} 日{place}的行情是{prices}。',
   'journal.rumor-market-person':'{role}{who}說，第 {day} 日在{place}看到的行情是{prices}。',
@@ -1001,6 +1015,13 @@ TEXT_LANGUAGES['zh-Hant']={
   'journal.rumor-none-town':'你打聽了一陣，沒有聽到新的消息。',
   'journal.rumor-none-person':'你和{who}聊了一陣，沒有聽到新的消息。',
   // 傳聞頁、按鈕與說明
+  'repair.own':'使用自備{good} ×1，少付 {saved} G。',
+  'repair.town':'使用城鎮的{good}，材料費已包含。',
+  'repair.none':'城裡缺{good}，維修費較高。自備 1 份可以少付。',
+  'save.unreadable':'找到先前的存檔，但這個版本無法讀取。原存檔仍保留在瀏覽器中。',
+  'save.unreadable-export':'匯出原存檔',
+  'save.unreadable-new':'建立新旅程會取代無法讀取的存檔。建議先匯出。仍要繼續嗎？',
+  'save.unreadable-import':'匯入存檔會取代無法讀取的存檔。建議先匯出。仍要繼續嗎？',
   'rumor.market':'{prices}',
   'rumor.road-bandits':'有盜匪出沒',
   'rumor.road-quiet':'最近沒再聽說有盜匪',
@@ -1205,6 +1226,8 @@ const TEXT_VARIABLES={
   area:{valid:v=>!!(placeById(v)||roadById(v)),show:v=>{const r=roadById(v);return r?textOf('rumor.road',{a:townId(r.a),b:townId(r.b)}):placeText(v);}},
   // Every good once; no price means there was none left.
   prices:{valid:validPriceList,show:list=>list.map(p=>p.price===null?textOf('rumor.sold-out',{good:p.good}):textOf('rumor.price',p)).join(textOf('list.separator'))},
+  // What someone carries: every good they have some of, once.
+  goods:{valid:validGoodsList,show:list=>list.map(x=>textOf('list.good',x)).join(textOf('list.separator'))},
   text:{valid:v=>typeof v==='string',show:v=>v}
 };
 function validPersonValue(v,w){
@@ -1214,6 +1237,10 @@ function validPersonValue(v,w){
 function validPriceList(list){
   return Array.isArray(list)&&list.length>0&&new Set(list.map(p=>p?.good)).size===list.length&&
     list.every(p=>p&&typeof p==='object'&&Object.keys(p).length===2&&TEXT_VARIABLES.good.valid(p.good)&&(p.price===null||Number.isSafeInteger(p.price)&&p.price>0));
+}
+function validGoodsList(list){
+  return Array.isArray(list)&&list.length>0&&new Set(list.map(x=>x?.good)).size===list.length&&
+    list.every(x=>x&&typeof x==='object'&&Object.keys(x).length===2&&TEXT_VARIABLES.good.valid(x.good)&&Number.isSafeInteger(x.qty)&&x.qty>0);
 }
 function validPointList(list){
   return Array.isArray(list)&&list.length>0&&new Set(list.map(p=>p?.id)).size===list.length&&
@@ -3722,7 +3749,7 @@ function npcSellHerbs(n){
 }
 // Materials someone other than a merchant came by: one sale of whatever the town takes.
 function npcSellMaterials(n){
-  if(n.role==='merchant'||contractActorHeld(n.id)||npcPublicDelivery(s,n.id))return;
+  if(n.role==='merchant'||n.npcLocal||contractActorHeld(n.id))return;
   for(const g of goodIds.keys()){
     if(!materialRule(g)||!n.cargo[g])continue;
     let sold=0;
@@ -4453,7 +4480,10 @@ function expireVisitors(){
     if(securityEnabled())finishSecurity(n);
     if(garrisonEnabled()&&garrisonContract(s,n))closeGarrison(n);
     withdrawIssuerContracts(n);
-    log('journal.visitor-left',{who:n,number:n.id,gold:n.gold,food:n.cargo[0],herb:n.cargo[1],own:personalFood(n)});
+    const left={who:n,number:n.id,gold:n.gold,own:personalFood(n)},goods=goodIds.map((good,g)=>({good,qty:n.cargo[g]})).filter(x=>x.qty);
+    if(!MATERIAL_GOODS)log('journal.visitor-left',{...left,food:n.cargo[0],herb:n.cargo[1]});
+    else if(goods.length)log('journal.visitor-left-goods',{...left,goods});
+    else log('journal.visitor-left-empty',left);
     // 在休眠池中，visitorUntil 記錄原活動結束日（即離開日）。
     if(n.followed===true){const frozen={...n,visitorUntil:s.day};if(frozen.npcActivity?.roadStop){frozen.npcProgress={...frozen.npcProgress};resetNpcLocationProduction(frozen);}delete frozen.npcActivity;delete frozen.banditRoadRisk;(s.dormantVisitors??=[]).push(frozen);log('journal.visitor-kept',{who:n,number:n.id})}
     if(n.followed!==true)recordEconomyBoundary(s,'visitorOut',n.gold);
@@ -4638,7 +4668,7 @@ const Equipment = (function equipmentCore(){
   // An NPC does not use goods that are on their way to someone.
   function ownMaterial(w,n,g){
     if(n===w.player)return n[goodIds[g]]>0;
-    return w.npcs.includes(n)&&n.cargo[g]>0&&!n.personTradeRoute&&!contractActorHeld(n.id)&&!npcPublicDelivery(w,n.id);
+    return w.npcs.includes(n)&&n.cargo[g]>0&&!n.personTradeRoute&&!contractActorHeld(n.id);
   }
   // What a repair costs this person in the town they are in, and whose material it uses.
   function repairQuote(w,n,item){
@@ -7606,9 +7636,11 @@ function gearPanels(n){
     return personGearRow(i,n,action);
   }))).join('');
   // Others keep their own rations; everything else they hold is cargo.
-  const goodsRows=goodIds.map((id,g)=>inventorySub(DATA.consumableInfo[g].sub,pc?[stackRow(g,n[id],n,'personal',true)]:
-    [...(g===0?[stackRow(g,personalFood(n),n,'personal',false)]:[]),stackRow(g,n.cargo[g],n,'cargo',false)])).join('');
-  return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden>'+readOnly+'<div class="inventory-list equip-list">'+inventoryHeading(true)+equipRows+'</div><div id="gear-picker" hidden></div></div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden>'+readOnly+'<div class="item-filter"><label>分類 <select aria-label="物品分類" onchange="filterItems(this.value)"><option value="all">全部</option><option value="gear">裝備</option><option value="good">消耗品</option></select></label></div><div class="gear-list inventory-list">'+inventoryHeading()+inventoryCategory('裝備',equipment,'gear')+inventoryCategory('消耗品',goodsRows,'good')+'<small class="item-empty" hidden>此分類沒有物品。</small></div></div>';
+  const goodRows=g=>(id=>pc?[stackRow(g,n[id],n,'personal',true)]:
+    [...(g===0?[stackRow(g,personalFood(n),n,'personal',false)]:[]),stackRow(g,n.cargo[g],n,'cargo',false)])(goodIds[g]);
+  const all=[...goodIds.keys()],goodsRows=all.filter(g=>!materialRule(g)).map(g=>inventorySub(DATA.consumableInfo[g].sub,goodRows(g))).join('');
+  const materialRows=all.filter(materialRule).flatMap(goodRows).join('');
+  return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden>'+readOnly+'<div class="inventory-list equip-list">'+inventoryHeading(true)+equipRows+'</div><div id="gear-picker" hidden></div></div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden>'+readOnly+'<div class="item-filter"><label>分類 <select aria-label="物品分類" onchange="filterItems(this.value)"><option value="all">全部</option><option value="gear">裝備</option><option value="good">消耗品</option>'+(materialRows?'<option value="material">材料</option>':'')+'</select></label></div><div class="gear-list inventory-list">'+inventoryHeading()+inventoryCategory('裝備',equipment,'gear')+inventoryCategory('消耗品',goodsRows,'good')+inventoryCategory('材料',materialRows,'material')+'<small class="item-empty" hidden>此分類沒有物品。</small></div></div>';
 }
 function publicPurchaseMarkup(){
   if(!publicPurchaseEnabled())return '';
@@ -7682,13 +7714,13 @@ function equipmentMarketContents(){
   if(!g)return '';
   const rows=gearGroups(market,i=>'<div class="gear-row">'+gearItemText(i,p.id,'stock')+gearNotes([[blockedReason()||(p.gold<Equipment.buyPrice(i)?'資金不足':'')]])+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn('購買裝備',"runMarketGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+'</div>');
   const own=gearGroups(g.items,i=>{
-    const cost=Equipment.repairPrice(i),value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType,
+    const quote=Equipment.repairQuote(w,p,i),cost=quote.cost,useless=i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType,
       poor=!!value&&!full&&!townCashAvailable(w,p.loc,p,'market',false,value);
     return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+gearNotes(blocked()?[[blockedReason()]]:[
       [p.gold<cost?'維修：資金不足':''],
-      [i.maxDurability-CONFIG.equipment.repairLoss<=i.durability?'維修：目前無法提升耐久':'',true],
+      [useless?'維修：目前無法提升耐久':quote.from?textOf('repair.'+quote.from,{good:goodIds[quote.g],saved:quote.saved}):'',true],
       [!value?'出售：無出售價值':full?'出售：市集同類裝備已滿':poor?'出售：市集收購資金不足':'']
-    ])+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full||poor,'alt')+'</div></div>';
+    ])+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||useless,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full||poor,'alt')+'</div></div>';
   });
   return '<section id="equipment-market"><small>有限個體庫存。維修降低最大耐久；買賣與維修不推進時間。</small>'+actionReasons(blocked()?[blockedReason()+'，僅可查看']:[])+'<h3>市集庫存</h3><div class="gear-list">'+(rows||'<small>目前沒有裝備商品。</small>')+'</div><h3>我的裝備物品</h3><div class="gear-list">'+(own||'<small>沒有可管理的裝備。</small>')+'</div></section>';
 }
@@ -7724,13 +7756,15 @@ function itemDetailMarkup(kind,id,owner,context){
     field('物品 ID','#'+i.id);field('耐久',i.durability+'/'+i.maxDurability);field('原始最大耐久',CONFIG.equipment.maxDurability);field(t.slot==='tool'?'每 4 小時有效使用損耗':'每次使用損耗',t.wear);
     if(context!=='stock')field('狀態',Object.values(v.gear.slots).includes(i.id)?'已裝備':'未裝備');
     if(context==='stock')field('買價',Equipment.buyPrice(i)+' G');
-    if(context==='own'){field('售價',Equipment.sellPrice(i)+' G');field('維修費',Equipment.repairPrice(i)+' G')}else if(context==='person'&&n===s.player)field('維修費',Equipment.repairPrice(i)+' G');
+    // Away from town the plain price is shown: what the town has in stock is not known there.
+    const repair=n===s.player&&!playerOutsideTown()?Equipment.repairPrice(i,s,n):Equipment.repairPrice(i);
+    if(context==='own'){field('售價',Equipment.sellPrice(i)+' G');field('維修費',repair+' G')}else if(context==='person'&&n===s.player)field('維修費',repair+' G');
     field('維修','最大耐久 −'+CONFIG.equipment.repairLoss+'；修復至降低後上限（須能增加當前耐久）');
     if(n!==s.player&&n.role==='mercenary'&&['attack','defend'].includes(t.action))field('傭兵清剿','以簡化方式判定成敗');
   }else if(kind==='good'&&validGood(id)){
     if(context==='personal'&&n!==s.player&&id!==0)return '';
     if(context==='cargo'&&n===s.player)return '';
-    name=goods[id];category='消耗品／'+DATA.consumableInfo[id].sub;description=DATA.consumableInfo[id].description;
+    name=goods[id];category=materialRule(id)?DATA.consumableInfo[id].sub:'消耗品／'+DATA.consumableInfo[id].sub;description=DATA.consumableInfo[id].description;
     if(goodEffect(id))field('效果',goodEffect(id));
     if(context==='goodsMarket'){field('庫存',s.towns[n.loc].stock[id]);field('買價',price(n.loc,id)+' G');field('售價',salePriceFor(n,n.loc,id)+' G')}
     else{field('數量',context==='cargo'?n.cargo[id]:n===s.player?n[inventory(id)]:personalFood(n));field('用途',context==='cargo'?'商貨':'自用')}
@@ -8545,11 +8579,15 @@ function settingsPanel(){
 function titleMarkup(){
   return '<div id="title-screen"><svg class="title-map" viewBox="60 0 700 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+mapScenery+roadProfiles.map(r=>'<path class="map-road" d="'+mapArcPath(mapRoadArc(r))+'"/>').join('')+MAP_TOWNS.map(([x,y])=>'<g transform="translate('+x+' '+y+')">'+mapTownMark+'</g>').join('')+'</svg><h1>旅人紀事</h1>'+
     '<form class="intro" onsubmit="startFromTitle();return false"><p class="title-lead">沒有預言，沒有指定的英雄。<br>你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label>'+
+    (unreadableSave===null?'':'<div class="unreadable-save" role="alert"><p>'+esc(textOf('save.unreadable'))+'</p><button type="button" class="alt" onclick="exportUnreadableSave()">'+esc(textOf('save.unreadable-export'))+'</button></div>')+
     '<div class="actions"><button type="submit" class="main">踏上旅途</button><button type="button" onclick="importSave()">匯入存檔</button></div>'+
     '<details id="title-advanced"><summary>進階設定</summary><label>世界種子<input id="seed" type="number" placeholder="留空則隨機"></label></details>'+
     '<small>活動、旅行和戰鬥都會花費時間，世界也會同時變化。</small><small>'+(RELEASE_VERSION===6?'本版無法讀取較舊版本的存檔，需要建立新旅程。瀏覽器中的舊存檔不會被刪除。':'本開發版使用獨立 v:5 存檔；不讀取或遷移 v:1／v:2／v:3／v:4，原儲存鍵不變。')+'</small><small>0.4-C 試玩版</small></form></div>';
 }
-function startFromTitle(){newGame(document.getElementById('name').value,document.getElementById('seed').value);}
+function startFromTitle(){
+  if(unreadableSave!==null&&!askConfirm(textOf('save.unreadable-new'),startFromTitle))return;
+  unreadableSave=null;newGame(document.getElementById('name').value,document.getElementById('seed').value);
+}
 function pageMarkup(k,html){return '<section class="page" id="page-'+k+'" data-page="'+k+'" '+(tabVisible(k)?'':'hidden')+'>'+html+'</section>';}
 function townPanel(open,active){const t=s.towns[s.player.loc];return `${playerOutsideTown()?outsidePanel(active):`<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div>${askTownMarkup()}<h3>市集</h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'}<small class="market-values">持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i,s.player.loc)||(s.v===6&&!townCashAvailable(s,s.player.loc,s.player,'market',false,salePriceFor(s.player,s.player.loc,i))))}</div></div>`).join('')}${publicPurchaseMarkup()}${equipmentMarket()}${questManagement(open,active)}</div>`}`;}
 // Display-only memory of the fight on screen. The save keeps the battle and its messages,
@@ -8638,7 +8676,12 @@ function renderPage(){
     pageMarkup('self',fightBack()+selfPanel())+pageMarkup('diary',diaryMarkup())+pageMarkup('set',fightBack()+settingsPanel())+(fighting()?'':tabsMarkup())+'</div>'+
     `${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}<dialog id="life-warning-dialog" aria-labelledby="life-warning-title" aria-describedby="life-warning-estimate" onclick="lifeWarningBackdrop(event)" oncancel="event.preventDefault();closeLifeWarning()"></dialog>`;
 }
-function exportSave(){if(!s)return;let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='wanderer-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}// Release storage is isolated by version AND the selected model; older saves are untouched.
+function downloadSave(text,name){let u=URL.createObjectURL(new Blob([text],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function exportSave(){if(s)downloadSave(JSON.stringify(s,null,2),'wanderer-save.json')}
+// The stored save exactly as found, while this version cannot continue it; null when there is none.
+let unreadableSave=null;
+function exportUnreadableSave(){if(unreadableSave!==null)downloadSave(unreadableSave,'wanderer-save-original.json')}
+// Release storage is isolated by version AND the selected model; older saves are untouched.
 function valid(x,version=5,securityModel='legacy'){
   const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
   const integer=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -8700,8 +8743,10 @@ function upgradeRelease(x){
     w.banditState.model=RELEASE_MODEL;return validRelease(w)?w:x;
   }catch(e){return x;}
 }
-function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}save();render()}
-function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){showNotice('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}x=upgradeRelease(x);if(!validRelease(x))throw Error();if(s&&!askConfirm('以匯入存檔取代目前旅程？',()=>installJourney(x)))return;installJourney(x)}catch(e){showNotice('存檔無法讀取或格式不符。')}};f.click()}
+function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}unreadableSave=null;save();render()}
+function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){showNotice('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}x=upgradeRelease(x);if(!validRelease(x))throw Error();if((s||unreadableSave!==null)&&!askConfirm(s?'以匯入存檔取代目前旅程？':textOf('save.unreadable-import'),()=>installJourney(x)))return;installJourney(x)}catch(e){showNotice('存檔無法讀取或格式不符。')}};f.click()}
 function resetGame(){if(askConfirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
-try{let x=JSON.parse(localStorage.getItem(KEY));x=upgradeRelease(x);if(validRelease(x))s=hydrateJourney(x)}catch(e){}render();
+try{let x=JSON.parse(localStorage.getItem(KEY));x=upgradeRelease(x);if(validRelease(x))s=hydrateJourney(x)}catch(e){}
+try{if(!s)unreadableSave=localStorage.getItem(KEY)}catch(e){}
+render();
 </script></body></html>

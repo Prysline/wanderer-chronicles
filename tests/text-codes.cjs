@@ -229,7 +229,7 @@ async function continueSaves(old,seed,steps,seen){
 }
 // One value for every kind of variable, as it is saved.
 const SAMPLE={place:'town-1',entry:'road-0-1',good:'food',gear:'sword',quest:{id:'delivery',good:'herb',to:'town-2'},count:12,money:34,stamina:-450,stamp:'afar',stampGoal:'afar',
-  condition:'scarce',point:'cache-cave-inner',role:'hunter',area:'road-0-1',prices:[{good:'food',price:8},{good:'herb',price:null}],resources:[{id:'point-woodland-herb',condition:'scarce'}]};
+  condition:'scarce',point:'cache-cave-inner',role:'hunter',area:'road-0-1',prices:[{good:'food',price:8},{good:'herb',price:null}],resources:[{id:'point-woodland-herb',condition:'scarce'}],goods:[{good:'food',qty:12},{good:'herb',qty:3}]};
 function journal(){
   now.newGame('自取的名字','42');
   const g=now,w=g.s,ids=Object.keys(g.run('TEXT_MESSAGES')).filter(id=>/^(journal|battle|trade)\./.test(id)),kinds=g.run('TEXT_MESSAGES'),npc=w.npcs[0];

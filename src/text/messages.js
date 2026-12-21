@@ -180,7 +180,10 @@ const TEXT_MESSAGES={
   'journal.visitor-arrived':{who:'person',number:'count',town:'place'},
   'journal.visitor-returned':{who:'person',number:'count',town:'place'},
   'journal.visitor-kept':{who:'person',number:'count'},
+  // Saves from before iron and fur; now one of the two below.
   'journal.visitor-left':{who:'person',number:'count',gold:'money',food:'count',herb:'count',own:'count'},
+  'journal.visitor-left-goods':{who:'person',number:'count',gold:'money',goods:'goods',own:'count'},
+  'journal.visitor-left-empty':{who:'person',number:'count',gold:'money',own:'count'},
   'journal.bandits-appeared':{town:'place'},
   'journal.bandits-gone':{},
   'journal.bandits-found':{},
@@ -294,6 +297,7 @@ const TEXT_MESSAGES={
   'point.name-special':{},
   'point.name-cache':{good:'good'},
   'list.separator':{},
+  'list.good':{good:'good',qty:'count'},
   // 傳聞：聽到時的旅程紀錄
   'journal.rumor-market-town':{place:'place',prices:'prices',day:'count'},
   'journal.rumor-market-person':{role:'role',who:'person',place:'place',prices:'prices',day:'count'},
@@ -315,6 +319,13 @@ const TEXT_MESSAGES={
   'journal.rumor-none-town':{},
   'journal.rumor-none-person':{who:'person'},
   // 傳聞頁、按鈕與說明
+  'repair.own':{good:'good',saved:'money'},
+  'repair.town':{good:'good'},
+  'repair.none':{good:'good'},
+  'save.unreadable':{},
+  'save.unreadable-export':{},
+  'save.unreadable-new':{},
+  'save.unreadable-import':{},
   'rumor.market':{prices:'prices'},
   'rumor.road-bandits':{},
   'rumor.road-quiet':{},

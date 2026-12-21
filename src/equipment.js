@@ -93,7 +93,7 @@ const Equipment = (function equipmentCore(){
   // An NPC does not use goods that are on their way to someone.
   function ownMaterial(w,n,g){
     if(n===w.player)return n[goodIds[g]]>0;
-    return w.npcs.includes(n)&&n.cargo[g]>0&&!n.personTradeRoute&&!contractActorHeld(n.id)&&!npcPublicDelivery(w,n.id);
+    return w.npcs.includes(n)&&n.cargo[g]>0&&!n.personTradeRoute&&!contractActorHeld(n.id);
   }
   // What a repair costs this person in the town they are in, and whose material it uses.
   function repairQuote(w,n,item){

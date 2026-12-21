@@ -183,5 +183,39 @@ function finding(){
   n.personTradeRoute={g:0,to:1};gather(n,claim('cache-mine'));assert.equal(n.cargo[2],4);
   console.log('PASS: fur in the woodland and iron in the mine, for the player and NPCs',JSON.stringify({plain,better}));
 }
-const parts={conversion,accounts,repairs,restocking,finding},chosen=process.argv.slice(2);
+function screens(){
+  const NOTE='找到先前的存檔，但這個版本無法讀取。原存檔仍保留在瀏覽器中。';
+  // A stored save this version cannot continue: shown, kept, exported as it was, replaced only after a yes.
+  const extra='\ndownloadSave=(text,file)=>calls.files.push([text,file]);askConfirm=(m,again)=>{calls.asked.push(m);return calls.yes;};';
+  for(const raw of ['{broken','{"v":6}',JSON.stringify({v:6,banditState:{model:'bandit-v99'}})]){
+    const calls={files:[],asked:[],yes:false},page=load({stored:{[KEY]:raw},extra,calls});
+    assert.equal(page.s,null);assert(page.app.innerHTML.includes(NOTE)&&page.app.innerHTML.includes('匯出原存檔'));
+    page.run('exportUnreadableSave()');assert.deepEqual(calls.files,[[raw,'wanderer-save-original.json']]);
+    page.run('startFromTitle()');assert.equal(page.s,null,'said no');assert.equal(page.memory.get(KEY),raw);
+    assert.deepEqual(calls.asked,['建立新旅程會取代無法讀取的存檔。建議先匯出。仍要繼續嗎？']);
+    calls.yes=true;page.run('startFromTitle()');assert(page.s);assert.equal(JSON.parse(page.memory.get(KEY)).banditState.model,'bandit-v24');assert.equal(page.run('unreadableSave'),null);
+  }
+  const calls={files:[],asked:[],yes:false},fresh=load({extra,calls});assert(!fresh.app.innerHTML.includes(NOTE));fresh.run('startFromTitle()');assert(fresh.s);assert.deepEqual(calls.asked,[]);
+  const again=load({stored:{[KEY]:fresh.memory.get(KEY)},extra,calls});assert(again.s);assert.equal(again.run('unreadableSave'),null);
+
+  const g=load(),run=g.run;run('newGame')('畫面','42');const p=g.s.player,town=g.s.towns[0];p.gold=500;
+  // The hint names whose material is used; away from town only the plain price is given.
+  const sword=run("Equipment.grant(s,s.player,'sword')");sword.durability=20;const row=()=>run('equipmentMarketContents()').split('我的裝備物品')[1];
+  town.stock[2]=5;assert(row().includes('使用城鎮的鐵料，材料費已包含。')&&row().includes('維修 16 G'));
+  town.stock[2]=0;assert(row().includes('城裡缺鐵料，維修費較高。自備 1 份可以少付。')&&row().includes('維修 24 G'));
+  p.iron=1;const saved=Math.min(run('price')(0,2),8);assert(row().includes(`使用自備鐵料 ×1，少付 ${saved} G。`)&&row().includes(`維修 ${16-saved} G`));p.iron=0;
+  const detail=()=>run(`itemDetailMarkup('gear',${sword.id},s.player.id,'person')`);assert(detail().includes('<dd>24 G</dd>'));
+  run("s.playerLocal={placeId:'woodland'}");assert(detail().includes('<dd>16 G</dd>'));delete g.s.playerLocal;
+  assert(run("itemDetailMarkup('good',3,s.player.id,'personal')").includes('<small>材料</small>')&&run("itemDetailMarkup('good',0,s.player.id,'personal')").includes('<small>消耗品／食物</small>'));
+  const items=run('gearPanels(s.player)');assert(items.includes('<option value="material">材料</option>')&&/data-category="material"><div class="inventory-main">材料<\/div>.*鐵料.*毛皮/.test(items));
+  const old=load({model:'bandit-v23'});old.run('newGame')('兩種商品','42');assert(!old.run('gearPanels(s.player)').includes('材料'));
+
+  // A visitor leaves with everything they carry named, or nothing but money and rations.
+  for(const [cargo,text] of [[[1,0,2,3],'糧食 1、鐵料 2、毛皮 3、自用糧食 4'],[[0,0,0,0],'9 G、自用糧食 4']]){
+    const n=run("(()=>{const n=createCharacter(s,null,0,9,{role:'hunter'});return n})()"),e=(()=>{n.name='person-01';n.nameText=undefined;delete n.nameText;n.food=4;n.cargo=cargo;n.visitorUntil=g.s.day;n.action={id:'rest'};g.s.npcs.push(n);run('expireVisitors()');return g.s.log[0];})();
+    const said=run('messageText')(e);assert(said.includes(text)&&said.includes('離開地區'),said);assert(!g.s.npcs.includes(n));
+  }
+  console.log('PASS: unreadable saves, repair hints, the materials shelf and leaving visitors');
+}
+const parts={conversion,accounts,repairs,restocking,finding,screens},chosen=process.argv.slice(2);
 for(const part of chosen.length?chosen:Object.keys(parts))parts[part]();

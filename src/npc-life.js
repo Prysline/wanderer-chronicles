@@ -165,7 +165,7 @@ function npcSellHerbs(n){
 }
 // Materials someone other than a merchant came by: one sale of whatever the town takes.
 function npcSellMaterials(n){
-  if(n.role==='merchant'||contractActorHeld(n.id)||npcPublicDelivery(s,n.id))return;
+  if(n.role==='merchant'||n.npcLocal||contractActorHeld(n.id))return;
   for(const g of goodIds.keys()){
     if(!materialRule(g)||!n.cargo[g])continue;
     let sold=0;
