@@ -30,13 +30,35 @@ function valid(x,version=5,securityModel='legacy'){
 }
 
 function validRelease(x){return valid(x,RELEASE_VERSION,RELEASE_VERSION===6?RELEASE_MODEL:'legacy');}
-// bandit-v22 journeys continue under the reserved offer rule. Offers already on
-// a board keep their old terms until the next daily refresh replaces them.
-// Text is converted on a copy; the stored save is only replaced by the next save().
+// Models each release continues. bandit-v22 journeys get the reserved offer rule: offers already
+// on a board keep their old terms until the next daily refresh. Both get iron and fur in v24.
+const UPGRADES={'bandit-v23':['bandit-v22'],'bandit-v24':['bandit-v22','bandit-v23']};
+// Adds the places for iron and fur to a save that has two goods. Any other count is not such a save.
+function addMaterials(w){
+  const added=goodIds.slice(2),zero=()=>added.map(()=>0),opening=i=>added.map(k=>CONFIG.materials[k].opening[i]);
+  const extend=(list,more)=>{if(!Array.isArray(list)||list.length!==2)throw Error('goods in an older save');list.push(...more);};
+  for(const k of added){if(Object.hasOwn(w.player,k))throw Error('goods in an older save');w.player[k]=0;}
+  w.towns.forEach((t,i)=>extend(t.stock,opening(i)));
+  for(const n of [...w.npcs,...(w.dormantVisitors??[])]){
+    extend(n.cargo,zero());
+    if(n.cargoCosts)extend(n.cargoCosts,added.map(()=>[]));
+    // What a merchant last saw elsewhere: the stock each town is given now, so nobody rushes to fill a gap.
+    for(const [i,o] of Object.entries(n.marketKnowledge??{})){extend(o.stock,opening(i));extend(o.bids,added.map(()=>[]));if(o.incoming)extend(o.incoming,zero());}
+  }
+  for(const row of w.externalEconomy.rows)for(const k of ['imports','exports','importGold','exportGold'])extend(row[k],added.map(()=>'0'));
+  for(const news of w.publicNews??[])news.stocks.forEach((stock,i)=>extend(stock,opening(i)));
+}
+// Works on a copy. A save that does not pass every check is returned as it was, and the
+// stored save is only replaced by the next save().
 function upgradeRelease(x){
   x=convertSaveText(x);
-  if(RELEASE_MODEL==='bandit-v23'&&x?.banditState?.model==='bandit-v22'&&valid(x,RELEASE_VERSION,'bandit-v22'))x.banditState.model=RELEASE_MODEL;
-  return x;
+  const model=x?.banditState?.model;
+  if(RELEASE_VERSION!==6||!UPGRADES[RELEASE_MODEL]?.includes(model))return x;
+  try{
+    const w=JSON.parse(JSON.stringify(x));if(MATERIAL_GOODS)addMaterials(w);
+    if(!valid(w,RELEASE_VERSION,model))return x;
+    w.banditState.model=RELEASE_MODEL;return validRelease(w)?w:x;
+  }catch(e){return x;}
 }
 function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}save();render()}
 function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){showNotice('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}x=upgradeRelease(x);if(!validRelease(x))throw Error();if(s&&!askConfirm('以匯入存檔取代目前旅程？',()=>installJourney(x)))return;installJourney(x)}catch(e){showNotice('存檔無法讀取或格式不符。')}};f.click()}

@@ -1,7 +1,7 @@
 'use strict';
 // Goods are looked up in one list: another good must work without being taken for herbs.
 // Usage: node tests/goods.cjs [earlier.html days seed ...]
-// With an earlier release that has the same rules, both must also give the same saves, byte for byte.
+// With an earlier two-good release that has the same rules, both must also give the same saves, byte for byte.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const copy=x=>JSON.parse(JSON.stringify(x));
 const script=file=>fs.readFileSync(file,'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -12,15 +12,17 @@ function load(source){
   return Object.assign(g,{app});
 }
 const page=path.join(__dirname,'../index.html');
+// The same rules with food and herbs only, as bandit-v23 had them.
+function twoGoods(source){assert.equal(source.split("RELEASE_MODEL='bandit-v24'").length,2);return source.replace("RELEASE_MODEL='bandit-v24'","RELEASE_MODEL='bandit-v23'");}
 
 // A made-up third good, with made-up numbers. Only this test ever has it.
 function thirdGood(){
   const put=(source,anchor,text)=>{assert.equal(source.split(anchor).length,2,anchor);return source.replace(anchor,()=>text);};
   const names='const {towns,roads,goods,roles,names}=DATA;';
-  let source=put(script(page),names,names+`
+  let source=put(twoGoods(script(page)),names,names+`
 goods.push('測試品');towns.forEach((t,i)=>{t.trial=9+i});CONFIG.start.trial=0;CONFIG.market.trialStock=[5,15];
-DATA.consumableInfo.push({sub:'材料',description:'測試用。'});for(const k of ['imports','exports'])CONFIG.externalEconomy[k].forEach(x=>x.push(1));`);
-  source=put(source,"const goodIds=['food','herb'];","const goodIds=['food','herb','trial'];");
+DATA.consumableInfo.push({sub:'材料',description:'測試用。'});for(const k of ['imports','exports'])CONFIG.externalEconomy[k].forEach(x=>{x[2]=1;});`);
+  source=put(source,"const goodIds=['food','herb',","const goodIds=['food','herb','trial',");
   const g=load(source),run=g.run,seen={delivery:0,external:0};
   for(const seed of ['1','42']){
     run('newGame')('第三種商品',seed);assert(run('validRelease')(copy(g.s)));
@@ -77,7 +79,7 @@ function damaged(w){
   return list;
 }
 function compare(earlier,days,seeds){
-  const old=load(script(earlier)),now=load(script(page));
+  const old=load(script(earlier)),now=load(twoGoods(script(page)));
   for(const seed of seeds){
     let damage=0;
     for(const g of [old,now])g.run('newGame')('對照',seed);

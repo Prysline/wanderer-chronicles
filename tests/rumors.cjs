@@ -25,16 +25,16 @@ const pass=minutes=>{advancePlayerTime(minutes,'wait');commit();assert(validRele
   const x=townNews().find(c=>c.kind==='market');assert.equal(x.at,s.publicNews[1].at,'yesterday until the news arrives');
   pass(8*H);assert.equal(townNews().find(c=>c.kind==='market').at,s.publicNews[0].at);
   // Prices shown are the ones of that morning.
-  const i=near[0],stock=s.publicNews[0].stocks[i];s.towns[i].stock=[0,0];
+  const i=near[0],stock=s.publicNews[0].stocks[i];s.towns[i].stock=goodIds.map(()=>0);
   assert.deepEqual(townNews().find(c=>c.target===townId(i)).value,goodIds.map((good,g)=>({good,price:stock[g]?price(i,g,stock[g]):null})));
 }
 // Changing everything far away changes neither the answer nor the page.
 {
   fresh();pass(2*D);const before=JSON.stringify(townNews());rumorReply=null;render();const shown=rumorsMarkup();
   const keep=copy(s);
-  s.banditState.groups=[];for(const t of s.towns.slice(1))t.stock=[1,1];for(const id of Object.keys(s.placeState.stocks))s.placeState.stocks[id]=0;
+  s.banditState.groups=[];for(const t of s.towns.slice(1))t.stock=goodIds.map(()=>1);for(const id of Object.keys(s.placeState.stocks))s.placeState.stocks[id]=0;
   assert.equal(JSON.stringify(townNews()),before);assert.equal(rumorsMarkup(),shown);
-  for(const n of keep.npcs){const m=s.npcs.find(x=>x.id===n.id),was=JSON.stringify(personNews(m));s.towns.forEach(t=>t.stock=[5,5]);assert.equal(JSON.stringify(personNews(m)),was);}
+  for(const n of keep.npcs){const m=s.npcs.find(x=>x.id===n.id),was=JSON.stringify(personNews(m));s.towns.forEach(t=>t.stock=goodIds.map(()=>5));assert.equal(JSON.stringify(personNews(m)),was);}
 }
 // Asking in town: two at most, bandits first, then places, and never the same news twice.
 {
@@ -54,7 +54,7 @@ const pass=minutes=>{advancePlayerTime(minutes,'wait');commit();assert(validRele
 // Talking: one thing the person saw, with their name; what they heard from others is left out.
 {
   const p=fresh(),n=teller('merchant'),at=s.worldMinute;
-  const seen=(i,at,more={})=>({at,stock:[30,0],cash:9,bids:[[],[]],incoming:[0,0],...more});
+  const seen=(i,at,more={})=>({at,stock:goodIds.map((_,g)=>g?0:30),cash:9,bids:goodIds.map(()=>[]),incoming:goodIds.map(()=>0),...more});
   n.placeKnowledge.places['cave-inner']={located:true,visited:true,observedAt:100};n.placeKnowledge.places.cave={located:true,visited:true,observedAt:90};
   n.banditSeen={'cave-inner':{id:s.banditState.groups[0]?.id??1,observedAt:100}};
   n.marketKnowledge={3:seen(3,200),2:seen(2,300,{observer:s.npcs.find(x=>x!==n).id})};n.placeKnowledge.places['town-3']={located:true,visited:true,observedAt:200};
@@ -92,7 +92,7 @@ const pass=minutes=>{advancePlayerTime(minutes,'wait');commit();assert(validRele
 {
   const p=fresh();const own=find('market','town-0');assert.equal(own.source,'own');const was=own.value[0].price;
   for(let i=0;i<4;i++)trade(0,true);assert.equal(find('market','town-0').value[0].price,price(0,0));
-  const n=teller('merchant');n.marketKnowledge={0:{at:s.worldMinute,stock:[1,1],cash:1,bids:[[],[]],incoming:[0,0]}};assert(!personNews(n).some(c=>c.kind==='market'));
+  const n=teller('merchant');n.marketKnowledge={0:{at:s.worldMinute,stock:goodIds.map(()=>1),cash:1,bids:goodIds.map(()=>[]),incoming:goodIds.map(()=>0)}};assert(!personNews(n).some(c=>c.kind==='market'));
 }
 // Rumors never reach the gathering rules, and asking on the road uses up a hired carriage's stop.
 {

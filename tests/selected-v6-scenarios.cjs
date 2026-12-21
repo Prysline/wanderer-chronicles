@@ -252,7 +252,7 @@ function testSelectedSaveAndPressure(assert){
   const i=4,a=s.economy.accounts[i],p=s.player;
   p.loc=i;observePlace(s,p,'town-'+i);reconcileLifeProgress();
   assert(settleAssetMoves([{from:townGoldCell(s.economy.accounts,i,'market'),to:goldCell(p),amount:a.gold}]));
-  s.towns[i].stock=[0,0];assert(validRelease(s));assert.equal(townOperatingBudget(i).available,0);
+  s.towns[i].stock=goodIds.map(()=>0);assert(validRelease(s));assert.equal(townOperatingBudget(i).available,0);
   const total=economyGoldTotal(s,s.economy.accounts);assert(!canPublicPurchase(p,1,'personal'));assert.equal(economyGoldTotal(s,s.economy.accounts),total);
   const opening=JSON.stringify(s);
   for(let d=0;d<7;d++){advanceWorldDay();assert(validRelease(s));assert(townOperatingBudget(i).available>=0);}

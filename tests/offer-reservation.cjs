@@ -2,18 +2,18 @@
 // Published deliveries own their cargo and money; remote news takes time.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-assert.equal(source.split("RELEASE_MODEL='bandit-v23'").length,2);
-const previous=source.replace("RELEASE_MODEL='bandit-v23'","RELEASE_MODEL='bandit-v22'");
+assert.equal(source.split("RELEASE_MODEL='bandit-v24'").length,2);
+const previous=source.replace("RELEASE_MODEL='bandit-v24'","RELEASE_MODEL='bandit-v22'");
 function play(code,body,...extra){
   const mem=new Map(),names=extra.map((_,i)=>'x'+i);
   return new Function('document','localStorage','confirm','alert','assert',...names,code+'\nrender=()=>{};commit=()=>{};\n'+body)(
     {getElementById:()=>({innerHTML:''})},{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)},()=>true,()=>{},assert,...extra);
 }
 play(source,`
-newGame('委託保留','42');assert.equal(s.banditState.model,'bandit-v23');CONFIG.visitor.maxActive=0;
+newGame('委託保留','42');assert.equal(s.banditState.model,'bandit-v24');CONFIG.visitor.maxActive=0;
 for(const n of s.npcs){n.food=30;n.stamina=6000;startNpcActivity(n,'wait','unknown',20000);}
 for(const q of s.quests)expireTownQuest(q);s.quests=[];s.player.loc=0;observePlace(s,s.player,'town-0');reconcileLifeProgress();s.player.food=30;
-for(let i=0;i<towns.length;i++)for(let g=0;g<2;g++)s.towns[i].stock[g]=marketTarget(i,g);
+for(let i=0;i<towns.length;i++)for(let g=0;g<goodIds.length;g++)s.towns[i].stock[g]=marketTarget(i,g);
 s.towns[0].stock[0]+=4;s.towns[1].stock[0]-=4;
 const sum=()=>Number(economyGoldTotal(s,s.economy.accounts)),food=()=>s.towns[0].stock[0]+s.towns[1].stock[0]+s.quests.reduce((n,q)=>n+(q.heldCargo??0),0);
 const gold0=sum(),food0=food(),source0=s.towns[0].stock[0],funds=s.economy.accounts.map(a=>a.gold);
@@ -61,7 +61,7 @@ const road=roadDistance(0,1)*lifeConfig.roadMinutes;
 const old=play(previous,`newGame('舊旅程','12345');for(let d=0;d<6;d++)advanceWorldDay();advancePlayerTime(600,'wait',{playerNeeds:false});assert(validRelease(s));assert(s.quests.some(q=>q.type==='delivery'&&q.status==='open'));return JSON.stringify(s);`);
 play(source,`
 assert(!validRelease(JSON.parse(x0)));const untouched=JSON.parse(x0);untouched.player.gold=-1;upgradeRelease(untouched);assert.equal(untouched.banditState.model,'bandit-v22');
-const w=upgradeRelease(JSON.parse(x0));assert(validRelease(w));const before=JSON.parse(x0);before.banditState.model='bandit-v23';assert.deepEqual(w,before);
+const w=upgradeRelease(JSON.parse(x0));assert(validRelease(w));const before=JSON.parse(x0);addMaterials(before);before.banditState.model='bandit-v24';assert.deepEqual(w,before);
 s=hydrateJourney(w);const kept=s.quests.filter(q=>q.type==='delivery'&&q.status==='open').map(q=>q.id);
 advancePlayerTime(60,'wait',{playerNeeds:false});assert(validRelease(s));assert(s.quests.filter(q=>q.type==='delivery'&&q.status==='open').every(q=>kept.includes(q.id)));
 for(let d=0;d<30;d++){advanceWorldDay();assert(validRelease(s));assert(s.quests.every(q=>q.type!=='delivery'||q.status!=='open'||q.heldCargo===q.qty));}
