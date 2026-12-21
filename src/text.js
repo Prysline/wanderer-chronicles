@@ -28,11 +28,22 @@ const TEXT_VARIABLES={
   stampGoal:{valid:v=>JOURNEY_GOALS.some(g=>g.id===v),show:v=>nameOf('stampGoal',v,JOURNEY_GOALS.find(g=>g.id===v).name)},
   condition:{valid:v=>typeof v==='string'&&Object.hasOwn(resourceStateNames,v),show:v=>nameOf('condition',v,resourceStateNames[v])},
   resources:{valid:validPointList,show:list=>list.map(pointText).join(textOf('list.separator'))},
+  // A hidden herb spot or leftover goods, by name alone.
+  point:{valid:v=>typeof v==='string'&&['special','cache'].includes(resourceById(v)?.type),show:v=>{const d=resourceById(v);return d.type==='special'?textOf('point.name-special'):textOf('point.name-cache',{good:d.kind});}},
+  role:{valid:v=>hasText('role',v),show:v=>textOf('role.'+v)},
+  // A place or a whole road.
+  area:{valid:v=>!!(placeById(v)||roadById(v)),show:v=>{const r=roadById(v);return r?textOf('rumor.road',{a:townId(r.a),b:townId(r.b)}):placeText(v);}},
+  // Every good once; no price means there was none left.
+  prices:{valid:validPriceList,show:list=>list.map(p=>p.price===null?textOf('rumor.sold-out',{good:p.good}):textOf('rumor.price',p)).join(textOf('list.separator'))},
   text:{valid:v=>typeof v==='string',show:v=>v}
 };
 function validPersonValue(v,w){
   if(!v||typeof v!=='object'||Array.isArray(v)||!Number.isSafeInteger(v.id)||v.id<1||v.id>=w.nextCharacterId)return false;
   return v.id===w.player.id?Object.keys(v).length===1:Object.keys(v).length===2&&validPersonText(v);
+}
+function validPriceList(list){
+  return Array.isArray(list)&&list.length>0&&new Set(list.map(p=>p?.good)).size===list.length&&
+    list.every(p=>p&&typeof p==='object'&&Object.keys(p).length===2&&TEXT_VARIABLES.good.valid(p.good)&&(p.price===null||Number.isSafeInteger(p.price)&&p.price>0));
 }
 function validPointList(list){
   return Array.isArray(list)&&list.length>0&&new Set(list.map(p=>p?.id)).size===list.length&&

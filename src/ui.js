@@ -847,7 +847,20 @@ function openLocalTrade(id){
   d._tradeReturn={id,direct:true,focus};d.setAttribute('aria-labelledby','trade-title');d.showModal();d.scrollTop=0;panel.querySelector('.trade-back').focus();
   return true;
 }
-function npcRow(n,local=false){return `<div class="row person-row"><div class="person-info"><strong>${personName(n)}</strong> <span class="tag">${roleText(n)}${isVisitor(n)?' · 訪客 #'+n.id:''}</span><div class="muted">${esc(contractPlace(n))} · ${esc(npcActionText(n))}${isVisitor(n)?' · '+visitorDateHint(n,'local'):''}</div><small class="person-assets">${n.gold} G · 自用糧食 ${personalFood(n)}</small></div>${local?'<div class="local-person-actions">'+btn('交易','openLocalTrade('+n.id+')',blocked()||!personPair(n,s.player),'alt')+(s.playerActivity?actionReasons(['活動進行中，僅可查看']):'')+followButton(n)+'</div>':followButton(n)}</div>`}
+function npcRow(n,local=false){return `<div class="row person-row"><div class="person-info"><strong>${personName(n)}</strong> <span class="tag">${roleText(n)}${isVisitor(n)?' · 訪客 #'+n.id:''}</span><div class="muted">${esc(contractPlace(n))} · ${esc(npcActionText(n))}${isVisitor(n)?' · '+visitorDateHint(n,'local'):''}</div><small class="person-assets">${n.gold} G · 自用糧食 ${personalFood(n)}</small></div>${local?'<div class="local-person-actions">'+btn('交易','openLocalTrade('+n.id+')',blocked()||!personPair(n,s.player),'alt')+talkButton(n)+(s.playerActivity?actionReasons(['活動進行中，僅可查看']):'')+followButton(n)+'</div>':followButton(n)}</div>${local?rumorReplyMarkup(n.id):''}`}
+// What was just heard stays beside the control that asked, until time moves on.
+function rumorReplyMarkup(id=null){
+  const r=rumorReply;
+  return r&&r.world===s&&r.minute===s.worldMinute&&r.id===id?'<div class="rumor-reply" role="status">'+r.entries.map(e=>'<div>'+journalText(e)+'</div>').join('')+'</div>':'';
+}
+function askTownMarkup(){
+  return rumorsEnabled()?'<div class="actions">'+btn(textOf('rumor.ask',{minutes:CONFIG.rumor.townMinutes}),'askTown()',blocked(),'alt')+'</div>'+rumorReplyMarkup():'';
+}
+function talkButton(n){
+  if(!rumorsEnabled())return '';
+  return btn(textOf('rumor.talk',{minutes:CONFIG.rumor.personMinutes}),'talkTo('+n.id+')',!canTalk(n),'alt')+(carriageWaits(CONFIG.rumor.personMinutes)?'':actionReasons([textOf('rumor.carriage-short')]));
+}
+function roadTalkHint(){return rumorsEnabled()?'<small class="rumor-hint">'+textOf('rumor.road-hint')+'</small>':'';}
 let localPeopleExpanded=true;
 function nearbyPeople(){
   if(s.playerLocal)return s.npcs.filter(n=>sameSitePosition(s,s.player,n));
@@ -862,7 +875,7 @@ function worldPeopleRows(){
 function toggleLocalPeople(){localPeopleExpanded=!localPeopleExpanded;render();}
 function localPeople(){
   const onRoad=!s.playerLocal&&playerOnRoad(),people=nearbyPeople();
-  return `<section class="panel" id="local-people" aria-labelledby="local-people-title"><h2 id="local-people-title"><button type="button" class="local-people-toggle" aria-expanded="${localPeopleExpanded}" aria-controls="local-people-body" onclick="toggleLocalPeople()">${onRoad?'途中相遇':s.playerLocal?'這裡的人物':'當地人物'}（${people.length}）<span aria-hidden="true">${localPeopleExpanded?'收合':'展開'}</span></button></h2><div id="local-people-body" ${localPeopleExpanded?'':'hidden'}><small>${hudLocation()} · 點擊姓名查看人物資訊。臨時訪客可能移動，期限到達便離開地區。</small>${people.map(n=>npcRow(n,true)+(onRoad?'<div class="actions">'+btn('結束接觸','declineRoadContact('+n.id+')',blocked(),'alt')+'</div>':'')).join('')||'<div class="muted">目前沒有其他人物在此地。</div>'}</div></section>`;
+  return `<section class="panel" id="local-people" aria-labelledby="local-people-title"><h2 id="local-people-title"><button type="button" class="local-people-toggle" aria-expanded="${localPeopleExpanded}" aria-controls="local-people-body" onclick="toggleLocalPeople()">${onRoad?'途中相遇':s.playerLocal?'這裡的人物':'當地人物'}（${people.length}）<span aria-hidden="true">${localPeopleExpanded?'收合':'展開'}</span></button></h2><div id="local-people-body" ${localPeopleExpanded?'':'hidden'}><small>${hudLocation()} · 點擊姓名查看人物資訊。臨時訪客可能移動，期限到達便離開地區。</small>${onRoad&&people.length?roadTalkHint():''}${people.map(n=>npcRow(n,true)+(onRoad?'<div class="actions">'+btn('結束接觸','declineRoadContact('+n.id+')',blocked(),'alt')+'</div>':'')).join('')||'<div class="muted">目前沒有其他人物在此地。</div>'}</div></section>`;
 }
 let journalView='player';
 function setJournalView(view){if(['player','world','all'].includes(view)){const log=document.querySelector?.('#journey-journal .log');if(log)log.scrollTop=0;journalView=view;render()}}
@@ -896,7 +909,7 @@ function journalMarkup(){
 }
 
 let diaryView='log';
-const diaryViews={log:'旅程紀錄',goals:'旅程目標',recap:'人生回顧'};
+const diaryViews={log:'旅程紀錄',rumors:textOf('rumor.title'),goals:'旅程目標',recap:'人生回顧'};
 function setDiaryView(k){
   if(!Object.hasOwn(diaryViews,k))return false;
   diaryView=k;
@@ -923,9 +936,31 @@ function recapMarkup(){
       ...[['戰鬥','勝 '+n.won+' 場，逃脫 '+n.fled+' 次'],['完成委託',n.quests+' 件'],['打零工',n.works+' 次'],['治安勤務',n.duties+' 次'],['探索',n.explorations+' 次，'+n.finds+' 次有發現']].map(([k,v])=>[k+(chronicleComplete(s)?'':' *'),v])].map(r=>row(...r)).join('')+
     '</dl><h3>印章（'+stamps.length+'／'+JOURNEY_GOALS.length+'）</h3>'+(stamps.length?'<ul class="recap-stamps">'+stamps.map(g=>'<li>'+goalStamp(g,true,g.name)+'<small>'+stampDay(c.stamps[g.id])+'</small></li>').join('')+'</ul>':'<small>還沒有完成的旅程目標。</small>')+'</div>';
 }
+function rumorContent(r){
+  if(r.kind==='market')return textOf('rumor.market',{prices:r.value});
+  if(r.kind==='road')return textOf('rumor.road-'+(r.value?'bandits':'quiet'));
+  if(r.kind==='site')return textOf('rumor.site-'+(r.value?'bandits':'empty'));
+  if(r.kind==='place')return textOf('rumor.place');
+  const d=resourceById(r.target);
+  return d.type==='ordinary'?textOf('rumor.resource-'+r.value,{good:d.kind}):textOf('rumor.point-'+r.value,{point:d.id});
+}
+function rumorSource(r){
+  const html=(id,a)=>textPieces(id,a).map(p=>p.text?personMention(p.id,p.text):esc(p)).join('');
+  if(r.source==='own')return html('rumor.source-own');
+  if(typeof r.source==='string')return html('rumor.source-town',{town:r.source});
+  const {role,...who}=r.source;return html('rumor.source-person',{role,who});
+}
+function rumorSeen(r){const days=s.day-worldDayAt(r.at);return days?textOf('rumor.seen-days',{days}):textOf('rumor.seen-today');}
+// Towns, then roads, then wild places. Nothing says whether a rumor still holds.
+function rumorsMarkup(){
+  const groups=[...placeDefinitions.filter(p=>p.kind==='town'),...roadProfiles,...placeDefinitions.filter(p=>p.kind!=='town')].map(p=>[p.id,s.rumors.filter(r=>rumorScope(r)===p.id)]).filter(([,list])=>list.length);
+  return '<div class="panel" id="rumors"><h2>'+textOf('rumor.title')+'</h2>'+(groups.length?'<small>'+textOf('rumor.note',{days:CONFIG.rumor.days})+'</small>':'<small>'+textOf('rumor.empty')+'</small>')+
+    groups.map(([id,list])=>'<section class="rumor-group"><h3>'+esc(TEXT_VARIABLES.area.show(id))+'</h3>'+list.sort((a,b)=>b.at-a.at||RUMOR_ORDER.indexOf(a.kind)-RUMOR_ORDER.indexOf(b.kind)).map(r=>
+      '<div class="rumor"><span>'+moneyMarkup(rumorContent(r))+'</span><small>'+rumorSource(r)+(r.kind==='place'||r.source==='own'&&r.at===s.worldMinute?'':' · '+rumorSeen(r))+'</small></div>').join('')+'</section>').join('')+'</div>';
+}
 function diaryMarkup(){
   if(!s.chronicle)return journalMarkup();
-  const body={log:journalMarkup,goals:goalsMarkup,recap:recapMarkup};
+  const body={log:journalMarkup,rumors:rumorsMarkup,goals:goalsMarkup,recap:recapMarkup};
   return '<div class="choice diary-switch" role="group" aria-label="手札內容">'+Object.entries(diaryViews).map(([k,n])=>'<button type="button" data-diary-view="'+k+'" aria-pressed="'+(k===diaryView)+'" onclick="setDiaryView(\''+k+'\')">'+n+'</button>').join('')+'</div>'+
     Object.keys(diaryViews).map(k=>'<div data-diary="'+k+'" id="diary-'+k+'" '+(k===diaryView?'':'hidden')+'>'+body[k]()+'</div>').join('');
 }
@@ -1446,7 +1481,7 @@ function titleMarkup(){
 }
 function startFromTitle(){newGame(document.getElementById('name').value,document.getElementById('seed').value);}
 function pageMarkup(k,html){return '<section class="page" id="page-'+k+'" data-page="'+k+'" '+(tabVisible(k)?'':'hidden')+'>'+html+'</section>';}
-function townPanel(open,active){const t=s.towns[s.player.loc];return `${playerOutsideTown()?outsidePanel(active):`<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div><h3>市集</h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'}<small class="market-values">持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i,s.player.loc)||(s.v===6&&!townCashAvailable(s,s.player.loc,s.player,'market',false,salePriceFor(s.player,s.player.loc,i))))}</div></div>`).join('')}${publicPurchaseMarkup()}${equipmentMarket()}${questManagement(open,active)}</div>`}`;}
+function townPanel(open,active){const t=s.towns[s.player.loc];return `${playerOutsideTown()?outsidePanel(active):`<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div>${askTownMarkup()}<h3>市集</h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'}<small class="market-values">持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i,s.player.loc)||(s.v===6&&!townCashAvailable(s,s.player.loc,s.player,'market',false,salePriceFor(s.player,s.player.loc,i))))}</div></div>`).join('')}${publicPurchaseMarkup()}${equipmentMarket()}${questManagement(open,active)}</div>`}`;}
 // Display-only memory of the fight on screen. The save keeps the battle and its messages,
 // so a reload resumes the fight; only the comparison with its start is then unknown.
 let fightView=null;

@@ -25,6 +25,11 @@ function earlierReports(g,old){
   if(old.run("typeof playerSees!=='undefined'"))return;
   g.run('playerSees=()=>true;npcActionText=n=>actionText(n.action);contractPlace='+old.run('contractPlace.toString()'));
 }
+// Releases before rumors have neither the two saved lists nor the controls; tests/rumors.cjs covers them.
+function withoutRumors(g,old){
+  if(old.run("typeof rumorsEnabled!=='undefined'"))return false;
+  g.run("askTownMarkup=talkButton=rumorReplyMarkup=roadTalkHint=()=>'';delete diaryViews.rumors");return true;
+}
 // An old save shows the new name for the person, while sentences already written keep the old one.
 function renaming(){
   now.newGame('改名','42');
@@ -131,6 +136,7 @@ function savedChinese(w){
   const x=copy(w);delete x.player.name;
   return JSON.stringify(x).match(/[\u4e00-\u9fff]+/g);
 }
+let noRumors=false;
 function play(games,seed,steps,seen,check){
   let dice=(seed^0x5bd1e995)>>>0;
   const roll=n=>{dice=(Math.imul(dice,1664525)+1013904223)>>>0;return Math.floor(dice/4294967296*n)};
@@ -184,6 +190,7 @@ function compare(old,seed,steps,seen){
   play([old,now],seed,steps,seen,step=>{
     // The earlier release's save, converted, is exactly this release's save.
     const converted=now.upgradeRelease(copy(old.s)),mine=copy(now.s);
+    if(noRumors){delete mine.rumors;delete mine.publicNews;}
     assert.deepEqual(converted,copy(records(mine)),`seed ${seed} step ${step}`);
     samePage(old,seen,`page, seed ${seed} step ${step}`);
     assert(!/"legacy"|"unknown"|nameText|reasonText/.test(JSON.stringify(mine)));assert.equal(savedChinese(mine),null);
@@ -218,7 +225,7 @@ async function continueSaves(old,seed,steps,seen){
 }
 // One value for every kind of variable, as it is saved.
 const SAMPLE={place:'town-1',entry:'road-0-1',good:'food',gear:'sword',quest:{id:'delivery',good:'herb',to:'town-2'},count:12,money:34,stamina:-450,stamp:'afar',stampGoal:'afar',
-  condition:'scarce',resources:[{id:'point-woodland-herb',condition:'scarce'}]};
+  condition:'scarce',point:'cache-cave-inner',role:'hunter',area:'road-0-1',prices:[{good:'food',price:8},{good:'herb',price:null}],resources:[{id:'point-woodland-herb',condition:'scarce'}]};
 function journal(){
   now.newGame('自取的名字','42');
   const g=now,w=g.s,ids=Object.keys(g.run('TEXT_MESSAGES')).filter(id=>/^(journal|battle|trade)\./.test(id)),kinds=g.run('TEXT_MESSAGES'),npc=w.npcs[0];
@@ -266,7 +273,7 @@ const [file,...seeds]=process.argv.slice(2);
 if(file){
   const seen=new Set(),old=load(file),renamed=old.run("typeof TEXT_LANGUAGES!=='undefined'&&TEXT_LANGUAGES['zh-Hant']['person.person-02']!=='羅恩'"),same=old.run('RELEASE_MODEL')===now.run('RELEASE_MODEL');
   if(!renamed)earlierNames(now);
-  earlierReports(now,old);
+  earlierReports(now,old);noRumors=withoutRumors(now,old);
   for(const seed of (seeds.length?seeds:['42']).map(Number)){
     if(same){compare(old,seed,900,seen);console.log('PASS: same saves and pages as the earlier release, seed '+seed);}
     else console.log('PASS: '+await continueSaves(old,seed,900,seen)+' saves from older rules converted and continued, seed '+seed);

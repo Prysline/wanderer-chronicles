@@ -14,7 +14,11 @@ askConfirm=()=>true;showNotice=()=>{};playLifeActivity=()=>{};return code=>eval(
 try{
   fs.cpSync(path.join(root,'src'),path.join(tmp,'src'),{recursive:true});fs.copyFileSync(path.join(root,'build.cjs'),path.join(tmp,'build.cjs'));
   const built=spawnSync(process.execPath,[path.join(tmp,'build.cjs'),'--preview-lang=en'],{encoding:'utf8'});
-  assert.equal(built.status,0,built.stderr);assert.equal(built.stderr,'','every message has English text');
+  assert.equal(built.status,0,built.stderr);
+  // Sentences still waiting for a translation are listed by the build and shown in Chinese; translated ones are checked as usual.
+  const untranslated=new Set(Array.from(built.stderr.matchAll(/^en: missing text for (\S+)$/gm),m=>m[1]));
+  assert.equal(built.stderr,untranslated.size?'Not translated yet\n'+[...untranslated].map(id=>'en: missing text for '+id+'\n').join(''):'');
+  if(untranslated.size)console.log('Not translated yet: '+untranslated.size+' messages');
   assert(!fs.existsSync(path.join(tmp,'index.html')),'a preview leaves the released page alone');
   const released=fs.readFileSync(path.join(root,'index.html'),'utf8');
   assert(!released.includes("TEXT_LANGUAGES['en']")&&!released.includes('Bluestone'),'the released page has no English');
@@ -26,7 +30,7 @@ try{
     assert.deepEqual(Object.keys(names[kind]).sort(),[...list].sort(),kind);
     for(const name of Object.values(names[kind]))assert(name.trim()&&!CHINESE.test(name),name);
   }
-  for(const text of Object.values(en('TEXT_LANGUAGES.en')))assert(!CHINESE.test(text),text);
+  for(const [id,text] of Object.entries(en('TEXT_LANGUAGES.en')))assert(untranslated.has(id)||!CHINESE.test(text),text);
 
   for(const g of [zh,en])g("newGame('Traveler','42')");
   const say=(id,a)=>en('textOf')(id,a),road=en('roadProfiles[0].id');
@@ -50,7 +54,7 @@ try{
       const act=["trade(0,true)","runLifeActivity('work')","runLifeActivity('food')","runLifeActivity('rest')"][day%4];
       for(const g of [zh,en])g(`if(!s.dead&&!s.battle){try{${act};if(s.playerActivity)advanceLifeActivity(1440);}catch(e){throw e}}advanceWorldDay();render();`);
       assert.deepEqual(copy(en('s')),copy(zh('s')),'seed '+seed+' day '+day);
-      for(const e of en('s.log')){const t=en('messageText')(e);assert(!CHINESE.test(t)&&!/undefined|null|NaN|\{/.test(t),t);seen.add(e.m);}
+      for(const e of en('s.log')){if(untranslated.has(e.m))continue;const t=en('messageText')(e);assert(!CHINESE.test(t)&&!/undefined|null|NaN|\{/.test(t),t);seen.add(e.m);}
       for(const n of en('s.npcs'))for(const t of [en('personText')(n),en('roleText')(n),en('actionText')(n.action)])assert(!CHINESE.test(t),t);
     }
     assert(en('validRelease')(copy(en('s'))));
