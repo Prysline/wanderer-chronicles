@@ -221,7 +221,7 @@ function npcSellReadyPublicGoods(n){
   if(!livelihoodSaleEnabled()||!['merchant','hunter'].includes(n.role)||!contractOpenActor(n)||
     n.npcActivity||!workTownPosition(s,n)||contractActorHeld(n.id)||n.personTradeRoute)return 0;
   let sold=0;
-  for(const g of [0,1]){
+  for(const g of goodIds.keys()){
     if(g===0&&personalFood(n)<npcFoodReserve())continue;
     for(let k=0;k<CONFIG.npc.tradeQty&&canPublicPurchase(n,g,'cargo');k++){
       // Existing private buyers retain priority if they meet the local resale reference.
@@ -492,7 +492,7 @@ function npcProduce(n,a,units,work,gather){
   let completed=false,workType=null,unpaid=false;
   const give=qty=>{
     if(k==='food'&&a.goal!=='contract'){if(Number.isSafeInteger(personalFood(n)+qty))n.food=personalFood(n)+qty;}
-    else{const g=k==='food'?0:1;if(Number.isSafeInteger(n.cargo[g]+qty))n.cargo[g]+=qty;}
+    else{const g=goodIds.indexOf(k);if(Number.isSafeInteger(n.cargo[g]+qty))n.cargo[g]+=qty;}
   };
   if(q[k]>=limit){
     q[k]-=limit;completed=true;
@@ -502,7 +502,7 @@ function npcProduce(n,a,units,work,gather){
       if(type){log(type==='service'?'journal.service-done':'journal.work-paid',{who:n,wage});}
       else{q.work=0;unpaid=true;}
     }else{
-      const c=CONFIG.ability,bonus=k==='food'?abilityBonus(n,'food',c.gatherStep,c.gatherMax):Number(c.enabled&&abilityScore(n,'herb')>=c.start+c.herbBonusStep&&(s.day%c.herbBonusPeriod+n.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);const qty=claim?claim.baseGranted:1+bonus;if(k==='herb'&&bonus&&qty>1)q.herbAbilityDay=s.day;if(qty){give(qty);log('journal.gathered',{who:n,good:k,qty});}
+      const bonus=gatherAbilityExtra(n,k,q);const qty=claim?claim.baseGranted:1+bonus;if(k==='herb'&&bonus&&qty>1)q.herbAbilityDay=s.day;if(qty){give(qty);log('journal.gathered',{who:n,good:k,qty});}
     }
   }
   if(q[practice]>=lifeConfig.practiceUnits){q[practice]-=lifeConfig.practiceUnits;trainAbility(n,k);}

@@ -262,7 +262,8 @@ function contractOwnedValue(q,n,source,item){
     personGoodPurposes(p,q.g).map(purpose=>personGoodQuote(n,p,q.g,source,purpose,'bid')?.cost??0)));
 }
 function contractGatherEstimate(q,n){
-  const kind=q.g===0?'food':'herb',p=n.npcProgress,limit=lifeConfig.duration[kind]*100,
+  const kind=goodIds[q.g];if(!isGatherKind(kind))return null;
+  const p=n.npcProgress,limit=lifeConfig.duration[kind]*100,
     target=gatherRulesEnabled()?gatherSelection(s,n,kind):null;
   if(gatherRulesEnabled()&&(!target||!resourceStock(s,target.id)))return null;
   const remaining=limit-(p.loc===n.loc&&p[kind+'Purpose']==='contract'&&(!target||p[kind+'Target']===target.id)?p[kind]:0);
@@ -427,9 +428,10 @@ function npcContractStep(n){
   }
   // Gathering consumes the one existing major action, and uses normal yield/wear.
   if(n.personTradeRoute)return false;
-  const action=g===0?'food':'herb';if(minuteNpcEnabled())return startNpcActivity(n,action,'contract');prepareNpcGear(n,action);
+  const action=goodIds[g];if(!isGatherKind(action))return false;
+  if(minuteNpcEnabled())return startNpcActivity(n,action,'contract');prepareNpcGear(n,action);
   const qty=gatherYield(g,n);if(!Number.isSafeInteger(n.cargo[g]+qty))return false;
-  n.cargo[g]+=qty;trainAbility(n,action);gearWear(n,action);n.action={id:g===0?'gather-contract-food':'gather-contract-herb'};
+  n.cargo[g]+=qty;trainAbility(n,action);gearWear(n,action);n.action={id:'gather-contract-'+action};
   log('journal.gathered-for-contract',{who:n,good:goodIds[g],qty});finishContract(q,n);return true;
 }
 function validPersonQuests(w){
@@ -443,7 +445,7 @@ function validPersonQuests(w){
       !Number.isSafeInteger(q.reward)||q.reward<1||q.reward>1000||!['food','cargo','gear'].includes(q.kind))return false;
     if(Object.hasOwn(q,'firstPosted')&&(w.v!==6||!Number.isSafeInteger(q.firstPosted)||q.firstPosted<1||q.firstPosted>q.created))return false;
     if(Object.hasOwn(q,'deliveryMin')&&(w.v!==6||q.kind!=='gear'||q.carrier===null||!Number.isSafeInteger(q.deliveryMin)||q.deliveryMin<CONFIG.equipment.npcRepairAt||q.deliveryMin>=CONFIG.equipment.maxDurability))return false;
-    if(q.kind==='gear'?!Object.hasOwn(Equipment.types,q.type)||Object.hasOwn(q,'g'):!(q.g===0||q.g===1)||q.kind==='food'&&q.g!==0||Object.hasOwn(q,'type'))return false;
+    if(q.kind==='gear'?!Object.hasOwn(Equipment.types,q.type)||Object.hasOwn(q,'g'):!validGood(q.g)||q.kind==='food'&&q.g!==0||Object.hasOwn(q,'type'))return false;
     if(q.carrier===null){if(q.escrow!==0||isVisitor(npcs.get(q.issuer))&&npcs.get(q.issuer).visitorUntil<=w.day&&!w.dead)return false}
     else{
       if(q.carrier===q.issuer||(!npcs.has(q.carrier)&&q.carrier!==w.player.id)||q.escrow!==q.reward||!Number.isSafeInteger(npcs.get(q.issuer).gold+q.escrow))return false;
