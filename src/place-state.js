@@ -229,6 +229,30 @@ function settleGatherClaims(claims){
   for(const c of claims)if(c.id&&(c.requested||resourceStock(s,c.id)===0))observeKnownResource(s,c.actor,c.id);
   return new Map(claims.map(c=>[c.actor.id,c]));
 }
+// Fixed by the world, the minute and the person; the world's own dice are not used.
+function furRoll(n){
+  let h=Math.imul(s.seed^s.worldMinute,2654435761)^Math.imul(n.id,2246822519);
+  h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return ((h^h>>>16)>>>0)%100;
+}
+// After a harvest of food: what came along with it. An NPC picks up fur only while
+// carrying nothing else and with no business under way, and no iron onto a merchant's load. What someone finds far away
+// would tell where they are and what is left there, so it is written down only in sight.
+function gatherMaterials(n,claim){
+  if(!MATERIAL_GOODS||!claim?.baseGranted)return;
+  const pc=n===s.player,seen=playerSees(n),c=CONFIG.foundMaterial,fur=goodIds.indexOf('fur'),take=(id,qty)=>{
+    const g=goodIds.indexOf(id),holder=pc?n:n.cargo,key=pc?id:g;
+    if(!Number.isSafeInteger(holder[key]+qty))return false;
+    holder[key]+=qty;return true;
+  };
+  if(claim.id===c.iron.resource&&(pc||!n.personTradeRoute)){
+    const qty=c.iron.qty*claim.baseGranted;
+    if(take('iron',qty)&&seen)log(pc?'journal.mine-iron-own':'journal.mine-iron',{who:n,qty});
+  }
+  if(claim.id===c.fur.resource){
+    const busy=!pc&&(n.cargo.some((q,g)=>q&&g!==fur)||n.personTradeRoute||contractActorHeld(n.id)||personalQuests().some(q=>q.issuer===n.id)),knife=pc?activityTool('food'):npcTool(n,'food');
+    if(!busy&&furRoll(n)<(knife?c.fur.knifePercent:c.fur.percent)&&take('fur',1)&&seen)log(pc?'journal.fur-found-own':'journal.fur-found',{who:n,qty:1});
+  }
+}
 function sharedGatherResults(steps,step,playerEfficiency){
   if(!gatherRulesEnabled())return null;
   const claims=steps.filter(({a})=>isGatherKind(a.kind)).map(({n,a,units})=>gatherClaim(n,a,units));

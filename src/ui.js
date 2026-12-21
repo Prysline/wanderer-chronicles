@@ -536,9 +536,11 @@ function gearPanels(n){
     return personGearRow(i,n,action);
   }))).join('');
   // Others keep their own rations; everything else they hold is cargo.
-  const goodsRows=goodIds.map((id,g)=>inventorySub(DATA.consumableInfo[g].sub,pc?[stackRow(g,n[id],n,'personal',true)]:
-    [...(g===0?[stackRow(g,personalFood(n),n,'personal',false)]:[]),stackRow(g,n.cargo[g],n,'cargo',false)])).join('');
-  return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden>'+readOnly+'<div class="inventory-list equip-list">'+inventoryHeading(true)+equipRows+'</div><div id="gear-picker" hidden></div></div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden>'+readOnly+'<div class="item-filter"><label>分類 <select aria-label="物品分類" onchange="filterItems(this.value)"><option value="all">全部</option><option value="gear">裝備</option><option value="good">消耗品</option></select></label></div><div class="gear-list inventory-list">'+inventoryHeading()+inventoryCategory('裝備',equipment,'gear')+inventoryCategory('消耗品',goodsRows,'good')+'<small class="item-empty" hidden>此分類沒有物品。</small></div></div>';
+  const goodRows=g=>(id=>pc?[stackRow(g,n[id],n,'personal',true)]:
+    [...(g===0?[stackRow(g,personalFood(n),n,'personal',false)]:[]),stackRow(g,n.cargo[g],n,'cargo',false)])(goodIds[g]);
+  const all=[...goodIds.keys()],goodsRows=all.filter(g=>!materialRule(g)).map(g=>inventorySub(DATA.consumableInfo[g].sub,goodRows(g))).join('');
+  const materialRows=all.filter(materialRule).flatMap(goodRows).join('');
+  return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden>'+readOnly+'<div class="inventory-list equip-list">'+inventoryHeading(true)+equipRows+'</div><div id="gear-picker" hidden></div></div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden>'+readOnly+'<div class="item-filter"><label>分類 <select aria-label="物品分類" onchange="filterItems(this.value)"><option value="all">全部</option><option value="gear">裝備</option><option value="good">消耗品</option>'+(materialRows?'<option value="material">材料</option>':'')+'</select></label></div><div class="gear-list inventory-list">'+inventoryHeading()+inventoryCategory('裝備',equipment,'gear')+inventoryCategory('消耗品',goodsRows,'good')+inventoryCategory('材料',materialRows,'material')+'<small class="item-empty" hidden>此分類沒有物品。</small></div></div>';
 }
 function publicPurchaseMarkup(){
   if(!publicPurchaseEnabled())return '';
@@ -612,13 +614,13 @@ function equipmentMarketContents(){
   if(!g)return '';
   const rows=gearGroups(market,i=>'<div class="gear-row">'+gearItemText(i,p.id,'stock')+gearNotes([[blockedReason()||(p.gold<Equipment.buyPrice(i)?'資金不足':'')]])+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn('購買裝備',"runMarketGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+'</div>');
   const own=gearGroups(g.items,i=>{
-    const cost=Equipment.repairPrice(i),value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType,
+    const quote=Equipment.repairQuote(w,p,i),cost=quote.cost,useless=i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType,
       poor=!!value&&!full&&!townCashAvailable(w,p.loc,p,'market',false,value);
     return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+gearNotes(blocked()?[[blockedReason()]]:[
       [p.gold<cost?'維修：資金不足':''],
-      [i.maxDurability-CONFIG.equipment.repairLoss<=i.durability?'維修：目前無法提升耐久':'',true],
+      [useless?'維修：目前無法提升耐久':quote.from?textOf('repair.'+quote.from,{good:goodIds[quote.g],saved:quote.saved}):'',true],
       [!value?'出售：無出售價值':full?'出售：市集同類裝備已滿':poor?'出售：市集收購資金不足':'']
-    ])+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full||poor,'alt')+'</div></div>';
+    ])+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||useless,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full||poor,'alt')+'</div></div>';
   });
   return '<section id="equipment-market"><small>有限個體庫存。維修降低最大耐久；買賣與維修不推進時間。</small>'+actionReasons(blocked()?[blockedReason()+'，僅可查看']:[])+'<h3>市集庫存</h3><div class="gear-list">'+(rows||'<small>目前沒有裝備商品。</small>')+'</div><h3>我的裝備物品</h3><div class="gear-list">'+(own||'<small>沒有可管理的裝備。</small>')+'</div></section>';
 }
@@ -654,13 +656,15 @@ function itemDetailMarkup(kind,id,owner,context){
     field('物品 ID','#'+i.id);field('耐久',i.durability+'/'+i.maxDurability);field('原始最大耐久',CONFIG.equipment.maxDurability);field(t.slot==='tool'?'每 4 小時有效使用損耗':'每次使用損耗',t.wear);
     if(context!=='stock')field('狀態',Object.values(v.gear.slots).includes(i.id)?'已裝備':'未裝備');
     if(context==='stock')field('買價',Equipment.buyPrice(i)+' G');
-    if(context==='own'){field('售價',Equipment.sellPrice(i)+' G');field('維修費',Equipment.repairPrice(i)+' G')}else if(context==='person'&&n===s.player)field('維修費',Equipment.repairPrice(i)+' G');
+    // Away from town the plain price is shown: what the town has in stock is not known there.
+    const repair=n===s.player&&!playerOutsideTown()?Equipment.repairPrice(i,s,n):Equipment.repairPrice(i);
+    if(context==='own'){field('售價',Equipment.sellPrice(i)+' G');field('維修費',repair+' G')}else if(context==='person'&&n===s.player)field('維修費',repair+' G');
     field('維修','最大耐久 −'+CONFIG.equipment.repairLoss+'；修復至降低後上限（須能增加當前耐久）');
     if(n!==s.player&&n.role==='mercenary'&&['attack','defend'].includes(t.action))field('傭兵清剿','以簡化方式判定成敗');
   }else if(kind==='good'&&validGood(id)){
     if(context==='personal'&&n!==s.player&&id!==0)return '';
     if(context==='cargo'&&n===s.player)return '';
-    name=goods[id];category='消耗品／'+DATA.consumableInfo[id].sub;description=DATA.consumableInfo[id].description;
+    name=goods[id];category=materialRule(id)?DATA.consumableInfo[id].sub:'消耗品／'+DATA.consumableInfo[id].sub;description=DATA.consumableInfo[id].description;
     if(goodEffect(id))field('效果',goodEffect(id));
     if(context==='goodsMarket'){field('庫存',s.towns[n.loc].stock[id]);field('買價',price(n.loc,id)+' G');field('售價',salePriceFor(n,n.loc,id)+' G')}
     else{field('數量',context==='cargo'?n.cargo[id]:n===s.player?n[inventory(id)]:personalFood(n));field('用途',context==='cargo'?'商貨':'自用')}
@@ -1475,11 +1479,15 @@ function settingsPanel(){
 function titleMarkup(){
   return '<div id="title-screen"><svg class="title-map" viewBox="60 0 700 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+mapScenery+roadProfiles.map(r=>'<path class="map-road" d="'+mapArcPath(mapRoadArc(r))+'"/>').join('')+MAP_TOWNS.map(([x,y])=>'<g transform="translate('+x+' '+y+')">'+mapTownMark+'</g>').join('')+'</svg><h1>旅人紀事</h1>'+
     '<form class="intro" onsubmit="startFromTitle();return false"><p class="title-lead">沒有預言，沒有指定的英雄。<br>你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label>'+
+    (unreadableSave===null?'':'<div class="unreadable-save" role="alert"><p>'+esc(textOf('save.unreadable'))+'</p><button type="button" class="alt" onclick="exportUnreadableSave()">'+esc(textOf('save.unreadable-export'))+'</button></div>')+
     '<div class="actions"><button type="submit" class="main">踏上旅途</button><button type="button" onclick="importSave()">匯入存檔</button></div>'+
     '<details id="title-advanced"><summary>進階設定</summary><label>世界種子<input id="seed" type="number" placeholder="留空則隨機"></label></details>'+
     '<small>活動、旅行和戰鬥都會花費時間，世界也會同時變化。</small><small>'+(RELEASE_VERSION===6?'本版無法讀取較舊版本的存檔，需要建立新旅程。瀏覽器中的舊存檔不會被刪除。':'本開發版使用獨立 v:5 存檔；不讀取或遷移 v:1／v:2／v:3／v:4，原儲存鍵不變。')+'</small><small>0.4-C 試玩版</small></form></div>';
 }
-function startFromTitle(){newGame(document.getElementById('name').value,document.getElementById('seed').value);}
+function startFromTitle(){
+  if(unreadableSave!==null&&!askConfirm(textOf('save.unreadable-new'),startFromTitle))return;
+  unreadableSave=null;newGame(document.getElementById('name').value,document.getElementById('seed').value);
+}
 function pageMarkup(k,html){return '<section class="page" id="page-'+k+'" data-page="'+k+'" '+(tabVisible(k)?'':'hidden')+'>'+html+'</section>';}
 function townPanel(open,active){const t=s.towns[s.player.loc];return `${playerOutsideTown()?outsidePanel(active):`<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div>${askTownMarkup()}<h3>市集</h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'}<small class="market-values">持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i,s.player.loc)||(s.v===6&&!townCashAvailable(s,s.player.loc,s.player,'market',false,salePriceFor(s.player,s.player.loc,i))))}</div></div>`).join('')}${publicPurchaseMarkup()}${equipmentMarket()}${questManagement(open,active)}</div>`}`;}
 // Display-only memory of the fight on screen. The save keeps the battle and its messages,

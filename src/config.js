@@ -2,8 +2,10 @@
 'use strict';
 // Only the explicit legacy regression fixture changes this release switch.
 const RELEASE_VERSION=6;
-const RELEASE_MODEL='bandit-v23';
+const RELEASE_MODEL='bandit-v24';
 const KEY='wanderer_sandbox_v'+RELEASE_VERSION;
+// Iron and fur came with bandit-v24. Earlier models, and the legacy v:5 fixture, keep two goods.
+const MATERIAL_GOODS=RELEASE_VERSION===6&&RELEASE_MODEL==='bandit-v24';
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {
   start: { day: 1, loc: 0, hp: 30, gold: 60, food: 6, herb: 1, xp: 0, level: 1, rep: 0 },
@@ -29,9 +31,22 @@ const CONFIG = {
   defenseSupport:{periodDays:3,rationReferenceTown:2},
   externalEconomy:{
     revenue:[6,10,5,8,6],maintenance:[3,5,2,5,4],
-    imports:[[0,1],[1,1],[0,0],[1,1],[2,1]],
-    exports:[[2,0],[1,1],[1,2],[0,0],[0,0]]
+    imports:[[0,1,0,0],[1,1,0,0],[0,0,0,0],[1,1,0,0],[2,1,0,0]],
+    exports:[[2,0,0,0],[1,1,0,1],[1,2,0,0],[0,0,0,0],[0,0,0,0]]
   },
+  // Goods used up only by gear. target, cap, priceStep and production follow the same regional scale
+  // as other goods; opening is the stock each town starts with, also when an older save is converted.
+  materials:{
+    iron:{target:12,cap:30,priceStep:3,production:[0,0,0,1,0],opening:[24,30,18,36,24]},
+    fur:{target:3,cap:8,priceStep:1,production:[0,0,1,0,0],opening:[4,6,6,6,4]}
+  },
+  // One piece per repair or new item. The repair price includes it: bringing one takes off its local
+  // price, at most half the repair, and a town without any charges shortagePercent. A market that
+  // needs new gear but has no material is stocked only every other restock.
+  gearMaterial:{shortagePercent:150,types:{armor:'fur',sword:'iron',huntingKnife:'iron',herbKnife:'iron',workTool:'iron'}},
+  // Materials that come along while gathering food: fur in the woodland, by percent for each harvest,
+  // and the iron lying beside the food left in the mine, for each piece of that food.
+  foundMaterial:{fur:{resource:'woodland:food',percent:10,knifePercent:20},iron:{resource:'cache-mine',qty:2}},
   // v0.4-C reversible initial resource / discovery parameters.
   placeExploration: {
     townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],
@@ -66,7 +81,7 @@ const CONFIG = {
 };
 // 靜態內容定義（非動態遊戲狀態）。索引順序維持 v0.1。
 const DATA = {
-  towns: [{n:'青石鎮',x:92,y:108,food:5,herb:12},{n:'白河港',x:280,y:57,food:8,herb:7},{n:'赤松村',x:280,y:174,food:4,herb:5},{n:'灰岩城',x:470,y:110,food:10,herb:15},{n:'北境要塞',x:465,y:25,food:12,herb:12}],
+  towns: [{n:'青石鎮',x:92,y:108,food:5,herb:12,iron:7,fur:8},{n:'白河港',x:280,y:57,food:8,herb:7,iron:7,fur:9},{n:'赤松村',x:280,y:174,food:4,herb:5,iron:7,fur:5},{n:'灰岩城',x:470,y:110,food:10,herb:15,iron:4,fur:9},{n:'北境要塞',x:465,y:25,food:12,herb:12,iron:8,fur:9}],
   roads: [[0,1],[0,2],[1,2],[1,3],[2,3],[3,4],[1,4]],
   // v0.4-C 初始場所配置；距離以遊戲單位表示，非地圖像素。
   placeSites:[
@@ -98,7 +113,7 @@ const DATA = {
     {id:'cache-cave-inner',placeId:'cave-inner',kind:'herb',capacity:1},
     {id:'cache-mine',placeId:'abandoned-mine',kind:'food',capacity:2}
   ],
-  goods: ['糧食','藥草'],
+  goods: ['糧食','藥草',...(MATERIAL_GOODS?['鐵料','毛皮']:[])],
   roles: ['merchant','hunter','mercenary'],
   names: ['person-01','person-02','person-03','person-04','person-05','person-06','person-07','person-08','person-09','person-10'],
   attributeNames:['力量','敏捷','耐力','智識','感知','魅力'],
@@ -106,7 +121,8 @@ const DATA = {
   // [skill, primary attribute, secondary attribute]
   abilityActions:{attack:[0,0,1],defend:[1,2,1],food:[2,4,2],herb:[2,4,3],trade:[3,5,3],work:[4,0,2]},
   abilityRoles:{'merchant':[3,3,5],'hunter':[2,4,2],'mercenary':[0,0,2]},
-  consumableInfo: [{sub:'食物',description:'旅途中維持日常生活的基本食物。'},{sub:'藥品',description:'可用於簡易療傷的常見植物。'}],
+  consumableInfo: [{sub:'食物',description:'旅途中維持日常生活的基本食物。'},{sub:'藥品',description:'可用於簡易療傷的常見植物。'},
+    {sub:'材料',description:'用來維修和製作短劍、獵刀、採藥刀與勞作工具。'},{sub:'材料',description:'用來維修和製作皮甲。'}],
   equipmentTypes: {
     sword:{name:'短劍',description:'構造簡單、便於攜帶的防身短劍。',slot:'weapon',action:'attack',bonus:2,price:32,wear:4},
     armor:{name:'皮甲',description:'以皮革製成的輕便護甲，提供基礎防護。',slot:'armor',action:'defend',bonus:1,price:40,wear:4},

@@ -3618,7 +3618,7 @@ def selected_release_checks(p, mode):
         expect(button(page, "打零工")).to_be_visible()
         # Saved NPC action keeps its identifier; only the displayed wording changes.
         assert page.evaluate("()=>{const n=structuredClone(s.npcs[0]);n.action={id:'work'};const t=npcRow(n,true);return t.includes('打零工並補給')&&!t.includes('城鎮工作')&&!t.includes('>交談<')}")
-        assert page.evaluate("s.v===6 && s.banditState.model==='bandit-v23' && validRelease(s)")
+        assert page.evaluate("s.v===6 && s.banditState.model==='bandit-v24' && validRelease(s)")
         assert page.evaluate("localStorage.getItem('wanderer_sandbox_v5')") == "legacy-v5"
         assert page.evaluate("JSON.parse(localStorage.getItem(KEY)).v") == 6
         for width in (1280,390,320):
@@ -3669,6 +3669,94 @@ def selected_release_checks(p, mode):
             selected_economy_ui(page, dialogs)
             assert not errors, errors
             passed("Selected v6 public purchase, transport and garrison operation states")
+    finally:
+        browser.close()
+
+def material_ui_checks(p):
+    """Iron and fur on the real pages, and a stored save this version cannot read."""
+    browser = p.chromium.launch()
+    page = browser.new_page(viewport={"width":1280,"height":800})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    def shots(name, target=None):
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":800})
+            if target is not None:
+                target.scroll_into_view_if_needed()
+            page.screenshot(path=OUT/f"materials-{name}-{width}.png")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), name
+        page.set_viewport_size({"width":1280,"height":800})
+    try:
+        page.goto(LIVE_HTML.as_uri(), wait_until="load")
+        raw = '{"v":6,"later":"version"}'
+        page.evaluate("raw=>localStorage.setItem(KEY,raw)", raw)
+        page.reload()
+        expect(page.get_by_text("找到先前的存檔，但這個版本無法讀取。原存檔仍保留在瀏覽器中。", exact=True)).to_be_visible()
+        with page.expect_download() as d:
+            button(page,"匯出原存檔").click()
+        assert Path(d.value.path()).read_text(encoding="utf-8") == raw
+        shots("unreadable-save")
+        page.locator("#name").fill("鐵匠")
+        page.locator("#title-advanced summary").click()
+        page.locator("#seed").fill("42")
+        button(page,"踏上旅途").click()
+        expect(page.get_by_text("建立新旅程會取代無法讀取的存檔。建議先匯出。仍要繼續嗎？", exact=True)).to_be_visible()
+        shots("unreadable-confirm")
+        button(page,"取消").click()
+        assert page.evaluate("s===null&&localStorage.getItem(KEY)") == raw
+        # Importing another save asks as well; saying no keeps the stored one.
+        other = page.evaluate("()=>{const old=save;save=()=>{};newGame('匯入','7');const x=JSON.stringify(s);s=null;save=old;render();return x}")
+        assert page.evaluate("localStorage.getItem(KEY)") == raw
+        path = OUT/"materials-import.json"
+        path.write_text(other, encoding="utf-8")
+        with page.expect_file_chooser() as fc:
+            button(page,"匯入存檔").click()
+        fc.value.set_files(path)
+        expect(page.get_by_text("匯入存檔會取代無法讀取的存檔。建議先匯出。仍要繼續嗎？", exact=True)).to_be_visible()
+        button(page,"取消").click()
+        path.unlink()
+        assert page.evaluate("localStorage.getItem(KEY)") == raw
+        page.locator("#name").fill("鐵匠")
+        page.locator("#title-advanced summary").click()
+        page.locator("#seed").fill("42")
+        button(page,"踏上旅途").click()
+        button(page,"確定").click()
+        assert state(page)["player"]["name"] == "鐵匠" and state(page)["seed"] == 42
+        page.reload()
+        assert state(page)["player"]["name"] == "鐵匠"
+
+        # Buy iron, then repair with it; the hint and the price say whose material is used.
+        rows = page.locator(".goods-market-row").filter(has_text="買 1")
+        expect(rows).to_have_count(4)
+        row = rows.filter(has_text="鐵料")
+        shots("market", row)
+        row.get_by_role("button",name="買 1",exact=True).click()
+        assert state(page)["player"]["iron"] == 1
+        page.evaluate("""()=>{const p=s.player;s.player.gear.items[0].durability=20;for(const t of ['armor','huntingKnife'])Equipment.grant(s,p,t).durability=40;s.towns[0].stock[3]=0;commit();}""")
+        button(page,"裝備市集與維修").click()
+        market = page.locator("#equipment-market")
+        expect(market.get_by_text(re.compile(r"^使用自備鐵料 ×1，少付 \d+ G。$")).first).to_be_visible()
+        expect(market.get_by_text("城裡缺毛皮，維修費較高。自備 1 份可以少付。", exact=True)).to_be_visible()
+        shots("repair", market.get_by_text("城裡缺毛皮，維修費較高。自備 1 份可以少付。", exact=True))
+        before = state(page)
+        market.get_by_role("button",name=re.compile(r"^維修 \d+ G$")).first.click()
+        after = state(page)
+        assert after["player"]["iron"] == 0 and after["towns"][0]["stock"][2] == before["towns"][0]["stock"][2]
+        expect(market.get_by_text("使用城鎮的鐵料，材料費已包含。", exact=True).first).to_be_visible()
+        page.get_by_role("button",name="關閉裝備市集",exact=True).click()
+        page.evaluate("()=>{s.player.iron=3;s.player.fur=2;commit()}")
+        button(page,"人物能力").click()
+        dialog = page.locator("#person-dialog")
+        dialog.get_by_role("tab",name="物品",exact=True).click()
+        expect(dialog.locator("#person-items .inventory-main")).to_have_text(["裝備","消耗品","材料"])
+        dialog.get_by_label("物品分類").select_option("material")
+        expect(dialog.locator("#person-items .inventory-main:visible")).to_have_text(["材料"])
+        shots("items")
+        dialog.get_by_role("button",name="毛皮",exact=True).click()
+        expect(page.get_by_text("用來維修和製作皮甲。", exact=True)).to_be_visible()
+        shots("detail")
+        assert not errors, errors
+        passed("Iron and fur: market, repair hints and prices, materials shelf; unreadable save shown, exported and kept until confirmed")
     finally:
         browser.close()
 
@@ -3769,6 +3857,7 @@ if __name__ == "__main__":
         with sync_playwright() as p:
             selected_release_checks(p, mode)
             if mode == "offline":
+                material_ui_checks(p)
                 book_shell_checks(p)
                 page_content_checks(p)
                 fight_page_checks(p)

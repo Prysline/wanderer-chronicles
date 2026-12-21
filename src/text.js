@@ -4,7 +4,9 @@ const TEXT_FORMAT=1;
 let textLanguage='zh-Hant';
 function hasText(group,id){return typeof id==='string'&&Object.hasOwn(TEXT_MESSAGES,group+'.'+id);}
 // Saved stocks and cargo keep one number per good, in this order: only add at the end.
-const goodIds=['food','herb'];
+const goodIds=['food','herb',...(MATERIAL_GOODS?['iron','fur']:[])];
+// The rules of a good that only repairs and new gear use up; nothing for food and herbs.
+function materialRule(g){return CONFIG.materials[goodIds[g]]??null;}
 function validGood(g){return Number.isSafeInteger(g)&&g>=0&&g<goodIds.length;}
 function townId(i){return 'town-'+i;}
 // A name in the current language, or the game data's Chinese name.
@@ -37,6 +39,8 @@ const TEXT_VARIABLES={
   area:{valid:v=>!!(placeById(v)||roadById(v)),show:v=>{const r=roadById(v);return r?textOf('rumor.road',{a:townId(r.a),b:townId(r.b)}):placeText(v);}},
   // Every good once; no price means there was none left.
   prices:{valid:validPriceList,show:list=>list.map(p=>p.price===null?textOf('rumor.sold-out',{good:p.good}):textOf('rumor.price',p)).join(textOf('list.separator'))},
+  // What someone carries: every good they have some of, once.
+  goods:{valid:validGoodsList,show:list=>list.map(x=>textOf('list.good',x)).join(textOf('list.separator'))},
   text:{valid:v=>typeof v==='string',show:v=>v}
 };
 function validPersonValue(v,w){
@@ -46,6 +50,10 @@ function validPersonValue(v,w){
 function validPriceList(list){
   return Array.isArray(list)&&list.length>0&&new Set(list.map(p=>p?.good)).size===list.length&&
     list.every(p=>p&&typeof p==='object'&&Object.keys(p).length===2&&TEXT_VARIABLES.good.valid(p.good)&&(p.price===null||Number.isSafeInteger(p.price)&&p.price>0));
+}
+function validGoodsList(list){
+  return Array.isArray(list)&&list.length>0&&new Set(list.map(x=>x?.good)).size===list.length&&
+    list.every(x=>x&&typeof x==='object'&&Object.keys(x).length===2&&TEXT_VARIABLES.good.valid(x.good)&&Number.isSafeInteger(x.qty)&&x.qty>0);
 }
 function validPointList(list){
   return Array.isArray(list)&&list.length>0&&new Set(list.map(p=>p?.id)).size===list.length&&

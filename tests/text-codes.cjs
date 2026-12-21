@@ -5,8 +5,12 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const copy=x=>JSON.parse(JSON.stringify(x));
 const api=['newGame','validRelease','upgradeRelease','hydrateJourney','startLifeActivity','advanceLifeActivity','startRoadContinuation','startLocalJourney','trade','attack','flee','accept','complete','toggleFollow','interruptedRemainder','parkPlayerRoad','resolveGatherDecision','startBattle','render','blocked','adj'];
+// Earlier releases had food and herbs only, so this release is compared with them under bandit-v23.
+const page=path.join(__dirname,'../index.html'),twoGoods=process.argv.length>2;
 function load(file,stored={}){
-  const source=fs.readFileSync(file,'utf8').match(/<script>([\s\S]*?)<\/script>/)[1],app={innerHTML:''},memory=new Map(Object.entries(stored)),inputs=[];
+  let source=fs.readFileSync(file,'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+  if(twoGoods&&file===page){assert.equal(source.split("RELEASE_MODEL='bandit-v24'").length,2);source=source.replace("RELEASE_MODEL='bandit-v24'","RELEASE_MODEL='bandit-v23'");}
+  const app={innerHTML:''},memory=new Map(Object.entries(stored)),inputs=[];
   const g=new Function('document','localStorage','confirm','alert',source+`
 if(typeof askConfirm!=='undefined'){askConfirm=()=>true;showNotice=()=>{};}playLifeActivity=()=>{};
 return {${api.map(n=>`${n}:typeof ${n}==='undefined'?undefined:${n}`)},get s(){return s},set s(v){s=v},
@@ -14,7 +18,7 @@ return {${api.map(n=>`${n}:typeof ${n}==='undefined'?undefined:${n}`)},get s(){r
     {getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},()=>true,()=>{});
   return Object.assign(g,{app,memory,inputs});
 }
-const page=path.join(__dirname,'../index.html'),now=load(page);
+const now=load(page);
 
 // Names shown differently from the wording older saves hold.
 const RENAMED={'person-02':'羅南','person-07':'賽門','visitor-03':'雷蒙','visitor-05':'莫里','visitor-08':'海柔'};
@@ -225,7 +229,7 @@ async function continueSaves(old,seed,steps,seen){
 }
 // One value for every kind of variable, as it is saved.
 const SAMPLE={place:'town-1',entry:'road-0-1',good:'food',gear:'sword',quest:{id:'delivery',good:'herb',to:'town-2'},count:12,money:34,stamina:-450,stamp:'afar',stampGoal:'afar',
-  condition:'scarce',point:'cache-cave-inner',role:'hunter',area:'road-0-1',prices:[{good:'food',price:8},{good:'herb',price:null}],resources:[{id:'point-woodland-herb',condition:'scarce'}]};
+  condition:'scarce',point:'cache-cave-inner',role:'hunter',area:'road-0-1',prices:[{good:'food',price:8},{good:'herb',price:null}],resources:[{id:'point-woodland-herb',condition:'scarce'}],goods:[{good:'food',qty:12},{good:'herb',qty:3}]};
 function journal(){
   now.newGame('自取的名字','42');
   const g=now,w=g.s,ids=Object.keys(g.run('TEXT_MESSAGES')).filter(id=>/^(journal|battle|trade)\./.test(id)),kinds=g.run('TEXT_MESSAGES'),npc=w.npcs[0];
