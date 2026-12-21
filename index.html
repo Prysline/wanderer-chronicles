@@ -486,6 +486,10 @@ const TEXT_MESSAGES={
   'journal.not-hired':{},
   'journal.gathered':{who:'person',good:'good',qty:'count'},
   'journal.gathered-own':{good:'good',qty:'count'},
+  'journal.fur-found':{who:'person',qty:'count'},
+  'journal.fur-found-own':{qty:'count'},
+  'journal.mine-iron':{who:'person',qty:'count'},
+  'journal.mine-iron-own':{qty:'count'},
   'journal.gather-bonus':{qty:'count'},
   'journal.gather-tie':{},
   'journal.cargo-to-food':{who:'person',qty:'count'},
@@ -829,6 +833,10 @@ TEXT_LANGUAGES['zh-Hant']={
   'journal.not-hired':'未獲聘僱，未開始工作。',
   'journal.gathered':'{who}採集{good} ×{qty}。',
   'journal.gathered-own':'採集{good} ×{qty}。',
+  'journal.fur-found':'{who}採集時順便取得毛皮 ×{qty}。',
+  'journal.fur-found-own':'採集時順便取得毛皮 ×{qty}。',
+  'journal.mine-iron':'{who}取走殘留的糧食，也帶走旁邊的鐵料 ×{qty}。',
+  'journal.mine-iron-own':'你取走殘留的糧食，也帶走旁邊的鐵料 ×{qty}。',
   'journal.gather-bonus':'工具額外採集 ×{qty}。',
   'journal.gather-tie':'同時採集競爭平手，爭議資源未分配。',
   'journal.cargo-to-food':'{who}將自有貨物糧食 ×{qty}轉為口糧。',
@@ -1067,6 +1075,9 @@ const CONFIG = {
   // price, at most half the repair, and a town without any charges shortagePercent. A market that
   // needs new gear but has no material is stocked only every other restock.
   gearMaterial:{shortagePercent:150,types:{armor:'fur',sword:'iron',huntingKnife:'iron',herbKnife:'iron',workTool:'iron'}},
+  // Materials that come along while gathering food: fur in the woodland, by percent for each harvest,
+  // and the iron lying beside the food left in the mine, for each piece of that food.
+  foundMaterial:{fur:{resource:'woodland:food',percent:10,knifePercent:20},iron:{resource:'cache-mine',qty:2}},
   // v0.4-C reversible initial resource / discovery parameters.
   placeExploration: {
     townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],
@@ -2402,6 +2413,30 @@ function settleGatherClaims(claims){
   for(const c of claims)if(c.id&&(c.requested||resourceStock(s,c.id)===0))observeKnownResource(s,c.actor,c.id);
   return new Map(claims.map(c=>[c.actor.id,c]));
 }
+// Fixed by the world, the minute and the person; the world's own dice are not used.
+function furRoll(n){
+  let h=Math.imul(s.seed^s.worldMinute,2654435761)^Math.imul(n.id,2246822519);
+  h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return ((h^h>>>16)>>>0)%100;
+}
+// After a harvest of food: what came along with it. An NPC picks up fur only while
+// carrying nothing else and with no business under way, and no iron onto a merchant's load. What someone finds far away
+// would tell where they are and what is left there, so it is written down only in sight.
+function gatherMaterials(n,claim){
+  if(!MATERIAL_GOODS||!claim?.baseGranted)return;
+  const pc=n===s.player,seen=playerSees(n),c=CONFIG.foundMaterial,fur=goodIds.indexOf('fur'),take=(id,qty)=>{
+    const g=goodIds.indexOf(id),holder=pc?n:n.cargo,key=pc?id:g;
+    if(!Number.isSafeInteger(holder[key]+qty))return false;
+    holder[key]+=qty;return true;
+  };
+  if(claim.id===c.iron.resource&&(pc||!n.personTradeRoute)){
+    const qty=c.iron.qty*claim.baseGranted;
+    if(take('iron',qty)&&seen)log(pc?'journal.mine-iron-own':'journal.mine-iron',{who:n,qty});
+  }
+  if(claim.id===c.fur.resource){
+    const busy=!pc&&(n.cargo.some((q,g)=>q&&g!==fur)||n.personTradeRoute||contractActorHeld(n.id)||personalQuests().some(q=>q.issuer===n.id)),knife=pc?activityTool('food'):npcTool(n,'food');
+    if(!busy&&furRoll(n)<(knife?c.fur.knifePercent:c.fur.percent)&&take('fur',1)&&seen)log(pc?'journal.fur-found-own':'journal.fur-found',{who:n,qty:1});
+  }
+}
 function sharedGatherResults(steps,step,playerEfficiency){
   if(!gatherRulesEnabled())return null;
   const claims=steps.filter(({a})=>isGatherKind(a.kind)).map(({n,a,units})=>gatherClaim(n,a,units));
@@ -3184,7 +3219,7 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
       if(claim&&!qty){production[kind]=0;denied=claim.tied?'gather-tie':'gather-failed';}
       else if(!Number.isSafeInteger(p[kind]+qty)){production[kind]=0;denied='goods-cap';}
       else{if(kind==='herb'&&extra&&qty>1&&resourceById(claim?.id)?.type!=='cache')q.herbAbilityDay=s.day;
-        p[kind]+=qty;a[kind]+=qty;a.produced+=qty;log('journal.gathered-own',{good:kind,qty});}
+        p[kind]+=qty;a[kind]+=qty;a.produced+=qty;log('journal.gathered-own',{good:kind,qty});gatherMaterials(p,claim);}
     }
   }
   if(q[practice]>=lifeConfig.practiceUnits){q[practice]-=lifeConfig.practiceUnits;trainAbility(p,kind);}
@@ -4035,7 +4070,7 @@ function npcProduce(n,a,units,work,gather){
       if(type){log(type==='service'?'journal.service-done':'journal.work-paid',{who:n,wage});}
       else{q.work=0;unpaid=true;}
     }else{
-      const bonus=gatherAbilityExtra(n,k,q);const qty=claim?claim.baseGranted:1+bonus;if(k==='herb'&&bonus&&qty>1)q.herbAbilityDay=s.day;if(qty){give(qty);log('journal.gathered',{who:n,good:k,qty});}
+      const bonus=gatherAbilityExtra(n,k,q);const qty=claim?claim.baseGranted:1+bonus;if(k==='herb'&&bonus&&qty>1)q.herbAbilityDay=s.day;if(qty){give(qty);log('journal.gathered',{who:n,good:k,qty});gatherMaterials(n,claim);}
     }
   }
   if(q[practice]>=lifeConfig.practiceUnits){q[practice]-=lifeConfig.practiceUnits;trainAbility(n,k);}

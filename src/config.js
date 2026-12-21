@@ -44,6 +44,9 @@ const CONFIG = {
   // price, at most half the repair, and a town without any charges shortagePercent. A market that
   // needs new gear but has no material is stocked only every other restock.
   gearMaterial:{shortagePercent:150,types:{armor:'fur',sword:'iron',huntingKnife:'iron',herbKnife:'iron',workTool:'iron'}},
+  // Materials that come along while gathering food: fur in the woodland, by percent for each harvest,
+  // and the iron lying beside the food left in the mine, for each piece of that food.
+  foundMaterial:{fur:{resource:'woodland:food',percent:10,knifePercent:20},iron:{resource:'cache-mine',qty:2}},
   // v0.4-C reversible initial resource / discovery parameters.
   placeExploration: {
     townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],

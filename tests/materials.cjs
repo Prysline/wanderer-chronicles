@@ -66,7 +66,10 @@ const COUNT=`
 {const settle=settleAssetMoves;calls.used={iron:0,fur:0};
 settleAssetMoves=moves=>{const ok=settle(moves);if(ok)for(const m of moves)if(m.reason==='gear-material')calls.used[m.from.unit]+=m.amount;return ok;};
 calls.made={iron:0,fur:0};const background=settleBackgroundGood;
-settleBackgroundGood=(w,i,g,...rest)=>{const r=background(w,i,g,...rest);if(r&&materialRule(g))calls.made[goodIds[g]]+=r.produced-r.consumed;return r;};}`;
+settleBackgroundGood=(w,i,g,...rest)=>{const r=background(w,i,g,...rest);if(r&&materialRule(g))calls.made[goodIds[g]]+=r.produced-r.consumed;return r;};
+calls.found={iron:0,fur:0};const gathered=gatherMaterials;
+gatherMaterials=(n,claim)=>{const held=()=>goodIds.slice(2).map((k,i)=>n===s.player?n[k]:n.cargo[i+2]),was=held(),dice=s.r;gathered(n,claim);
+if(s.r!==dice)throw Error('the world dice moved');held().forEach((x,i)=>{calls.found[goodIds[i+2]]+=x-was[i];});};}`;
 // Everything there is: in markets, with people, on offer or on the way, and sent out of the region.
 const TOTAL=`(g=>{const people=[...s.npcs,...(s.dormantVisitors??[])],sum=l=>l.reduce((a,b)=>a+b,0);
 return sum(s.towns.map(t=>t.stock[g]))+s.player[goodIds[g]]+sum(people.map(n=>n.cargo[g]))+sum(s.quests.filter(q=>q.g===g).map(q=>q.heldCargo??0))+
@@ -77,7 +80,7 @@ function accounts(){
   for(const seed of ['1','42','12345']){
     const calls={},g=load({calls,extra:COUNT}),run=g.run;run('newGame')('帳目',seed);
     const before=run('goodIds').map((_,i)=>run(TOTAL)(i)),gone={iron:0,fur:0},left=new Set();
-    calls.used.iron=calls.used.fur=calls.made.iron=calls.made.fur=0;calls.found={iron:0,fur:0};
+    for(const k of ['iron','fur'])calls.used[k]=calls.made[k]=calls.found[k]=0;
     for(let day=0;day<120;day++){
       const visitors=new Map(g.s.npcs.filter(n=>n.visitorUntil).map(n=>[n.id,n]));
       run('advanceWorldDay()');assert(run('validRelease')(copy(g.s)),`seed ${seed} day ${day}`);
@@ -85,13 +88,13 @@ function accounts(){
       const here=new Set([...g.s.npcs,...(g.s.dormantVisitors??[])].map(n=>n.id));
       for(const [id,n] of visitors)if(!here.has(id)&&!left.has(id)){left.add(id);gone.iron+=n.cargo[2];gone.fur+=n.cargo[3];}
       for(const [k,i] of [['iron',2],['fur',3]])
-        assert.equal(run(TOTAL)(i),before[i]+calls.made[k]+(calls.found[k]??0)-calls.used[k]-gone[k],`${k}, seed ${seed} day ${day}`);
+        assert.equal(run(TOTAL)(i),before[i]+calls.made[k]+calls.found[k]-calls.used[k]-gone[k],`${k}, seed ${seed} day ${day}`);
       assert(run('BigInt(economyGoldTotal(s,s.economy.accounts))===BigInt(s.economy.ledger.opening)+BigInt(s.economy.ledger.visitorIn)-BigInt(s.economy.ledger.visitorOut)+BigInt(s.economy.ledger.lootIn)+externalNetGold(s)'),'gold');
     }
     assert(calls.used.iron>100&&calls.made.iron>100&&calls.used.fur>0,JSON.stringify(calls));
     seen.exported+=g.s.externalEconomy.rows.reduce((n,x)=>n+Number(x.exports[3]),0);
     assert(g.s.externalEconomy.rows.every(x=>x.exports[2]==='0'&&x.imports[2]==='0'&&x.imports[3]==='0'));
-    console.log('PASS: every piece of iron and fur is accounted for over 120 days, seed',seed,JSON.stringify({made:calls.made,used:calls.used}));
+    console.log('PASS: every piece of iron and fur is accounted for over 120 days, seed',seed,JSON.stringify(calls));
   }
 }
 
@@ -142,5 +145,43 @@ function restocking(){
   assert.equal(at.length,8);assert.deepEqual(at.map(x=>x[0]),[1,5,0,5,0,5,0,5]);assert.deepEqual(at.map(x=>x[1]),[5,5,1,5,0,5,0,5]);
   console.log('PASS: markets restock slower without material, but never stop');
 }
-const parts={conversion,accounts,repairs,restocking},chosen=process.argv.slice(2);
+function finding(){
+  const g=load(),run=g.run;run('newGame')('採集','42');
+  const p=g.s.player,claim=(id,baseGranted=1)=>({id,baseGranted}),gather=run('gatherMaterials'),json=()=>JSON.stringify(g.s);
+  // Fur: ten in a hundred harvests in the woodland, twenty with a hunting knife, without the world's dice.
+  const hunter=g.s.npcs.find(n=>n.role==='hunter'),knife=n=>{const i=run('(n=>Equipment.grant(s,n,"huntingKnife"))')(n);n.gear.slots.tool=i.id;return i;};
+  const rate=(n,held)=>{let got=0;const at=g.s.worldMinute,dice=g.s.r,N=20000;for(let i=0;i<N;i++){g.s.worldMinute=at+i*7;const was=held();gather(n,claim('woodland:food'));if(held()>was)got++;if(n!==p)n.cargo=[0,0,0,0];}g.s.worldMinute=at;assert.equal(g.s.r,dice);return got/N*100;};
+  hunter.gear.slots.tool=null;p.gear.slots.tool=null;
+  const plain=[rate(p,()=>p.fur),rate(hunter,()=>hunter.cargo[3])];const k1=knife(p),k2=knife(hunter);const better=[rate(p,()=>p.fur),rate(hunter,()=>hunter.cargo[3])];
+  for(const x of plain)assert(Math.abs(x-10)<1,plain.join());for(const x of better)assert(Math.abs(x-20)<1.3,better.join());
+  k1.durability=0;assert(Math.abs(rate(p,()=>p.fur)-10)<1,'a worn-out knife does not help');k1.durability=k2.durability=100;
+  // Only the woodland, only a real harvest, and for an NPC only with nothing else to carry and no business.
+  const many=(n,c)=>{const at=g.s.worldMinute;for(let i=0;i<200;i++){g.s.worldMinute=at+i;gather(n,c);}g.s.worldMinute=at;};
+  for(const c of [claim('woodland:food',0),claim('woodland:herb'),claim('stream:food'),claim('cache-cave-inner'),claim('cache-mine',0),undefined]){const was=json();many(p,c);many(hunter,c);assert.equal(json(),was,JSON.stringify(c));}
+  many(hunter,claim('woodland:food'));assert(hunter.cargo[3]>5,'fur already in hand does not stop more');
+  const posted=s=>s.personalQuests=(s.personalQuests??[]).filter(q=>q.issuer!==hunter.id);
+  for(const busy of [n=>{n.cargo=[0,1,0,0]},n=>{n.cargo=[0,0,1,0]},n=>{n.personTradeRoute={g:0,to:1}},n=>{(g.s.personalQuests??=[]).push({issuer:n.id})}]){hunter.cargo=[0,0,0,0];busy(hunter);const was=json();many(hunter,claim('woodland:food'));assert.equal(json(),was);hunter.cargo=[0,0,0,0];delete hunter.personTradeRoute;posted(g.s);}
+  // The mine: two pieces of food with two pieces of iron each, taken by really going there.
+  const visit=left=>{
+    run('newGame')('礦坑','42');const w=g.s,p=w.player;run('CONFIG').visitor.maxActive=0;
+    for(const n of w.npcs){n.food=30;n.stamina=6000;run('startNpcActivity')(n,'wait','unknown',20000);}
+    w.placeState.stocks['cache-mine']=left;p.food=20;p.loc=3;p.stamina=6000;w.playerLocal={placeId:'abandoned-mine'};for(const l of run('localLinks'))if(!p.placeKnowledge.routes.includes(l.id))run('discoverLink')(w,p,l);
+    run('observePlace')(w,p,'abandoned-mine');run('discoverResource')(w,p,run('resourceById')('cache-mine'));run('reconcileLifeProgress')();
+    return w;
+  };
+  for(const left of [2,1]){
+    const w=visit(left),p=w.player,food=p.food;
+    assert(run('startLifeActivity')('food',600,{mode:'time'},null,'steady','passive','cache-mine'),'at the mine');run('advanceLifeActivity')(600);
+    assert.equal(w.activityResult.reason,'cache-empty');
+    assert.equal(w.placeState.stocks['cache-mine'],0);assert.equal(p.iron,2*left);assert(p.food<=food+left);
+    assert.equal(w.log.filter(e=>e.m==='journal.mine-iron-own').length,left);assert.equal(run('startLifeActivity')('food',240,{mode:'time'},null,'steady','passive','cache-mine'),false,'nothing left');
+  }
+  // What an NPC takes there stays unknown to a player elsewhere.
+  const w=visit(2),n=w.npcs.find(n=>n.role==='hunter');n.npcLocal={home:3,purpose:'food',returning:false,visited:['abandoned-mine'],surveyed:[],placeId:'abandoned-mine'};
+  const told=()=>w.log.filter(e=>/^journal\.(mine-iron|fur-found)$/.test(e.m)).length;
+  gather(n,claim('cache-mine'));assert.equal(n.cargo[2],2);assert.equal(told(),1);delete w.playerLocal;gather(n,claim('cache-mine'));assert.equal(n.cargo[2],4);assert.equal(told(),1);
+  n.personTradeRoute={g:0,to:1};gather(n,claim('cache-mine'));assert.equal(n.cargo[2],4);
+  console.log('PASS: fur in the woodland and iron in the mine, for the player and NPCs',JSON.stringify({plain,better}));
+}
+const parts={conversion,accounts,repairs,restocking,finding},chosen=process.argv.slice(2);
 for(const part of chosen.length?chosen:Object.keys(parts))parts[part]();

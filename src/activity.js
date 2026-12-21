@@ -218,7 +218,7 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
       if(claim&&!qty){production[kind]=0;denied=claim.tied?'gather-tie':'gather-failed';}
       else if(!Number.isSafeInteger(p[kind]+qty)){production[kind]=0;denied='goods-cap';}
       else{if(kind==='herb'&&extra&&qty>1&&resourceById(claim?.id)?.type!=='cache')q.herbAbilityDay=s.day;
-        p[kind]+=qty;a[kind]+=qty;a.produced+=qty;log('journal.gathered-own',{good:kind,qty});}
+        p[kind]+=qty;a[kind]+=qty;a.produced+=qty;log('journal.gathered-own',{good:kind,qty});gatherMaterials(p,claim);}
     }
   }
   if(q[practice]>=lifeConfig.practiceUnits){q[practice]-=lifeConfig.practiceUnits;trainAbility(p,kind);}
