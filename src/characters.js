@@ -62,7 +62,7 @@ function spawnVisitor(){if(playerOutsideTown())return;const c=CONFIG.visitor,loc
     log('journal.visitor-returned',{who:n,number:n.id,town:townId(loc)});
     return;
   }
-  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:[0,0],wins:0,action:{id:'visitor-arrived'},visitorUntil:s.day+c.stayDays});s.npcs.push(n);recordEconomyBoundary(s,'visitorIn',n.gold);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);log('journal.visitor-arrived',{who:n,number:n.id,town:townId(loc)})}
+  const n=createCharacter(s,DATA.visitorNames[rand(0,DATA.visitorNames.length-1)],loc,rand(...CONFIG.npc.initialGold),{role:roles[rand(0,roles.length-1)],bold:rand(...CONFIG.npc.initialBold),cargo:goodIds.map(()=>0),wins:0,action:{id:'visitor-arrived'},visitorUntil:s.day+c.stayDays});s.npcs.push(n);recordEconomyBoundary(s,'visitorIn',n.gold);if(CONFIG.equipment.enabled&&s.equipment)Equipment.initializeActor(s,n);log('journal.visitor-arrived',{who:n,number:n.id,town:townId(loc)})}
 
 // Activity-based ability progression. Optional v:2 state; absent means a stable identity-derived initial profile.
 // Reading a profile (including old saves, arrivals and dormant records) never mutates state or world RNG.

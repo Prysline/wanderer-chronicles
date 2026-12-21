@@ -7,7 +7,7 @@ function goldCell(holder,key='gold',capacity=Number.MAX_SAFE_INTEGER){
   return assetCell(holder,key,'gold',capacity);
 }
 function goodCell(holder,key,g,capacity=Number.MAX_SAFE_INTEGER,missingZero=false){
-  return assetCell(holder,key,g===0?'food':g===1?'herb':null,capacity,missingZero);
+  return assetCell(holder,key,goodIds[g]??null,capacity,missingZero);
 }
 // Validate all gross outgoing quantities and final capacities before any write.
 // Incoming funds in this transaction cannot finance another outgoing leg.
@@ -17,7 +17,7 @@ function settleAssetMoves(moves){
   const integer=v=>Number.isSafeInteger(v)&&v>=0,holders=new Map(),rows=[];
   function row(c){
     if(!c||!c.holder||typeof c.holder!=='object'||typeof c.key!=='string'||
-      !['gold','food','herb'].includes(c.unit)||!integer(c.capacity)||typeof c.missingZero!=='boolean')return null;
+      c.unit!=='gold'&&!goodIds.includes(c.unit)||!integer(c.capacity)||typeof c.missingZero!=='boolean')return null;
     let cells=holders.get(c.holder);
     if(!cells){cells=new Map();holders.set(c.holder,cells);}
     const previous=cells.get(c.key);
@@ -51,7 +51,7 @@ function settleAssetMoves(moves){
 // Known lots leave FIFO, then unknown-origin units. Unknown is not free.
 function cargoCostAdd(w,n,g,qty,price){
   if(w.v!==6||!n.cargo||!Number.isSafeInteger(price)||price<1)return;
-  const a=(n.cargoCosts??=[[],[]])[g],last=a[a.length-1];
+  const a=(n.cargoCosts??=goodIds.map(()=>[]))[g],last=a[a.length-1];
   if(last?.price===price)last.qty+=qty;else a.push({qty,price});
 }
 function cargoCostRemove(w,n,g,qty){
@@ -64,7 +64,7 @@ function cargoCostRemove(w,n,g,qty){
 function validCargoCosts(w,n){
   if(!Object.hasOwn(n,'cargoCosts'))return true;
   const a=n.cargoCosts;
-  return w.v===6&&Array.isArray(a)&&a.length===2&&a.some(x=>Array.isArray(x)&&x.length)&&a.every((lots,g)=>
+  return w.v===6&&Array.isArray(a)&&a.length===goodIds.length&&a.some(x=>Array.isArray(x)&&x.length)&&a.every((lots,g)=>
     Array.isArray(lots)&&lots.every((x,i)=>x&&Object.keys(x).length===2&&Number.isSafeInteger(x.qty)&&x.qty>0&&Number.isSafeInteger(x.price)&&x.price>0&&(!i||lots[i-1].price!==x.price))&&
     lots.reduce((sum,x)=>sum+BigInt(x.qty),0n)<=BigInt(n.cargo[g]));
 }
@@ -95,8 +95,8 @@ function settleTownGoodTrade(world,accounts,i,actor,g,holding,buy,qty,unitPrice,
   const integer=v=>Number.isSafeInteger(v)&&v>=0;
   const t=world?.towns?.[i],wallet=townGoldCell(accounts,i,'market');
   if(!t||!wallet||!actor||!(actor===world.player||world.npcs?.includes(actor))||
-    ![0,1].includes(g)||!holding||holding.unit!==(g===0?'food':'herb')||
-    !(holding.holder===actor&&holding.key===(g===0?'food':'herb')&&(actor===world.player||g===0)||
+    !validGood(g)||!holding||holding.unit!==goodIds[g]||
+    !(holding.holder===actor&&holding.key===goodIds[g]&&(actor===world.player||g===0)||
       actor!==world.player&&Array.isArray(actor.cargo)&&holding.holder===actor.cargo&&holding.key===String(g))||
     typeof buy!=='boolean'||!integer(qty)||!qty||!integer(unitPrice)||!unitPrice||
     !integer(capacity)||!integer(reserve)||!integer(qty*unitPrice))return false;
@@ -172,7 +172,7 @@ function initializeNewEconomy(world,opening){
 // S3 outside-region boundary. No second cash account, no balance-based refill.
 function externalEconomyEnabled(w=s){return w?.v===6&&['bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 const EXTERNAL_FIELDS=['revenue','maintenance','unmetMaintenance','importGold','exportGold','imports','exports'];
-function externalEmptyRow(){return {revenue:'0',maintenance:'0',unmetMaintenance:'0',importGold:['0','0'],exportGold:['0','0'],imports:['0','0'],exports:['0','0']};}
+function externalEmptyRow(){return {revenue:'0',maintenance:'0',unmetMaintenance:'0',importGold:goodIds.map(()=>'0'),exportGold:goodIds.map(()=>'0'),imports:goodIds.map(()=>'0'),exports:goodIds.map(()=>'0')};}
 // S4-2B: fixed national contribution to the existing local treasury.
 // No cash balance, current danger, occupancy or completion trigger.
 function defenseSupportEnabled(w=s){return w?.v===6&&['bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
@@ -192,7 +192,7 @@ function northFreightEnabled(w=s){return w?.v===6&&['bandit-v19','bandit-v20','b
 function northHerbFallback(w,i,g){return w?.v===6&&w.banditState?.model==='bandit-v21'&&i===GARRISON.loc&&g===1;}
 function externalImportLimit(w,i,g){return CONFIG.externalEconomy.imports[i][g]+Number(northHerbFallback(w,i,g));}
 function externalImportTarget(w,i,g,need){return northHerbFallback(w,i,g)?Math.max(need+1,Math.ceil(marketTarget(i,g,w)/2)):need+1;}
-function externalUnitPrice(i,g,buy){const base=g===0?towns[i].food:towns[i].herb;return buy?base+2:Math.max(1,base-1);}
+function externalUnitPrice(i,g,buy){const base=goodBasePrice(i,g);return buy?base+2:Math.max(1,base-1);}
 function externalAccess(w,i){
   const links=adj(i).map(j=>roadBetween(i,j)),b=w.securityState;let risk=0;
   for(const r of links){
@@ -216,23 +216,23 @@ function validExternalEconomy(w){
     if(!Number.isSafeInteger(q.period)||q.period<1||!Number.isSafeInteger(q.amount)||q.amount<1||!dec(b.defenseSupport)||BigInt(b.defenseSupport)!==days/BigInt(q.period)*BigInt(q.amount))return false;
   }else if(Object.hasOwn(b,'defenseSupport'))return false;
   return b.rows.every((x,i)=>{
-    if(!x||Object.keys(x).length!==EXTERNAL_FIELDS.length||!EXTERNAL_FIELDS.every(k=>Object.hasOwn(x,k))||!['revenue','maintenance','unmetMaintenance'].every(k=>dec(x[k]))||!['importGold','exportGold','imports','exports'].every(k=>Array.isArray(x[k])&&x[k].length===2&&x[k].every(dec)))return false;
+    if(!x||Object.keys(x).length!==EXTERNAL_FIELDS.length||!EXTERNAL_FIELDS.every(k=>Object.hasOwn(x,k))||!['revenue','maintenance','unmetMaintenance'].every(k=>dec(x[k]))||!['importGold','exportGold','imports','exports'].every(k=>Array.isArray(x[k])&&x[k].length===goodIds.length&&x[k].every(dec)))return false;
     if(BigInt(x.revenue)>days*BigInt(c.revenue[i])||BigInt(x.maintenance)+BigInt(x.unmetMaintenance)!==days*BigInt(c.maintenance[i]))return false;
-    return [0,1].every(g=>BigInt(x.imports[g])<=days*BigInt(externalImportLimit(w,i,g))&&BigInt(x.exports[g])<=days*BigInt(c.exports[i][g])&&BigInt(x.importGold[g])===BigInt(x.imports[g])*BigInt(externalUnitPrice(i,g,true))&&BigInt(x.exportGold[g])===BigInt(x.exports[g])*BigInt(externalUnitPrice(i,g,false)));
+    return goodIds.every((_,g)=>BigInt(x.imports[g])<=days*BigInt(externalImportLimit(w,i,g))&&BigInt(x.exports[g])<=days*BigInt(c.exports[i][g])&&BigInt(x.importGold[g])===BigInt(x.imports[g])*BigInt(externalUnitPrice(i,g,true))&&BigInt(x.exportGold[g])===BigInt(x.exports[g])*BigInt(externalUnitPrice(i,g,false)));
   });
 }
 function externalTownPlan(w,i,access){
   if(!externalEconomyEnabled(w)||w!==s||!Number.isSafeInteger(access)||access<50||access>100)return null;
   const c=CONFIG.externalEconomy,stock=w.towns[i].stock.slice(),a=w.economy.accounts[i],budget=townOperatingBudget(i);
-  const row={revenue:Math.floor(c.revenue[i]*access/100),maintenance:0,unmetMaintenance:0,imports:[0,0],exports:[0,0],importGold:[0,0],exportGold:[0,0]};
+  const row={revenue:Math.floor(c.revenue[i]*access/100),maintenance:0,unmetMaintenance:0,...Object.fromEntries(['imports','exports','importGold','exportGold'].map(k=>[k,goodIds.map(()=>0)]))};
   const grant=defenseSupportDue(w,i);
   let gold=a.gold+row.revenue+grant;const protectedGold=budget.food+budget.service,limit=qty=>Math.ceil(qty*access/100);
-  const need=[Math.ceil(lifeConfig.foodConsumption[1]*CONFIG.regionalEconomy.size[i]/100),Math.ceil(CONFIG.market.consumption[1]*CONFIG.regionalEconomy.size[i]/100)].map(n=>Math.round(n*backgroundThroughputScale(w,i)));
-  for(let g=0;g<2;g++){
+  const need=goodIds.map((_,g)=>Math.ceil((g===0?lifeConfig.foodConsumption:CONFIG.market.consumption)[1]*CONFIG.regionalEconomy.size[i]/100)).map(n=>Math.round(n*backgroundThroughputScale(w,i)));
+  for(let g=0;g<goodIds.length;g++){
     const qty=Math.min(limit(c.exports[i][g]),Math.max(0,stock[g]-marketTarget(i,g,w)-need[g]));
     const value=qty*externalUnitPrice(i,g,false);stock[g]-=qty;gold+=value;row.exports[g]=qty;row.exportGold[g]=value;
   }
-  for(let g=0;g<2;g++){
+  for(let g=0;g<goodIds.length;g++){
     const pending=reservedTownDelivery(w,i,g)+(g===0?reservedWorkCount(w,i,'production'):0),cap=reservedMarketCapacity(w,i,g,marketCap(g,i,w));
     const qty=row.exports[g]?0:Math.min(limit(externalImportLimit(w,i,g)),Math.max(0,externalImportTarget(w,i,g,need[g])-stock[g]-pending),Math.max(0,cap-stock[g]),Math.floor(Math.max(0,gold-protectedGold)/externalUnitPrice(i,g,true)));
     const value=qty*externalUnitPrice(i,g,true);stock[g]+=qty;gold-=value;row.imports[g]=qty;row.importGold[g]=value;
@@ -250,8 +250,8 @@ function advanceExternalEconomy(w,access){
   if(plans.some(x=>!x))throw Error('external economy invalid plan');
   for(let i=0;i<plans.length;i++){
     const p=plans[i],x=b.rows[i];w.economy.accounts[i].gold=p.gold;
-    for(let g=0;g<2;g++)w.towns[i].stock[g]=p.stock[g];
-    for(const k of EXTERNAL_FIELDS){if(Array.isArray(x[k]))for(let g=0;g<2;g++)x[k][g]=String(BigInt(x[k][g])+BigInt(p.row[k][g]));else x[k]=String(BigInt(x[k])+BigInt(p.row[k]));}
+    for(let g=0;g<goodIds.length;g++)w.towns[i].stock[g]=p.stock[g];
+    for(const k of EXTERNAL_FIELDS){if(Array.isArray(x[k]))for(let g=0;g<goodIds.length;g++)x[k][g]=String(BigInt(x[k][g])+BigInt(p.row[k][g]));else x[k]=String(BigInt(x[k])+BigInt(p.row[k]));}
   }
   if(defenseSupportEnabled(w))b.defenseSupport=String(BigInt(b.defenseSupport)+BigInt(plans[GARRISON.loc].grant));
   b.lastDay=w.day;return true;
@@ -274,11 +274,11 @@ function regionalServiceJobs(i,world=s){
 }
 function regionalEconomyProfiles(){
   const c=CONFIG.regionalEconomy,weight=c.size.reduce((a,b)=>a+b,0);
-  return towns.map((t,i)=>{
+  return towns.map((_,i)=>{
     const size=c.size[i],scale=n=>Math.max(1,Math.ceil(n*size/100));
-    const target=[scale(CONFIG.minuteLife.foodTarget),scale(CONFIG.market.stockTarget)];
-    const capacity=[scale(CONFIG.minuteLife.foodCap),scale(CONFIG.market.stockCap)];
-    const stockValue=target[0]*t.food+target[1]*t.herb;
+    const target=goodIds.map((_,g)=>scale(g===0?CONFIG.minuteLife.foodTarget:CONFIG.market.stockTarget));
+    const capacity=goodIds.map((_,g)=>scale(g===0?CONFIG.minuteLife.foodCap:CONFIG.market.stockCap));
+    const stockValue=target.reduce((sum,qty,g)=>sum+qty*goodBasePrice(i,g),0);
     const wealth=c.wealth[i],liquidity=c.liquidity[i],industry=c.industry[i],defense=c.defense[i],
       working=c.liquidityDays*(Math.ceil(c.worldFoodSpending*size/weight)+Math.ceil(c.worldWorkIncome*size/weight));
     return {size,wealth,liquidity,industry,defense,target,capacity,opening:{
@@ -324,7 +324,7 @@ function settleTownCash(world,i,actor,kind,pay,amount,reserve=0){
 function townMarketGood(world,actor,g,source,buy,qty,unitPrice,capacity,reserve=0){
   if(source==='cargo'&&npcPublicDelivery(world,actor.id))return false;
   const i=actor.loc,stock=world.towns[i].stock,amount=qty*unitPrice;
-  const holder=source==='cargo'?actor.cargo:actor,key=source==='cargo'?g:g===0?'food':'herb';
+  const holder=source==='cargo'?actor.cargo:actor,key=source==='cargo'?g:goodIds[g];
   if(!Number.isSafeInteger(qty)||qty<1||!Number.isSafeInteger(unitPrice)||unitPrice<1||
     !Number.isSafeInteger(amount)||!townCashAvailable(world,i,actor,'market',buy,amount,reserve))return false;
   const count=holder[key]??0;
@@ -363,7 +363,7 @@ function grantBattleLoot(world,actor,amount){
 // internal production/consumption does not pay the same wallet.
 function settleBackgroundGood(world,i,g,requested,production,capacity,target=capacity,wholesalePrice=null){
   const integer=x=>Number.isSafeInteger(x)&&x>=0;
-  if(!fundedEconomy(world)||![0,1].includes(g)||![requested,production,capacity,target].every(integer)||target>capacity||wholesalePrice!==null&&(!integer(wholesalePrice)||!wholesalePrice))return null;
+  if(!fundedEconomy(world)||!validGood(g)||![requested,production,capacity,target].every(integer)||target>capacity||wholesalePrice!==null&&(!integer(wholesalePrice)||!wholesalePrice))return null;
   const wallet=townGoldCell(world.economy.accounts,i,'market'),stock=world.towns[i]?.stock;
   if(!wallet||!stock||!integer(stock[g])||stock[g]>capacity)return null;
   const consumed=Math.min(requested,stock[g]);
@@ -392,7 +392,7 @@ function reservedMarketCapacity(world,i,g,capacity,except=null){
 }
 function validTownDeliveryCapacity(world){
   if(world.v!==6)return true;
-  return world.towns.every((t,i)=>[0,1].every(g=>t.stock[g]<=reservedMarketCapacity(world,i,g,marketCap(g,i,world))));
+  return world.towns.every((t,i)=>goodIds.every((_,g)=>t.stock[g]<=reservedMarketCapacity(world,i,g,marketCap(g,i,world))));
 }
 function workServiceUsed(world,i){const q=world.towns[i].serviceWork;return q?.day===world.day?q.used:0;}
 function workReservationFor(world,actor){return workReservations(world).find(q=>q.actor===actor.id);}
@@ -541,7 +541,7 @@ function publicDeliveryDemand(i,g,except=null){
 // S4-2C: live public buy order, independent of contracts and ordinary retail.
 function publicPurchaseEnabled(w=s){return w?.v===6&&['bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v22','bandit-v23','bandit-v18','bandit-v19','bandit-v20','bandit-v21'].includes(w.banditState?.model);}
 function publicPurchaseQuote(i,g){
-  if(!publicPurchaseEnabled()||!Number.isSafeInteger(i)||i<0||i>=towns.length||![0,1].includes(g))return null;
+  if(!publicPurchaseEnabled()||!Number.isSafeInteger(i)||i<0||i>=towns.length||!validGood(g))return null;
   const d=publicDeliveryDemand(i,g),stock=s.towns[i].stock[g],
     pricePerUnit=Math.max(1,price(i,g,stock+1)-1),budget=townOperatingBudget(i).procurement,
     capacity=Math.max(0,reservedMarketCapacity(s,i,g,marketCap(g,i))-stock);
@@ -784,7 +784,7 @@ function refreshPublicDeliveryOffers(){
 function makeFundedDeliveryQuest(i){
   if(s.quests.some(q=>q.from===i&&q.type==='delivery'&&['open','active'].includes(q.status)))return null;
   const targets=CONFIG.quest.longDistance?towns.map((_,j)=>j).filter(j=>j!==i&&Number.isFinite(roadDistance(i,j))):adj(i),offers=[];
-  for(const to of targets)for(const g of [0,1]){
+  for(const to of targets)for(const g of goodIds.keys()){
     const d=publicDeliveryDemand(to,g),limit=publicDeliveryLimit(i,to,g,d.uncommitted-d.open);
     if(!limit)continue;
     const terms=publicDeliveryTerms(i,to,g,limit);if(!terms)continue;
@@ -951,7 +951,7 @@ function npcProcurementOpportunity(n){
     const p=contractNpcPlan(q,n);
     if(p)choices.push({...p,action:p.kind,kind:'personal',questId:q.id});
   }
-  if(CONFIG.personTrade.enabled&&n.role==='merchant')for(const g of [0,1]){
+  if(CONFIG.personTrade.enabled&&n.role==='merchant')for(const g of goodIds.keys()){
     for(const p of merchantMarketPlans(n,g,null,true))choices.push({...p,kind:'trade'});
   }
   return choices.sort((a,b)=>b.net-a.net||(a.minutes??Infinity)-(b.minutes??Infinity)||

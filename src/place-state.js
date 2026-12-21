@@ -4,9 +4,9 @@
 const resourceDefinitions=(()=>{
   const c=CONFIG.placeExploration,defs=[];
   const add=(scope,kind,values)=>defs.push(Object.freeze({id:scope+':'+kind,scope,kind,capacity:values[0],recovery:values[1],type:'ordinary'}));
-  DATA.townGather.forEach((ks,i)=>ks.forEach(k=>add('town-'+i,k,k==='food'?c.townFood:c.townHerb)));
+  DATA.townGather.forEach((ks,i)=>ks.forEach(k=>add('town-'+i,k,{food:c.townFood,herb:c.townHerb}[k])));
   for(const r of roadProfiles)for(const k of DATA.roadGather[r.id]??[])add(r.id,k,c.road);
-  for(const [id,ks] of Object.entries(DATA.siteGather))for(const k of ks)add(id,k,k==='food'?c.wildFood:c.wildHerb);
+  for(const [id,ks] of Object.entries(DATA.siteGather))for(const k of ks)add(id,k,{food:c.wildFood,herb:c.wildHerb}[k]);
   for(const d of DATA.finiteCaches)defs.push(Object.freeze({id:d.id,scope:d.placeId,kind:d.kind,capacity:d.capacity,recovery:0,type:'cache'}));
   defs.push(Object.freeze({id:'point-woodland-herb',scope:'woodland',kind:'herb',capacity:c.specialHerb[0],recovery:c.specialHerb[1],type:'special',generated:true}));
   return Object.freeze(defs);
@@ -147,6 +147,7 @@ function validPlaceState(world){
 
 // Historical isolated daily regression retains its old production rules.
 function gatherRulesEnabled(){return minuteNpcEnabled();}
+// Food and herbs only: other goods are not gathered as an activity.
 function isGatherKind(k){return k==='food'||k==='herb';}
 function ordinaryGatherPool(world,actor,kind){
   const id=positionScope(actorPlacePosition(world,actor))+':'+kind;
@@ -186,14 +187,14 @@ function gatherRate(world,actor,kind,base,a){
 }
 function gatherAbilityExtra(actor,kind,q){
   const c=CONFIG.ability;
-  return kind==='food'?abilityBonus(actor,'food',c.gatherStep,c.gatherMax):
+  return kind==='food'?abilityBonus(actor,'food',c.gatherStep,c.gatherMax):kind!=='herb'?0:
     Number(c.enabled&&abilityScore(actor,'herb')>=c.start+c.herbBonusStep&&
       (s.day%c.herbBonusPeriod+actor.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);
 }
 function gatherClaim(actor,a,units){
   const pc=actor===s.player,k=a.kind,q=pc?actor.lifeProgress:actor.npcProgress,
     prod=pc?(s.playerRoad?.production??q):q,tool=pc?activityTool(k):npcTool(actor,k),id=activeGatherPool(s,actor,a);
-  const held=pc?actor[k]:k==='food'&&a.goal!=='contract'?personalFood(actor):actor.cargo[k==='food'?0:1];
+  const held=pc?actor[k]:k==='food'&&a.goal!=='contract'?personalFood(actor):actor.cargo[goodIds.indexOf(k)];
   let space=Number.MAX_SAFE_INTEGER-held;
   const cache=resourceById(id)?.type==='cache';
   const base=prod[k]+units>=lifeConfig.duration[k]*100?Math.min(space,cache?1:1+gatherAbilityExtra(actor,k,q)):0;

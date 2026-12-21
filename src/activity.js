@@ -211,12 +211,9 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
             log(type==='service'?'journal.service-done-own':'journal.work-done-own',{wage,stock:1});}}
       }
     }else{
-      const c=CONFIG.ability;
       // Keep the existing skill effect, but grant it only with a settled base unit.
       // The old herb bonus was at most once on its identity-phased day.
-      const extra=kind==='food'?abilityBonus(p,'food',c.gatherStep,c.gatherMax):
-        Number(c.enabled&&abilityScore(p,'herb')>=c.start+c.herbBonusStep&&
-          (s.day%c.herbBonusPeriod+p.id%c.herbBonusPeriod)%c.herbBonusPeriod===0&&q.herbAbilityDay!==s.day);
+      const extra=gatherAbilityExtra(p,kind,q);
       const qty=claim?claim.baseGranted:1+extra;
       if(claim&&!qty){production[kind]=0;denied=claim.tied?'gather-tie':'gather-failed';}
       else if(!Number.isSafeInteger(p[kind]+qty)){production[kind]=0;denied='goods-cap';}

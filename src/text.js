@@ -3,7 +3,9 @@
 const TEXT_FORMAT=1;
 let textLanguage='zh-Hant';
 function hasText(group,id){return typeof id==='string'&&Object.hasOwn(TEXT_MESSAGES,group+'.'+id);}
+// Saved stocks and cargo keep one number per good, in this order: only add at the end.
 const goodIds=['food','herb'];
+function validGood(g){return Number.isSafeInteger(g)&&g>=0&&g<goodIds.length;}
 function townId(i){return 'town-'+i;}
 // A name in the current language, or the game data's Chinese name.
 function nameOf(kind,id,name){return TEXT_NAMES[textLanguage]?.[kind][id]??name;}
