@@ -387,7 +387,7 @@ function knownResources(scope){
   const names=resourceStateNames;
   return Object.entries(s.player.placeKnowledge?.resources??{}).filter(([id])=>resourceById(id).scope===scope).map(([id,r])=>{
     const d=resourceById(id);
-    return {name:(d.kind==='food'?'糧食':'藥草')+(d.type==='special'?'（特殊點）':d.type==='cache'?'（殘留物資）':''),
+    return {name:goodName(d.kind)+(d.type==='special'?'（特殊點）':d.type==='cache'?'（殘留物資）':''),
       state:names[r.condition]??'狀況不明',at:r.observedAt===null?'':worldTimeLabel(r.observedAt)};
   });
 }
@@ -455,7 +455,8 @@ function compactGearEffect(i){
   const label=({food:'糧+',herb:'藥+',work:'+'}[t.action])+t.bonus+(t.action==='work'?'G':'')+'/4h';
   return '<span title="'+esc(gearEffect(i))+'" aria-label="'+esc(gearEffect(i))+'">'+label+'</span>';
 }
-function goodEffect(g){return g===0?'飽食 +40%':'恢復 '+CONFIG.survival.herbRecovery+' 生命'}
+function goodName(id){return goods[goodIds.indexOf(id)];}
+function goodEffect(g){return g===0?'飽食 +40%':g===1?'恢復 '+CONFIG.survival.herbRecovery+' 生命':''}
 function detailLink(name,kind,id,owner,context){
   return btn(esc(name),"openItemDetail('"+kind+"',"+id+","+owner+",'"+context+"')",!!s.battle,'item-name');
 }
@@ -484,7 +485,7 @@ function personGearRow(i,n,action,slot=''){
 }
 function stackRow(g,qty,n,context,pc){
   const purpose=pc?'':'<small class="inventory-purpose">'+(context==='cargo'?'商貨':'自用口糧')+'</small>';
-  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,g===0?'<span class="compact-food-effect" title="飽食 +40 個百分點" aria-label="飽食 +40 個百分點">飽+40%</span>':'生命 +'+CONFIG.survival.herbRecovery,'×'+qty,'—');
+  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,g===0?'<span class="compact-food-effect" title="飽食 +40 個百分點" aria-label="飽食 +40 個百分點">飽+40%</span>':g===1?'生命 +'+CONFIG.survival.herbRecovery:'—','×'+qty,'—');
 }
 function filterItems(value){
   const panel=document.getElementById('person-items');if(!panel)return;
@@ -534,10 +535,9 @@ function gearPanels(n){
     const action=equipped?(pc?btn('卸下',"playerGearAction('unequip','"+slot+"',3)",disabled,'alt'):'<span class="gear-status">已裝備</span>'):pc?btn('裝備',"playerGearAction('equip',"+i.id+",3)",disabled||!i.durability,'alt'):dash;
     return personGearRow(i,n,action);
   }))).join('');
-  const food=[stackRow(0,pc?n.food:personalFood(n),n,'personal',pc)];
-  const herb=pc?[stackRow(1,n.herb,n,'personal',true)]:[];
-  if(!pc){food.push(stackRow(0,n.cargo[0],n,'cargo',false));herb.push(stackRow(1,n.cargo[1],n,'cargo',false))}
-  const goodsRows=inventorySub(DATA.consumableInfo[0].sub,food)+inventorySub(DATA.consumableInfo[1].sub,herb);
+  // Others keep their own rations; everything else they hold is cargo.
+  const goodsRows=goodIds.map((id,g)=>inventorySub(DATA.consumableInfo[g].sub,pc?[stackRow(g,n[id],n,'personal',true)]:
+    [...(g===0?[stackRow(g,personalFood(n),n,'personal',false)]:[]),stackRow(g,n.cargo[g],n,'cargo',false)])).join('');
   return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden>'+readOnly+'<div class="inventory-list equip-list">'+inventoryHeading(true)+equipRows+'</div><div id="gear-picker" hidden></div></div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden>'+readOnly+'<div class="item-filter"><label>分類 <select aria-label="物品分類" onchange="filterItems(this.value)"><option value="all">全部</option><option value="gear">裝備</option><option value="good">消耗品</option></select></label></div><div class="gear-list inventory-list">'+inventoryHeading()+inventoryCategory('裝備',equipment,'gear')+inventoryCategory('消耗品',goodsRows,'good')+'<small class="item-empty" hidden>此分類沒有物品。</small></div></div>';
 }
 function publicPurchaseMarkup(){
@@ -657,11 +657,11 @@ function itemDetailMarkup(kind,id,owner,context){
     if(context==='own'){field('售價',Equipment.sellPrice(i)+' G');field('維修費',Equipment.repairPrice(i)+' G')}else if(context==='person'&&n===s.player)field('維修費',Equipment.repairPrice(i)+' G');
     field('維修','最大耐久 −'+CONFIG.equipment.repairLoss+'；修復至降低後上限（須能增加當前耐久）');
     if(n!==s.player&&n.role==='mercenary'&&['attack','defend'].includes(t.action))field('傭兵清剿','以簡化方式判定成敗');
-  }else if(kind==='good'&&(id===0||id===1)){
-    if(context==='personal'&&n!==s.player&&id===1)return '';
+  }else if(kind==='good'&&validGood(id)){
+    if(context==='personal'&&n!==s.player&&id!==0)return '';
     if(context==='cargo'&&n===s.player)return '';
     name=goods[id];category='消耗品／'+DATA.consumableInfo[id].sub;description=DATA.consumableInfo[id].description;
-    field('效果',goodEffect(id));
+    if(goodEffect(id))field('效果',goodEffect(id));
     if(context==='goodsMarket'){field('庫存',s.towns[n.loc].stock[id]);field('買價',price(n.loc,id)+' G');field('售價',salePriceFor(n,n.loc,id)+' G')}
     else{field('數量',context==='cargo'?n.cargo[id]:n===s.player?n[inventory(id)]:personalFood(n));field('用途',context==='cargo'?'商貨':'自用')}
     if(id===1)field('使用消耗',CONFIG.survival.herbCost+' 份');
@@ -1058,7 +1058,7 @@ function activityGoal(a){
   if(a.kind==='localTravel'&&s.playerLocal?.path)return localRouteLabel(s.playerLocal.path);
   if(a.stop.mode==='condition')return lifeConditions[a.stop.condition]??pointCondition;
   if(a.stop.mode==='income')return '收入 '+a.wage+' / '+a.stop.target+' G';
-  if(a.stop.mode==='amount')return a.kind==='work'?'工作 '+a.produced+'/'+a.stop.target+' 次':(a.kind==='food'?'糧食':'藥草')+' '+a.produced+'/'+a.stop.target+' 份';
+  if(a.stop.mode==='amount')return a.kind==='work'?'工作 '+a.produced+'/'+a.stop.target+' 次':goodName(a.kind)+' '+a.produced+'/'+a.stop.target+' 份';
   return '';
 }
 function activitySummary(x){
@@ -1198,7 +1198,7 @@ function openLifeWarning(a,est){
 function showGatherDecision(){
   const d=document.getElementById('life-warning-dialog'),e=s?.gatherDecision;
   if(!e||!d?.showModal||d.open)return false;
-  const r=resourceById(e.resourceId),name=r.kind==='food'?'糧食':'藥草';
+  const r=resourceById(e.resourceId),name=goodName(r.kind);
   d.innerHTML='<div class="person-modal-heading"><div><h2 id="life-warning-title">採集競爭平手</h2><small>'+esc(name+' · '+gatherTargetName(r))+'</small></div></div>'+
     '<div class="life-warning-content"><p id="life-warning-estimate">你與其他採集者同時取得機會，能力與擲骰點數皆相同，爭議資源尚未分配。</p><p>已經過的時間與成果保留；繼續採集須投入後續時間，不會重抽這次判定。</p></div>'+
     '<div class="actions life-warning-actions">'+btn('結束採集',"resolveGatherDecision('stop')",false,'alt')+btn('繼續採集',"resolveGatherDecision('continue')")+'</div>';
