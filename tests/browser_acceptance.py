@@ -735,6 +735,8 @@ def polish_checks(p):
                 if(other)other.durability=100;
                 commit();return {qid:q.id,nid:n.id,worn:worn.id,chosen:other?.id||worn.id}
             }""",spare)
+            # The board sits on the town page, which a narrow screen keeps behind its tab.
+            open_tab(page,"town")
             row=page.locator(f'.fold-section [data-contract-id="{ids["qid"]}"]')
             row.get_by_role("button",name="承接",exact=True).click()
             expect(row).to_contain_text(f'預計交付 #{ids["chosen"]}')
