@@ -123,9 +123,9 @@ button.date-hint-trigger:focus-visible{outline:2px solid var(--good);outline-off
 .trade-empty,.trade-potential{display:block;margin:3px 0;font-size:12px}
 @media(max-width:420px){.person-trade-row{grid-template-columns:minmax(0,1fr) 58px 45px 42px;gap:3px}.trade-action button{padding:3px 4px}.person-trade-summary{gap:3px 5px;padding:5px}.person-heading-actions{gap:3px}}
 
-/* Personal contract rows reuse the town quest management location. */
-#quest-management [hidden]{display:none!important}
-.quest-switch{gap:5px;display:flex}
+/* Collapsible to-do, market and contract sections; personal contract rows appear in to-do and on the board. */
+.fold-section [hidden]{display:none!important}
+.fold-section h4{margin:10px 0 4px;font-family:var(--serif);font-size:14px;letter-spacing:.04em;color:var(--ink)}
 .personal-contract{border-top:1px solid var(--line);padding:7px 0;min-width:0;font-size:13px}
 .contract-line{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
 .contract-line>span:first-child,.contract-line>strong:first-child{min-width:0;overflow-wrap:anywhere}
@@ -288,7 +288,7 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
 #page-self .row,#outside-panel .row,#security-duties .row{flex-wrap:nowrap}.duty-info,.self-gear-row>div{flex:1 1 0;min-width:0;overflow-wrap:anywhere}#outside-panel .row small{text-align:right}
 .market-values{display:block}#external-economy summary{font-family:var(--serif);font-weight:700}
 .choice{display:flex;gap:6px;flex:none}.choice [aria-pressed=true],.choice button[aria-pressed=true]:hover{background:var(--ink);border-color:var(--ink);color:var(--paper)}
-.quest-switch button:not(.alt),.journal-switch button:not(.alt){background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.journal-switch button:not(.alt){background:var(--ink);border-color:var(--ink);color:var(--paper)}
 #settings-panel .row>div:first-child{min-width:0;flex:1 1 180px}
 /* A fight and its result take the whole book: both sides and the moves, then the messages. */
 .fight-head{display:flex;align-items:center;gap:18px;margin-bottom:8px}.fight-head h2{font-size:24px;margin:0}.fight-head h2:focus{outline:none}

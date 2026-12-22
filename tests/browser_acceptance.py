@@ -402,18 +402,21 @@ def personal_contract_checks(p):
         issuer=raw["npcs"][0]
         q=next(q for q in raw["personalQuests"] if q["issuer"]==issuer["id"])
         nid,qid=issuer["id"],q["id"]
-        page.locator("button[onclick=\"setQuestView('personal')\"]").click()
-        panel=page.locator("#quest-management")
-        board=page.locator("#personal-quests")
-        row=board.locator(f'[data-contract-id="{qid}"]')
+        panel=page.locator("#quest-board")
+        board=page.locator("#quest-board")
+        todo=page.locator("#todo")
+        row=page.locator(f'.fold-section [data-contract-id="{qid}"]')
         def counts():
             w=state(page)
             town=sum(q['from']==w['player']['loc'] and q['status']=='open' and q['until']>=w['day'] for q in w['quests'])
             local={n['id'] for n in w['npcs'] if n['loc']==w['player']['loc']}
             personal=sum(q['carrier'] is None and q['issuer'] in local and q['until']>=w['day'] for q in w.get('personalQuests',[]))
-            expect(page.locator('.quest-switch button').nth(0)).to_have_text(f'城鎮委託 ({town})')
-            expect(page.locator('.quest-switch button').nth(1)).to_have_text(f'個人委託 ({personal})')
+            ongoing=sum(q['status']=='active' for q in w['quests'])+sum(q['carrier']==w['player']['id'] for q in w.get('personalQuests',[]))
+            expect(page.locator('#quest-board-title button')).to_have_text(f'委託（城鎮 {town}・個人 {personal}）收合')
+            expect(page.locator('#todo-title button')).to_have_text(f'待辦（{ongoing}）收合')
         counts()
+        expect(board.locator(f'[data-contract-id="{qid}"]')).to_have_count(1)
+        expect(todo.locator(f'[data-contract-id="{qid}"]')).to_have_count(0)
         expect(row.get_by_role("button",name="承接")).to_be_enabled()
         assert state(page)==storage(page)==raw
         page.locator(f'#local-people button[onclick="openPerson({nid})"]').click()
@@ -433,15 +436,18 @@ def personal_contract_checks(p):
         assert after["day"]==raw["day"] and after["r"]==raw["r"] and after==storage(page)
         d.get_by_role("button",name="關閉人物資訊").click()
         counts()
+        # Accepted work leaves the board and appears in the to-do section.
+        expect(board.locator(f'[data-contract-id="{qid}"]')).to_have_count(0)
+        expect(todo.locator(f'[data-contract-id="{qid}"]')).to_have_count(1)
+        expect(todo.get_by_role("heading",name="個人委託（1/"+str(page.evaluate("CONFIG.personQuest.playerMax"))+"）",exact=True)).to_be_visible()
         expect(row.get_by_text("進行中 · 報酬已預留",exact=False)).to_be_visible()
         row.locator("summary").click()
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
-            assert panel.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
-            panel.screenshot(path=OUT / f"personal-contract-board-{width}.png")
+            assert todo.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            todo.screenshot(path=OUT / f"personal-contract-board-{width}.png")
         page.reload()
         assert state(page)==storage(page)==after
-        page.locator("button[onclick=\"setQuestView('personal')\"]").click()
         row.get_by_role("button",name="交付").click()
         done=state(page)
         assert done["player"]["food"]==raw["player"]["food"]-1
@@ -451,18 +457,96 @@ def personal_contract_checks(p):
         assert done["day"]==raw["day"] and done["r"]==raw["r"] and done==storage(page)
         expect(row).to_have_count(0)
         counts()
-        page.locator("button[onclick=\"setQuestView('town')\"]").click()
-        expect(page.get_by_role("heading",name="當地委託",exact=True)).to_be_visible()
+        expect(board.get_by_role("heading",name="當地城鎮委託",exact=True)).to_be_visible()
         assert state(page)==storage(page)==done
         page.evaluate("for(const n of s.npcs)n.food=3;refreshPersonContracts();commit()")
-        page.locator("button[onclick=\"setQuestView('personal')\"]").click()
-        expect(board.get_by_text("尚未承接個人委託。",exact=True)).to_be_visible()
+        expect(todo.get_by_text("目前沒有待辦的事。",exact=True)).to_be_visible()
+        expect(board.get_by_text("目前沒有可承接的個人委託。",exact=True)).to_be_visible()
         counts()
-        expect(page.locator('.quest-switch button').nth(1)).to_have_text('個人委託 (0)')
+        expect(page.locator('#quest-board-title button')).to_contain_text('個人 0）')
         page.set_viewport_size({"width":320,"height":760})
         panel.screenshot(path=OUT / "personal-contract-empty-320.png")
         assert not errors,errors
         passed("personal contracts: actual publication, shared person/board record, escrow, same-day delivery, reload and compact desktop/narrow screens")
+    finally:
+        browser.close()
+
+
+def fold_section_checks(p):
+    """To-do, contract board and market sections: contents, order, folding remembered outside the save, focus and scroll."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    pref=lambda:page.evaluate("JSON.parse(localStorage.getItem('wanderer_ui_pref_v1'))")
+    expanded=lambda sid:page.locator(f"#{sid}-title button").get_attribute("aria-expanded")
+    try:
+        page.goto(HTML.as_uri())
+        start(page,42)
+        town=page.locator("#page-town")
+        # Order on the town page: to-do above the market, the market above the board.
+        order=town.locator(".fold-section").evaluate_all("e=>e.map(x=>x.id)")
+        assert order==["todo","town-market","quest-board"],order
+        assert all(expanded(x)=="true" for x in order)
+        expect(town.locator("#todo")).to_contain_text("目前沒有待辦的事。")
+        w=state(page)
+        q=next(q for q in w["quests"] if q["from"]==w["player"]["loc"] and q["status"]=="open" and q["until"]>=w["day"])
+        expect(town.locator(f'#quest-board [data-town-quest-id="{q["id"]}"]')).to_have_count(1)
+        expect(town.locator("#town-market .goods-market-row").first).to_be_visible()
+        expect(town.locator("#town-market").get_by_role("button",name="裝備市集與維修")).to_be_visible()
+        # Accepting moves the contract from the board to the to-do section.
+        town.locator(f'button[onclick="accept({q["id"]})"]').click()
+        expect(town.locator(f'#todo [data-town-quest-id="{q["id"]}"]')).to_have_count(1)
+        expect(town.locator(f'#quest-board [data-town-quest-id="{q["id"]}"]')).to_have_count(0)
+        expect(town.locator("#todo-title button")).to_have_text("待辦（1）收合")
+        expect(town.locator("#todo").get_by_role("heading",name=f"城鎮委託（1/{page.evaluate('CONFIG.quest.activeMax')}）",exact=True)).to_be_visible()
+        saved=storage(page)
+        # Folding by keyboard keeps focus on the same heading button and the page where it was.
+        page.set_viewport_size({"width":390,"height":760})
+        open_tab(page,"town")
+        toggle=town.locator("#town-market-title button")
+        toggle.scroll_into_view_if_needed()
+        page.evaluate("window.scrollBy(0,-120)")
+        top=toggle.evaluate("e=>e.getBoundingClientRect().top")
+        toggle.focus()
+        page.keyboard.press("Enter")
+        expect(town.locator("#town-market-body")).to_be_hidden()
+        assert expanded("town-market")=="false"
+        expect(toggle).to_have_text("市集展開")
+        expect(toggle).to_be_focused()
+        assert abs(toggle.evaluate("e=>e.getBoundingClientRect().top")-top)<=1
+        assert pref()["closed"]==["market"]
+        # Closed sections still show their counts; folding never touches the journey or its save.
+        toggle_todo=town.locator("#todo-title button")
+        toggle_todo.click()
+        expect(toggle_todo).to_have_text("待辦（1）展開")
+        expect(town.locator("#todo-body")).to_be_hidden()
+        expect(toggle_todo).to_be_focused()
+        assert sorted(pref()["closed"])==["market","todo"]
+        assert storage(page)==saved==state(page)
+        page.reload()
+        open_tab(page,"town")
+        assert expanded("town-market")=="false" and expanded("todo")=="false" and expanded("quest-board")=="true"
+        expect(town.locator("#quest-board-body")).to_be_visible()
+        assert storage(page)==saved
+        for width in (390,320):
+            page.set_viewport_size({"width":width,"height":760})
+            open_tab(page,"town")
+            assert town.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            town.screenshot(path=OUT / f"fold-sections-closed-{width}.png")
+        # Opening again restores the section; unknown stored keys are ignored.
+        town.locator("#town-market-title button").click()
+        expect(town.locator("#town-market-body")).to_be_visible()
+        assert pref()["closed"]==["todo"]
+        page.evaluate("localStorage.setItem('wanderer_ui_pref_v1',JSON.stringify({tab:'town',theme:'paper',size:'normal',closed:['quests','bogus',5,'quests']}))")
+        page.reload()
+        assert page.evaluate("uiPref.closed")==["quests"]
+        open_tab(page,"town")
+        assert expanded("quest-board")=="false" and expanded("todo")=="true" and expanded("town-market")=="true"
+        page.set_viewport_size({"width":1280,"height":800})
+        town.screenshot(path=OUT / "fold-sections-1280.png")
+        assert not errors,errors
+        passed("to-do above market and contract board, accepted work moves to to-do, folding by keyboard keeps focus and scroll, remembered after reload outside the save")
     finally:
         browser.close()
 
@@ -482,11 +566,10 @@ def long_delivery_checks(p):
         assert q["until"]==w["day"]+8
         assert page.evaluate("q=>q.reward-price(q.to,q.g)*q.qty",q) in range(14,21)
         before=state(page)
-        expect(page.locator('.quest-switch button').nth(0)).to_have_text(f'城鎮委託 ({sum(x["from"]==0 and x["status"]=="open" for x in w["quests"])})')
-        expect(page.locator('.quest-switch button').nth(1)).to_have_text('個人委託 (0)')
+        expect(page.locator('#quest-board-title button')).to_have_text(f'委託（城鎮 {sum(x["from"]==0 and x["status"]=="open" for x in w["quests"])}・個人 0）收合')
         row=page.locator(f'button[onclick="accept({q["id"]})"]').locator("xpath=ancestor::div[@class='quest']")
         expect(row).to_contain_text("最短移動 2 日")
-        panel=page.locator("#quest-management")
+        panel=page.locator("#quest-board")
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
             assert panel.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
@@ -494,8 +577,8 @@ def long_delivery_checks(p):
         assert before==state(page)==storage(page)
         row.get_by_role("button",name="接受",exact=True).click()
         active=state(page)
-        expect(page.locator(f'[data-town-quest-id="{q["id"]}"]')).to_contain_text("距交付地 2 日")
-        expect(page.locator('.quest-switch button').nth(0)).to_have_text(f'城鎮委託 ({sum(x["from"]==0 and x["status"]=="open" for x in active["quests"])})')
+        expect(page.locator(f'#todo [data-town-quest-id="{q["id"]}"]')).to_contain_text("距交付地 2 日")
+        expect(page.locator('#quest-board-title button')).to_contain_text(f'委託（城鎮 {sum(x["from"]==0 and x["status"]=="open" for x in active["quests"])}・')
         prepared=copy.deepcopy(active)
         prepared["player"]["food"]=10
         prepared["player"]["herb"]=5
@@ -606,7 +689,7 @@ def polish_checks(p):
         row.get_by_role("button",name="放棄",exact=True).click()
         assert state(page)==storage(page)==raw
         answer(page,dialogs,True)
-        panel=page.locator("#quest-management")
+        panel=page.locator("#todo")
         for width in (1280,390,320):
             page.set_viewport_size({"width":width,"height":760})
             assert panel.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
@@ -652,8 +735,9 @@ def polish_checks(p):
                 if(other)other.durability=100;
                 commit();return {qid:q.id,nid:n.id,worn:worn.id,chosen:other?.id||worn.id}
             }""",spare)
-            page.locator("button[onclick=\"setQuestView('personal')\"]").click()
-            row=page.locator(f'#personal-quests [data-contract-id="{ids["qid"]}"]')
+            # The board sits on the town page, which a narrow screen keeps behind its tab.
+            open_tab(page,"town")
+            row=page.locator(f'.fold-section [data-contract-id="{ids["qid"]}"]')
             row.get_by_role("button",name="承接",exact=True).click()
             expect(row).to_contain_text(f'預計交付 #{ids["chosen"]}')
             expect(row).to_contain_text("耐久 ≥")
@@ -2910,6 +2994,10 @@ def page_content_checks(p):
         expect(page.locator("#page-people #local-people")).to_have_count(0)
         expect(page.locator(".goods-market-row")).to_have_count(0)
         expect(page.get_by_text("當地委託",exact=True)).to_have_count(0)
+        # On the road only the to-do section appears, above the people met on the way.
+        expect(page.locator("#quest-board")).to_have_count(0)
+        expect(page.locator("#page-town #todo")).to_have_count(1)
+        assert page.evaluate("(()=>{const t=document.querySelector('#page-town #todo'),p=document.querySelector('#page-town #local-people');return !!(t.compareDocumentPosition(p)&Node.DOCUMENT_POSITION_FOLLOWING)})()")
         assert "林地" not in outside.inner_text()
         page.evaluate("advanceLifeActivity(180)")
         page.evaluate("()=>{stopRoadTravel();commit();}")
@@ -3529,7 +3617,7 @@ def book_shell_checks(p):
         page.get_by_role("button",name="夜間",exact=True).click()
         assert page.evaluate("getComputedStyle(document.body).backgroundColor")!=paper
         page.reload()
-        assert pref()==dict(tab="set",theme="night",size="large") and shown()==["trip","set"]
+        assert pref()==dict(tab="set",theme="night",size="large",closed=[]) and shown()==["trip","set"]
         for name in ("夜間","大"):
             expect(page.get_by_role("button",name=name,exact=True)).to_have_attribute("aria-pressed","true")
         assert state(page)==storage(page)==before
@@ -3876,6 +3964,7 @@ if __name__ == "__main__":
                 HTML.write_text(legacy.replace("const RELEASE_VERSION=6;","const RELEASE_VERSION=5;"),encoding="utf-8")
                 personal_trade_checks(p)
                 personal_contract_checks(p)
+                fold_section_checks(p)
                 long_delivery_checks(p)
                 polish_checks(p)
                 interaction_refinement_checks(p)
