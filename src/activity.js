@@ -424,7 +424,7 @@ function startRoadContinuation(entryTarget=null){
   if(entryTarget&&!validRoadEntranceTarget(s,{...t,entryTarget}))return false;
   releaseRoadContacts();delete s.activityResult;
   if(roadRemaining(t.road)===0){
-    s.player.loc=t.to;observePlace(s,s.player,'town-'+t.to);delete s.playerRoad;reconcileLifeProgress();log('journal.arrived',{place:townId(t.to)});commit();return true;
+    s.player.loc=t.to;observePlace(s,s.player,'town-'+t.to);delete s.playerRoad;reconcileLifeProgress();log('journal.arrived',{place:townId(t.to)});noticeOrders();commit();return true;
   }
   const duration=roadEstimate(t.road,s.player.stamina,...actorRoadStats(s.player)).minutes;
   s.playerActivity={kind:'travel',state:'running',startMinute:s.worldMinute,duration,stop:{mode:'time'},...roadTripSnapshot(t),...(entryTarget?{entryTarget}:{}),food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
@@ -433,7 +433,7 @@ function startRoadContinuation(entryTarget=null){
 function continueRoadTrip(){if(startRoadContinuation()&&s.playerActivity)playLifeActivity();}
 function settleAdventureActivity(a){
   if(a.kind==='travel'){
-    s.player.loc=a.to;observePlace(s,s.player,'town-'+a.to);reconcileLifeProgress();log('journal.arrived',{place:townId(a.to)});
+    s.player.loc=a.to;observePlace(s,s.player,'town-'+a.to);reconcileLifeProgress();log('journal.arrived',{place:townId(a.to)});noticeOrders();
     // Distance-based risk was already settled on the road; no arrival reroll.
   }else if(a.kind==='hunt'){
     if(banditHuntEnabled()){startBattle(true,null,null,a.banditId);if(!s.battle){observeBanditSite(s,s.player);s.activityResult.outcome='stopped';s.activityResult.reason='target-gone';}}

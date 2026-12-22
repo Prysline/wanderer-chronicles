@@ -138,7 +138,7 @@ function settleLocalArrival(){
   if(!arrival)throw Error('尚未實際抵達通路端點');
   if(arrival.kind==='place'){
     const place=placeById(arrival.placeId);observePlace(s,s.player,place.id);
-    if(place.kind==='town'){s.player.loc=place.town;delete s.playerLocal;clearLocationProduction();reconcileLifeProgress();}
+    if(place.kind==='town'){s.player.loc=place.town;delete s.playerLocal;clearLocationProduction();reconcileLifeProgress();noticeOrders();}
     else s.playerLocal={placeId:place.id,...(l.returnRoad?{returnRoad:l.returnRoad}:{})};
   }else{
     const previous=l.returnRoad,r=roadById(arrival.roadId);
