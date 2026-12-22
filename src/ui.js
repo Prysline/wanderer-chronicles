@@ -1,8 +1,5 @@
 function btn(text,action,disabled=false,cls=''){return `<button class="${cls}" onclick="${action}" ${disabled?'disabled':''}>${text}</button>`}function stat(n,v,sub=''){return `<div class="stat"><small>${n}</small><strong>${v}</strong>${sub}</div>`}
-// One management panel, and the same contract records in the person summary.
-// View selection is UI-only, not part of the journey.
-let questView='town';
-function setQuestView(view){if(!['town','personal'].includes(view))return;questView=view;render()}
+// Ongoing work (to-do) and contracts on offer (board) are separate sections; the person summary shows the same contract records.
 function moneyText(value){return '<span class="money">'+esc(value)+' G</span>'}
 function moneyMarkup(t){return esc(t).replace(/([+−-]?\d+) G/g,'<span class="money">$1 G</span>')}
 function actionReasons(reasons){return reasons.length?'<div class="action-reason">'+esc(reasons.join(' · '))+'</div>':''}
@@ -69,19 +66,27 @@ function personContractsMarkup(n){
   if(!qs.length)return '';
   return '<div class="person-contracts"><h3>發布的個人委託</h3>'+qs.map(q=>contractRow(q,'person')).join('')+'</div>';
 }
-function questManagement(open,active){
-  const town='<h3>進行中的委託 ('+active.length+'/'+CONFIG.quest.activeMax+')</h3>'+(active.map(quest).join('')||'<small>尚未接受委託。</small>')+(playerOutsideTown()?'':'<h3>當地委託</h3>'+(open.map(quest).join('')||'<small>暫無新委託。</small>'));
-  if(!CONFIG.personQuest.enabled)return town;
-  const qs=personalQuests(),mine=qs.filter(q=>q.carrier===s.player.id),local=qs.filter(q=>q.carrier===null&&q.until>=s.day&&(()=>{const n=contractActor(q.issuer);return n&&(sameTownPosition(s,n,s.player)||sameSitePosition(s,n,s.player)||openRoadPair(n,s.player));})());
-  return '<div id="quest-management"><h3>委託</h3><div class="quest-switch actions" role="group" aria-label="委託類別">'+btn('城鎮委託 ('+open.length+')',"setQuestView('town')",false,questView==='town'?'':'alt')+btn('個人委託 ('+local.length+')',"setQuestView('personal')",false,questView==='personal'?'':'alt')+'</div>'+
-    '<div id="town-quests"'+(questView==='town'?'':' hidden')+'>'+town+'</div>'+
-    '<div id="personal-quests"'+(questView==='personal'?'':' hidden')+'><h3>進行中 ('+mine.length+'/'+CONFIG.personQuest.playerMax+')</h3>'+(mine.map(q=>contractRow(q)).join('')||'<small>尚未承接個人委託。</small>')+'<h3>當地可承接</h3>'+(local.map(q=>contractRow(q)).join('')||'<small>目前沒有可承接的個人委託。</small>')+'</div></div>';
+function localPersonalQuests(){return personalQuests().filter(q=>q.carrier===null&&q.until>=s.day&&(()=>{const n=contractActor(q.issuer);return n&&(sameTownPosition(s,n,s.player)||sameSitePosition(s,n,s.player)||openRoadPair(n,s.player));})())}
+// Each kind of ongoing work is one part; custom orders will join as another part.
+function todoMarkup(active){
+  const mine=CONFIG.personQuest.enabled?personalQuests().filter(q=>q.carrier===s.player.id):[];
+  const parts=[
+    active.length?'<h4>城鎮委託（'+active.length+'/'+CONFIG.quest.activeMax+'）</h4>'+active.map(quest).join(''):'',
+    mine.length?'<h4>個人委託（'+mine.length+'/'+CONFIG.personQuest.playerMax+'）</h4>'+mine.map(q=>contractRow(q)).join(''):''
+  ].filter(Boolean);
+  return foldSection('todo','todo','待辦（'+(active.length+mine.length)+'）',parts.join('')||'<small>目前沒有待辦的事。</small>');
+}
+// Contracts that can be taken here. Only the town page shows them.
+function questBoardMarkup(open){
+  const town='<h4>當地城鎮委託</h4>'+(open.map(quest).join('')||'<small>暫無新委託。</small>');
+  if(!CONFIG.personQuest.enabled)return foldSection('quests','quest-board','委託（'+open.length+'）',town);
+  const local=localPersonalQuests();
+  return foldSection('quests','quest-board','委託（城鎮 '+open.length+'・個人 '+local.length+'）',town+'<h4>當地可承接的個人委託</h4>'+(local.map(q=>contractRow(q)).join('')||'<small>目前沒有可承接的個人委託。</small>'));
 }
 function runContractUI(id,action,issuer){
   if(action==='abandon'&&!askConfirm('放棄個人委託將降低聲望，確定？'))return false;
-  const prior=questView,view=issuer?capturePersonUI():null;
-  questView='personal';
-  if(!playerContractAction(id,action)){questView=prior;return false}
+  const view=issuer?capturePersonUI():null;
+  if(!playerContractAction(id,action))return false;
   if(issuer&&contractActor(issuer)){openPerson(issuer);restorePersonUI(view)}
   return true;
 }
@@ -439,7 +444,7 @@ function surveyMarkup(id){
 function outsidePanel(active){
   const p=actorPlacePosition(s,s.player),title=p.kind==='place'?placeById(p.placeId).name:p.kind==='path'?'小徑上':'道路上';
   return '<div class="panel" id="outside-panel"><h2>'+esc(title)+'</h2><small>抵達城鎮後才能使用市集、旅館、打零工與城鎮委託交付。</small><div id="place-intel">'+placeIntelMarkup()+'</div></div>'+
-    localPeople()+'<div class="panel">'+questManagement([],active)+'</div>';
+    '<div class="panel">'+todoMarkup(active)+'</div>'+localPeople();
 }
 
 
@@ -1000,9 +1005,9 @@ function showTurningPoint(ended){
 }
 function captureMainUI(){
   if(typeof window==='undefined'||!document.querySelectorAll||renderedJourney!==s||!s)return null;
-  const details=[...document.querySelectorAll('#equipment-market,#recent-battle,#known-places,#external-economy,#personal-quests .personal-contract details')].filter(e=>e.open).map(e=>e.id?'#'+e.id:'#personal-quests [data-contract-id="'+e.closest('[data-contract-id]').dataset.contractId+'"] details');
+  const details=[...document.querySelectorAll('#equipment-market,#recent-battle,#known-places,#external-economy,.fold-section .personal-contract details')].filter(e=>e.open).map(e=>e.id?'#'+e.id:'#'+e.closest('.fold-section').id+' [data-contract-id="'+e.closest('[data-contract-id]').dataset.contractId+'"] details');
   const lists=[...document.querySelectorAll('#journey-journal .log')].map(e=>({scroll:e.scrollTop}));
-  const focus=document.activeElement,action=focus?.getAttribute?.('onclick'),scope=focus?.closest?.('#local-people,#equipment-market,#quest-management,#journey-journal,#journey-status,#page-tabs,#person-dialog,.page');
+  const focus=document.activeElement,action=focus?.getAttribute?.('onclick'),scope=focus?.closest?.('#local-people,#equipment-market,#todo,#quest-board,#town-market,#journey-journal,#journey-status,#page-tabs,#person-dialog,.page');
   let focusKey=null;
   if(action&&scope&&scope.id!=='person-dialog'){
     const root=scope.id?'#'+scope.id:scope.tagName.toLowerCase();
@@ -1400,13 +1405,22 @@ function renderLifeFrame(){
 }
 // Display preferences only. They never enter the journey or its save.
 const UI_PREF_KEY='wanderer_ui_pref_v1',UI_TABS=['trip','town','people','self','diary','set'];
-const uiPref={tab:'trip',theme:'paper',size:'normal'};
+const uiPref={tab:'trip',theme:'paper',size:'normal',closed:[]};
+// Collapsible page sections, open by default; uiPref.closed lists the ones the player closed.
+const FOLD_SECTIONS=['market','todo','quests'];
+function sectionOpen(key){return !uiPref.closed.includes(key)}
+function toggleSection(key){if(!FOLD_SECTIONS.includes(key))return false;uiPref.closed=sectionOpen(key)?[...uiPref.closed,key]:uiPref.closed.filter(k=>k!==key);saveUiPreference();render();return true}
+function foldSection(key,id,title,body){
+  const open=sectionOpen(key);
+  return '<section class="fold-section" id="'+id+'" aria-labelledby="'+id+'-title"><h3 id="'+id+'-title"><button type="button" class="local-people-toggle" aria-expanded="'+open+'" aria-controls="'+id+'-body" onclick="toggleSection(\''+key+'\')">'+title+'<span aria-hidden="true">'+(open?'收合':'展開')+'</span></button></h3><div id="'+id+'-body"'+(open?'':' hidden')+'>'+body+'</div></section>';
+}
 function readUiPreference(){
   try{
     const p=JSON.parse(localStorage.getItem(UI_PREF_KEY));
     if(UI_TABS.includes(p?.tab))uiPref.tab=p.tab;
     if(['paper','night'].includes(p?.theme))uiPref.theme=p.theme;
     if(['normal','large'].includes(p?.size))uiPref.size=p.size;
+    if(Array.isArray(p?.closed))uiPref.closed=FOLD_SECTIONS.filter(k=>p.closed.includes(k));
   }catch(e){}
 }
 function saveUiPreference(){try{localStorage.setItem(UI_PREF_KEY,JSON.stringify(uiPref));}catch(e){}}
@@ -1489,7 +1503,7 @@ function startFromTitle(){
   unreadableSave=null;newGame(document.getElementById('name').value,document.getElementById('seed').value);
 }
 function pageMarkup(k,html){return '<section class="page" id="page-'+k+'" data-page="'+k+'" '+(tabVisible(k)?'':'hidden')+'>'+html+'</section>';}
-function townPanel(open,active){const t=s.towns[s.player.loc];return `${playerOutsideTown()?outsidePanel(active):`<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div>${askTownMarkup()}<h3>市集</h3>${goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'}<small class="market-values">持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i,s.player.loc)||(s.v===6&&!townCashAvailable(s,s.player.loc,s.player,'market',false,salePriceFor(s.player,s.player.loc,i))))}</div></div>`).join('')}${publicPurchaseMarkup()}${equipmentMarket()}${questManagement(open,active)}</div>`}`;}
+function townPanel(open,active){const t=s.towns[s.player.loc];return `${playerOutsideTown()?outsidePanel(active):`<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div>${askTownMarkup()}${todoMarkup(active)}${foldSection('market','town-market','市集',goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'}<small class="market-values">持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i,s.player.loc)||(s.v===6&&!townCashAvailable(s,s.player.loc,s.player,'market',false,salePriceFor(s.player,s.player.loc,i))))}</div></div>`).join('')+publicPurchaseMarkup()+equipmentMarket())}${questBoardMarkup(open)}</div>`}`;}
 // Display-only memory of the fight on screen. The save keeps the battle and its messages,
 // so a reload resumes the fight; only the comparison with its start is then unknown.
 let fightView=null;

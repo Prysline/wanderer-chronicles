@@ -171,7 +171,7 @@ ctx.continueRoadTrip();equal(run('deliveryDistance(0)'),'已抵達交付地');
 contactTrip('active');ctx.advanceLifeActivity(480);
 equal(run('contractDistance(s.npcs[0])'),'已與委託人相遇');
 const uiReadState=run('JSON.stringify(s)');
-run("deliveryDistance(1);contractDistance(s.npcs[0]);questManagement([],[])");
+run("deliveryDistance(1);contractDistance(s.npcs[0]);todoMarkup([])");
 equal(run('JSON.stringify(s)'),uiReadState);
 console.log('PASS: town/contract ETA reflects actual road position, reversal and contact without mutating state');
 

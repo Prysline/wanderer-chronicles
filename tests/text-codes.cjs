@@ -182,8 +182,38 @@ function earlierButtons(html,seen){
   swap(/上次暫無，可能已恢復/g,'上次稀少','remembered');
   return html;
 }
+// Since the earlier release the contract area became separate to-do and board sections and the market folds.
+// The sections are cut out and the market heading put back; every contract row must still match exactly.
+function balancedEnd(html,start,tag){
+  const re=new RegExp('<(/?)'+tag+'[\\s>]','g');re.lastIndex=start;let depth=0,m;
+  while((m=re.exec(html))){depth+=m[1]?-1:1;if(!depth)return html.indexOf('>',m.index)+1;}
+  throw Error('unbalanced '+tag);
+}
+function cutOut(html,marker,tag){const i=html.indexOf(marker);if(i<0)return [html,''];const j=balancedEnd(html,i,tag);return [html.slice(0,i)+html.slice(j),html.slice(i,j)];}
+function contractRows(html){
+  const rows=[];
+  for(const marker of ['<div class="quest" data-town-quest-id=','<div class="personal-contract" data-contract-id=']){
+    for(let i=html.indexOf(marker);i>=0;i=html.indexOf(marker,i)){const j=balancedEnd(html,i,'div');rows.push(html.slice(i,j));i=j;}
+  }
+  return rows;
+}
+function earlierQuestLayout(html,current,seen){
+  let removed='',part;
+  if(current){
+    for(const id of ['todo','quest-board']){[html,part]=cutOut(html,'<section class="fold-section" id="'+id+'"','section');removed+=part;}
+    const open='<div id="town-market-body">',m=html.indexOf('<section class="fold-section" id="town-market"');
+    if(m>=0){const end=balancedEnd(html,m,'section'),body=html.indexOf(open,m)+open.length;assert(body>=open.length&&html.slice(end-16,end)==='</div></section>');html=html.slice(0,m)+'<h3>市集</h3>'+html.slice(body,end-16)+html.slice(end);seen.add('layout.market');}
+  }else [html,removed]=cutOut(html,'<div id="quest-management">','div');
+  if(removed)seen.add('layout.quests');
+  return {html:html.replace('<div class="panel"></div>',''),rows:contractRows(removed)};
+}
 function samePage(old,seen,where){
-  const a=earlierButtons(now.app.innerHTML,seen),b=earlierButtons(old.app.innerHTML,seen);if(a===b)return;
+  const mine=earlierQuestLayout(now.app.innerHTML,true,seen),theirs=earlierQuestLayout(old.app.innerHTML,false,seen);
+  for(const row of mine.rows)assert(theirs.rows.includes(row),where+': contract row differs\n'+row);
+  // Off the town page only contracts in hand are listed now; contracts on offer are taken from the person summary.
+  const outside=now.run('playerOutsideTown()');
+  for(const row of theirs.rows)if(!outside||row.startsWith('<div class="quest"')||mine.rows.includes(row))assert(mine.rows.includes(row),where+': contract row missing\n'+row);
+  const a=earlierButtons(mine.html,seen),b=earlierButtons(theirs.html,seen);if(a===b)return;
   let i=0;while(a[i]===b[i])i++;
   assert.fail(where+'\n now: '+a.slice(Math.max(0,i-80),i+120)+'\n was: '+b.slice(Math.max(0,i-80),i+120));
 }
