@@ -37,6 +37,7 @@ function valid(x,version=5,securityModel='legacy'){
 function validRelease(x){return valid(x,RELEASE_VERSION,RELEASE_VERSION===6?RELEASE_MODEL:'legacy');}
 // Models each release continues. bandit-v22 journeys get the reserved offer rule: offers already
 // on a board keep their old terms until the next daily refresh. Both get iron and fur in v24.
+// world-v25 continues none: during development, older saves are kept unread and a new journey starts.
 const UPGRADES={'bandit-v23':['bandit-v22'],'bandit-v24':['bandit-v22','bandit-v23']};
 // Adds the places for iron and fur to a save that has two goods. Any other count is not such a save.
 function addMaterials(w){
@@ -57,12 +58,12 @@ function addMaterials(w){
 // stored save is only replaced by the next save().
 function upgradeRelease(x){
   x=convertSaveText(x);
-  const model=x?.banditState?.model;
+  const model=worldModelOf(x);
   if(RELEASE_VERSION!==6||!UPGRADES[RELEASE_MODEL]?.includes(model))return x;
   try{
     const w=JSON.parse(JSON.stringify(x));if(MATERIAL_GOODS)addMaterials(w);
     if(!valid(w,RELEASE_VERSION,model))return x;
-    w.banditState.model=RELEASE_MODEL;return validRelease(w)?w:x;
+    setWorldModel(w,RELEASE_MODEL);return validRelease(w)?w:x;
   }catch(e){return x;}
 }
 function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}unreadableSave=null;save();render()}

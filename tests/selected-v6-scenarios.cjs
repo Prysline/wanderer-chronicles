@@ -245,7 +245,7 @@ function testServiceOpportunity(assert){
 function testSelectedSaveAndPressure(assert){
   render=()=>{};commit=()=>{};newGame('正式存檔與壓力驗收','42');
   const clean=JSON.stringify(s);assert(validRelease(s));
-  const corruptions=[x=>delete x.economy,x=>x.economy.accounts[0].gold=-1,x=>x.economy.accounts[0].gold++,x=>x.economy.ledger.opening='01',x=>delete x.externalEconomy,x=>x.externalEconomy.defenseSupport='61',x=>delete x.banditState,x=>x.banditState.model='bandit-v17',x=>delete x.garrisonState,x=>delete x.securityState,x=>x.player.gold=-1,x=>x.player.id=x.npcs[0].id,x=>x.towns[0].stock[0]=-1,x=>x.towns[0].stock[0]=100000,x=>delete x.player.placeKnowledge,x=>x.worldMinute=-1,x=>x.v=5];
+  const corruptions=[x=>delete x.economy,x=>x.economy.accounts[0].gold=-1,x=>x.economy.accounts[0].gold++,x=>x.economy.ledger.opening='01',x=>delete x.externalEconomy,x=>x.externalEconomy.defenseSupport='61',x=>delete x.banditState,x=>setWorldModel(x,'bandit-v17'),x=>x.banditState.model='world-v25',x=>{delete x.worldModel;x.banditState.model='world-v25'},x=>delete x.garrisonState,x=>delete x.securityState,x=>x.player.gold=-1,x=>x.player.id=x.npcs[0].id,x=>x.towns[0].stock[0]=-1,x=>x.towns[0].stock[0]=100000,x=>delete x.player.placeKnowledge,x=>x.worldMinute=-1,x=>x.v=5];
   for(const change of corruptions){const x=JSON.parse(clean);change(x);assert(!validRelease(x));assert.equal(JSON.stringify(s),clean);}
   s=hydrateJourney(JSON.parse(clean));assert.equal(JSON.stringify(s),clean);
   // Synthetic stress fixture: transfer existing money and empty local stocks.
@@ -267,7 +267,7 @@ function testLocalScale(assert){
     s=hydrateJourney(JSON.parse(initial));
     const stock=4;s.towns[i].stock[1]=stock;
     const actual=settleRegionalBackground(s,i,1,1,2),after=s.towns[i].stock[1];
-    s=hydrateJourney(JSON.parse(initial));s.banditState.model='bandit-v17';s.towns[i].stock[1]=stock;
+    s=hydrateJourney(JSON.parse(initial));setWorldModel(s,'bandit-v17');s.towns[i].stock[1]=stock;
     const baseline=settleRegionalBackground(s,i,1,1,2);
     const factor=i===3?2:1;
     assert.equal(actual.consumed,baseline.consumed*factor);assert.equal(actual.produced,baseline.produced*factor);
