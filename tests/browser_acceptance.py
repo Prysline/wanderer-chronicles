@@ -3615,7 +3615,7 @@ def book_shell_checks(p):
         page.get_by_role("button",name="夜間",exact=True).click()
         assert page.evaluate("getComputedStyle(document.body).backgroundColor")!=paper
         page.reload()
-        assert pref()==dict(tab="set",theme="night",size="large") and shown()==["trip","set"]
+        assert pref()==dict(tab="set",theme="night",size="large",closed=[]) and shown()==["trip","set"]
         for name in ("夜間","大"):
             expect(page.get_by_role("button",name=name,exact=True)).to_have_attribute("aria-pressed","true")
         assert state(page)==storage(page)==before
