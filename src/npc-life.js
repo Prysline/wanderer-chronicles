@@ -226,7 +226,7 @@ function npcPrepareProvisionIncome(n){
 }
 // S5-A: turn already-owned cargo into usable income before voluntary new
 // work or exploration. Food kept for self-provision and commitments take priority.
-function livelihoodSaleEnabled(w=s){return w?.v===6&&w.banditState?.model==='bandit-v12';}
+function livelihoodSaleEnabled(w=s){return w?.v===6&&worldModelOf(w)==='bandit-v12';}
 function npcSellReadyPublicGoods(n){
   if(!livelihoodSaleEnabled()||!['merchant','hunter'].includes(n.role)||!contractOpenActor(n)||
     n.npcActivity||!workTownPosition(s,n)||contractActorHeld(n.id)||n.personTradeRoute)return 0;

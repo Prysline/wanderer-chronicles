@@ -57,7 +57,7 @@ function addMaterials(w){
 // stored save is only replaced by the next save().
 function upgradeRelease(x){
   x=convertSaveText(x);
-  const model=x?.banditState?.model;
+  const model=worldModelOf(x);
   if(RELEASE_VERSION!==6||!UPGRADES[RELEASE_MODEL]?.includes(model))return x;
   try{
     const w=JSON.parse(JSON.stringify(x));if(MATERIAL_GOODS)addMaterials(w);
