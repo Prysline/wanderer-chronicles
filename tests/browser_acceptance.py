@@ -551,6 +551,81 @@ def fold_section_checks(p):
         browser.close()
 
 
+def custom_order_checks(p):
+    """Market tabs and gear made to order through real controls: placing asks first, the window keeps its tab, the order sits in the to-do section, collecting is free."""
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        # Orders exist only in the current v:6 release, whatever page the other checks use.
+        page.goto(LIVE_HTML.as_uri())
+        start(page,42)
+        d=page.locator("#person-dialog")
+        town=page.locator("#page-town")
+        before=state(page)
+        button(page,"裝備市集與維修").click()
+        expect(d.get_by_role("tab")).to_have_text(["購買","我的裝備","訂做"])
+        expect(d.get_by_role("tab",name="購買",exact=True)).to_have_attribute("aria-selected","true")
+        expect(d.locator("#market-own")).to_be_hidden()
+        # Arrow keys and End move between tabs, as in the character window.
+        d.get_by_role("tab",name="購買",exact=True).focus()
+        page.keyboard.press("ArrowRight")
+        expect(d.get_by_role("tab",name="我的裝備",exact=True)).to_be_focused()
+        expect(d.locator("#market-own")).to_be_visible()
+        page.keyboard.press("End")
+        panel=d.locator("#market-order")
+        expect(panel).to_be_visible()
+        expect(d.locator("#market-buy")).to_be_hidden()
+        assert state(page)==storage(page)==before
+        row=panel.locator(".order-row").filter(has_text="勞作工具")
+        expect(row).to_contain_text("缺鐵料 1 份，補材料費")
+        place=row.get_by_role("button",name=re.compile(r"^訂做 \d+ G$"))
+        # Refusing the question changes nothing.
+        answer(page,dialogs,False)
+        place.click()
+        assert state(page)==storage(page)==before
+        answer(page,dialogs,True)
+        place.click()
+        placed=state(page)
+        o=placed["customOrders"][0]
+        assert o["type"]=="workTool" and o["town"]==placed["player"]["loc"] and o["told"]=="making" and o["ready"]==placed["day"]+2,o
+        assert placed["day"]==before["day"] and placed["player"]["gold"]<before["player"]["gold"] and storage(page)==placed
+        # The window opens again on the same tab with the new order in it.
+        expect(d.get_by_role("tab",name="訂做",exact=True)).to_have_attribute("aria-selected","true")
+        expect(panel.locator(f'[data-order-id="{o["id"]}"]')).to_contain_text(f'製作中，第 {o["ready"]} 日完成。')
+        expect(panel).to_contain_text("這裡的訂單（全部 1/3）")
+        button(page,"關閉裝備市集").click()
+        expect(town.locator(f'#todo [data-order-id="{o["id"]}"]')).to_contain_text("製作中")
+        expect(town.locator("#todo-title button")).to_have_text("待辦（1）收合")
+        expect(town.locator("#todo").get_by_role("heading",name="訂單（1/3）",exact=True)).to_be_visible()
+        # Ready after its days; the player in town hears of it at once.
+        page.evaluate("n=>{for(let i=0;i<n;i++)advanceWorldDay();commit();render();}",o["ready"]-placed["day"])
+        ready=state(page)
+        assert ready["customOrders"][0]["told"]=="ready"
+        expect(town.locator(f'#todo [data-order-id="{o["id"]}"]')).to_contain_text("可以取貨")
+        button(page,"裝備市集與維修").click()
+        expect(d.get_by_role("tab",name="購買",exact=True)).to_have_attribute("aria-selected","true")
+        d.get_by_role("tab",name="訂做",exact=True).click()
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":700})
+            assert d.evaluate("el=>el.scrollWidth<=el.clientWidth+1"),width
+            d.screenshot(path=OUT / f"custom-order-{width}.png")
+        page.set_viewport_size({"width":1280,"height":800})
+        panel.locator(f'[data-order-id="{o["id"]}"]').get_by_role("button",name="取貨",exact=True).click()
+        got=state(page)
+        assert "customOrders" not in got and got["player"]["gold"]==ready["player"]["gold"]
+        assert any(i["id"]==o["id"] for i in got["player"]["gear"]["items"]) and storage(page)==got
+        expect(panel).to_contain_text("這座城沒有你的訂單。")
+        button(page,"關閉裝備市集").click()
+        expect(town.locator("#todo")).to_contain_text("目前沒有待辦的事。")
+        assert page.evaluate("validRelease(JSON.parse(JSON.stringify(s)))")
+        assert not errors,errors
+        passed("market tabs by mouse and keyboard, an order placed after a question, kept tab, to-do row, told when ready, collected free, no overflow at 1280/390/320")
+    finally:
+        browser.close()
+
+
 def long_delivery_checks(p):
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":1280,"height":800})
@@ -2468,6 +2543,9 @@ def offline_checks(p):
             button(page, "採集糧食").click()
             button(page, "裝備市集與維修").click()
             expect(market).to_be_visible()
+            # Repair and sale sit on their own tab; the window keeps it after each action.
+            ability_view.get_by_role("tab", name="我的裝備", exact=True).click()
+            expect(market.locator("#market-own")).to_be_visible()
             for width in (1280,390,320):
                 page.set_viewport_size({"width":width,"height":760})
                 assert ability_view.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
@@ -2478,6 +2556,11 @@ def offline_checks(p):
                 assert any("維修：" in t for t,_ in notes) and all(ok for _,ok in notes),(width,notes)
                 ability_view.screenshot(path=OUT/f"equipment-market-{width}.png")
                 page.set_viewport_size({"width":width,"height":480})
+                # Each tab is short on its own; the first one taller than the window shows the body scrolling under a fixed title.
+                for tab in ability_view.get_by_role("tab").all():
+                    tab.click()
+                    if market.evaluate("el=>el.scrollHeight>el.clientHeight+1"):
+                        break
                 heading=ability_view.locator(".person-modal-heading")
                 top_before=heading.bounding_box()["y"]
                 market.evaluate("el=>el.scrollTop=el.scrollHeight")
@@ -2486,6 +2569,8 @@ def offline_checks(p):
                 expect(button(page,"關閉裝備市集")).to_be_in_viewport()
                 assert ability_view.evaluate("el=>el.scrollTop===0")
                 ability_view.screenshot(path=OUT/f"equipment-market-scrolled-{width}.png")
+                market.evaluate("el=>el.scrollTop=0")
+                ability_view.get_by_role("tab", name="我的裝備", exact=True).click()
             page.set_viewport_size({"width":1280,"height":720})
             own_row = market.locator(".gear-row").filter(has_text="獵刀").filter(has=page.get_by_role("button", name="維修 10 G", exact=True))
             own_row.get_by_role("button", name="維修 10 G", exact=True).click()
@@ -3242,7 +3327,7 @@ def page_question_checks(p):
     ask=frame.locator("#page-confirm")
     sword=frame.evaluate("s.player.gear.slots.weapon")
     # Town market: refusing keeps the sword, agreeing sells it once.
-    frame.evaluate("openEquipmentMarket()")
+    frame.evaluate("openEquipmentMarket();marketTab(1)")
     sell=frame.locator(f"#equipment-market button[onclick=\"runMarketGearAction('sell',{sword})\"]")
     before=frame.evaluate("JSON.stringify(s)")
     sell.click()
@@ -3263,7 +3348,7 @@ def page_question_checks(p):
     expect(frame.locator("#equipment-market")).to_be_visible()
     # A market without money says so instead of offering a button that does nothing.
     frame.evaluate("""saved=>{document.getElementById('person-dialog').close();installJourney(JSON.parse(saved));
-        s.economy.accounts[0].gold-=1;s.economy.accounts[s.player.loc].gold=0;commit();openEquipmentMarket();}""",before)
+        s.economy.accounts[0].gold-=1;s.economy.accounts[s.player.loc].gold=0;commit();openEquipmentMarket();marketTab(1);}""",before)
     expect(sell).to_be_disabled()
     expect(sell.locator("xpath=../..")).to_contain_text("市集收購資金不足")
     # Person to person: the same question, the same result.
@@ -3823,6 +3908,7 @@ def material_ui_checks(p):
         page.evaluate("""()=>{const p=s.player;s.player.gear.items[0].durability=20;for(const t of ['armor','huntingKnife'])Equipment.grant(s,p,t).durability=40;s.towns[0].stock[3]=0;commit();}""")
         button(page,"裝備市集與維修").click()
         market = page.locator("#equipment-market")
+        page.get_by_role("tab",name="我的裝備",exact=True).click()
         expect(market.get_by_text(re.compile(r"^使用自備鐵料 ×1，少付 \d+ G。$")).first).to_be_visible()
         expect(market.get_by_text("城裡缺毛皮，維修費較高。自備 1 份可以少付。", exact=True)).to_be_visible()
         shots("repair", market.get_by_text("城裡缺毛皮，維修費較高。自備 1 份可以少付。", exact=True))
@@ -3965,6 +4051,7 @@ if __name__ == "__main__":
                 personal_trade_checks(p)
                 personal_contract_checks(p)
                 fold_section_checks(p)
+                custom_order_checks(p)
                 long_delivery_checks(p)
                 polish_checks(p)
                 interaction_refinement_checks(p)
