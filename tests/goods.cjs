@@ -13,7 +13,7 @@ function load(source){
 }
 const page=path.join(__dirname,'../index.html');
 // The same rules with food and herbs only, as bandit-v23 had them.
-function twoGoods(source){assert.equal(source.split("RELEASE_MODEL='bandit-v24'").length,2);return source.replace("RELEASE_MODEL='bandit-v24'","RELEASE_MODEL='bandit-v23'");}
+function twoGoods(source){assert.equal(source.split("RELEASE_MODEL='world-v25'").length,2);return source.replace("RELEASE_MODEL='world-v25'","RELEASE_MODEL='bandit-v23'");}
 
 // A made-up third good, with made-up numbers. Only this test ever has it.
 function thirdGood(){

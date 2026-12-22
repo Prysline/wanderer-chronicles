@@ -1054,18 +1054,21 @@ TEXT_LANGUAGES['zh-Hant']={
 'use strict';
 // Only the explicit legacy regression fixture changes this release switch.
 const RELEASE_VERSION=6;
-const RELEASE_MODEL='bandit-v24';
+const RELEASE_MODEL='world-v25';
 const KEY='wanderer_sandbox_v'+RELEASE_VERSION;
 // Every world model, oldest first. A new release adds its model at the end. The number orders
 // them: bandit-v13 and v14 were never used, and v18 to v21 tried rules that later models only
 // partly kept, so those rules still name their models.
-const WORLD_MODELS=['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21','bandit-v22','bandit-v23','bandit-v24'];
+const WORLD_MODELS=['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21','bandit-v22','bandit-v23','bandit-v24','world-v25'];
 function modelNumber(model){return Number(model.slice(model.lastIndexOf('-v')+2));}
 // True for a known model that is first or comes after it.
 function modelSince(model,first){return WORLD_MODELS.includes(model)&&modelNumber(model)>=modelNumber(first);}
-// The model a journey was made with.
-function worldModelOf(w){return w?.banditState?.model;}
-// Iron and fur came with bandit-v24. Earlier models, and the legacy v:5 fixture, keep two goods.
+// The model a journey was made with. From world-v25 it is kept at the top of the save; older
+// bandit- models stay inside banditState, where tests replay them.
+function worldModelOf(w){return w?.worldModel??w?.banditState?.model;}
+function validModelPlace(w,model){return model.startsWith('world-')?w.worldModel===model&&!Object.hasOwn(w.banditState??{},'model'):!Object.hasOwn(w,'worldModel')&&w.banditState?.model===model;}
+function setWorldModel(w,model){if(model.startsWith('world-')){delete w.banditState.model;w.worldModel=model;}else{delete w.worldModel;w.banditState.model=model;}}
+// Iron and fur came with bandit-v24 (world-v25 has the same rules). Earlier models, and the legacy v:5 fixture, keep two goods.
 const MATERIAL_GOODS=RELEASE_VERSION===6&&modelSince(RELEASE_MODEL,'bandit-v24');
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {
@@ -2648,7 +2651,7 @@ function syncBanditThreat(w){for(let i=0;i<towns.length;i++)w.towns[i].danger=ba
 function formBandit(w,site,strength){const b=w.banditState;if(b.nextId>=Number.MAX_SAFE_INTEGER)throw Error('bandit ID exhausted');const g={id:b.nextId++,site,strength,formedDay:w.day,lastActivityDay:w.day,recoverAfterDay:w.day};b.groups.push(g);b.formed++;return g;}
 function initializeBandits(w,model='bandit-v2'){
   if(!modelSince(model,'bandit-v2')||w!==s||w.v!==6||!validEconomyState(w)||!minuteNpcEnabled()||Object.hasOwn(w,'banditState')||w.worldMinute!==minuteAt(CONFIG.start.day,8)||w.playerActivity||w.battle||w.quests.some(q=>q.type==='hunt'&&q.status==='active'))return false;
-  w.banditState={model,r:(w.seed^0x9e3779b9)>>>0,roadR:(w.seed^0x85ebca6b)>>>0,npcEncounters:0,npcEncounterStamina:0,nextId:1,lastDay:w.day,availableDay:BANDIT_SITES.map(()=>w.day),groups:[],formed:0,disbanded:0,losses:0};
+  w.banditState={model,r:(w.seed^0x9e3779b9)>>>0,roadR:(w.seed^0x85ebca6b)>>>0,npcEncounters:0,npcEncounterStamina:0,nextId:1,lastDay:w.day,availableDay:BANDIT_SITES.map(()=>w.day),groups:[],formed:0,disbanded:0,losses:0};setWorldModel(w,model);
   if(marketVolumeScale(w)>1)for(const t of w.towns)t.stock=t.stock.map((q,g)=>materialRule(g)?q:q*marketVolumeScale(w));
   for(let i=0;i<BANDIT_SITES.length;i++)if(banditRoll(w.banditState)<BANDIT_RULES.initialChance)formBandit(w,i,BANDIT_RULES.initialStrength);
   syncBanditThreat(w);
@@ -3023,9 +3026,9 @@ function validBanditObjectives(w,model){
   return true;
 }
 function validBanditState(w,model){
-  if(model==='legacy')return validBanditObjectives(w,model)&&![...w.npcs,...dormantVisitors(w)].some(n=>Object.hasOwn(n,'banditRoadRisk'))&&!Object.hasOwn(w,'banditState')&&!Object.hasOwn(w.battle??{},'banditId')&&[w.playerActivity,w.playerRoad,w.activityResult].every(t=>!Object.hasOwn(t?.risk??{},'banditId'));
+  if(model==='legacy')return validBanditObjectives(w,model)&&![...w.npcs,...dormantVisitors(w)].some(n=>Object.hasOwn(n,'banditRoadRisk'))&&!Object.hasOwn(w,'banditState')&&!Object.hasOwn(w,'worldModel')&&!Object.hasOwn(w.battle??{},'banditId')&&[w.playerActivity,w.playerRoad,w.activityResult].every(t=>!Object.hasOwn(t?.risk??{},'banditId'));
   const b=w.banditState,integer=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
-  if(!modelSince(model,'bandit-v2')||!banditEnabled(w)||!b||b.model!==model||!integer(b.roadR,0,0xffffffff)||!integer(b.npcEncounters)||!integer(b.npcEncounterStamina)||b.npcEncounterStamina>b.npcEncounters*600||!integer(b.r,0,0xffffffff)||!integer(b.nextId,1)||!integer(b.lastDay,1,w.day)||(b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1))||!integer(b.formed)||!integer(b.disbanded)||!integer(b.losses)||b.nextId!==b.formed+1||!Array.isArray(b.groups)||b.formed-b.disbanded!==b.groups.length||!Array.isArray(b.availableDay)||b.availableDay.length!==BANDIT_SITES.length||!b.availableDay.every(d=>integer(d,1,w.day+BANDIT_RULES.reformationDays)))return false;
+  if(!modelSince(model,'bandit-v2')||!banditEnabled(w)||!b||!validModelPlace(w,model)||!integer(b.roadR,0,0xffffffff)||!integer(b.npcEncounters)||!integer(b.npcEncounterStamina)||b.npcEncounterStamina>b.npcEncounters*600||!integer(b.r,0,0xffffffff)||!integer(b.nextId,1)||!integer(b.lastDay,1,w.day)||(b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1))||!integer(b.formed)||!integer(b.disbanded)||!integer(b.losses)||b.nextId!==b.formed+1||!Array.isArray(b.groups)||b.formed-b.disbanded!==b.groups.length||!Array.isArray(b.availableDay)||b.availableDay.length!==BANDIT_SITES.length||!b.availableDay.every(d=>integer(d,1,w.day+BANDIT_RULES.reformationDays)))return false;
   if(new Set(b.groups.map(g=>g?.id)).size!==b.groups.length||new Set(b.groups.map(g=>g?.site)).size!==b.groups.length)return false;
   if(!b.groups.every(g=>g&&integer(g.id,1,b.nextId-1)&&integer(g.site,0,BANDIT_SITES.length-1)&&integer(g.strength,1,BANDIT_RULES.maxStrength)&&integer(g.formedDay,1,b.lastDay)&&integer(g.lastActivityDay,g.formedDay,b.lastDay)&&integer(g.recoverAfterDay,g.formedDay,w.day+BANDIT_RULES.recoveryDays)&&b.availableDay[g.site]<=g.formedDay))return false;
   if(!w.towns.every((t,i)=>t.danger===banditThreat(banditTownGroups(w,i)))||!validBanditObjectives(w,model))return false;
@@ -5152,7 +5155,7 @@ function advanceExternalEconomy(w,access){
 function regionalScale(i,n){return Math.max(1,Math.ceil(n*CONFIG.regionalEconomy.size[i]/100));}
 // S6-C: separate market volume from daily abstract throughput.
 // These candidates do not scale the opening treasury, actor needs or natural resources.
-function marketVolumeScale(w=s){return w?.v===6&&['bandit-v17','bandit-v22','bandit-v23','bandit-v24','bandit-v18','bandit-v20'].includes(worldModelOf(w))?2:1;}
+function marketVolumeScale(w=s){return w?.v===6&&(modelSince(worldModelOf(w),'bandit-v22')||['bandit-v17','bandit-v18','bandit-v20'].includes(worldModelOf(w)))?2:1;}
 // v22 freezes the selected v17 + Gray Rock local background trial; other towns unchanged.
 function backgroundThroughputScale(w=s,i=-1){return w?.v===6&&modelSince(worldModelOf(w),'bandit-v22')&&i===3?2:w?.v===6&&['bandit-v18','bandit-v20'].includes(worldModelOf(w))?2:1;}
 function marketTarget(i,g,world=s){const base=minuteNpcEnabled()&&g===0?lifeConfig.foodTarget:materialRule(g)?.target??CONFIG.market.stockTarget;return world?.v===6?regionalScale(i,base)*marketVolumeScale(world):base;}
@@ -8724,6 +8727,7 @@ function valid(x,version=5,securityModel='legacy'){
 function validRelease(x){return valid(x,RELEASE_VERSION,RELEASE_VERSION===6?RELEASE_MODEL:'legacy');}
 // Models each release continues. bandit-v22 journeys get the reserved offer rule: offers already
 // on a board keep their old terms until the next daily refresh. Both get iron and fur in v24.
+// world-v25 continues none: during development, older saves are kept unread and a new journey starts.
 const UPGRADES={'bandit-v23':['bandit-v22'],'bandit-v24':['bandit-v22','bandit-v23']};
 // Adds the places for iron and fur to a save that has two goods. Any other count is not such a save.
 function addMaterials(w){
@@ -8749,7 +8753,7 @@ function upgradeRelease(x){
   try{
     const w=JSON.parse(JSON.stringify(x));if(MATERIAL_GOODS)addMaterials(w);
     if(!valid(w,RELEASE_VERSION,model))return x;
-    w.banditState.model=RELEASE_MODEL;return validRelease(w)?w:x;
+    setWorldModel(w,RELEASE_MODEL);return validRelease(w)?w:x;
   }catch(e){return x;}
 }
 function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}unreadableSave=null;save();render()}

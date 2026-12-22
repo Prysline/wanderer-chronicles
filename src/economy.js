@@ -263,7 +263,7 @@ function advanceExternalEconomy(w,access){
 function regionalScale(i,n){return Math.max(1,Math.ceil(n*CONFIG.regionalEconomy.size[i]/100));}
 // S6-C: separate market volume from daily abstract throughput.
 // These candidates do not scale the opening treasury, actor needs or natural resources.
-function marketVolumeScale(w=s){return w?.v===6&&['bandit-v17','bandit-v22','bandit-v23','bandit-v24','bandit-v18','bandit-v20'].includes(worldModelOf(w))?2:1;}
+function marketVolumeScale(w=s){return w?.v===6&&(modelSince(worldModelOf(w),'bandit-v22')||['bandit-v17','bandit-v18','bandit-v20'].includes(worldModelOf(w)))?2:1;}
 // v22 freezes the selected v17 + Gray Rock local background trial; other towns unchanged.
 function backgroundThroughputScale(w=s,i=-1){return w?.v===6&&modelSince(worldModelOf(w),'bandit-v22')&&i===3?2:w?.v===6&&['bandit-v18','bandit-v20'].includes(worldModelOf(w))?2:1;}
 function marketTarget(i,g,world=s){const base=minuteNpcEnabled()&&g===0?lifeConfig.foodTarget:materialRule(g)?.target??CONFIG.market.stockTarget;return world?.v===6?regionalScale(i,base)*marketVolumeScale(world):base;}

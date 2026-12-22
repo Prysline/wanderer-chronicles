@@ -2,18 +2,21 @@
 'use strict';
 // Only the explicit legacy regression fixture changes this release switch.
 const RELEASE_VERSION=6;
-const RELEASE_MODEL='bandit-v24';
+const RELEASE_MODEL='world-v25';
 const KEY='wanderer_sandbox_v'+RELEASE_VERSION;
 // Every world model, oldest first. A new release adds its model at the end. The number orders
 // them: bandit-v13 and v14 were never used, and v18 to v21 tried rules that later models only
 // partly kept, so those rules still name their models.
-const WORLD_MODELS=['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21','bandit-v22','bandit-v23','bandit-v24'];
+const WORLD_MODELS=['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21','bandit-v22','bandit-v23','bandit-v24','world-v25'];
 function modelNumber(model){return Number(model.slice(model.lastIndexOf('-v')+2));}
 // True for a known model that is first or comes after it.
 function modelSince(model,first){return WORLD_MODELS.includes(model)&&modelNumber(model)>=modelNumber(first);}
-// The model a journey was made with.
-function worldModelOf(w){return w?.banditState?.model;}
-// Iron and fur came with bandit-v24. Earlier models, and the legacy v:5 fixture, keep two goods.
+// The model a journey was made with. From world-v25 it is kept at the top of the save; older
+// bandit- models stay inside banditState, where tests replay them.
+function worldModelOf(w){return w?.worldModel??w?.banditState?.model;}
+function validModelPlace(w,model){return model.startsWith('world-')?w.worldModel===model&&!Object.hasOwn(w.banditState??{},'model'):!Object.hasOwn(w,'worldModel')&&w.banditState?.model===model;}
+function setWorldModel(w,model){if(model.startsWith('world-')){delete w.banditState.model;w.worldModel=model;}else{delete w.worldModel;w.banditState.model=model;}}
+// Iron and fur came with bandit-v24 (world-v25 has the same rules). Earlier models, and the legacy v:5 fixture, keep two goods.
 const MATERIAL_GOODS=RELEASE_VERSION===6&&modelSince(RELEASE_MODEL,'bandit-v24');
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {

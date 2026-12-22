@@ -1,9 +1,11 @@
 'use strict';
 // Published deliveries own their cargo and money; remote news takes time.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-assert.equal(source.split("RELEASE_MODEL='bandit-v24'").length,2);
-const previous=source.replace("RELEASE_MODEL='bandit-v24'","RELEASE_MODEL='bandit-v22'");
+const page=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+assert.equal(page.split("RELEASE_MODEL='world-v25'").length,2);
+// bandit-v24 is the last model that continues older saves; world-v25 plays by the same rules.
+const source=page.replace("RELEASE_MODEL='world-v25'","RELEASE_MODEL='bandit-v24'");
+const previous=page.replace("RELEASE_MODEL='world-v25'","RELEASE_MODEL='bandit-v22'");
 function play(code,body,...extra){
   const mem=new Map(),names=extra.map((_,i)=>'x'+i);
   return new Function('document','localStorage','confirm','alert','assert',...names,code+'\nrender=()=>{};commit=()=>{};\n'+body)(
