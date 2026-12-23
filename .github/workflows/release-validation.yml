@@ -139,6 +139,7 @@ jobs:
           node tests/rumors.cjs
           node tests/goods.cjs
           node tests/materials.cjs
+          node tests/custom-order.cjs
           node tests/offer-reservation.cjs
       - name: Saved text IDs match earlier releases
         if: matrix.part == 'checks'

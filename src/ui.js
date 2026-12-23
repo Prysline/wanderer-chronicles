@@ -70,11 +70,26 @@ function localPersonalQuests(){return personalQuests().filter(q=>q.carrier===nul
 // Each kind of ongoing work is one part; custom orders will join as another part.
 function todoMarkup(active){
   const mine=CONFIG.personQuest.enabled?personalQuests().filter(q=>q.carrier===s.player.id):[];
+  const orders=customOrderEnabled()?ordersBy(s,s.player.id):[];
   const parts=[
     active.length?'<h4>城鎮委託（'+active.length+'/'+CONFIG.quest.activeMax+'）</h4>'+active.map(quest).join(''):'',
-    mine.length?'<h4>個人委託（'+mine.length+'/'+CONFIG.personQuest.playerMax+'）</h4>'+mine.map(q=>contractRow(q)).join(''):''
+    mine.length?'<h4>個人委託（'+mine.length+'/'+CONFIG.personQuest.playerMax+'）</h4>'+mine.map(q=>contractRow(q)).join(''):'',
+    orders.length?'<h4>訂單（'+orders.length+'/'+CONFIG.customOrder.maxOpen+'）</h4>'+orders.map(orderTodoRow).join(''):''
   ].filter(Boolean);
-  return foldSection('todo','todo','待辦（'+(active.length+mine.length)+'）',parts.join('')||'<small>目前沒有待辦的事。</small>');
+  return foldSection('todo','todo','待辦（'+(active.length+mine.length+orders.length)+'）',parts.join('')||'<small>目前沒有待辦的事。</small>');
+}
+// Only what the player can tell from where they are (orderSeen). Collecting is in the market window.
+function orderStateText(w,o){
+  const seen=orderSeen(w,o);
+  if(seen==='making')return '製作中，第 '+o.ready+' 日完成。';
+  if(seen==='ready')return '可以取貨，保留到第 '+o.until+' 日（還有 '+(o.until-w.day+1)+' 日）。';
+  if(seen==='waiting')return '逾期未取，市集同類已滿，暫放店裡。仍可免費取回。';
+  if(seen==='listed')return '逾期未取，已在市集上架。售出前仍可免費取回。';
+  if(seen==='sold')return '逾期未取，已在第 '+o.sold+' 日售出。';
+  return '保留期已過。回到'+towns[o.town].n+'才知道是否已經售出。';
+}
+function orderTodoRow(o){
+  return '<div class="custom-order" data-order-id="'+o.id+'"><div class="contract-line"><strong>'+esc(towns[o.town].n+'・'+Equipment.types[o.type].name+' #'+o.id)+'</strong></div><small>'+esc(orderStateText(s,o))+'</small></div>';
 }
 // Contracts that can be taken here. Only the town page shows them.
 function questBoardMarkup(open){
@@ -614,10 +629,36 @@ function gearNotes(notes){
   const shown=notes.filter(([text])=>text);
   return shown.length?'<div class="gear-notes">'+shown.map(([text,normal])=>'<div class="action-reason'+(normal?' normal':'')+'">'+esc(text)+'</div>').join('')+'</div>':'';
 }
+// The market window has three tabs. The one shown stays while the window is redrawn after an action.
+const MARKET_TABS=['buy','own','order'];let marketTabIndex=0;
+function marketTab(i){
+  const d=document.getElementById('person-dialog');if(!d?.open||!d.querySelector('#equipment-market'))return;
+  const tabs=d.querySelectorAll('.market-tabs [role=tab]'),panels=d.querySelectorAll('#equipment-market [role=tabpanel]');
+  if(!Number.isInteger(i)||i<0||i>=tabs.length)return;
+  marketTabIndex=i;tabs.forEach((t,j)=>{t.setAttribute('aria-selected',String(j===i));t.tabIndex=j===i?0:-1;panels[j].hidden=j!==i});tabs[i].focus();
+}
+function marketTabKey(e){if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const tabs=[...e.currentTarget.querySelectorAll('[role=tab]')],i=tabs.indexOf(e.target);if(i<0)return;e.preventDefault();marketTab(e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length)}
+const ORDER_REASON_TEXT={'order.full':'訂單已滿（'+CONFIG.customOrder.maxOpen+'/'+CONFIG.customOrder.maxOpen+'），取貨後才能再訂','order.town-short':'','order.short-gold':''};
+function orderPanelMarkup(w){
+  const p=w.player,c=CONFIG.customOrder,here=customOrders(w).filter(o=>o.by.id===p.id&&o.town===p.loc),count=ordersBy(w,p.id).length;
+  const rows=Object.keys(c.types).map(type=>{
+    const q=orderQuote(w,p,type),good=goods[q.g],reasons=orderReasons(type),stock=w.towns[p.loc].stock[q.g];
+    const material=q.missing?q.townShort?['缺'+good+' '+q.missing+' 份，城裡只剩 '+stock+' 份，無法下訂',false]:['缺'+good+' '+q.missing+' 份，補材料費 '+q.material+' G，合計 '+q.total+' G',true]:['使用自備'+good+' ×'+q.qty,true];
+    const notes=blocked()?[[blockedReason()]]:[material,...reasons.map(r=>[r==='order.short-gold'?'資金不足：需要 '+q.total+' G':ORDER_REASON_TEXT[r]])];
+    return '<div class="gear-row order-row"><div class="gear-line"><span class="gear-name"><strong>'+esc(Equipment.types[type].name)+'</strong></span><span class="gear-effect">'+esc(good+' ×'+q.qty+'，工錢 '+q.fee+' G，'+q.days+' 日完成')+'</span></div>'+gearNotes(notes)+btn('訂做 '+q.total+' G',"runMarketOrder('place','"+type+"')",reasons.length>0)+'</div>';
+  }).join('');
+  const mine=here.map(o=>{
+    const pick=['ready','waiting','listed'].includes(orderSeen(w,o));
+    return '<div class="gear-row order-row" data-order-id="'+o.id+'"><div class="gear-line"><span class="gear-name"><strong>'+esc(Equipment.types[o.type].name+' #'+o.id)+'</strong></span><span class="gear-effect">'+esc(orderStateText(w,o))+'</span></div>'+(pick?btn('取貨',"runMarketOrder('collect',"+o.id+")",blocked()):'')+'</div>';
+  }).join('');
+  return '<h3>訂做</h3><small>自備材料並付工錢；材料不足時照市價補材料費。完成後保留 '+c.keepDays+' 日，逾期由城鎮上架；售出前仍可免費取回，售出後材料與工錢不退。</small><div class="gear-list">'+rows+'</div><h3>這裡的訂單（全部 '+count+'/'+c.maxOpen+'）</h3><div class="gear-list">'+(mine||'<small>這座城沒有你的訂單。</small>')+'</div>';
+}
 function equipmentMarketContents(){
   const w=gearWorldView(),market=w.equipment?.markets[w.player.loc]||[],p=w.player,g=p.gear;
   if(!g)return '';
-  const rows=gearGroups(market,i=>'<div class="gear-row">'+gearItemText(i,p.id,'stock')+gearNotes([[blockedReason()||(p.gold<Equipment.buyPrice(i)?'資金不足':'')]])+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn('購買裝備',"runMarketGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+'</div>');
+  const ordered=id=>customOrders(w).some(o=>o.id===id&&o.by.id===p.id);
+  const rows=gearGroups(market,i=>ordered(i.id)?'<div class="gear-row">'+gearItemText(i,p.id,'stock','你的訂單')+gearNotes([[blockedReason()]])+btn('免費取回',"runMarketOrder('collect',"+i.id+")",blocked())+'</div>':
+    '<div class="gear-row">'+gearItemText(i,p.id,'stock')+gearNotes([[blockedReason()||(p.gold<Equipment.buyPrice(i)?'資金不足':'')]])+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn('購買裝備',"runMarketGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+'</div>');
   const own=gearGroups(g.items,i=>{
     const quote=Equipment.repairQuote(w,p,i),cost=quote.cost,useless=i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType,
       poor=!!value&&!full&&!townCashAvailable(w,p.loc,p,'market',false,value);
@@ -627,22 +668,39 @@ function equipmentMarketContents(){
       [!value?'出售：無出售價值':full?'出售：市集同類裝備已滿':poor?'出售：市集收購資金不足':'']
     ])+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||useless,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full||poor,'alt')+'</div></div>';
   });
-  return '<section id="equipment-market"><small>有限個體庫存。維修降低最大耐久；買賣與維修不推進時間。</small>'+actionReasons(blocked()?[blockedReason()+'，僅可查看']:[])+'<h3>市集庫存</h3><div class="gear-list">'+(rows||'<small>目前沒有裝備商品。</small>')+'</div><h3>我的裝備物品</h3><div class="gear-list">'+(own||'<small>沒有可管理的裝備。</small>')+'</div></section>';
+  const panels=[['buy','購買','<h3>市集庫存</h3><div class="gear-list">'+(rows||'<small>目前沒有裝備商品。</small>')+'</div>'],
+    ['own','我的裝備','<h3>我的裝備物品</h3><div class="gear-list">'+(own||'<small>沒有可管理的裝備。</small>')+'</div>'],
+    ...(customOrderEnabled(w)?[['order','訂做',orderPanelMarkup(w)]]:[])];
+  const shown=Math.min(marketTabIndex,panels.length-1);
+  const tabs=panels.map(([k,label],i)=>'<button id="market-'+k+'-tab" role="tab" aria-selected="'+(i===shown)+'" aria-controls="market-'+k+'" tabindex="'+(i===shown?0:-1)+'" onclick="marketTab('+i+')">'+label+'</button>').join('');
+  return '<div class="person-tabs market-tabs" role="tablist" aria-label="裝備市集分頁" onkeydown="marketTabKey(event)">'+tabs+'</div><section id="equipment-market"><small>有限個體庫存。維修降低最大耐久；買賣、維修與訂做不推進時間。</small>'+actionReasons(blocked()?[blockedReason()+'，僅可查看']:[])+
+    panels.map(([k,,body],i)=>'<div id="market-'+k+'" role="tabpanel" aria-labelledby="market-'+k+'-tab"'+(i===shown?'':' hidden')+'>'+body+'</div>').join('')+'</section>';
 }
 function openEquipmentMarket(view=null){
   if(!s||s.battle||playerOutsideTown()||!CONFIG.equipment.enabled)return false;
   const d=document.getElementById('person-dialog');if(!d||d.open)return false;
+  if(!view)marketTabIndex=0;
   delete d._itemReturn;delete d._tradeReturn;d.setAttribute('aria-labelledby','market-title');
   d.innerHTML='<div class="person-modal-heading"><div><h2 id="market-title">裝備市集與維修</h2><small>'+towns[s.player.loc].n+' · 財產 '+moneyText(s.player.gold)+'</small></div><button class="alt person-close" aria-label="關閉裝備市集" onclick="closePerson()">×</button></div>'+equipmentMarketContents();
   d.showModal();
   if(view){d.querySelector('#equipment-market').scrollTop=view.marketScroll||0;[...d.querySelectorAll('.gear-list')].forEach((el,i)=>el.scrollTop=view.lists[i]||0);const target=[...d.querySelectorAll('button')].find(b=>b.getAttribute('onclick')===view.action&&!b.disabled);if(target)target.focus({preventScroll:true});d.scrollTop=view.scroll;}
   return true;
 }
+function marketView(d){return {scroll:d.scrollTop,marketScroll:d.querySelector('#equipment-market').scrollTop,lists:[...d.querySelectorAll('.gear-list')].map(el=>el.scrollTop),action:document.activeElement?.getAttribute('onclick')};}
 function runMarketGearAction(action,id){
   const d=document.getElementById('person-dialog');
   if(!d?.open||!d.querySelector('#equipment-market')||blocked())return false;
-  const view={scroll:d.scrollTop,marketScroll:d.querySelector('#equipment-market').scrollTop,lists:[...d.querySelectorAll('.gear-list')].map(el=>el.scrollTop),action:document.activeElement?.getAttribute('onclick')};
+  const view=marketView(d);
   if(!playerGearAction(action,id))return false;
+  return openEquipmentMarket(view);
+}
+// Placing asks first; collecting is free. The window opens again on the same tab.
+function runMarketOrder(action,arg){
+  const d=document.getElementById('person-dialog');
+  if(!d?.open||!d.querySelector('#equipment-market')||blocked())return false;
+  const view=marketView(d);
+  if(!(action==='place'?placeOrder(arg):action==='collect'?collectOrder(arg):false))return false;
+  if(document.getElementById('person-dialog')?.open)return true;
   return openEquipmentMarket(view);
 }
 function itemDetailMarkup(kind,id,owner,context){

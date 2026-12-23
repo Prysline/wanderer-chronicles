@@ -204,6 +204,7 @@ html{scroll-padding-top:var(--journey-status-height,98px)}
 
 /* Equipment market shares the native read-only/interaction modal. */
 #person-dialog #equipment-market{border:0;padding:0;margin:0;min-width:0}
+.person-tabs.market-tabs{grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 2px}#person-dialog>.market-tabs{flex-shrink:0}.order-row .gear-line{grid-template-columns:minmax(0,.8fr) minmax(0,2fr)}.custom-order{padding:6px 0;border-bottom:1px solid var(--line)}
 #person-dialog #equipment-market h3{margin:8px 0 4px}
 #person-dialog #equipment-market .gear-row{flex-wrap:wrap;justify-content:flex-end;gap:4px 8px;padding:9px 0}
 #person-dialog #equipment-market .gear-row>.gear-line{flex:1 1 100%}

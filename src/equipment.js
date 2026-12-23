@@ -110,10 +110,11 @@ const Equipment = (function equipmentCore(){
   function buy(w,n,id,reserve=0){
     if(!manage(w,n)||!n.gear||!int(reserve))return false;
     const market=marketFor(w,n),item=market?.find(i=>i.id===id);
-    if(!item)return false;
+    // A piece made to order goes back to the one who ordered it free, never through a sale.
+    if(!item||customOrders(w).some(o=>o.id===id&&o.by.id===n.id))return false;
     const cost=buyPrice(item);
     if(!settleTownCash(w,n.loc,n,'market',true,cost,reserve))return false;
-    market.splice(market.indexOf(item),1);n.gear.items.push(item);return true;
+    market.splice(market.indexOf(item),1);n.gear.items.push(item);customOrderSold(w,id);return true;
   }
   function sell(w,n,id){
     if(!manage(w,n))return false;
@@ -158,6 +159,8 @@ const Equipment = (function equipmentCore(){
     const item=allocate(w.equipment,type);if(!item)return null;
     n.gear.items.push(item);return item;
   }
+  // A new piece for an order; it stays with the order until collected or put up for sale.
+  function make(w,type){return w.equipment?allocate(w.equipment,type):null}
   function restock(w){
     const e=w.equipment;
     if(!e||w.dead||w.day-e.restockDay<config.restockDays)return 0;
@@ -197,9 +200,11 @@ const Equipment = (function equipmentCore(){
         if(id!==null&&!g.items.some(i=>i.id===id&&types[i.type].slot===slot))return false;
       }
     }
+    // Pieces still kept for an order share the same numbering.
+    if(Array.isArray(w.customOrders)&&!w.customOrders.every(o=>!object(o)||!own(o,'item')||itemOK(o.item)))return false;
     return e.markets.every(m=>Array.isArray(m)&&m.every(itemOK)&&keys.every(k=>m.filter(i=>i.type===k).length<=config.stockPerType));
   }
-  return Object.freeze({types,config,initialize,initializeActor,equip,unequip,bonus,wear,buyPrice,sellPrice,repairPrice,repairQuote,buy,sell,transfer,repair,grant,restock,valid});
+  return Object.freeze({types,config,initialize,initializeActor,equip,unequip,bonus,wear,buyPrice,sellPrice,repairPrice,repairQuote,buy,sell,transfer,repair,grant,make,restock,valid});
 })();
 
 /* Game integration: read-only previews do not materialize an old save.

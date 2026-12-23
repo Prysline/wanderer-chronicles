@@ -89,6 +89,9 @@ const CONFIG = {
   personQuest: { enabled:true, days:4, laborBonus:1, playerMax:3 },
   // Asking around in town and talking to one person; initial trial values.
   rumor:{townMinutes:30,personMinutes:10,townLimit:2,personLimit:1,days:10,neighborDelay:480},
+  // Gear made to order; initial trial values. The fee is the work part of the new price; material per
+  // type follows gearMaterial. Ready after `days` day changes, kept `keepDays` days, then put up for sale.
+  customOrder:{keepDays:10,maxOpen:3,types:{sword:{qty:2,fee:13,days:3},armor:{qty:2,fee:16,days:3},huntingKnife:{qty:1,fee:8,days:2},herbKnife:{qty:1,fee:10,days:2},workTool:{qty:1,fee:8,days:2}}},
   journal: { maxEntries: 70, categorized:true, battleMax:70 }
 };
 // 靜態內容定義（非動態遊戲狀態）。索引順序維持 v0.1。
