@@ -457,11 +457,11 @@ def personal_contract_checks(p):
         assert done["day"]==raw["day"] and done["r"]==raw["r"] and done==storage(page)
         expect(row).to_have_count(0)
         counts()
-        expect(board.get_by_role("heading",name="當地城鎮委託",exact=True)).to_be_visible()
+        expect(board.get_by_role("heading",name="可接城鎮委託",exact=True)).to_be_visible()
         assert state(page)==storage(page)==done
         page.evaluate("for(const n of s.npcs)n.food=3;refreshPersonContracts();commit()")
-        expect(todo.get_by_text("目前沒有待辦的事。",exact=True)).to_be_visible()
-        expect(board.get_by_text("目前沒有可承接的個人委託。",exact=True)).to_be_visible()
+        expect(todo.get_by_text("目前沒有待辦。",exact=True)).to_be_visible()
+        expect(board.get_by_text("目前沒有可接的個人委託。",exact=True)).to_be_visible()
         counts()
         expect(page.locator('#quest-board-title button')).to_contain_text('個人 0）')
         page.set_viewport_size({"width":320,"height":760})
@@ -488,7 +488,7 @@ def fold_section_checks(p):
         order=town.locator(".fold-section").evaluate_all("e=>e.map(x=>x.id)")
         assert order==["todo","town-market","quest-board"],order
         assert all(expanded(x)=="true" for x in order)
-        expect(town.locator("#todo")).to_contain_text("目前沒有待辦的事。")
+        expect(town.locator("#todo")).to_contain_text("目前沒有待辦。")
         w=state(page)
         q=next(q for q in w["quests"] if q["from"]==w["player"]["loc"] and q["status"]=="open" and q["until"]>=w["day"])
         expect(town.locator(f'#quest-board [data-town-quest-id="{q["id"]}"]')).to_have_count(1)
@@ -579,7 +579,7 @@ def custom_order_checks(p):
         expect(d.locator("#market-buy")).to_be_hidden()
         assert state(page)==storage(page)==before
         row=panel.locator(".order-row").filter(has_text="勞作工具")
-        expect(row).to_contain_text("缺鐵料 1 份，補材料費")
+        expect(row).to_contain_text("需補買鐵料 ×1，材料費")
         place=row.get_by_role("button",name=re.compile(r"^訂做 \d+ G$"))
         # Refusing the question changes nothing.
         answer(page,dialogs,False)
@@ -593,8 +593,8 @@ def custom_order_checks(p):
         assert placed["day"]==before["day"] and placed["player"]["gold"]<before["player"]["gold"] and storage(page)==placed
         # The window opens again on the same tab with the new order in it.
         expect(d.get_by_role("tab",name="訂做",exact=True)).to_have_attribute("aria-selected","true")
-        expect(panel.locator(f'[data-order-id="{o["id"]}"]')).to_contain_text(f'製作中，第 {o["ready"]} 日完成。')
-        expect(panel).to_contain_text("這裡的訂單（全部 1/3）")
+        expect(panel.locator(f'[data-order-id="{o["id"]}"]')).to_contain_text(f'製作中，預定第 {o["ready"]} 日完成。')
+        expect(panel).to_contain_text("本城訂單（總計 1/3）")
         button(page,"關閉裝備市集").click()
         expect(town.locator(f'#todo [data-order-id="{o["id"]}"]')).to_contain_text("製作中")
         expect(town.locator("#todo-title button")).to_have_text("待辦（1）收合")
@@ -616,9 +616,9 @@ def custom_order_checks(p):
         got=state(page)
         assert "customOrders" not in got and got["player"]["gold"]==ready["player"]["gold"]
         assert any(i["id"]==o["id"] for i in got["player"]["gear"]["items"]) and storage(page)==got
-        expect(panel).to_contain_text("這座城沒有你的訂單。")
+        expect(panel).to_contain_text("你在這座城沒有訂單。")
         button(page,"關閉裝備市集").click()
-        expect(town.locator("#todo")).to_contain_text("目前沒有待辦的事。")
+        expect(town.locator("#todo")).to_contain_text("目前沒有待辦。")
         assert page.evaluate("validRelease(JSON.parse(JSON.stringify(s)))")
         assert not errors,errors
         passed("market tabs by mouse and keyboard, an order placed after a question, kept tab, to-do row, told when ready, collected free, no overflow at 1280/390/320")

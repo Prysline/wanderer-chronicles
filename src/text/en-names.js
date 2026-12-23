@@ -6,7 +6,7 @@ TEXT_NAMES['en']={
     'town-0':'Bluestone Town','town-1':'Whiteriver Port','town-2':'Redpine Village','town-3':'Grayrock City','town-4':'North Fort',
     woodland:'woodland',stream:'stream',riverbank:'riverbank',cave:'cave','cave-inner':'cave depths','abandoned-mine':'abandoned mine'
   },
-  good:{food:'food',herb:'herbs'},
+  good:{food:'food',herb:'herbs',iron:'iron',fur:'fur'},
   gear:{sword:'short sword',armor:'leather armor',huntingKnife:'hunting knife',herbKnife:'herb knife',workTool:'work tool'},
   condition:{available:'Abundant',scarce:'Scarce',depleted:'Depleted'},
   stamp:{afar:'Far Afield',towns:'Five Towns',savings:'Savings',trust:'Trust',work:'Odd Job',duty:'Duty',victory:'Bandits Defeated',wild:'Into the Wild',find:'Discovery',month:'A Month Lived'},

@@ -40,8 +40,10 @@ function placeOrder(type){
   if(!s||blocked()||playerOutsideTown()||!customOrderEnabled()||!Object.hasOwn(CONFIG.customOrder.types,type)||orderReasons(type).length)return false;
   const p=s.player,i=p.loc,q=orderQuote(s,p,type);
   const ready=s.day+q.days,until=ready+CONFIG.customOrder.keepDays-1;
-  const extra=q.missing?'其中 '+q.missing+' 份向城鎮購買，材料費 '+q.material+' G，合計 '+q.total+' G。':'';
-  if(!askConfirm('訂做'+Equipment.types[type].name+'：交出'+goods[q.g]+' ×'+q.qty+' 與工錢 '+q.fee+' G。'+extra+'第 '+ready+' 日完成，保留到第 '+until+' 日。逾期由城鎮上架，售出後材料與工錢不退。確定？'))return false;
+  const wording={gear:type,good:goodIds[q.g],qty:q.qty,fee:q.fee,ready,until};
+  const prompt=q.missing?textOf('ui.order.confirm-bought',{...wording,bought:q.missing,cost:q.material,total:q.total}):
+    textOf('ui.order.confirm',wording);
+  if(!askConfirm(prompt))return false;
   if(!ensureEquipment())return false;
   // Every condition was checked above, so none of these moves can fail part way.
   for(const unit of q.prices)if(!townMarketGood(s,p,q.g,'personal',true,1,unit,marketCap(q.g,i)))throw Error('order material');
