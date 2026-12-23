@@ -205,7 +205,7 @@ function screens(){
 
   const g=load(),run=g.run;run('newGame')('畫面','42');const p=g.s.player,town=g.s.towns[0];p.gold=500;
   // The hint names whose material is used; away from town only the plain price is given.
-  const sword=run("Equipment.grant(s,s.player,'sword')");sword.durability=20;const row=()=>run('equipmentMarketContents()').split('我的裝備物品')[1];
+  const sword=run("Equipment.grant(s,s.player,'sword')");sword.durability=20;const row=()=>run('equipmentMarketContents()').split('id="market-own"')[1];
   town.stock[2]=5;assert(row().includes('使用城鎮的鐵料，材料費已包含。')&&row().includes('維修 16 G'));
   town.stock[2]=0;assert(row().includes('城裡缺鐵料，維修費較高。自備 1 份可以少付。')&&row().includes('維修 24 G'));
   p.iron=1;const saved=Math.min(run('price')(0,2),8);assert(row().includes(`使用自備鐵料 ×1，少付 ${saved} G。`)&&row().includes(`維修 ${16-saved} G`));p.iron=0;
