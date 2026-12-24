@@ -4,11 +4,11 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const copy=x=>JSON.parse(JSON.stringify(x)),KEY='wanderer_sandbox_v6';
 const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-assert.equal(source.split("RELEASE_MODEL='world-v25'").length,2);
+assert.equal(source.split("RELEASE_MODEL='world-v26'").length,2);
 // The page as a browser opens it, with what is already stored. An earlier model plays with food and herbs only.
 function load({model='bandit-v24',stored={},extra='',calls={}}={}){
   const app={innerHTML:''},memory=new Map(Object.entries(stored)),fields={name:{value:'旅人'},seed:{value:'42'}};
-  const g=new Function('document','localStorage','confirm','alert','calls',source.replace("RELEASE_MODEL='world-v25'",`RELEASE_MODEL='${model}'`)+extra+'\nreturn {run(code){return eval(code)},get s(){return s},set s(v){s=v}};')(
+  const g=new Function('document','localStorage','confirm','alert','calls',source.replace("RELEASE_MODEL='world-v26'",`RELEASE_MODEL='${model}'`)+extra+'\nreturn {run(code){return eval(code)},get s(){return s},set s(v){s=v}};')(
     {getElementById:id=>id==='app'?app:fields[id]??null,querySelector:()=>null,querySelectorAll:()=>[],activeElement:null},
     {getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},()=>true,()=>{},calls);
   return Object.assign(g,{app,memory});
@@ -195,11 +195,11 @@ function screens(){
     assert.deepEqual(calls.asked,['建立新旅程會取代無法讀取的存檔。建議先匯出。仍要繼續嗎？']);
     calls.yes=true;page.run('startFromTitle()');assert(page.s);assert.equal(JSON.parse(page.memory.get(KEY)).banditState.model,'bandit-v24');assert.equal(page.run('unreadableSave'),null);
   }
-  // world-v25 converts nothing: a bandit-v24 journey is kept unread until the player starts anew.
-  {const old=load();old.run("newGame('旅人','42')");const raw=old.memory.get(KEY),calls={files:[],asked:[],yes:false},page=load({model:'world-v25',stored:{[KEY]:raw},extra,calls});
-   assert.equal(JSON.parse(raw).banditState.model,'bandit-v24');assert.equal(page.s,null);assert(page.app.innerHTML.includes(NOTE));assert.equal(page.memory.get(KEY),raw);
+  // world-v26 converts nothing: earlier journeys are kept unread until the player starts anew.
+  for(const model of ['bandit-v24','world-v25']){const old=load({model});old.run("newGame('旅人','42')");const raw=old.memory.get(KEY),calls={files:[],asked:[],yes:false},page=load({model:'world-v26',stored:{[KEY]:raw},extra,calls}),saved=JSON.parse(raw);
+   assert.equal(saved.worldModel??saved.banditState.model,model);assert.equal(page.s,null);assert(page.app.innerHTML.includes(NOTE));assert.equal(page.memory.get(KEY),raw);
    page.run('startFromTitle()');assert.equal(page.memory.get(KEY),raw);calls.yes=true;page.run('startFromTitle()');
-   const made=JSON.parse(page.memory.get(KEY));assert.equal(made.worldModel,'world-v25');assert(!Object.hasOwn(made.banditState,'model'));}
+   const made=JSON.parse(page.memory.get(KEY));assert.equal(made.worldModel,'world-v26');assert(!Object.hasOwn(made.banditState,'model'));}
   const calls={files:[],asked:[],yes:false},fresh=load({extra,calls});assert(!fresh.app.innerHTML.includes(NOTE));fresh.run('startFromTitle()');assert(fresh.s);assert.deepEqual(calls.asked,[]);
   const again=load({stored:{[KEY]:fresh.memory.get(KEY)},extra,calls});assert(again.s);assert.equal(again.run('unreadableSave'),null);
 

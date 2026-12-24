@@ -177,13 +177,13 @@ function externalEmptyRow(){return {revenue:'0',maintenance:'0',unmetMaintenance
 // S4-2B: fixed national contribution to the existing local treasury.
 // No cash balance, current danger, occupancy or completion trigger.
 function defenseSupportEnabled(w=s){return w?.v===6&&modelSince(worldModelOf(w),'bandit-v10');}
-function defenseSupportQuote(){
+function defenseSupportQuote(w=s){
   const c=CONFIG.defenseSupport,g=GARRISON,cycles=c.periodDays/g.days;
-  const wages=g.slots*g.days*g.wage*cycles,rations=g.slots*g.food*towns[c.rationReferenceTown].food*cycles;
+  const wages=g.slots*g.days*g.wage*cycles,rations=modelSince(worldModelOf(w),'world-v26')?c.rationPay:g.slots*g.food*towns[c.rationReferenceTown].food*cycles;
   return {period:c.periodDays,wages,rations,amount:wages+rations};
 }
 function defenseSupportDue(w,i){
-  const q=defenseSupportQuote(),elapsed=w.day-CONFIG.start.day;
+  const q=defenseSupportQuote(w),elapsed=w.day-CONFIG.start.day;
   return defenseSupportEnabled(w)&&i===GARRISON.loc&&elapsed>0&&elapsed%q.period===0?q.amount:0;
 }
 function defenseSupportTotal(w){return defenseSupportEnabled(w)?BigInt(w.externalEconomy.defenseSupport):0n;}
@@ -213,7 +213,7 @@ function validExternalEconomy(w){
   if(!b||Object.keys(b).length!==(defenseSupportEnabled(w)?3:2)||!Number.isSafeInteger(b.lastDay)||b.lastDay!==w.day&&!(w.dead&&b.lastDay===w.day-1)||b.lastDay<CONFIG.start.day||!Array.isArray(b.rows)||b.rows.length!==towns.length)return false;
   const days=BigInt(b.lastDay-CONFIG.start.day);
   if(defenseSupportEnabled(w)){
-    const q=defenseSupportQuote();
+    const q=defenseSupportQuote(w);
     if(!Number.isSafeInteger(q.period)||q.period<1||!Number.isSafeInteger(q.amount)||q.amount<1||!dec(b.defenseSupport)||BigInt(b.defenseSupport)!==days/BigInt(q.period)*BigInt(q.amount))return false;
   }else if(Object.hasOwn(b,'defenseSupport'))return false;
   return b.rows.every((x,i)=>{
