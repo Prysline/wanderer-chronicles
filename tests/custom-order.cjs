@@ -88,7 +88,7 @@ function awayAndSold(){
   // A shopper buys it.
   // Someone who is really in that town and free.
   const here=()=>g.s.npcs.find(n=>n.loc===0&&!n.npcLocal&&g.run('workTownPosition')(g.s,n)&&g.run('npcInTransit')(n)===false);
-  let n=here();for(let k=0;!n&&k<96;k++){g.run('advanceWorldTime(60)');n=here();}
+  let n=here();for(let k=0;!n&&k<96;k++){g.run("advancePlayerTime(60,'wait',{playerNeeds:false})");n=here();}
   assert(n&&market().some(i=>i.id===id),'a shopper in town');
   n.gold+=100;{const l=g.s.economy.ledger;l.opening=String(BigInt(l.opening)+100n);}
   assert.equal(g.run('Equipment.buy')(g.s,n,id),true);

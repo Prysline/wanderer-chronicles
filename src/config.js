@@ -2,12 +2,12 @@
 'use strict';
 // Only the explicit legacy regression fixture changes this release switch.
 const RELEASE_VERSION=6;
-const RELEASE_MODEL='world-v26';
+const RELEASE_MODEL='world-v27';
 const KEY='wanderer_sandbox_v'+RELEASE_VERSION;
 // Every world model, oldest first. A new release adds its model at the end. The number orders
 // them: bandit-v13 and v14 were never used, and v18 to v21 tried rules that later models only
 // partly kept, so those rules still name their models.
-const WORLD_MODELS=['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21','bandit-v22','bandit-v23','bandit-v24','world-v25','world-v26'];
+const WORLD_MODELS=['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21','bandit-v22','bandit-v23','bandit-v24','world-v25','world-v26','world-v27'];
 function modelNumber(model){return Number(model.slice(model.lastIndexOf('-v')+2));}
 // True for a known model that is first or comes after it.
 function modelSince(model,first){return WORLD_MODELS.includes(model)&&modelNumber(model)>=modelNumber(first);}
@@ -73,7 +73,8 @@ const CONFIG = {
   combat: { enemyBaseHp: 12, enemyHpPerDanger: 3, enemyBaseAtk: 2, enemyDamageMin: 1, playerDamage: [3,6], loot: [6,14], victoryXp: 10, dangerReduction: 1, fleeChance: .65 },
   growth: { xpPerLevel: 20, hpPerLevel: 5 },
   npc: { initialGold: [25,70], initialBold: [20,90], tradeQty: 2, sellStockBelow: 26, seekChance: .4, hunterIncome: 2, mercBoldDivisor: 140, mercIncome: 8, patrolMoveChance: .5 },
-  visitor: { maxActive: 4, stayDays: 3, maxRetained: 20, reunionDays: 2, reunionChance: .25 },
+  // From world-v27 a new visitor arrives with these rations, so guests do not empty the town the player is in.
+  visitor: { rations: 3, maxActive: 4, stayDays: 3, maxRetained: 20, reunionDays: 2, reunionChance: .25 },
   // D prototype: abstract town consumption is separate from named characters.
   life: { enabled: true, npcReserve: 3, gatherFood: 2, gatherHerb: 1, workStockLimit: 18, workOutput: 2, workWageExtra: 3, herbCombatChance: 1, herbLaborChance: .8, herbOtherChance: .4 },
   // D second batch: tenths of a point; reversible prototype parameters.

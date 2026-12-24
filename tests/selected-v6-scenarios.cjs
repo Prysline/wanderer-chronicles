@@ -246,7 +246,7 @@ function testServiceOpportunity(assert){
 function testSelectedSaveAndPressure(assert){
   render=()=>{};commit=()=>{};newGame('正式存檔與壓力驗收','42');
   const clean=JSON.stringify(s);assert(validRelease(s));
-  const corruptions=[x=>delete x.economy,x=>x.economy.accounts[0].gold=-1,x=>x.economy.accounts[0].gold++,x=>x.economy.ledger.opening='01',x=>delete x.externalEconomy,x=>x.externalEconomy.defenseSupport='61',x=>delete x.banditState,x=>setWorldModel(x,'bandit-v17'),x=>x.banditState.model='world-v26',x=>{delete x.worldModel;x.banditState.model='world-v26'},x=>delete x.garrisonState,x=>delete x.securityState,x=>x.player.gold=-1,x=>x.player.id=x.npcs[0].id,x=>x.towns[0].stock[0]=-1,x=>x.towns[0].stock[0]=100000,x=>delete x.player.placeKnowledge,x=>x.worldMinute=-1,x=>x.v=5];
+  const corruptions=[x=>delete x.economy,x=>x.economy.accounts[0].gold=-1,x=>x.economy.accounts[0].gold++,x=>x.economy.ledger.opening='01',x=>delete x.externalEconomy,x=>x.externalEconomy.defenseSupport='61',x=>delete x.banditState,x=>setWorldModel(x,'bandit-v17'),x=>x.banditState.model='world-v27',x=>{delete x.worldModel;x.banditState.model='world-v27'},x=>delete x.garrisonState,x=>delete x.securityState,x=>x.player.gold=-1,x=>x.player.id=x.npcs[0].id,x=>x.towns[0].stock[0]=-1,x=>x.towns[0].stock[0]=100000,x=>delete x.player.placeKnowledge,x=>x.worldMinute=-1,x=>x.v=5];
   for(const change of corruptions){const x=JSON.parse(clean);change(x);assert(!validRelease(x));assert.equal(JSON.stringify(s),clean);}
   s=hydrateJourney(JSON.parse(clean));assert.equal(JSON.stringify(s),clean);
   // Synthetic stress fixture: transfer existing money and empty local stocks.
@@ -335,7 +335,16 @@ function testDepartedMeeting(assert){
   const next=s.npcs.find(isVisitor);assert(next);next.visitorUntil=s.day;s.roadContacts=[meeting(a,next)];assert(!validRelease(s));
   expireVisitors();assert(!Object.hasOwn(s,'roadContacts'));assert(validRelease(s));
 }
-for(const test of [testB2,testSearch,testSecurity,testGarrison,testHintGaps,testTransport,testDefenseSupport,testPublic,testWage,testServiceOpportunity,testSelectedSaveAndPressure,testLocalScale,testDepartedMeeting]){
+// A new visitor brings rations from outside; the town's stock is untouched. Earlier models bring none.
+function testVisitorRations(assert){
+  commit=()=>{};render=()=>{};save=()=>{};newGame('訪客口糧','42');
+  const clean=JSON.stringify(s),arrive=()=>{for(let k=0;k<40&&!s.npcs.some(isVisitor);k++)spawnVisitor();return s.npcs.find(isVisitor);};
+  const stock=JSON.stringify(s.towns),n=arrive();assert(n);assert.equal(n.food,3);assert.equal(CONFIG.visitor.rations,3);assert(n.cargo.every(q=>q===0));
+  assert.equal(JSON.stringify(s.towns),stock);assert(validRelease(s));
+  const saved=JSON.stringify(s);s=hydrateJourney(JSON.parse(saved));assert.equal(JSON.stringify(s),saved);
+  s=hydrateJourney(JSON.parse(clean));setWorldModel(s,'world-v26');const old=arrive();assert(old);assert(!old.food);
+}
+for(const test of [testB2,testSearch,testSecurity,testGarrison,testHintGaps,testTransport,testDefenseSupport,testPublic,testWage,testServiceOpportunity,testSelectedSaveAndPressure,testLocalScale,testDepartedMeeting,testVisitorRations]){
  const run=new Function('document','localStorage','confirm','alert','assert',source+'\naskConfirm=m=>confirm(m);showNotice=m=>alert(m);\n'+test.toString()+'\nreturn '+test.name+'(assert);');
  run({getElementById:()=>({innerHTML:''})},{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},()=>true,()=>{},assert);
  console.log('PASS selected v6 '+test.name);
