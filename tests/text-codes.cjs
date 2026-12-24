@@ -9,7 +9,7 @@ const api=['newGame','validRelease','upgradeRelease','hydrateJourney','startLife
 const page=path.join(__dirname,'../index.html'),twoGoods=process.argv.length>2;
 function load(file,stored={}){
   let source=fs.readFileSync(file,'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-  if(twoGoods&&file===page){assert.equal(source.split("RELEASE_MODEL='world-v25'").length,2);source=source.replace("RELEASE_MODEL='world-v25'","RELEASE_MODEL='bandit-v23'");}
+  if(twoGoods&&file===page){assert.equal(source.split("RELEASE_MODEL='world-v26'").length,2);source=source.replace("RELEASE_MODEL='world-v26'","RELEASE_MODEL='bandit-v23'");}
   const app={innerHTML:''},memory=new Map(Object.entries(stored)),inputs=[];
   const g=new Function('document','localStorage','confirm','alert',source+`
 if(typeof askConfirm!=='undefined'){askConfirm=()=>true;showNotice=()=>{};}playLifeActivity=()=>{};

@@ -6,7 +6,7 @@ const days=Number(process.argv[2]||7);
 const seeds=[1,42,12345,20261208,4294967295,...(days===30?[77777,20261217,314159265]:[])];
 const tail=`
 render=()=>{};newGame('正式模型驗收',String(seed));
-assert.equal(KEY,'wanderer_sandbox_v6');assert.equal(s.v,6);assert.equal(s.worldModel,RELEASE_MODEL);assert(!Object.hasOwn(s.banditState,'model'));assert.equal(RELEASE_MODEL,'world-v25');
+assert.equal(KEY,'wanderer_sandbox_v6');assert.equal(s.v,6);assert.equal(s.worldModel,RELEASE_MODEL);assert(!Object.hasOwn(s.banditState,'model'));assert.equal(RELEASE_MODEL,'world-v26');
 assert(validRelease(s));assert.equal(localStorage.getItem('wanderer_sandbox_v5'),'legacy');
 assert.deepEqual(JSON.parse(localStorage.getItem(KEY)),JSON.parse(JSON.stringify(s)));
 assert.equal(validRelease({...s,v:5}),false);assert.equal(validRelease({...s,worldModel:'bandit-v17'}),false);
@@ -23,7 +23,7 @@ for(let d=0;d<days;d++){
  for(const n of s.npcs){observations.lowCash[n.role]=(observations.lowCash[n.role]||0)+Number(n.gold<5);observations.lowFood[n.role]=(observations.lowFood[n.role]||0)+Number((n.food??0)<3);const k=n.role+':'+n.action.id;observations.actions[k]=(observations.actions[k]||0)+1;}
  if(d===Math.floor(days/2)){const saved=JSON.stringify(s);s=hydrateJourney(JSON.parse(saved));assert.equal(JSON.stringify(s),saved);}
 }
-assert.equal(Number(defenseSupportTotal(s)),Math.floor(days/3)*61);
+assert.equal(Number(defenseSupportTotal(s)),Math.floor(days/3)*110);
 return {seed,days,day:s.day,funds:s.economy.accounts.map(a=>a.gold),stocks:s.towns.map(t=>t.stock),external:s.externalEconomy,ledger:s.economy.ledger,observations};
 `;
 const runs=[];
@@ -33,4 +33,4 @@ for(const seed of seeds){
  const result=run({getElementById:()=>({innerHTML:''})},{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)},()=>true,()=>{},assert,seed,days);
  runs.push(result);console.log('PASS v6 selected release',seed,days,result.funds);
 }
-if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify({model:'world-v25',days,seeds,runs},null,2)+'\n');
+if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify({model:'world-v26',days,seeds,runs},null,2)+'\n');

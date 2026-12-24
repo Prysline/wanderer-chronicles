@@ -2,12 +2,12 @@
 'use strict';
 // Only the explicit legacy regression fixture changes this release switch.
 const RELEASE_VERSION=6;
-const RELEASE_MODEL='world-v25';
+const RELEASE_MODEL='world-v26';
 const KEY='wanderer_sandbox_v'+RELEASE_VERSION;
 // Every world model, oldest first. A new release adds its model at the end. The number orders
 // them: bandit-v13 and v14 were never used, and v18 to v21 tried rules that later models only
 // partly kept, so those rules still name their models.
-const WORLD_MODELS=['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21','bandit-v22','bandit-v23','bandit-v24','world-v25'];
+const WORLD_MODELS=['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21','bandit-v22','bandit-v23','bandit-v24','world-v25','world-v26'];
 function modelNumber(model){return Number(model.slice(model.lastIndexOf('-v')+2));}
 // True for a known model that is first or comes after it.
 function modelSince(model,first){return WORLD_MODELS.includes(model)&&modelNumber(model)>=modelNumber(first);}
@@ -16,7 +16,7 @@ function modelSince(model,first){return WORLD_MODELS.includes(model)&&modelNumbe
 function worldModelOf(w){return w?.worldModel??w?.banditState?.model;}
 function validModelPlace(w,model){return model.startsWith('world-')?w.worldModel===model&&!Object.hasOwn(w.banditState??{},'model'):!Object.hasOwn(w,'worldModel')&&w.banditState?.model===model;}
 function setWorldModel(w,model){if(model.startsWith('world-')){delete w.banditState.model;w.worldModel=model;}else{delete w.worldModel;w.banditState.model=model;}}
-// Iron and fur came with bandit-v24 (world-v25 has the same rules). Earlier models, and the legacy v:5 fixture, keep two goods.
+// Iron and fur came with bandit-v24 (later models keep them). Earlier models, and the legacy v:5 fixture, keep two goods.
 const MATERIAL_GOODS=RELEASE_VERSION===6&&modelSince(RELEASE_MODEL,'bandit-v24');
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {
@@ -40,7 +40,9 @@ const CONFIG = {
   },
   // S3 reversible daily outside-region capacity; NOT confirmed lore or final balance.
   // National contribution per authorized garrison cycle, not a balance target.
-  defenseSupport:{periodDays:3,rationReferenceTown:2},
+  // From world-v26 the ten rations of a cycle are paid at 89 G: the five towns' mean food base
+  // price (7.8 G) plus about 1.1 G freight each. Earlier models used the reference town's price.
+  defenseSupport:{periodDays:3,rationReferenceTown:2,rationPay:89},
   externalEconomy:{
     revenue:[6,10,5,8,6],maintenance:[3,5,2,5,4],
     imports:[[0,1,0,0],[1,1,0,0],[0,0,0,0],[1,1,0,0],[2,1,0,0]],

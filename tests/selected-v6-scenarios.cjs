@@ -155,33 +155,34 @@ function testTransport(assert){
 // Adapted from tests/defense-support.cjs at 20221a0304ea107b28e5f09c7abe6b9d3ad66673; historical entry unchanged.
 function testDefenseSupport(assert){
   commit=()=>{};render=()=>{};save=()=>{};newGame('S4-2B 國防','42');assert(validRelease(s));
-  assert(validRelease(s));assert(!valid(s,6,'bandit-v9'));assert.equal(defenseSupportQuote().period,3);assert.equal(defenseSupportQuote().wages,21);assert.equal(defenseSupportQuote().rations,40);assert.equal(defenseSupportQuote().amount,61);assert.equal(defenseSupportTotal(s),0n);
+  assert(validRelease(s));assert(!valid(s,6,'bandit-v9'));assert.equal(defenseSupportQuote().period,3);assert.equal(defenseSupportQuote().wages,21);assert.equal(defenseSupportQuote().rations,89);assert.equal(defenseSupportQuote().amount,110);assert.equal(defenseSupportTotal(s),0n);
+  {const old=JSON.parse(JSON.stringify(s));setWorldModel(old,'world-v25');assert.equal(defenseSupportQuote(old).amount,61);}
   const initial=JSON.stringify(s),i=GARRISON.loc;
   assert.equal(defenseSupportDue(s,i),0);assert(!advanceExternalEconomy(s,[100,100,100,100,100]));assert.equal(JSON.stringify(s),initial);
-  const minute=s.worldMinute;s.worldMinute=minute+3*MINUTES_PER_DAY;assert.equal(defenseSupportDue(s,i),61);assert.equal(defenseSupportDue(s,0),0);
+  const minute=s.worldMinute;s.worldMinute=minute+3*MINUTES_PER_DAY;assert.equal(defenseSupportDue(s,i),110);assert.equal(defenseSupportDue(s,0),0);
   const cash=s.economy.accounts[i].gold,danger=s.towns[i].danger;
-  s.economy.accounts[i].gold=0;s.towns[i].danger=0;assert.equal(defenseSupportDue(s,i),61);assert.equal(externalTownPlan(s,i,50).grant,61);
-  s.economy.accounts[i].gold=cash+10000;s.towns[i].danger=5;assert.equal(defenseSupportDue(s,i),61);assert.equal(externalTownPlan(s,i,100).grant,61);assert.equal(externalTownPlan(s,0,100).grant,0);
+  s.economy.accounts[i].gold=0;s.towns[i].danger=0;assert.equal(defenseSupportDue(s,i),110);assert.equal(externalTownPlan(s,i,50).grant,110);
+  s.economy.accounts[i].gold=cash+10000;s.towns[i].danger=5;assert.equal(defenseSupportDue(s,i),110);assert.equal(externalTownPlan(s,i,100).grant,110);assert.equal(externalTownPlan(s,0,100).grant,0);
   s.economy.accounts[i].gold=cash;s.towns[i].danger=danger;s.worldMinute=minute;assert.equal(JSON.stringify(s),initial);
   for(let d=1;d<=9;d++){
-    advanceWorldDay();assert(validRelease(s),'day '+s.day);assert.equal(defenseSupportTotal(s),BigInt(Math.floor(d/3)*61));
+    advanceWorldDay();assert(validRelease(s),'day '+s.day);assert.equal(defenseSupportTotal(s),BigInt(Math.floor(d/3)*110));
     const l=s.economy.ledger;assert.equal(economyGoldTotal(s,s.economy.accounts),BigInt(l.opening)+BigInt(l.visitorIn)+BigInt(l.lootIn)-BigInt(l.visitorOut)+externalNetGold(s));
     if(d===3){const snap=JSON.stringify(s);assert(!advanceExternalEconomy(s,[100,100,100,100,100]));assert.equal(JSON.stringify(s),snap);s=hydrateJourney(JSON.parse(snap));assert.equal(JSON.stringify(s),snap);}
   }
-  const snap=JSON.stringify(s),bad=JSON.parse(snap);bad.externalEconomy.defenseSupport='184';assert(!validRelease(bad));delete bad.externalEconomy.defenseSupport;assert(!validRelease(bad));
-  const bad2=JSON.parse(snap);bad2.externalEconomy.defenseSupport='0183';assert(!validRelease(bad2));
+  const snap=JSON.stringify(s),bad=JSON.parse(snap);bad.externalEconomy.defenseSupport='331';assert(!validRelease(bad));bad.externalEconomy.defenseSupport='183';assert(!validRelease(bad));delete bad.externalEconomy.defenseSupport;assert(!validRelease(bad));
+  const bad2=JSON.parse(snap);bad2.externalEconomy.defenseSupport='0330';assert(!validRelease(bad2));
   s=hydrateJourney(JSON.parse(initial));s.worldMinute=minute+3*MINUTES_PER_DAY;
   // v9 has different market capacity; check v22's actual asset equation.
-  const yes=externalTownPlan(s,i,100);assert(yes);assert.equal(yes.grant,61);
+  const yes=externalTownPlan(s,i,100);assert(yes);assert.equal(yes.grant,110);
   assert.equal(yes.gold,s.economy.accounts[i].gold+yes.row.revenue+yes.grant+yes.row.exportGold.reduce((a,b)=>a+b,0)-yes.row.importGold.reduce((a,b)=>a+b,0)-yes.row.maintenance);
   for(let g=0;g<2;g++)assert.equal(yes.stock[g],s.towns[i].stock[g]+yes.row.imports[g]-yes.row.exports[g]);
-  s=hydrateJourney(JSON.parse(initial));assert(externalEconomyPanel().indexOf('國防撥款')<0);s.player.loc=i;observePlace(s,s.player,'town-'+i);reconcileLifeProgress();assert(externalEconomyPanel().includes('每 3 日 61 G'));
+  s=hydrateJourney(JSON.parse(initial));assert(externalEconomyPanel().indexOf('國防撥款')<0);s.player.loc=i;observePlace(s,s.player,'town-'+i);reconcileLifeProgress();assert(externalEconomyPanel().includes('每 3 日 110 G'));
 }
 
 // Adapted from tests/public-purchase.cjs at 20221a0304ea107b28e5f09c7abe6b9d3ad66673; historical entry unchanged.
 function testPublic(assert){
   commit=()=>{};render=()=>{};save=()=>{};newGame('S4-2C','42');assert(validRelease(s));
-  assert(validRelease(s));assert(!valid(s,6,'bandit-v10'));assert.equal(defenseSupportQuote().amount,61);
+  assert(validRelease(s));assert(!valid(s,6,'bandit-v10'));assert.equal(defenseSupportQuote().amount,110);
   const i=s.player.loc,g=1;for(const q of s.quests)expireTownQuest(q);s.quests=[];s.towns[i].stock[g]=marketTarget(i,g)-2;s.player.herb=3;
   const q=publicPurchaseQuote(i,g);assert.equal(q.remaining,2);assert(q.qty>=2);assert(q.unitPrice<=price(i,g));
   const gold=s.player.gold,town=s.economy.accounts[i].gold,stock=s.towns[i].stock[g],ledger=JSON.stringify(s.economy.ledger),total=economyGoldTotal(s,s.economy.accounts);
@@ -245,7 +246,7 @@ function testServiceOpportunity(assert){
 function testSelectedSaveAndPressure(assert){
   render=()=>{};commit=()=>{};newGame('正式存檔與壓力驗收','42');
   const clean=JSON.stringify(s);assert(validRelease(s));
-  const corruptions=[x=>delete x.economy,x=>x.economy.accounts[0].gold=-1,x=>x.economy.accounts[0].gold++,x=>x.economy.ledger.opening='01',x=>delete x.externalEconomy,x=>x.externalEconomy.defenseSupport='61',x=>delete x.banditState,x=>setWorldModel(x,'bandit-v17'),x=>x.banditState.model='world-v25',x=>{delete x.worldModel;x.banditState.model='world-v25'},x=>delete x.garrisonState,x=>delete x.securityState,x=>x.player.gold=-1,x=>x.player.id=x.npcs[0].id,x=>x.towns[0].stock[0]=-1,x=>x.towns[0].stock[0]=100000,x=>delete x.player.placeKnowledge,x=>x.worldMinute=-1,x=>x.v=5];
+  const corruptions=[x=>delete x.economy,x=>x.economy.accounts[0].gold=-1,x=>x.economy.accounts[0].gold++,x=>x.economy.ledger.opening='01',x=>delete x.externalEconomy,x=>x.externalEconomy.defenseSupport='61',x=>delete x.banditState,x=>setWorldModel(x,'bandit-v17'),x=>x.banditState.model='world-v26',x=>{delete x.worldModel;x.banditState.model='world-v26'},x=>delete x.garrisonState,x=>delete x.securityState,x=>x.player.gold=-1,x=>x.player.id=x.npcs[0].id,x=>x.towns[0].stock[0]=-1,x=>x.towns[0].stock[0]=100000,x=>delete x.player.placeKnowledge,x=>x.worldMinute=-1,x=>x.v=5];
   for(const change of corruptions){const x=JSON.parse(clean);change(x);assert(!validRelease(x));assert.equal(JSON.stringify(s),clean);}
   s=hydrateJourney(JSON.parse(clean));assert.equal(JSON.stringify(s),clean);
   // Synthetic stress fixture: transfer existing money and empty local stocks.
@@ -258,7 +259,7 @@ function testSelectedSaveAndPressure(assert){
   for(let d=0;d<7;d++){advanceWorldDay();assert(validRelease(s));assert(townOperatingBudget(i).available>=0);}
   const end=JSON.stringify(s);s=hydrateJourney(JSON.parse(opening));
   for(let d=0;d<7;d++){advanceWorldDay();assert(validRelease(s));if(d===2)s=hydrateJourney(JSON.parse(JSON.stringify(s)));}
-  assert.equal(JSON.stringify(s),end);assert.equal(Number(defenseSupportTotal(s)),122);
+  assert.equal(JSON.stringify(s),end);assert.equal(Number(defenseSupportTotal(s)),220);
 }
 function testLocalScale(assert){
   render=()=>{};commit=()=>{};newGame('局部背景倍率','42');

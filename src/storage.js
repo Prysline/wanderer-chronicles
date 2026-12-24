@@ -37,7 +37,7 @@ function valid(x,version=5,securityModel='legacy'){
 function validRelease(x){return valid(x,RELEASE_VERSION,RELEASE_VERSION===6?RELEASE_MODEL:'legacy');}
 // Models each release continues. bandit-v22 journeys get the reserved offer rule: offers already
 // on a board keep their old terms until the next daily refresh. Both get iron and fur in v24.
-// world-v25 continues none: during development, older saves are kept unread and a new journey starts.
+// world-v25 and world-v26 continue none: during development, older saves are kept unread and a new journey starts.
 const UPGRADES={'bandit-v23':['bandit-v22'],'bandit-v24':['bandit-v22','bandit-v23']};
 // Adds the places for iron and fur to a save that has two goods. Any other count is not such a save.
 function addMaterials(w){
