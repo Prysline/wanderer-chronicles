@@ -58,8 +58,11 @@ function workActivityStep(actor,units){
     tool.lifeWearUnits=(tool.lifeWearUnits??0)+units;
     if(tool.lifeWearUnits>=lifeConfig.practiceUnits){
       tool.lifeWearUnits-=lifeConfig.practiceUnits;
-      if(!settleReservedWorkBonus(s,actor))throw Error('reserved tool premium missing');
-      wage+=q.bonus;log('journal.work-bonus',{who:actor,wage:q.bonus});
+      // A tool that arrived after admission still wears, but only a premium reserved then is paid, once.
+      if(q.bonus&&!q.bonusPaid){
+        if(!settleReservedWorkBonus(s,actor))throw Error('reserved tool premium missing');
+        wage+=q.bonus;log('journal.work-bonus',{who:actor,wage:q.bonus});
+      }
       gearWear(actor,'work');toolBroken=tool.durability===0;
     }
   }

@@ -344,7 +344,56 @@ function testVisitorRations(assert){
   const saved=JSON.stringify(s);s=hydrateJourney(JSON.parse(saved));assert.equal(JSON.stringify(s),saved);
   s=hydrateJourney(JSON.parse(clean));setWorldModel(s,'world-v26');const old=arrive();assert(old);assert(!old.food);
 }
-for(const test of [testB2,testSearch,testSecurity,testGarrison,testHintGaps,testTransport,testDefenseSupport,testPublic,testWage,testServiceOpportunity,testSelectedSaveAndPressure,testLocalScale,testDepartedMeeting,testVisitorRations]){
+// The premium is reserved when work starts. A tool that arrives later, or a second one, still wears but earns none.
+function testToolDuringWork(assert){
+  commit=()=>{};render=()=>{};save=()=>{};prepareNpcActivities=()=>{};
+  const total=lifeConfig.practiceUnits,near=total-1000,copy=x=>JSON.parse(JSON.stringify(x)),reload=()=>{const saved=JSON.stringify(s);assert(validRelease(copy(s)));s=hydrateJourney(JSON.parse(saved));assert.equal(JSON.stringify(s),saved);};
+  const give=(n,wear,durability=60)=>{const item=Equipment.grant(s,n,'workTool');item.durability=durability;item.lifeWearUnits=wear;return item;};
+  const begin=(own)=>{
+    newGame('途中換工具','42');for(const n of s.npcs){n.food=20;n.satiety=6000;n.stamina=6000;n.loc=0;n.npcProgress.loc=0;observePlace(s,n,'town-0');}
+    const [worker,friend]=s.npcs;s.player.loc=0;s.towns[0].stock[0]=0;assert(validRelease(s));
+    for(const n of s.npcs)if(n!==worker)startNpcActivity(n,'wait','await-work',360);
+    const extra=200;worker.gold+=extra;s.economy.ledger.opening=String(BigInt(s.economy.ledger.opening)+BigInt(extra));
+    const first=own?give(worker,...own):null,town=s.economy.accounts[0].gold;
+    assert(startNpcActivity(worker,'work','earn-provision'));const q=workReservationFor(s,worker);assert(q);
+    assert.equal(s.economy.accounts[0].gold,town-q.wage-q.bonus);
+    return {id:worker.id,friend,first:first?.id,town,wage:q.wage,bonus:q.bonus};
+  };
+  const worker=c=>s.npcs.find(n=>n.id===c.id),tool=(c,id)=>worker(c).gear.items.find(i=>i.id===id);
+  // Finish the job: the town pays exactly the wage plus one reserved premium, and the threshold costs one use.
+  const finish=(c,item,durability,wear)=>{
+    reload();const gold=worker(c).gold;advancePlayerTime(60,'wait',{playerNeeds:false});
+    assert.equal(tool(c,item).durability,durability-Equipment.types.workTool.wear);reload();
+    advancePlayerTime(60,'wait',{playerNeeds:false});
+    assert(!workReservationFor(s,worker(c)));assert(!worker(c).npcActivity);
+    assert.equal(tool(c,item).lifeWearUnits,wear);assert.equal(tool(c,item).durability,durability-Equipment.types.workTool.wear);
+    return worker(c).gold-gold;
+  };
+  // Another NPC, the player, or a delivered request hands over a tool about to reach the threshold.
+  for(const from of ['npc','player','contract']){
+    const c=begin();assert.equal(c.bonus,0);advancePlayerTime(1,'wait',{playerNeeds:false});
+    const n=worker(c),seller=from==='player'?s.player:c.friend,item=give(seller,near);
+    if(from==='npc'){give(seller,0,60);assert(settlePersonGear(seller,n,item.id,'ask'));}
+    else if(from==='player')assert(personTradeAction(n.id,'sell','gear',item.id));
+    else{
+      const reward=20;s.personalQuestId=(s.personalQuestId??0)+1;s.personalQuests=[{id:s.personalQuestId,created:s.day,kind:'gear',type:'workTool',issuer:n.id,carrier:seller.id,reward,escrow:reward,until:s.day+CONFIG.personQuest.days,deliveryMin:CONFIG.equipment.npcRepairAt}];n.gold-=reward;
+      assert(finishContract(s.personalQuests[0],seller));
+    }
+    assert.equal(n.gear.slots.tool,item.id);const account=s.economy.accounts[0].gold;
+    assert.equal(finish(c,item.id,60,(near+11900)%total),c.wage,from);assert.equal(s.economy.accounts[0].gold,account,from);
+    assert(!s.log.some(e=>e.m==='journal.work-bonus'),from);assert(validRelease(s));
+  }
+  // Held from the start: the reserved premium is paid once, as before.
+  {const c=begin([near]);assert.equal(c.bonus,2);assert.equal(finish(c,c.first,60,(near+12000)%total),c.wage+2);assert.equal(s.economy.accounts[0].gold,c.town-c.wage-2);assert(validRelease(s));}
+  // Premium already paid, then a better tool also reaches the threshold: no second premium.
+  {const c=begin([near,20]);advancePlayerTime(20,'wait',{playerNeeds:false});assert(workReservationFor(s,worker(c)).bonusPaid);assert.equal(tool(c,c.first).durability,12);
+    const item=give(s.player,near);assert(personTradeAction(c.id,'sell','gear',item.id));assert.equal(finish(c,item.id,60,(near+10000)%total),c.wage);
+    assert.equal(s.economy.accounts[0].gold,c.town-c.wage-2);assert.equal(s.log.filter(e=>e.m==='journal.work-bonus').length,1);assert(validRelease(s));}
+  // The tool with a reserved premium is replaced by one far from the threshold: the unused premium goes back to the town.
+  {const c=begin([near,20]);const item=give(s.player,0);assert(personTradeAction(c.id,'sell','gear',item.id));const gold=worker(c).gold;
+    advancePlayerTime(120,'wait',{playerNeeds:false});assert.equal(worker(c).gold,gold+c.wage);assert.equal(s.economy.accounts[0].gold,c.town-c.wage);assert.equal(tool(c,item.id).durability,60);assert(validRelease(s));}
+}
+for(const test of [testB2,testSearch,testSecurity,testGarrison,testHintGaps,testTransport,testDefenseSupport,testPublic,testWage,testServiceOpportunity,testSelectedSaveAndPressure,testLocalScale,testDepartedMeeting,testVisitorRations,testToolDuringWork]){
  const run=new Function('document','localStorage','confirm','alert','assert',source+'\naskConfirm=m=>confirm(m);showNotice=m=>alert(m);\n'+test.toString()+'\nreturn '+test.name+'(assert);');
  run({getElementById:()=>({innerHTML:''})},{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},()=>true,()=>{},assert);
  console.log('PASS selected v6 '+test.name);
