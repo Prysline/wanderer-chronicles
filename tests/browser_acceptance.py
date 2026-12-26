@@ -3900,7 +3900,7 @@ def material_ui_checks(p):
 
         # Buy iron, then repair with it; the hint and the price say whose material is used.
         rows = page.locator(".goods-market-row").filter(has_text="買 1")
-        expect(rows).to_have_count(4)
+        expect(rows).to_have_count(5)
         row = rows.filter(has_text="鐵料")
         shots("market", row)
         row.get_by_role("button",name="買 1",exact=True).click()
