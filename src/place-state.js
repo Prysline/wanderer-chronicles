@@ -162,7 +162,7 @@ function knownGatherTargets(world,actor,kind){
   return resourceDefinitions.filter(d=>d.scope===scope&&d.kind===kind&&resourceExists(world,d.id)&&
     (d.type==='ordinary'||!!actor.placeKnowledge.resources[d.id]));
 }
-function gatherTargetName(d){return d.type==='ordinary'?'一般採集':d.type==='special'?'隱蔽藥草點':'殘留物資';}
+function gatherTargetName(d){return textOf('ui.gather.'+(['ordinary','special'].includes(d.type)?d.type:'cache'));}
 function gatherSelection(world,actor,kind,id){const list=knownGatherTargets(world,actor,kind);return id?list.find(d=>d.id===id)??null:list[0]??null;}
 function playerGatherProgress(kind,id){
   const q=s.playerRoad?.production??s.player.lifeProgress,previous=s.player.lifeProgress[kind+'Target'];

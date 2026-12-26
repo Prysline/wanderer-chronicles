@@ -75,7 +75,7 @@ function validCoded(group,v){
 function sentenceOf(id,values){
   const line=TEXT_LANGUAGES[textLanguage][id];if(typeof line==='string')return line;
   const count=Object.keys(TEXT_MESSAGES[id]).find(k=>TEXT_MESSAGES[id][k]==='count');
-  return values[count]===1?line.one:line.other;
+  return Number(values[count])===1?line.one:line.other;
 }
 // The sentence in order: plain text, and {id, text} wherever a person is named.
 function textPieces(id,values={}){

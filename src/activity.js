@@ -349,7 +349,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   const cost=kind==='inn'?CONFIG.survival.innCost:road?.mode==='carriage'?roadFare(roadById(road.roadId).length):0;
   if(cost&&!townCashAvailable(s,s.player.loc,s.player,'background',true,cost))return false;
   if(s.playerRoad?.carriage&&duration>ROAD_SHORT_STOP-s.playerRoad.carriage.shortStopMinutes){
-    if(!askConfirm('此活動超過馬車剩餘自主短停額度，須結束搭乘且已付費用不退。確定？'))return false;
+    if(!askConfirm(textOf('ui.confirm.carriage-stay')))return false;
     disembarkRoadTrip(s.playerRoad);
   }
   if(s.playerRoad)releaseRoadContacts();
@@ -376,7 +376,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
 // Says only that this search turned up nothing, never whether anything is left to find.
-function staminaChangeText(a){return '體力 '+TEXT_VARIABLES.stamina.show(a.staminaChange);}
+function staminaChangeText(a){return textOf('ui.activity.stamina',{change:a.staminaChange});}
 // The message for looking around without finding anything new, or '' when it does not apply.
 function quietExploration(a){
   if(a?.kind!=='explore'||a.stop?.condition==='points'||a.discoveries||!['completed','stopped'].includes(a.outcome))return '';
@@ -532,7 +532,7 @@ function resumeWaitActivity(){
   a.state='running';commit();playLifeActivity();return true;
 }
 function endWaitActivity(){
-  if(!s?.playerActivity||s.gatherDecision||s.playerActivity.kind==='travel'||!askConfirm('結束目前活動？已經過的時間及消耗不會退回。'))return false;
+  if(!s?.playerActivity||s.gatherDecision||s.playerActivity.kind==='travel'||!askConfirm(textOf('ui.confirm.end-activity')))return false;
   finishLifeActivity('interrupted');commit();return true;
 }
 function dismissActivityResult(){
