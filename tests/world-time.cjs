@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const code = fs.readFileSync(path.join(__dirname, '../src/world-time.js'), 'utf8');
+// Dates are worded by the text table.
+const code = ['text/messages.js', 'text/zh-Hant.js', 'config.js', 'text.js', 'world-time.js'].map(f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8')).join('');
 const scope = vm.createContext({});
 vm.runInContext(code, scope);
 const call = (name, ...args) => vm.runInContext(name, scope)(...args);

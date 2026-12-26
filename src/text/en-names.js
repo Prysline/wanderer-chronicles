@@ -2,6 +2,8 @@
 TEXT_NAMES['en']={
   // Put before a wild place or a road entrance inside a sentence. Towns take none.
   the:'the ',
+  // Put between two sentences.
+  gap:' ',
   place:{
     'town-0':'Bluestone Town','town-1':'Whiteriver Port','town-2':'Redpine Village','town-3':'Grayrock City','town-4':'North Fort',
     woodland:'woodland',stream:'stream',riverbank:'riverbank',cave:'cave','cave-inner':'cave depths','abandoned-mine':'abandoned mine'

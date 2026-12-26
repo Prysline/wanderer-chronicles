@@ -307,13 +307,16 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
 .rumor{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 14px;padding:7px 0;border-bottom:1px solid var(--line)}.rumor>span{min-width:0;overflow-wrap:anywhere}.rumor>small{margin-left:auto;text-align:right}.rumor-group h3{margin:14px 0 2px}.rumor-reply{margin:8px 0;padding:8px 10px;border-left:3px solid var(--line);background:var(--paper2)}
 .diary-switch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:440px;margin-bottom:10px}.diary-switch button{padding:7px 4px;white-space:nowrap}@media(max-width:374px){.diary-switch{grid-template-columns:repeat(2,minmax(0,1fr))}}[data-diary]>.panel>h2{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .goal-list,.recap-stamps{list-style:none;margin:8px 0 0;padding:0}.goal{display:flex;align-items:center;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}.goal strong{flex:1 1 auto;min-width:0}.goal small{flex:none;text-align:right;font-variant-numeric:tabular-nums}
-.goal-stamp{flex:none;display:grid;place-items:center;width:46px;height:46px;text-align:center;font:700 16px/1.1 var(--serif);color:var(--dim);border:1px dashed var(--dim)}.goal-stamp.done{background:var(--seal);color:var(--onseal);border:0;transform:rotate(-3deg)}
+.goal-stamp{flex:none;display:grid;place-items:center;width:46px;height:46px;text-align:center;font:700 16px/1.1 var(--serif);color:var(--dim);border:1px dashed var(--dim)}.goal-stamp.words{font-size:9px}.fight-stamp.words{font-size:13px}
+.goal-stamp.done{background:var(--seal);color:var(--onseal);border:0;transform:rotate(-3deg)}
 .recap{margin:8px 0 0}.recap .row{flex-wrap:nowrap;align-items:baseline}.recap dt{flex:none}.recap dd{margin:0;text-align:right;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .recap-stamps{display:flex;flex-wrap:wrap;gap:12px 16px}.recap-stamps li{display:grid;justify-items:center;gap:5px}
 @media(min-width:821px){.book.ended .end-notice,#journey-end .recap-link{display:none}}
 #title-screen{position:relative;overflow:hidden;min-height:calc(100vh/var(--zoom));display:grid;grid-template-columns:auto 1fr;background:var(--paper)}
 #title-screen .title-map{position:absolute;inset:0;width:100%;height:100%;background:none;opacity:.3}
 #title-screen h1{position:relative;writing-mode:vertical-rl;font-size:clamp(58px,11vh,104px);line-height:1;letter-spacing:.14em;white-space:nowrap;color:var(--ink);margin:9vh 0 0 9vw}
+/* A name of several words runs across, one word to a line. */
+#title-screen h1.words{writing-mode:horizontal-tb;width:min-content;white-space:normal;font-size:clamp(36px,12vw,76px);letter-spacing:.02em}
 #title-screen .intro{position:relative;place-self:end;width:min(380px,100% - 48px);margin:24px 9vw 9vh 24px;padding:22px 24px;background:var(--paper);border:1px solid var(--ink)}
 .intro .title-lead{margin:0 0 16px;font-family:var(--serif);font-size:18px}.intro label{display:block;margin:10px 0}.intro small{display:block;margin-top:8px}.unreadable-save{margin:14px 0;padding:10px 12px;border:1px solid var(--alert)}.unreadable-save p{margin:0 0 8px}
 @media(max-width:820px){
@@ -759,6 +762,152 @@ const TEXT_MESSAGES={
   'ui.life.amount-field':{good:'good'},
   'ui.gear.material-label':{},
   'ui.gear.material-effect':{qty:'count'},
+  // 共用：時間、名單與原因
+  'time.label':{day:'count',clock:'text'},
+  'time.label-short':{day:'count',clock:'text'},
+  'time.day':{day:'count'},
+  'duration.days':{n:'count'},
+  'duration.hours':{n:'count'},
+  'duration.minutes':{n:'count'},
+  'duration.unknown':{},
+  'place.entrance':{place:'entry'},
+  'place.stopped':{place:'text'},
+  'place.moving':{place:'text'},
+  'ui.reason.dead':{},
+  'ui.reason.battle':{},
+  'ui.reason.activity':{},
+  'ui.reason.for':{names:'text',reason:'text'},
+  'ui.dialog.ok':{},
+  'ui.dialog.yes':{},
+  'ui.dialog.no':{},
+  // 存檔提示
+  'save.unsupported':{version:'count'},
+  'save.replace':{},
+  'save.invalid':{},
+  'save.reset':{},
+  'save.not-stored':{},
+  'save.open-settings':{},
+  // 標題畫面
+  'ui.title.name':{},
+  'ui.title.version':{version:'text'},
+  'ui.title.lead-world':{},
+  'ui.title.lead-you':{},
+  'ui.title.your-name':{},
+  'ui.title.default-name':{},
+  'ui.title.start':{},
+  'ui.title.import':{},
+  'ui.title.advanced':{},
+  'ui.title.seed':{},
+  'ui.title.seed-empty':{},
+  'ui.title.note-time':{},
+  'ui.title.note-save':{},
+  // 分頁與頂端狀態列
+  'ui.tab.label':{},
+  'ui.tab.trip':{},
+  'ui.tab.town':{},
+  'ui.tab.site':{},
+  'ui.tab.road':{},
+  'ui.tab.people':{},
+  'ui.tab.self':{},
+  'ui.tab.diary':{},
+  'ui.tab.set':{},
+  'ui.hud.view-self':{name:'text'},
+  'ui.stat.hp':{},
+  'ui.stat.satiety':{},
+  'ui.stat.stamina':{},
+  'ui.stat.gold':{},
+  'ui.stat.food':{},
+  'ui.stat.herb':{},
+  'ui.hud.food-short':{},
+  // 人物與自己分頁的說明
+  'ui.people.world-title':{},
+  'ui.people.world-note':{},
+  'ui.people.listed-site':{},
+  'ui.people.listed-road':{},
+  'ui.self.open':{},
+  'ui.self.note':{},
+  // 設定
+  'ui.settings.display':{},
+  'ui.settings.theme':{},
+  'ui.settings.theme-day':{},
+  'ui.settings.theme-night':{},
+  'ui.settings.size':{},
+  'ui.settings.size-normal':{},
+  'ui.settings.size-large':{},
+  'ui.settings.save':{},
+  'ui.settings.autosave':{},
+  'ui.settings.autosave-note':{},
+  'ui.settings.autosave-on':{},
+  'ui.settings.autosave-failed':{},
+  'ui.settings.backup':{},
+  'ui.settings.backup-note':{},
+  'ui.settings.export':{},
+  'ui.settings.import':{},
+  'ui.settings.journey':{},
+  'ui.settings.restart':{},
+  'ui.settings.restart-note':{},
+  'ui.settings.restart-button':{},
+  'ui.settings.about':{},
+  'ui.settings.about-note':{version:'text'},
+  // 手札：旅程紀錄
+  'ui.diary.label':{},
+  'ui.diary.log':{},
+  'ui.diary.goals':{},
+  'ui.diary.recap':{},
+  'ui.journal.own':{},
+  'ui.journal.world':{},
+  'ui.journal.all':{},
+  'ui.journal.older':{},
+  'ui.journal.empty':{},
+  'ui.journal.person-gone':{},
+  'ui.journal.person-gone-label':{name:'text'},
+  'ui.journal.battle-lines':{},
+  'ui.journal.battle-empty':{},
+  'ui.journal.recent-victory':{day:'count'},
+  'ui.journal.recent-fled':{day:'count'},
+  'ui.journal.recent-dead':{day:'count'},
+  // 手札：旅程目標
+  'ui.goal.note':{},
+  'ui.goal.done-day':{day:'count'},
+  'ui.goal.done-earlier':{},
+  'ui.goal.open':{},
+  'ui.goal.progress':{value:'count',need:'count'},
+  'ui.goal.progress-money':{value:'money',need:'money'},
+  'ui.goal.progress-days':{value:'count',need:'count'},
+  // 手札：人生回顧
+  'ui.recap.over':{},
+  'ui.recap.so-far':{},
+  'ui.recap.counted-since':{time:'text'},
+  'ui.recap.journey':{},
+  'ui.recap.journey-day':{day:'count'},
+  'ui.recap.ending':{},
+  'ui.recap.ending-battle':{},
+  'ui.recap.ending-hunger':{},
+  'ui.recap.towns':{},
+  'ui.recap.sites':{},
+  'ui.recap.sites-none':{},
+  'ui.recap.battles':{},
+  'ui.recap.battles-count':{won:'count',fled:'count'},
+  'ui.recap.quests':{},
+  'ui.recap.quests-count':{n:'count'},
+  'ui.recap.works':{},
+  'ui.recap.duties':{},
+  'ui.recap.times':{n:'count'},
+  'ui.recap.explorations':{},
+  'ui.recap.explorations-count':{n:'count',finds:'count'},
+  'ui.recap.stamps':{count:'count',max:'count'},
+  'ui.recap.stamps-none':{},
+  // 旅程結束與回到戰鬥
+  'ui.end.stamp':{},
+  'ui.end.title':{},
+  'ui.end.battle':{time:'text',name:'text'},
+  'ui.end.hunger':{time:'text',name:'text'},
+  'ui.end.note':{},
+  'ui.end.notice':{},
+  'ui.end.export':{},
+  'ui.end.new-journey':{},
+  'ui.fight.back':{},
+  'ui.fight.back-result':{},
 };
 // Each language file adds one table with exactly the same IDs and variables.
 const TEXT_LANGUAGES={};
@@ -1182,6 +1331,152 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.life.amount-field':'{good}數量（份）',
   'ui.gear.material-label':'砍柴與採礦',
   'ui.gear.material-effect':'多得 {qty} 份／4h 有效使用',
+  // 共用：時間、名單與原因
+  'time.label':'第 {day} 日 {clock}',
+  'time.label-short':'{day}日 {clock}',
+  'time.day':'第 {day} 日',
+  'duration.days':'{n} 天',
+  'duration.hours':'{n} 小時',
+  'duration.minutes':'{n} 分鐘',
+  'duration.unknown':'無法估算',
+  'place.entrance':'{place}入口',
+  'place.stopped':'{place}（停留）',
+  'place.moving':'{place}（途中）',
+  'ui.reason.dead':'旅程已結束',
+  'ui.reason.battle':'戰鬥中',
+  'ui.reason.activity':'活動進行中',
+  'ui.reason.for':'{names}：{reason}',
+  'ui.dialog.ok':'知道了',
+  'ui.dialog.yes':'確定',
+  'ui.dialog.no':'取消',
+  // 存檔提示
+  'save.unsupported':'本版不支援 v:{version} 存檔，請建立新旅程或使用舊版遊戲。',
+  'save.replace':'以匯入存檔取代目前旅程？',
+  'save.invalid':'存檔無法讀取或格式不符。',
+  'save.reset':'建立新旅程會取代目前本機存檔，確定？',
+  'save.not-stored':'瀏覽器無法自動儲存，請到設定匯出存檔。',
+  'save.open-settings':'開啟設定',
+  // 標題畫面
+  'ui.title.name':'旅人紀事',
+  'ui.title.version':'{version} 試玩版',
+  'ui.title.lead-world':'沒有預言，沒有指定的英雄。',
+  'ui.title.lead-you':'你只是帶著一點旅費的旅人。',
+  'ui.title.your-name':'旅人姓名',
+  'ui.title.default-name':'無名旅人',
+  'ui.title.start':'踏上旅途',
+  'ui.title.import':'匯入存檔',
+  'ui.title.advanced':'進階設定',
+  'ui.title.seed':'世界種子',
+  'ui.title.seed-empty':'留空則隨機',
+  'ui.title.note-time':'活動、旅行和戰鬥都會花費時間，世界也會同時變化。',
+  'ui.title.note-save':'本版無法讀取較舊版本的存檔，需要建立新旅程。瀏覽器中的舊存檔不會被刪除。',
+  // 分頁與頂端狀態列
+  'ui.tab.label':'分頁',
+  'ui.tab.trip':'旅途',
+  'ui.tab.town':'城鎮',
+  'ui.tab.site':'場所',
+  'ui.tab.road':'道路',
+  'ui.tab.people':'人物',
+  'ui.tab.self':'自己',
+  'ui.tab.diary':'手札',
+  'ui.tab.set':'設定',
+  'ui.hud.view-self':'查看{name}的資料',
+  'ui.stat.hp':'生命',
+  'ui.stat.satiety':'飽食',
+  'ui.stat.stamina':'體力',
+  'ui.stat.gold':'財產',
+  'ui.stat.food':'糧食',
+  'ui.stat.herb':'藥草',
+  'ui.hud.food-short':'糧食不足',
+  // 人物與自己分頁的說明
+  'ui.people.world-title':'各地人物的動向',
+  'ui.people.world-note':'常駐人物依飽食、體力、補給與目標安排活動；與你同地或在道路上相遇時才能交易。',
+  'ui.people.listed-site':'目前遇見的人列在「場所」。',
+  'ui.people.listed-road':'目前遇見的人列在「道路」。',
+  'ui.self.open':'人物能力',
+  'ui.self.note':'查看技能進度，管理裝備與物品。查看期間時間暫停。',
+  // 設定
+  'ui.settings.display':'顯示',
+  'ui.settings.theme':'配色',
+  'ui.settings.theme-day':'日間',
+  'ui.settings.theme-night':'夜間',
+  'ui.settings.size':'文字大小',
+  'ui.settings.size-normal':'標準',
+  'ui.settings.size-large':'大',
+  'ui.settings.save':'存檔',
+  'ui.settings.autosave':'自動存檔',
+  'ui.settings.autosave-note':'進度存在這台裝置的瀏覽器中。',
+  'ui.settings.autosave-on':'已開啟',
+  'ui.settings.autosave-failed':'無法儲存',
+  'ui.settings.backup':'備份',
+  'ui.settings.backup-note':'換裝置或更新版本前，請先匯出。新版存檔無法在舊版遊戲中開啟。',
+  'ui.settings.export':'匯出存檔',
+  'ui.settings.import':'匯入',
+  'ui.settings.journey':'這趟旅程',
+  'ui.settings.restart':'重新開始',
+  'ui.settings.restart-note':'會取代目前的旅程，執行前會再確認一次。',
+  'ui.settings.restart-button':'新旅程',
+  'ui.settings.about':'關於',
+  'ui.settings.about-note':'旅人紀事 {version} 試玩版。數值與內容可能調整。',
+  // 手札：旅程紀錄
+  'ui.diary.label':'手札內容',
+  'ui.diary.log':'旅程紀錄',
+  'ui.diary.goals':'旅程目標',
+  'ui.diary.recap':'人生回顧',
+  'ui.journal.own':'我的旅程',
+  'ui.journal.world':'世界動態',
+  'ui.journal.all':'全部',
+  'ui.journal.older':'舊紀錄請見「全部」。',
+  'ui.journal.empty':'尚無紀錄。',
+  'ui.journal.person-gone':'人物已離開，無保留資料',
+  'ui.journal.person-gone-label':'{name}（已離開，無保留資料）',
+  'ui.journal.battle-lines':'戰鬥訊息',
+  'ui.journal.battle-empty':'尚無新的戰鬥訊息。',
+  'ui.journal.recent-victory':'最近一場戰鬥 · 勝利 · 第 {day} 日',
+  'ui.journal.recent-fled':'最近一場戰鬥 · 逃脫 · 第 {day} 日',
+  'ui.journal.recent-dead':'最近一場戰鬥 · 敗北 · 第 {day} 日',
+  // 手札：旅程目標
+  'ui.goal.note':'想做就做，不做也沒有懲罰。蓋過的印章會留到這趟旅程結束。',
+  'ui.goal.done-day':'第 {day} 日完成',
+  'ui.goal.done-earlier':'更新前已達成',
+  'ui.goal.open':'尚未完成',
+  'ui.goal.progress':'{value}／{need}',
+  'ui.goal.progress-money':'{value}／{need} G',
+  'ui.goal.progress-days':'{value}／{need} 日',
+  // 手札：人生回顧
+  'ui.recap.over':'這趟旅程已經結束。',
+  'ui.recap.so-far':'到目前為止的旅程。',
+  'ui.recap.counted-since':'標示 * 的次數從{time} 更新後開始累計。',
+  'ui.recap.journey':'旅程',
+  'ui.recap.journey-day':'走到第 {day} 日',
+  'ui.recap.ending':'結局',
+  'ui.recap.ending-battle':'在戰鬥中倒下',
+  'ui.recap.ending-hunger':'因飢餓倒下',
+  'ui.recap.towns':'到過的城鎮',
+  'ui.recap.sites':'到過的野外',
+  'ui.recap.sites-none':'還沒有',
+  'ui.recap.battles':'戰鬥',
+  'ui.recap.battles-count':'勝 {won} 場，逃脫 {fled} 次',
+  'ui.recap.quests':'完成委託',
+  'ui.recap.quests-count':'{n} 件',
+  'ui.recap.works':'打零工',
+  'ui.recap.duties':'治安勤務',
+  'ui.recap.times':'{n} 次',
+  'ui.recap.explorations':'探索',
+  'ui.recap.explorations-count':'{n} 次，{finds} 次有發現',
+  'ui.recap.stamps':'印章（{count}／{max}）',
+  'ui.recap.stamps-none':'還沒有完成的旅程目標。',
+  // 旅程結束與回到戰鬥
+  'ui.end.stamp':'終章',
+  'ui.end.title':'旅程結束',
+  'ui.end.battle':'{time}，{name}在戰鬥中倒下。',
+  'ui.end.hunger':'{time}，{name}因飢餓倒下。',
+  'ui.end.note':'你可以翻閱各分頁回顧這趟旅程。建立新旅程會取代目前的進度，想保留請先匯出紀錄。',
+  'ui.end.notice':'旅程已結束。你可以匯出紀錄或建立新旅程。',
+  'ui.end.export':'匯出紀錄',
+  'ui.end.new-journey':'建立新旅程',
+  'ui.fight.back':'回到戰鬥',
+  'ui.fight.back-result':'回到戰鬥結果',
 };
 
 'use strict';
@@ -1361,7 +1656,9 @@ function townId(i){return 'town-'+i;}
 // A name in the current language, or the game data's Chinese name.
 function nameOf(kind,id,name){return TEXT_NAMES[textLanguage]?.[kind][id]??name;}
 function withArticle(name){return (TEXT_NAMES[textLanguage]?.the??'')+name;}
-function placeText(id){const p=placeById(id),name=nameOf('place',id,p.name);return p.kind==='town'?name:withArticle(name);}
+// A place on its own, as in a heading or list; placeText is for the middle of a sentence.
+function placeName(id){return nameOf('place',id,placeById(id).name);}
+function placeText(id){const name=placeName(id);return placeById(id).kind==='town'?name:withArticle(name);}
 // How each kind of variable is checked in a save (w) and shown.
 const wholeNumber={valid:v=>Number.isSafeInteger(v)&&v>=0,show:String};
 const TEXT_VARIABLES={
@@ -1418,15 +1715,23 @@ function validCoded(group,v){
   if(!v||typeof v!=='object'||Array.isArray(v)||!hasText(group,v.id))return false;
   const {id,...values}=v;return validValues(group+'.'+id,values);
 }
+// A language may give {one, other} instead of one sentence; the message's only count picks the form.
+function sentenceOf(id,values){
+  const line=TEXT_LANGUAGES[textLanguage][id];if(typeof line==='string')return line;
+  const count=Object.keys(TEXT_MESSAGES[id]).find(k=>TEXT_MESSAGES[id][k]==='count');
+  return values[count]===1?line.one:line.other;
+}
 // The sentence in order: plain text, and {id, text} wherever a person is named.
 function textPieces(id,values={}){
-  return TEXT_LANGUAGES[textLanguage][id].split(/\{(\w+)\}/).map((part,i)=>{
+  return sentenceOf(id,values).split(/\{(\w+)\}/).map((part,i)=>{
     if(i%2===0)return part;
     const kind=TEXT_MESSAGES[id][part],text=TEXT_VARIABLES[kind].show(values[part]);
     return kind==='person'?{id:values[part].id,text}:text;
   });
 }
 function textOf(id,values){return textPieces(id,values).map(p=>p.text??p).join('');}
+// Whole sentences shown one after another; some languages put a space between them.
+function joinSentences(...sentences){return sentences.filter(Boolean).join(TEXT_NAMES[textLanguage]?.gap??'');}
 // Only the player has no role; that name is the player's own words.
 function personText(n){return Object.hasOwn(n,'role')?n.nameText??textOf('person.'+n.name):n.name;}
 function validPersonText(n){return Object.hasOwn(n,'nameText')?typeof n.nameText==='string'&&!Object.hasOwn(n,'name'):hasText('person',n.name);}
@@ -1541,8 +1846,9 @@ function worldMinuteOfHourAt(value) {
   return assertWorldMinute(value) % 60;
 }
 
-function worldTimeLabel(value) {
-  return `第 ${worldDayAt(value)} 日 ${String(worldHourAt(value)).padStart(2, '0')}:${String(worldMinuteOfHourAt(value)).padStart(2, '0')}`;
+function worldTimeLabel(value, id = 'time.label') {
+  const clock = `${String(worldHourAt(value)).padStart(2, '0')}:${String(worldMinuteOfHourAt(value)).padStart(2, '0')}`;
+  return textOf(id, { day: worldDayAt(value), clock });
 }
 
 function nextWorldMidnight(value) {
@@ -2002,7 +2308,7 @@ function localRouteLabel(p){
 }
 function playerLocalLabel(){
   const l=s.playerLocal;
-  return l.path?localRouteLabel(l.path)+(s.playerActivity?.kind==='localTravel'?'（途中）':'（停留）'):placeById(l.placeId).name;
+  return l.path?textOf(s.playerActivity?.kind==='localTravel'?'place.moving':'place.stopped',{place:localRouteLabel(l.path)}):placeName(l.placeId);
 }
 function localTravelAllowed(kind){
   return !s.playerLocal||banditHuntEnabled()&&kind==='hunt'&&!!banditKnownHere(s,s.player)||['wait','rest','heal'].includes(kind)||kind==='explore'&&!s.playerLocal.path&&playerExplorationAvailable()||(!s.playerLocal.path&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).length>0);
@@ -2102,7 +2408,7 @@ function roadLeg(t){
   return t.road.direction===1?{road:t.road,route:{...r,length:at}}:{road:{...t.road,distance:t.road.distance-at},route:{...r,length:r.length-at}};
 }
 function roadLegMinutes(t){const l=roadLeg(t);return roadEstimate(l.road,s.player.stamina,...actorRoadStats(s.player),l.route).minutes;}
-function entranceName(id){const l=localLinkById(id);return endpointName(l.a.kind==='road'?l.b:l.a)+'入口';}
+function entranceName(id){const l=localLinkById(id);return textOf('place.entrance',{place:endpointId(l.a.kind==='road'?l.b:l.a)});}
 function approachRoadEntrance(id){
   if(!s?.playerRoad||blocked())return false;
   const t=s.playerRoad,target=knownRoadEntrances(t).find(e=>e.id===id);
@@ -2770,7 +3076,7 @@ function createCharacter(world,name,loc,gold,extra={}){
   world.nextCharacterId++;
   return {...(extra.role?initialNpcLife(loc):{}),...extra,id,name,loc,gold,placeKnowledge:initialPlaceKnowledge(world,loc)};
 }
-function newGame(name,seed){let v=Number(seed);s=attachWorldClock({v:5,textFormat:TEXT_FORMAT,r:Number.isFinite(v)&&seed!==''?v>>>0:(Date.now()>>>0),seed:0,worldMinute:minuteAt(CONFIG.start.day,8),player:null,towns:[],npcs:[],nextCharacterId:1,quests:[],qid:0,log:[],battle:null,dead:false});s.placeState=initialResourceState(s.day);s.player=createCharacter(s,name.trim()||'無名旅人',CONFIG.start.loc,CONFIG.start.gold,{hp:CONFIG.start.hp,maxhp:CONFIG.start.hp,...Object.fromEntries(goodIds.map(k=>[k,CONFIG.start[k]??0])),xp:CONFIG.start.xp,level:CONFIG.start.level,rep:CONFIG.start.rep,...initialPlayerLife(CONFIG.start.loc)});s.seed=s.r;s.towns=towns.map((_,i)=>({stock:goodIds.map((k,g)=>materialRule(g)?materialRule(g).opening[i]:rand(...(minuteNpcEnabled()&&g===0?lifeConfig.foodStock:CONFIG.market[k+'Stock']))),danger:rand(...CONFIG.world.initialDanger)}));s.npcs=names.map((n,i)=>createCharacter(s,n,rand(0,towns.length-1),rand(...CONFIG.npc.initialGold),{role:roles[i%roles.length],bold:rand(...CONFIG.npc.initialBold),cargo:goodIds.map(()=>0),wins:0,action:{id:'ready'}}));for(let i=0;i<towns.length;i++)makeQuests(i);if(CONFIG.equipment.enabled)Equipment.initialize(s);log('journal.journey-start');if(RELEASE_VERSION===6){s.v=6;if(!initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening))||!initializeBandits(s,RELEASE_MODEL)||!validRelease(ensureRumors(ensureChronicle(s))))throw Error('invalid release initialization');}commit()}
+function newGame(name,seed){let v=Number(seed);s=attachWorldClock({v:5,textFormat:TEXT_FORMAT,r:Number.isFinite(v)&&seed!==''?v>>>0:(Date.now()>>>0),seed:0,worldMinute:minuteAt(CONFIG.start.day,8),player:null,towns:[],npcs:[],nextCharacterId:1,quests:[],qid:0,log:[],battle:null,dead:false});s.placeState=initialResourceState(s.day);s.player=createCharacter(s,name.trim()||textOf('ui.title.default-name'),CONFIG.start.loc,CONFIG.start.gold,{hp:CONFIG.start.hp,maxhp:CONFIG.start.hp,...Object.fromEntries(goodIds.map(k=>[k,CONFIG.start[k]??0])),xp:CONFIG.start.xp,level:CONFIG.start.level,rep:CONFIG.start.rep,...initialPlayerLife(CONFIG.start.loc)});s.seed=s.r;s.towns=towns.map((_,i)=>({stock:goodIds.map((k,g)=>materialRule(g)?materialRule(g).opening[i]:rand(...(minuteNpcEnabled()&&g===0?lifeConfig.foodStock:CONFIG.market[k+'Stock']))),danger:rand(...CONFIG.world.initialDanger)}));s.npcs=names.map((n,i)=>createCharacter(s,n,rand(0,towns.length-1),rand(...CONFIG.npc.initialGold),{role:roles[i%roles.length],bold:rand(...CONFIG.npc.initialBold),cargo:goodIds.map(()=>0),wins:0,action:{id:'ready'}}));for(let i=0;i<towns.length;i++)makeQuests(i);if(CONFIG.equipment.enabled)Equipment.initialize(s);log('journal.journey-start');if(RELEASE_VERSION===6){s.v=6;if(!initializeNewEconomy(s,regionalEconomyProfiles().map(x=>x.opening))||!initializeBandits(s,RELEASE_MODEL)||!validRelease(ensureRumors(ensureChronicle(s))))throw Error('invalid release initialization');}commit()}
 function marketCap(g,i=0,world=s){const base=minuteNpcEnabled()&&g===0?lifeConfig.foodCap:materialRule(g)?.cap??CONFIG.market.stockCap;return world?.v===6?regionalScale(i,base)*marketVolumeScale(world):base;}
 function goodBasePrice(i,g){return towns[i][goodIds[g]];}
 function price(i,g,stock=s.towns[i].stock[g]){let base=goodBasePrice(i,g),food=minuteNpcEnabled()&&g===0;const target=marketTarget(i,g),step=(food?lifeConfig.foodPriceStep:materialRule(g)?.priceStep??CONFIG.market.priceStockStep)*(s.v===6?CONFIG.regionalEconomy.size[i]/100:1)*marketVolumeScale(s);return clamp(base+Math.floor((target-stock)/step),CONFIG.market.buyMin,CONFIG.market.buyMax)}function sellPrice(i,g){return Math.max(CONFIG.market.sellMin,price(i,g)-CONFIG.market.spread)}function inventory(g){return goodIds[g]}
@@ -4476,14 +4782,14 @@ function validJournal(w){
 const JOURNEY_GOALS=[
   {id:'afar',stamp:'遠行',name:'第一次抵達其他城鎮',need:1,value:w=>visitedTowns(w).length-1},
   {id:'towns',stamp:'五城',name:'走遍五城',need:5,value:w=>visitedTowns(w).length},
-  {id:'savings',stamp:'積蓄',name:'持有 200 G',need:200,value:w=>w.player.gold,unit:' G'},
+  {id:'savings',stamp:'積蓄',name:'持有 200 G',need:200,value:w=>w.player.gold,unit:'money'},
   {id:'trust',stamp:'信用',name:'完成 3 件委託',need:3,value:w=>w.chronicle.counts.quests},
   {id:'work',stamp:'零工',name:'第一次打零工',need:1,value:w=>w.chronicle.counts.works},
   {id:'duty',stamp:'勤務',name:'第一次完成治安勤務或駐防',need:1,value:w=>w.chronicle.counts.duties},
   {id:'victory',stamp:'除匪',name:'第一次擊敗匪徒',need:1,value:w=>w.chronicle.counts.won},
   {id:'wild',stamp:'入野',name:'第一次走進野外場所',need:1,value:w=>visitedSites(w).length},
   {id:'find',stamp:'尋得',name:'第一次主動探索有發現',need:1,value:w=>w.chronicle.counts.finds},
-  {id:'month',stamp:'滿月',name:'活過 30 日',need:30,value:w=>w.day-1,unit:' 日'}
+  {id:'month',stamp:'滿月',name:'活過 30 日',need:30,value:w=>w.day-1,unit:'days'}
 ];
 const CHRONICLE_COUNTS=['won','fled','quests','works','duties','explorations','finds'],SURVEY_RECENT=5;
 function visitedPlaces(w){return Object.entries(w.player.placeKnowledge?.places??{}).filter(([,p])=>p.visited).map(([id])=>placeById(id));}
@@ -7477,17 +7783,19 @@ function blocked(){return s.dead||!!s.battle||!!s.playerActivity}function accept
 function questValue(q){return q.type==='delivery'?{id:'delivery',good:goodIds[q.g],to:townId(q.to)}:{id:'hunt',town:townId(q.from)}}function questName(q){return TEXT_VARIABLES.quest.show(questValue(q))}function complete(id){if(townBlocked())return;let q=s.quests.find(q=>q.id===id);if(!q||!playerTownQuest(q))return;if(transportQuest(q)&&q.returning){if(handoffTransport(q,s.player))commit();return;}if(s.day>q.until||q.to!==s.player.loc)return;if(s.v===6){if(!settleTownQuestReward(q,s.player))return;}else{if(q.type==='delivery'){let k=inventory(q.g);if(s.player[k]<q.qty)return;s.player[k]-=q.qty;s.towns[q.to].stock[q.g]=Math.min(marketCap(q.g),s.towns[q.to].stock[q.g]+q.qty)}else if(!q.done)return;s.player.gold+=q.reward;}q.status='done';countChronicle('quests');s.player.rep+=CONFIG.quest.completeRep;gain(CONFIG.quest.completeXp);log('journal.quest-done',{quest:questValue(q),reward:q.reward,rep:CONFIG.quest.completeRep});commit()}
 function gain(x){if(CONFIG.ability.enabled)return;s.player.xp+=x;while(s.player.xp>=s.player.level*CONFIG.growth.xpPerLevel){s.player.xp-=s.player.level*CONFIG.growth.xpPerLevel;s.player.level++;s.player.maxhp+=CONFIG.growth.hpPerLevel;s.player.hp=Math.min(s.player.maxhp,s.player.hp+CONFIG.growth.hpPerLevel);log('journal.level-up',{level:s.player.level})}}function hunt(){if(banditHuntEnabled()){if(!blocked()&&banditKnownHere(s,s.player))runLifeActivity('hunt');return;}if(townBlocked()||s.towns[s.player.loc].danger===0)return;if(minuteNpcEnabled()){runLifeActivity('hunt');return;}tick('hunt');if(!s.dead){if(s.towns[s.player.loc].danger>0)startBattle(true);else{log('journal.bandits-gone');let q=s.quests.find(q=>q.type==='hunt'&&q.status==='active'&&q.from===s.player.loc&&!q.done);if(q){expireTownQuest(q);log('journal.quest-cancelled',{quest:questValue(q)})}}}commit()}function startBattle(h,district=null,roadDanger=null,targetId=null){if(h&&banditHuntEnabled()&&banditKnownHere(s,s.player)!==targetId)return false;const g=banditEnabled()?(h?(banditHuntEnabled()?banditGroupAt(s,s.player,targetId):banditTarget(s,banditTownGroups(s,s.player.loc))):s.banditState.groups.find(g=>g.id===s.playerRoad?.risk?.banditId)):null;if(banditEnabled()&&!g)return false;let d=g?.strength??roadDanger??s.towns[district??s.player.loc].danger;s.battle={hp:CONFIG.combat.enemyBaseHp+d*CONFIG.combat.enemyHpPerDanger,max:CONFIG.combat.enemyBaseHp+d*CONFIG.combat.enemyHpPerDanger,atk:CONFIG.combat.enemyBaseAtk+d,hunt:h,...(g?{banditId:g.id}:{}),...(district===null?{}:{district})};beginBattleRecord(h,district??s.player.loc);log(h?'journal.bandits-found':'journal.bandit-ambush')}function enemyTurn(){let b=s.battle;if(!b)return;ensureEquipment();let dmg=Math.max(1,rand(CONFIG.combat.enemyDamageMin,b.atk)-defenseBonus(s.player)-gearBonus(s.player,'defend'));s.player.hp=Math.max(0,s.player.hp-dmg);trainAbility(s.player,'defend');gearWear(s.player,'defend');battleMessage('battle.hurt',{damage:dmg},true);if(s.player.hp===0){endBattleRecord('dead','battle.died');s.dead=true;s.battle=null;closeNpcWorkOnDeath();log('battle.died',{},'player',true)}}function battleActionTime(){if(!minuteNpcEnabled())return true;advancePlayerTime(5,'battle');if(s.dead){endBattleRecord('dead','battle.starved');s.battle=null;commit();return false;}return true;}
 function attack(){if(!s.battle||s.dead||!battleActionTime())return;ensureEquipment();let b=s.battle,dmg=rand(...CONFIG.combat.playerDamage)+Math.min(Number.MAX_SAFE_INTEGER-Math.max(...CONFIG.combat.playerDamage),attackBonus(s.player)+gearBonus(s.player,'attack'));b.hp=Math.max(0,b.hp-dmg);trainAbility(s.player,'attack');gearWear(s.player,'attack');battleMessage('battle.hit',{damage:dmg});if(!b.hp){let loot=rand(...CONFIG.combat.loot);grantBattleLoot(s,s.player,loot);const district=b.district??s.player.loc;if(banditEnabled()){if(!loseBanditStrength(s,b.banditId))throw Error('missing battle group');}else s.towns[district].danger=Math.max(0,s.towns[district].danger-CONFIG.combat.dangerReduction);let q=s.quests.find(q=>q.type==='hunt'&&q.status==='active'&&!q.done&&(banditHuntEnabled()?q.banditId===b.banditId&&!banditGroupById(s,b.banditId):q.from===district));if(q)q.done=true;if(banditHuntEnabled()&&b.hunt)observeBanditSite(s,s.player);if(minuteNpcEnabled())refreshHuntObjectives();equipmentDrop(s.player);endBattleRecord('victory','battle.victory',{gold:loot});s.battle=null;gain(CONFIG.combat.victoryXp);log('battle.victory',{gold:loot})}else enemyTurn();commit()}function flee(){if(!s.battle||s.dead||!battleActionTime())return;if(rng()<CONFIG.combat.fleeChance){endBattleRecord('fled','battle.fled');s.battle=null;log('battle.fled')}else{battleMessage('battle.flee-failed',{},true);enemyTurn()}commit()}
+// Text from the tables, ready for HTML.
+function uiText(id,values){return esc(textOf(id,values));}
 function btn(text,action,disabled=false,cls=''){return `<button class="${cls}" onclick="${action}" ${disabled?'disabled':''}>${text}</button>`}function stat(n,v,sub=''){return `<div class="stat"><small>${n}</small><strong>${v}</strong>${sub}</div>`}
 // Ongoing work (to-do) and contracts on offer (board) are separate sections; the person summary shows the same contract records.
 function moneyText(value){return '<span class="money">'+esc(value)+' G</span>'}
 function moneyMarkup(t){return esc(t).replace(/([+−-]?\d+) G/g,'<span class="money">$1 G</span>')}
 function actionReasons(reasons){return reasons.length?'<div class="action-reason">'+esc(reasons.join(' · '))+'</div>':''}
-function blockedReason(){return s.dead?'旅程已結束':s.battle?'戰鬥中':s.playerActivity?'活動進行中':''}
+function blockedReason(){return s.dead?textOf('ui.reason.dead'):s.battle?textOf('ui.reason.battle'):s.playerActivity?textOf('ui.reason.activity'):''}
 // Shared reasons appear once; partial ones name the affected actions.
 function groupedActionReasons(items){
   const groups=new Map();
   for(const {name,reasons} of items)for(const r of reasons)groups.set(r,[...(groups.get(r)??[]),name]);
-  return actionReasons([...groups].map(([r,names])=>names.length===items.length?r:names.join('、')+'：'+r));
+  return actionReasons([...groups].map(([r,names])=>names.length===items.length?r:textOf('ui.reason.for',{names:names.join(textOf('list.separator')),reason:r})));
 }
 function townQuestReasons(q){
   if(blocked())return [blockedReason()];
@@ -7587,9 +7895,9 @@ function runContractUI(id,action,issuer){
 }
 // Shared presentation-only elapsed time. Input and simulation stay in integer minutes.
 function durationText(minutes){
-  if(!Number.isSafeInteger(minutes)||minutes<0)return '無法估算';
+  if(!Number.isSafeInteger(minutes)||minutes<0)return textOf('duration.unknown');
   const days=Math.floor(minutes/MINUTES_PER_DAY),hours=Math.floor(minutes%MINUTES_PER_DAY/60),rest=minutes%60;
-  return [days?days+' 天':'',hours?hours+' 小時':'',rest||!days&&!hours?rest+' 分鐘':''].filter(Boolean).join(' ');
+  return [days?textOf('duration.days',{n:days}):'',hours?textOf('duration.hours',{n:hours}):'',rest||!days&&!hours?textOf('duration.minutes',{n:rest}):''].filter(Boolean).join(' ');
 }
 function roadTimeText(roads){return minuteNpcEnabled()?durationText(roads*lifeConfig.roadMinutes):roads+' 日'}
 function deliveryDistance(to){
@@ -7817,7 +8125,7 @@ function map(){
 }
 const roadModeNames={rush:'全力趕路',steady:'穩定步行',stopgo:'走走停停',carriage:'搭乘馬車'};
 const roadContactNames={passive:'被動接觸',active:'主動接觸',avoid:'避開接觸'};
-function roadRouteLabel(t){const r=roadById(t.road.roadId);return towns[t.to===r.a?r.b:r.a].n+' → '+(t.entryTarget?entranceName(t.entryTarget):towns[t.to].n);}
+function roadRouteLabel(t){const r=roadById(t.road.roadId);return placeName(townId(t.to===r.a?r.b:r.a))+' → '+(t.entryTarget?entranceName(t.entryTarget):placeName(townId(t.to)));}
 function roadArrivalMarkup(t){
   const p=t.road,eta=roadLegMinutes(t),l=roadLeg(t);
   return '<small>'+roadModeNames[p.mode]+(p.resting?' · 正在恢復體力':'')+' · 預計抵達 '+worldTimeLabel(s.worldMinute+eta)+'<span class="wide-only"> · 距目的地 '+(roadRemaining(l.road,l.route)/ROAD_UNIT).toFixed(1)+' 路程</span></small>';
@@ -8072,7 +8380,7 @@ function askConfirm(message,again=null){
   openPageConfirm(message,again);
   return false;
 }
-function showNotice(message){openPageDialog(message,'<button type="button" data-answer="ok">知道了</button>');}
+function showNotice(message){openPageDialog(message,'<button type="button" data-answer="ok">'+uiText('ui.dialog.ok')+'</button>');}
 function pageDialogOpen(){return !!document.getElementById('page-confirm')?.open;}
 // The page may have been drawn again meanwhile, so find the control by its action.
 function repeatableAction(event){
@@ -8098,7 +8406,7 @@ function openPageDialog(message,buttons){
 function openPageConfirm(message,again){
   const repeat=again??repeatableAction(globalThis.event);
   if(!repeat)return false;
-  const agreed=[...confirmedMessages,message],d=openPageDialog(message,'<button type="button" data-answer="yes">確定</button><button type="button" class="alt" data-answer="no">取消</button>');
+  const agreed=[...confirmedMessages,message],d=openPageDialog(message,'<button type="button" data-answer="yes">'+uiText('ui.dialog.yes')+'</button><button type="button" class="alt" data-answer="no">'+uiText('ui.dialog.no')+'</button>');
   if(!d)return false;
   d.querySelector('[data-answer=yes]').addEventListener('click',()=>{
     d.remove();
@@ -8436,7 +8744,7 @@ let journalView='player';
 function setJournalView(view){if(['player','world','all'].includes(view)){const log=document.querySelector?.('#journey-journal .log');if(log)log.scrollTop=0;journalView=view;render()}}
 function personMention(id,text){
   const name=esc(text),n=[s.player,...s.npcs,...dormantVisitors()].find(n=>n.id===id);
-  return n?btn(name,'openPerson('+id+')',!!s.battle,'person-name'):'<span class="historical-person" title="人物已離開，無保留資料" aria-label="'+name+'（已離開，無保留資料）">'+name+'</span>';
+  return n?btn(name,'openPerson('+id+')',!!s.battle,'person-name'):'<span class="historical-person" title="'+uiText('ui.journal.person-gone')+'" aria-label="'+uiText('ui.journal.person-gone-label',{name:text})+'">'+name+'</span>';
 }
 // Older sentences mark people by position.
 function journalPieces(e){
@@ -8452,19 +8760,19 @@ function journalText(e){
   return html+moneyMarkup(plain);
 }
 function battleLines(b){
-  return '<div class="battle-lines" tabindex="0" aria-label="戰鬥訊息">'+((b?.lines||[]).map((t,i)=>'<div'+(b.warningLines?.[i]?' class="journal-warning"':'')+'>'+moneyMarkup(messageText(t))+'</div>').join('')||'<small>尚無新的戰鬥訊息。</small>')+'</div>';
+  return '<div class="battle-lines" tabindex="0" aria-label="'+uiText('ui.journal.battle-lines')+'">'+((b?.lines||[]).map((t,i)=>'<div'+(b.warningLines?.[i]?' class="journal-warning"':'')+'>'+moneyMarkup(messageText(t))+'</div>').join('')||'<small>'+uiText('ui.journal.battle-empty')+'</small>')+'</div>';
 }
 function journalMarkup(){
-  const tabs=['player','world','all'],labels=['我的旅程','世界動態','全部'];
+  const tabs={player:'ui.journal.own',world:'ui.journal.world',all:'ui.journal.all'};
   const entries=s.log.filter(e=>journalView==='all'||e.category===journalView);
-  return '<div class="panel" id="journey-journal"><h2>旅程紀錄</h2><div class="actions journal-switch">'+tabs.map((t,i)=>btn(labels[i],"setJournalView('"+t+"')",false,t===journalView?'':'alt')).join('')+'</div>'+
-    (journalView!=='all'&&s.log.some(e=>!e.category)?'<small>舊紀錄請見「全部」。</small>':'')+
-    '<div class="log">'+(entries.map(e=>'<div class="entry'+(e.warning?' journal-warning':'')+'"><span class="tag">第 '+e.day+' 日</span> '+journalText(e)+'</div>').join('')||'<small>尚無紀錄。</small>')+'</div>'+
-    (!s.battle&&s.battleRecord?.outcome!=='active'&&s.battleRecord?'<details id="recent-battle"><summary>最近一場戰鬥 · '+({victory:'勝利',fled:'逃脫',dead:'敗北'}[s.battleRecord.outcome])+' · 第 '+s.battleRecord.day+' 日</summary>'+battleLines(s.battleRecord)+'</details>':'')+'</div>';
+  return '<div class="panel" id="journey-journal"><h2>'+uiText('ui.diary.log')+'</h2><div class="actions journal-switch">'+Object.entries(tabs).map(([t,label])=>btn(uiText(label),"setJournalView('"+t+"')",false,t===journalView?'':'alt')).join('')+'</div>'+
+    (journalView!=='all'&&s.log.some(e=>!e.category)?'<small>'+uiText('ui.journal.older')+'</small>':'')+
+    '<div class="log">'+(entries.map(e=>'<div class="entry'+(e.warning?' journal-warning':'')+'"><span class="tag">'+uiText('time.day',{day:e.day})+'</span> '+journalText(e)+'</div>').join('')||'<small>'+uiText('ui.journal.empty')+'</small>')+'</div>'+
+    (!s.battle&&s.battleRecord?.outcome!=='active'&&s.battleRecord?'<details id="recent-battle"><summary>'+uiText('ui.journal.recent-'+s.battleRecord.outcome,{day:s.battleRecord.day})+'</summary>'+battleLines(s.battleRecord)+'</details>':'')+'</div>';
 }
 
 let diaryView='log';
-const diaryViews={log:'旅程紀錄',rumors:textOf('rumor.title'),goals:'旅程目標',recap:'人生回顧'};
+const diaryViews={log:'ui.diary.log',rumors:'rumor.title',goals:'ui.diary.goals',recap:'ui.diary.recap'};
 function setDiaryView(k){
   if(!Object.hasOwn(diaryViews,k))return false;
   diaryView=k;
@@ -8473,23 +8781,26 @@ function setDiaryView(k){
   return true;
 }
 function openRecap(){setDiaryView('recap');return setTab('diary');}
-function goalStamp(g,done,label=''){return '<span class="goal-stamp'+(done?' done':'')+'" '+(label?'role="img" aria-label="'+label+'"':'aria-hidden="true"')+'>'+g.stamp[0]+'<br>'+g.stamp[1]+'</span>';}
-function stampDay(day){return day?'第 '+day+' 日':'更新前已達成';}
+// Two characters stand one above the other; longer names break at spaces and use smaller type.
+function stampLines(text){return (text.length===2?[...text]:text.split(' ')).map(esc).join('<br>');}
+function stampSize(text){return text.length===2?'':' words';}
+function goalStamp(g,done,label=''){const text=TEXT_VARIABLES.stamp.show(g.id);return '<span class="goal-stamp'+stampSize(text)+(done?' done':'')+'" '+(label?'role="img" aria-label="'+esc(label)+'"':'aria-hidden="true"')+'>'+stampLines(text)+'</span>';}
+function stampDay(day){return day?uiText('time.day',{day}):uiText('ui.goal.done-earlier');}
 function goalsMarkup(){
   const c=s.chronicle;
-  return '<div class="panel"><h2>旅程目標</h2><small>想做就做，不做也沒有懲罰。蓋過的印章會留到這趟旅程結束。</small><ul class="goal-list">'+JOURNEY_GOALS.map(g=>{
+  return '<div class="panel"><h2>'+uiText('ui.diary.goals')+'</h2><small>'+uiText('ui.goal.note')+'</small><ul class="goal-list">'+JOURNEY_GOALS.map(g=>{
     const done=Object.hasOwn(c.stamps,g.id),value=Math.max(0,Math.min(g.need,g.value(s)));
-    return '<li class="goal">'+goalStamp(g,done)+'<strong>'+g.name+'</strong><small>'+(done?(c.stamps[g.id]?stampDay(c.stamps[g.id])+'完成':stampDay(0)):g.need>1?value+'／'+g.need+(g.unit??''):'尚未完成')+'</small></li>';
+    return '<li class="goal">'+goalStamp(g,done)+'<strong>'+esc(TEXT_VARIABLES.stampGoal.show(g.id))+'</strong><small>'+(done?(c.stamps[g.id]?uiText('ui.goal.done-day',{day:c.stamps[g.id]}):stampDay(0)):g.need>1?uiText('ui.goal.progress'+(g.unit?'-'+g.unit:''),{value,need:g.need}):uiText('ui.goal.open'))+'</small></li>';
   }).join('')+'</ul></div>';
 }
-function endingText(){return s.battleRecord?.outcome==='dead'?'在戰鬥中倒下':'因飢餓倒下';}
+function endingKind(){return s.battleRecord?.outcome==='dead'?'battle':'hunger';}
 function recapMarkup(){
-  const c=s.chronicle,n=c.counts,places=list=>list.map(p=>esc(p.name)).join('、'),row=(k,v)=>'<div class="row"><dt>'+k+'</dt><dd>'+v+'</dd></div>',
+  const c=s.chronicle,n=c.counts,places=list=>list.map(p=>esc(placeName(p.id))).join(uiText('list.separator')),row=(k,v)=>'<div class="row"><dt>'+k+'</dt><dd>'+v+'</dd></div>',
     stamps=JOURNEY_GOALS.filter(g=>Object.hasOwn(c.stamps,g.id));
-  return '<div class="panel"><h2>人生回顧</h2><small>'+(s.dead?'這趟旅程已經結束。':'到目前為止的旅程。')+(chronicleComplete(s)?'':'標示 * 的次數從'+worldTimeLabel(c.since)+' 更新後開始累計。')+'</small><dl class="recap">'+
-    [['旅程','走到第 '+s.day+' 日'],...(s.dead?[['結局',endingText()]]:[]),['到過的城鎮',places(visitedTowns(s))],['到過的野外',places(visitedSites(s))||'還沒有'],
-      ...[['戰鬥','勝 '+n.won+' 場，逃脫 '+n.fled+' 次'],['完成委託',n.quests+' 件'],['打零工',n.works+' 次'],['治安勤務',n.duties+' 次'],['探索',n.explorations+' 次，'+n.finds+' 次有發現']].map(([k,v])=>[k+(chronicleComplete(s)?'':' *'),v])].map(r=>row(...r)).join('')+
-    '</dl><h3>印章（'+stamps.length+'／'+JOURNEY_GOALS.length+'）</h3>'+(stamps.length?'<ul class="recap-stamps">'+stamps.map(g=>'<li>'+goalStamp(g,true,g.name)+'<small>'+stampDay(c.stamps[g.id])+'</small></li>').join('')+'</ul>':'<small>還沒有完成的旅程目標。</small>')+'</div>';
+  return '<div class="panel"><h2>'+uiText('ui.diary.recap')+'</h2><small>'+joinSentences(uiText(s.dead?'ui.recap.over':'ui.recap.so-far'),chronicleComplete(s)?'':uiText('ui.recap.counted-since',{time:worldTimeLabel(c.since)}))+'</small><dl class="recap">'+
+    [['journey',uiText('ui.recap.journey-day',{day:s.day})],...(s.dead?[['ending',uiText('ui.recap.ending-'+endingKind())]]:[]),['towns',places(visitedTowns(s))],['sites',places(visitedSites(s))||uiText('ui.recap.sites-none')],
+      ...[['battles',uiText('ui.recap.battles-count',{won:n.won,fled:n.fled})],['quests',uiText('ui.recap.quests-count',{n:n.quests})],['works',uiText('ui.recap.times',{n:n.works})],['duties',uiText('ui.recap.times',{n:n.duties})],['explorations',uiText('ui.recap.explorations-count',{n:n.explorations,finds:n.finds})]].map(r=>[...r,chronicleComplete(s)?'':' *'])].map(([k,v,mark=''])=>row(uiText('ui.recap.'+k)+mark,v)).join('')+
+    '</dl><h3>'+uiText('ui.recap.stamps',{count:stamps.length,max:JOURNEY_GOALS.length})+'</h3>'+(stamps.length?'<ul class="recap-stamps">'+stamps.map(g=>'<li>'+goalStamp(g,true,TEXT_VARIABLES.stampGoal.show(g.id))+'<small>'+stampDay(c.stamps[g.id])+'</small></li>').join('')+'</ul>':'<small>'+uiText('ui.recap.stamps-none')+'</small>')+'</div>';
 }
 function rumorContent(r){
   if(r.kind==='market')return textOf('rumor.market',{prices:r.value});
@@ -8516,7 +8827,7 @@ function rumorsMarkup(){
 function diaryMarkup(){
   if(!s.chronicle)return journalMarkup();
   const body={log:journalMarkup,rumors:rumorsMarkup,goals:goalsMarkup,recap:recapMarkup};
-  return '<div class="choice diary-switch" role="group" aria-label="手札內容">'+Object.entries(diaryViews).map(([k,n])=>'<button type="button" data-diary-view="'+k+'" aria-pressed="'+(k===diaryView)+'" onclick="setDiaryView(\''+k+'\')">'+n+'</button>').join('')+'</div>'+
+  return '<div class="choice diary-switch" role="group" aria-label="'+uiText('ui.diary.label')+'">'+Object.entries(diaryViews).map(([k,n])=>'<button type="button" data-diary-view="'+k+'" aria-pressed="'+(k===diaryView)+'" onclick="setDiaryView(\''+k+'\')">'+uiText(n)+'</button>').join('')+'</div>'+
     Object.keys(diaryViews).map(k=>'<div data-diary="'+k+'" id="diary-'+k+'" '+(k===diaryView?'':'hidden')+'>'+body[k]()+'</div>').join('');
 }
 
@@ -8891,15 +9202,15 @@ function lifeActionsPanel(){
       (adjust?'<button class="alt life-adjust-button" type="button" aria-label="調整'+lifeNames[kind]+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(canAdjust?'':'disabled')+'>調整</button>':'')+'</div>';
   }).join('')+'</div>'+lifeAdjustmentForm()+'</div>';
 }
-function hudLocation(){if(s.playerLocal)return playerLocalLabel();const a=playerTrip();return a?roadRouteLabel(a)+(s.playerRoad?'（停留）':'（途中）'):towns[s.player.loc].n;}
+function hudLocation(){if(s.playerLocal)return playerLocalLabel();const a=playerTrip();return a?textOf(s.playerRoad?'place.stopped':'place.moving',{place:roadRouteLabel(a)}):placeName(townId(s.player.loc));}
 function journeyStatusMarkup(){
   const p=s.player,current=k=>k===currentTab()?'aria-current="page"':'',place=hudLocation(),time=worldTimeLabel(s.worldMinute);
   return '<header id="journey-status"><div class="stats player-hud" id="player-hud">'+
-    '<button type="button" class="hud-name" data-tab="self" aria-label="查看'+esc(p.name)+'的資料" onclick="setTab(\'self\')" '+current('self')+'>'+esc(p.name)+'</button>'+
-    '<div class="hud-primary"><span class="hud-clock" aria-label="'+esc(place)+' · '+time+'"><span class="hud-location">'+esc(place)+'</span><span class="hud-time">'+time.replace('第 ','').replace(' 日','日')+'</span></span>'+
-      stat('生命',p.hp+'/'+p.maxhp,'<div class="bar"><i style="width:'+p.hp/p.maxhp*100+'%"></i></div>')+stat('飽食',lifePercent(p.satiety))+stat('體力',lifePercent(p.stamina))+(p.foodShortage?'<small class="alert hud-food-warning">糧食不足</small>':'')+'</div>'+
-    '<div class="hud-secondary">'+stat('財產',moneyText(p.gold))+stat('糧食',p.food)+stat('藥草',p.herb)+'</div>'+
-    '<button type="button" class="hud-settings" data-tab="set" onclick="setTab(\'set\')" '+current('set')+'>設定</button></div>'+activityPanel()+'</header>';
+    '<button type="button" class="hud-name" data-tab="self" aria-label="'+uiText('ui.hud.view-self',{name:p.name})+'" onclick="setTab(\'self\')" '+current('self')+'>'+esc(p.name)+'</button>'+
+    '<div class="hud-primary"><span class="hud-clock" aria-label="'+esc(place)+' · '+time+'"><span class="hud-location">'+esc(place)+'</span><span class="hud-time">'+esc(worldTimeLabel(s.worldMinute,'time.label-short'))+'</span></span>'+
+      stat(uiText('ui.stat.hp'),p.hp+'/'+p.maxhp,'<div class="bar"><i style="width:'+p.hp/p.maxhp*100+'%"></i></div>')+stat(uiText('ui.stat.satiety'),lifePercent(p.satiety))+stat(uiText('ui.stat.stamina'),lifePercent(p.stamina))+(p.foodShortage?'<small class="alert hud-food-warning">'+uiText('ui.hud.food-short')+'</small>':'')+'</div>'+
+    '<div class="hud-secondary">'+stat(uiText('ui.stat.gold'),moneyText(p.gold))+stat(uiText('ui.stat.food'),p.food)+stat(uiText('ui.stat.herb'),p.herb)+'</div>'+
+    '<button type="button" class="hud-settings" data-tab="set" onclick="setTab(\'set\')" '+current('set')+'>'+uiText('ui.tab.set')+'</button></div>'+activityPanel()+'</header>';
 }
 function renderLifeFrame(){
   // Retain live controls and their focus while the real clock advances.
@@ -9002,8 +9313,8 @@ function setDisplay(key,value){
 readUiPreference();applyDisplay();
 wideLayout?.addEventListener?.('change',()=>{if(s)applyTab();});
 function tabsMarkup(){
-  const names={trip:'旅途',town:s.playerLocal?'場所':playerOutsideTown()?'道路':'城鎮',people:'人物',self:'自己',diary:'手札'};
-  return '<nav id="page-tabs" aria-label="分頁">'+Object.entries(names).map(([k,n])=>'<button type="button" data-tab="'+k+'" onclick="setTab(\''+k+'\')" '+(k===currentTab()?'aria-current="page"':'')+'>'+n+'</button>').join('')+'</nav>';
+  const names={trip:'trip',town:s.playerLocal?'site':playerOutsideTown()?'road':'town',people:'people',self:'self',diary:'diary'};
+  return '<nav id="page-tabs" aria-label="'+uiText('ui.tab.label')+'">'+Object.entries(names).map(([k,n])=>'<button type="button" data-tab="'+k+'" onclick="setTab(\''+k+'\')" '+(k===currentTab()?'aria-current="page"':'')+'>'+uiText('ui.tab.'+n)+'</button>').join('')+'</nav>';
 }
 // Life, food, stamina, money and supplies already sit in the status bar on every page.
 function selfSummary(){
@@ -9027,25 +9338,26 @@ function openOwnGear(slot){
   openPerson(s.player.id);personTab(2);return openGearPicker(slot);
 }
 function selfPanel(){
-  return '<div class="panel" id="self-panel"><h2>自己</h2><div id="self-summary">'+selfSummary()+'</div>'+
+  return '<div class="panel" id="self-panel"><h2>'+uiText('ui.tab.self')+'</h2><div id="self-summary">'+selfSummary()+'</div>'+
     '<div id="self-gear">'+selfGearMarkup()+'</div>'+
-    (CONFIG.ability.enabled?'<div class="actions">'+btn('人物能力','openPerson('+s.player.id+')',!!s.battle,'player-ability-button')+'</div><small>查看技能進度，管理裝備與物品。查看期間時間暫停。</small>':'')+'</div>';
+    (CONFIG.ability.enabled?'<div class="actions">'+btn(uiText('ui.self.open'),'openPerson('+s.player.id+')',!!s.battle,'player-ability-button')+'</div><small>'+uiText('ui.self.note')+'</small>':'')+'</div>';
 }
+const GAME_VERSION='0.4-C';
 function settingsPanel(){
   const choice=(key,label,values)=>'<div class="row"><strong>'+label+'</strong><span class="choice" role="group" aria-label="'+label+'">'+values.map(([v,n])=>'<button type="button" data-pref="'+key+'" data-value="'+v+'" aria-pressed="'+(uiPref[key]===v)+'" onclick="setDisplay(\''+key+'\',\''+v+'\')">'+n+'</button>').join('')+'</span></div>';
-  return '<div class="panel" id="settings-panel"><h2>設定</h2><h3>顯示</h3>'+choice('theme','配色',[['paper','日間'],['night','夜間']])+choice('size','文字大小',[['normal','標準'],['large','大']])+
-    '<h3>存檔</h3><div class="row"><div><strong>自動存檔</strong><br><small>進度存在這台裝置的瀏覽器中。</small></div><span class="'+(storageError?'alert':'muted')+'">'+(storageError?'無法儲存':'已開啟')+'</span></div>'+
-    '<div class="row"><div><strong>備份</strong><br><small>換裝置或更新版本前，請先匯出。新版存檔無法在舊版遊戲中開啟。</small></div><div class="actions">'+btn('匯出存檔','exportSave()')+btn('匯入','importSave()')+'</div></div>'+
-    '<h3>這趟旅程</h3><div class="row"><strong>世界種子</strong><span id="world-seed">'+s.seed+'</span></div><div class="row"><div><strong>重新開始</strong><br><small>會取代目前的旅程，執行前會再確認一次。</small></div>'+btn('新旅程','resetGame()',false,'danger')+'</div>'+
-    '<h3>關於</h3><p class="muted">旅人紀事 0.4-C 試玩版。數值與內容可能調整。</p></div>';
+  return '<div class="panel" id="settings-panel"><h2>'+uiText('ui.tab.set')+'</h2><h3>'+uiText('ui.settings.display')+'</h3>'+choice('theme',uiText('ui.settings.theme'),[['paper',uiText('ui.settings.theme-day')],['night',uiText('ui.settings.theme-night')]])+choice('size',uiText('ui.settings.size'),[['normal',uiText('ui.settings.size-normal')],['large',uiText('ui.settings.size-large')]])+
+    '<h3>'+uiText('ui.settings.save')+'</h3><div class="row"><div><strong>'+uiText('ui.settings.autosave')+'</strong><br><small>'+uiText('ui.settings.autosave-note')+'</small></div><span class="'+(storageError?'alert':'muted')+'">'+uiText(storageError?'ui.settings.autosave-failed':'ui.settings.autosave-on')+'</span></div>'+
+    '<div class="row"><div><strong>'+uiText('ui.settings.backup')+'</strong><br><small>'+uiText('ui.settings.backup-note')+'</small></div><div class="actions">'+btn(uiText('ui.settings.export'),'exportSave()')+btn(uiText('ui.settings.import'),'importSave()')+'</div></div>'+
+    '<h3>'+uiText('ui.settings.journey')+'</h3><div class="row"><strong>'+uiText('ui.title.seed')+'</strong><span id="world-seed">'+s.seed+'</span></div><div class="row"><div><strong>'+uiText('ui.settings.restart')+'</strong><br><small>'+uiText('ui.settings.restart-note')+'</small></div>'+btn(uiText('ui.settings.restart-button'),'resetGame()',false,'danger')+'</div>'+
+    '<h3>'+uiText('ui.settings.about')+'</h3><p class="muted">'+uiText('ui.settings.about-note',{version:GAME_VERSION})+'</p></div>';
 }
 function titleMarkup(){
-  return '<div id="title-screen"><svg class="title-map" viewBox="60 0 700 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+mapScenery+roadProfiles.map(r=>'<path class="map-road" d="'+mapArcPath(mapRoadArc(r))+'"/>').join('')+MAP_TOWNS.map(([x,y])=>'<g transform="translate('+x+' '+y+')">'+mapTownMark+'</g>').join('')+'</svg><h1>旅人紀事</h1>'+
-    '<form class="intro" onsubmit="startFromTitle();return false"><p class="title-lead">沒有預言，沒有指定的英雄。<br>你只是帶著一點旅費的旅人。</p><label>旅人姓名<input id="name" maxlength="24" placeholder="無名旅人"></label>'+
+  return '<div id="title-screen"><svg class="title-map" viewBox="60 0 700 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+mapScenery+roadProfiles.map(r=>'<path class="map-road" d="'+mapArcPath(mapRoadArc(r))+'"/>').join('')+MAP_TOWNS.map(([x,y])=>'<g transform="translate('+x+' '+y+')">'+mapTownMark+'</g>').join('')+'</svg><h1'+(textOf('ui.title.name').includes(' ')?' class="words"':'')+'>'+uiText('ui.title.name')+'</h1>'+
+    '<form class="intro" onsubmit="startFromTitle();return false"><p class="title-lead">'+uiText('ui.title.lead-world')+'<br>'+uiText('ui.title.lead-you')+'</p><label>'+uiText('ui.title.your-name')+'<input id="name" maxlength="24" placeholder="'+uiText('ui.title.default-name')+'"></label>'+
     (unreadableSave===null?'':'<div class="unreadable-save" role="alert"><p>'+esc(textOf('save.unreadable'))+'</p><button type="button" class="alt" onclick="exportUnreadableSave()">'+esc(textOf('save.unreadable-export'))+'</button></div>')+
-    '<div class="actions"><button type="submit" class="main">踏上旅途</button><button type="button" onclick="importSave()">匯入存檔</button></div>'+
-    '<details id="title-advanced"><summary>進階設定</summary><label>世界種子<input id="seed" type="number" placeholder="留空則隨機"></label></details>'+
-    '<small>活動、旅行和戰鬥都會花費時間，世界也會同時變化。</small><small>'+(RELEASE_VERSION===6?'本版無法讀取較舊版本的存檔，需要建立新旅程。瀏覽器中的舊存檔不會被刪除。':'本開發版使用獨立 v:5 存檔；不讀取或遷移 v:1／v:2／v:3／v:4，原儲存鍵不變。')+'</small><small>0.4-C 試玩版</small></form></div>';
+    '<div class="actions"><button type="submit" class="main">'+uiText('ui.title.start')+'</button><button type="button" onclick="importSave()">'+uiText('ui.title.import')+'</button></div>'+
+    '<details id="title-advanced"><summary>'+uiText('ui.title.advanced')+'</summary><label>'+uiText('ui.title.seed')+'<input id="seed" type="number" placeholder="'+uiText('ui.title.seed-empty')+'"></label></details>'+
+    '<small>'+uiText('ui.title.note-time')+'</small><small>'+(RELEASE_VERSION===6?uiText('ui.title.note-save'):'本開發版使用獨立 v:5 存檔；不讀取或遷移 v:1／v:2／v:3／v:4，原儲存鍵不變。')+'</small><small>'+uiText('ui.title.version',{version:GAME_VERSION})+'</small></form></div>';
 }
 function startFromTitle(){
   if(unreadableSave!==null&&!askConfirm(textOf('save.unreadable-new'),startFromTitle))return;
@@ -9098,7 +9410,7 @@ function closeFightResult(){
   if(!fightView?.result)return false;
   fightView=null;render();window.scrollTo(0,0);return true;
 }
-function fightStamp(text,quiet=false){return '<span class="fight-stamp'+(quiet?' quiet':'')+'" aria-hidden="true">'+text[0]+'<br>'+text[1]+'</span>';}
+function fightStamp(text,quiet=false){return '<span class="fight-stamp'+stampSize(text)+(quiet?' quiet':'')+'" aria-hidden="true">'+stampLines(text)+'</span>';}
 function fightBar(name,hp,max,cls,detail=''){
   return '<div class="fight-side"><div class="fight-name"><strong>'+esc(name)+'</strong><span>生命 '+hp+'/'+max+'</span></div><div class="bar '+cls+'"><i style="width:'+hp/max*100+'%"></i></div>'+detail+'</div>';
 }
@@ -9121,21 +9433,21 @@ function fightMarkup(){
 function fightPages(){
   return pageMarkup('fight',fightMarkup())+pageMarkup('lines','<h2>戰鬥紀錄</h2>'+battleLines(s.battleRecord));
 }
-function fightBack(){return fighting()?'<div class="fight-back">'+btn(s.battle?'回到戰鬥':'回到戰鬥結果',"setTab('fight')",false,'main')+'</div>':'';}
+function fightBack(){return fighting()?'<div class="fight-back">'+btn(uiText(s.battle?'ui.fight.back':'ui.fight.back-result'),"setTab('fight')",false,'main')+'</div>':'';}
 // The end of a journey takes the place of the trip controls; the other tabs stay readable.
 function journeyEndMarkup(){
-  return '<div class="panel" id="journey-end"><div class="fight-head">'+fightStamp('終章')+'<div><h2 tabindex="-1">旅程結束</h2><small>'+worldTimeLabel(s.worldMinute)+'，'+esc(s.player.name)+endingText()+'。'+'</small></div></div><small>你可以翻閱各分頁回顧這趟旅程。建立新旅程會取代目前的進度，想保留請先匯出紀錄。</small><div class="actions">'+
-    (s.chronicle?btn('人生回顧','openRecap()',false,'recap-link'):'')+btn('匯出紀錄','exportSave()')+btn('建立新旅程','resetGame()',false,'main')+'</div></div>';
+  return '<div class="panel" id="journey-end"><div class="fight-head">'+fightStamp(textOf('ui.end.stamp'))+'<div><h2 tabindex="-1">'+uiText('ui.end.title')+'</h2><small>'+uiText('ui.end.'+endingKind(),{time:worldTimeLabel(s.worldMinute),name:s.player.name})+'</small></div></div><small>'+uiText('ui.end.note')+'</small><div class="actions">'+
+    (s.chronicle?btn(uiText('ui.diary.recap'),'openRecap()',false,'recap-link'):'')+btn(uiText('ui.end.export'),'exportSave()')+btn(uiText('ui.end.new-journey'),'resetGame()',false,'main')+'</div></div>';
 }
 function renderPage(){
   if(!s){if(uiPref.tab!=='trip'){uiPref.tab='trip';saveUiPreference();}app.innerHTML=titleMarkup();return;}
   const b=s.battle,open=s.quests.filter(q=>q.from===s.player.loc&&q.status==='open'&&q.until>=s.day),active=s.quests.filter(playerTownQuest);
   app.innerHTML=journeyStatusMarkup()+'<div class="book'+(fighting()?' spread'+(tabVisible('fight')?' fighting':''):'')+(s.dead?' ended':'')+'">'+(fighting()?fightPages():'')+
-    (s.dead?'<div class="notice alert end-notice"><span>旅程已結束。你可以匯出紀錄或建立新旅程。</span><span class="actions">'+btn('匯出紀錄','exportSave()')+btn('建立新旅程','resetGame()')+'</span></div>':'')+
-    (storageError?'<div class="notice alert"><span>瀏覽器無法自動儲存，請到設定匯出存檔。</span>'+btn('開啟設定',"setTab('set')")+'</div>':'')+
+    (s.dead?'<div class="notice alert end-notice"><span>'+uiText('ui.end.notice')+'</span><span class="actions">'+btn(uiText('ui.end.export'),'exportSave()')+btn(uiText('ui.end.new-journey'),'resetGame()')+'</span></div>':'')+
+    (storageError?'<div class="notice alert"><span>'+uiText('save.not-stored')+'</span>'+btn(uiText('save.open-settings'),"setTab('set')")+'</div>':'')+
     pageMarkup('trip',(s.dead?journeyEndMarkup():'')+'<div class="panel" id="road-navigation">'+mapHeading()+map()+mapRouteMarkup()+knownPlacesMarkup()+(s.dead?'':roadNavigationMarkup())+'</div>'+(s.dead?'':lifeActionsPanel()))+
     pageMarkup('town',townPanel(open,active)+securityPanel()+garrisonPanel()+externalEconomyPanel())+
-    pageMarkup('people',(playerOutsideTown()?'':localPeople())+`<div class="panel" id="world-people"><h2>各地人物的動向</h2><small>常駐人物依飽食、體力、補給與目標安排活動；與你同地或在道路上相遇時才能交易。${playerOutsideTown()?'目前遇見的人列在「'+(s.playerLocal?'場所':'道路')+'」。':''}</small><div id="world-people-list">${worldPeopleRows()}</div></div>`+roster())+
+    pageMarkup('people',(playerOutsideTown()?'':localPeople())+`<div class="panel" id="world-people"><h2>${uiText('ui.people.world-title')}</h2><small>${joinSentences(uiText('ui.people.world-note'),playerOutsideTown()?uiText(s.playerLocal?'ui.people.listed-site':'ui.people.listed-road'):'')}</small><div id="world-people-list">${worldPeopleRows()}</div></div>`+roster())+
     pageMarkup('self',fightBack()+selfPanel())+pageMarkup('diary',diaryMarkup())+pageMarkup('set',fightBack()+settingsPanel())+(fighting()?'':tabsMarkup())+'</div>'+
     `${CONFIG.ability.enabled&&!b?'<dialog id="person-dialog" aria-labelledby="person-title" onclick="personBackdrop(event)" oncancel="personCancel(event)"></dialog>':''}<dialog id="life-warning-dialog" aria-labelledby="life-warning-title" aria-describedby="life-warning-estimate" onclick="lifeWarningBackdrop(event)" oncancel="event.preventDefault();closeLifeWarning()"></dialog>`;
 }
@@ -9208,8 +9520,8 @@ function upgradeRelease(x){
   }catch(e){return x;}
 }
 function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}unreadableSave=null;save();render()}
-function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){showNotice('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}x=upgradeRelease(x);if(!validRelease(x))throw Error();if((s||unreadableSave!==null)&&!askConfirm(s?'以匯入存檔取代目前旅程？':textOf('save.unreadable-import'),()=>installJourney(x)))return;installJourney(x)}catch(e){showNotice('存檔無法讀取或格式不符。')}};f.click()}
-function resetGame(){if(askConfirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
+function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){showNotice(textOf('save.unsupported',{version:x.v}));return}x=upgradeRelease(x);if(!validRelease(x))throw Error();if((s||unreadableSave!==null)&&!askConfirm(textOf(s?'save.replace':'save.unreadable-import'),()=>installJourney(x)))return;installJourney(x)}catch(e){showNotice(textOf('save.invalid'))}};f.click()}
+function resetGame(){if(askConfirm(textOf('save.reset'))){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
 try{let x=JSON.parse(localStorage.getItem(KEY));x=upgradeRelease(x);if(validRelease(x))s=hydrateJourney(x)}catch(e){}
 try{if(!s)unreadableSave=localStorage.getItem(KEY)}catch(e){}
 render();

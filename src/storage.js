@@ -67,8 +67,8 @@ function upgradeRelease(x){
   }catch(e){return x;}
 }
 function installJourney(x){let previous=s;s=hydrateJourney(x);try{render()}catch(e){s=previous;render();throw e}unreadableSave=null;save();render()}
-function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){showNotice('本版不支援 v:'+x.v+' 存檔，請建立新旅程或使用舊版遊戲。');return}x=upgradeRelease(x);if(!validRelease(x))throw Error();if((s||unreadableSave!==null)&&!askConfirm(s?'以匯入存檔取代目前旅程？':textOf('save.unreadable-import'),()=>installJourney(x)))return;installJourney(x)}catch(e){showNotice('存檔無法讀取或格式不符。')}};f.click()}
-function resetGame(){if(askConfirm('建立新旅程會取代目前本機存檔，確定？')){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
+function importSave(){let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let x=JSON.parse(await f.files[0].text());if(x&&Number.isInteger(x.v)&&x.v>=1&&x.v<RELEASE_VERSION){showNotice(textOf('save.unsupported',{version:x.v}));return}x=upgradeRelease(x);if(!validRelease(x))throw Error();if((s||unreadableSave!==null)&&!askConfirm(textOf(s?'save.replace':'save.unreadable-import'),()=>installJourney(x)))return;installJourney(x)}catch(e){showNotice(textOf('save.invalid'))}};f.click()}
+function resetGame(){if(askConfirm(textOf('save.reset'))){s=null;try{localStorage.removeItem(KEY)}catch(e){}render()}}
 try{let x=JSON.parse(localStorage.getItem(KEY));x=upgradeRelease(x);if(validRelease(x))s=hydrateJourney(x)}catch(e){}
 try{if(!s)unreadableSave=localStorage.getItem(KEY)}catch(e){}
 render();

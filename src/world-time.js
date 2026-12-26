@@ -27,8 +27,9 @@ function worldMinuteOfHourAt(value) {
   return assertWorldMinute(value) % 60;
 }
 
-function worldTimeLabel(value) {
-  return `第 ${worldDayAt(value)} 日 ${String(worldHourAt(value)).padStart(2, '0')}:${String(worldMinuteOfHourAt(value)).padStart(2, '0')}`;
+function worldTimeLabel(value, id = 'time.label') {
+  const clock = `${String(worldHourAt(value)).padStart(2, '0')}:${String(worldMinuteOfHourAt(value)).padStart(2, '0')}`;
+  return textOf(id, { day: worldDayAt(value), clock });
 }
 
 function nextWorldMidnight(value) {

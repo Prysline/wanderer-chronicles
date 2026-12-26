@@ -74,7 +74,7 @@ function localRouteLabel(p){
 }
 function playerLocalLabel(){
   const l=s.playerLocal;
-  return l.path?localRouteLabel(l.path)+(s.playerActivity?.kind==='localTravel'?'（途中）':'（停留）'):placeById(l.placeId).name;
+  return l.path?textOf(s.playerActivity?.kind==='localTravel'?'place.moving':'place.stopped',{place:localRouteLabel(l.path)}):placeName(l.placeId);
 }
 function localTravelAllowed(kind){
   return !s.playerLocal||banditHuntEnabled()&&kind==='hunt'&&!!banditKnownHere(s,s.player)||['wait','rest','heal'].includes(kind)||kind==='explore'&&!s.playerLocal.path&&playerExplorationAvailable()||(!s.playerLocal.path&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).length>0);
@@ -174,7 +174,7 @@ function roadLeg(t){
   return t.road.direction===1?{road:t.road,route:{...r,length:at}}:{road:{...t.road,distance:t.road.distance-at},route:{...r,length:r.length-at}};
 }
 function roadLegMinutes(t){const l=roadLeg(t);return roadEstimate(l.road,s.player.stamina,...actorRoadStats(s.player),l.route).minutes;}
-function entranceName(id){const l=localLinkById(id);return endpointName(l.a.kind==='road'?l.b:l.a)+'入口';}
+function entranceName(id){const l=localLinkById(id);return textOf('place.entrance',{place:endpointId(l.a.kind==='road'?l.b:l.a)});}
 function approachRoadEntrance(id){
   if(!s?.playerRoad||blocked())return false;
   const t=s.playerRoad,target=knownRoadEntrances(t).find(e=>e.id===id);

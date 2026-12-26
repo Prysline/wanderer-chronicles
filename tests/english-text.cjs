@@ -33,7 +33,11 @@ try{
     assert.deepEqual([...Object.keys(names[kind]),...waiting].sort(),[...list].sort(),kind);
     for(const name of Object.values(names[kind]))assert(name.trim()&&!CHINESE.test(name),name);
   }
-  for(const [id,text] of Object.entries(en('TEXT_LANGUAGES.en')))assert(untranslated.has(id)||!CHINESE.test(text),text);
+  for(const [id,line] of Object.entries(en('TEXT_LANGUAGES.en')))for(const text of typeof line==='string'?[line]:Object.values(line))assert(untranslated.has(id)||!CHINESE.test(text),text);
+  // One is singular, everything else plural.
+  en("(()=>{TEXT_LANGUAGES.en['test.days']={one:'{n} day',other:'{n} days'};TEXT_MESSAGES['test.days']={n:'count'};})()");
+  assert.deepEqual([0,1,2].map(n=>en('textOf')('test.days',{n})),['0 days','1 day','2 days']);
+  en("(()=>{delete TEXT_LANGUAGES.en['test.days'];delete TEXT_MESSAGES['test.days'];})()");
 
   for(const g of [zh,en])g("newGame('Traveler','42')");
   const say=(id,a)=>en('textOf')(id,a),road=en('roadProfiles[0].id');

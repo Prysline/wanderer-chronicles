@@ -38,7 +38,12 @@ try {
     [zh, t => t.replace("'action.rest':", "'action.nap':'小睡','action.rest':"), /unknown message action\.nap/],
     [rules, t => t + "\nfunction wrong(n){return n.role==='商人';}\n", /core\.js:\d+ compares displayed wording/],
     [rules, t => t + "\nfunction wrong(){log('下雨了。');}\n", /core\.js:\d+ writes wording into the journal/],
-    [rules, t => t + "\nfunction wrong(){log('journal.rain');}\n", /core\.js:\d+ uses unknown message journal\.rain/]
+    [rules, t => t + "\nfunction wrong(){log('journal.rain');}\n", /core\.js:\d+ uses unknown message journal\.rain/],
+    [rules, t => t + "\nfunction wrong(){return textOf('ui.tab.rain');}\n", /core\.js:\d+ uses unknown message ui\.tab\.rain/],
+    // Singular and plural: both forms, both complete, and one count to choose by.
+    [zh, t => t.replace("'duration.days':'{n} 天'", "'duration.days':{one:'{n} 天',other:'幾天'}"), /variables differ in duration\.days/],
+    [zh, t => t.replace("'duration.days':'{n} 天'", "'duration.days':{other:'{n} 天'}"), /missing text for duration\.days/],
+    [zh, t => t.replace("'ui.dialog.ok':'知道了'", "'ui.dialog.ok':{one:'知道了',other:'知道了'}"), /exactly one count in ui\.dialog\.ok/]
   ]) {
     const original = fs.readFileSync(file, 'utf8');
     assert.notEqual(change(original), original);

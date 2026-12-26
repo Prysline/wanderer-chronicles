@@ -3,14 +3,14 @@
 const JOURNEY_GOALS=[
   {id:'afar',stamp:'遠行',name:'第一次抵達其他城鎮',need:1,value:w=>visitedTowns(w).length-1},
   {id:'towns',stamp:'五城',name:'走遍五城',need:5,value:w=>visitedTowns(w).length},
-  {id:'savings',stamp:'積蓄',name:'持有 200 G',need:200,value:w=>w.player.gold,unit:' G'},
+  {id:'savings',stamp:'積蓄',name:'持有 200 G',need:200,value:w=>w.player.gold,unit:'money'},
   {id:'trust',stamp:'信用',name:'完成 3 件委託',need:3,value:w=>w.chronicle.counts.quests},
   {id:'work',stamp:'零工',name:'第一次打零工',need:1,value:w=>w.chronicle.counts.works},
   {id:'duty',stamp:'勤務',name:'第一次完成治安勤務或駐防',need:1,value:w=>w.chronicle.counts.duties},
   {id:'victory',stamp:'除匪',name:'第一次擊敗匪徒',need:1,value:w=>w.chronicle.counts.won},
   {id:'wild',stamp:'入野',name:'第一次走進野外場所',need:1,value:w=>visitedSites(w).length},
   {id:'find',stamp:'尋得',name:'第一次主動探索有發現',need:1,value:w=>w.chronicle.counts.finds},
-  {id:'month',stamp:'滿月',name:'活過 30 日',need:30,value:w=>w.day-1,unit:' 日'}
+  {id:'month',stamp:'滿月',name:'活過 30 日',need:30,value:w=>w.day-1,unit:'days'}
 ];
 const CHRONICLE_COUNTS=['won','fled','quests','works','duties','explorations','finds'],SURVEY_RECENT=5;
 function visitedPlaces(w){return Object.entries(w.player.placeKnowledge?.places??{}).filter(([,p])=>p.visited).map(([id])=>placeById(id));}
