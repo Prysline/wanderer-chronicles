@@ -1050,6 +1050,97 @@ const TEXT_MESSAGES={
   // 行動的確認視窗
   'ui.confirm.carriage-stay':{},
   'ui.confirm.end-activity':{},
+  // 地圖
+  'ui.map.world':{},
+  'ui.map.near':{},
+  'ui.map.zoom-in':{},
+  'ui.map.zoom-out':{},
+  'ui.map.you':{},
+  'ui.map.go':{place:'text'},
+  'ui.map.look':{place:'text'},
+  'ui.map.ask':{place:'text'},
+  'ui.map.here':{place:'text'},
+  'ui.map.route':{place:'text',route:'text'},
+  'ui.map.no-route':{place:'text'},
+  // 移動方式與接觸意願
+  'ui.road.mode':{},
+  'ui.road.mode-rush':{},
+  'ui.road.mode-steady':{},
+  'ui.road.mode-stopgo':{},
+  'ui.road.mode-carriage':{},
+  'ui.road.contact':{},
+  'ui.road.contact-passive':{},
+  'ui.road.contact-active':{},
+  'ui.road.contact-avoid':{},
+  // 出發前的設定
+  'ui.road.setup':{},
+  'ui.road.setup-title':{place:'text'},
+  'ui.road.length':{length:'text'},
+  'ui.road.about':{time:'text'},
+  'ui.road.arrive-guess':{time:'text'},
+  'ui.road.fare':{fee:'money'},
+  'ui.road.note-entrance':{},
+  'ui.road.note-fare':{},
+  'ui.road.note-risk':{},
+  'ui.road.no-carriage':{},
+  'ui.road.no-fare':{},
+  'ui.road.depart':{},
+  'ui.road.choose':{},
+  // 前往與停留
+  'ui.road.go':{place:'text'},
+  'ui.road.go-on':{place:'text'},
+  'ui.road.go-back':{place:'text'},
+  'ui.road.go-back-fee':{place:'text',fee:'money'},
+  'ui.road.go-back-poor':{place:'text'},
+  'ui.road.status':{},
+  'ui.road.parked':{},
+  'ui.road.moving':{},
+  'ui.road.resting':{},
+  'ui.road.left':{left:'text'},
+  'ui.road.left-of':{left:'text',length:'text'},
+  'ui.road.arrive':{time:'text'},
+  'ui.road.carriage-paid':{fee:'money',time:'text'},
+  'ui.road.note-stop':{},
+  'ui.road.local-note':{},
+  // 野外與道路上的分頁
+  'ui.place.on-path':{},
+  'ui.place.on-road':{},
+  'ui.place.outside-note':{},
+  'ui.place.path-note':{},
+  'ui.place.resources':{},
+  'ui.place.no-resources':{},
+  'ui.place.resource-special':{good:'good'},
+  'ui.place.resource-cache':{good:'good'},
+  'ui.place.resource-seen':{condition:'text',time:'text'},
+  'ui.place.resource-brief':{good:'text',condition:'text'},
+  'ui.place.resource-dated':{good:'text',condition:'text',time:'text'},
+  'list.semicolon':{},
+  'ui.place.bandits':{},
+  'ui.place.no-bandits':{},
+  'ui.place.bandits-seen':{id:'text'},
+  'ui.place.looked':{time:'text'},
+  'ui.place.trails':{},
+  'ui.place.no-trails':{},
+  'ui.place.trail-to':{place:'text'},
+  'ui.place.unvisited':{},
+  'ui.place.distance':{length:'text'},
+  'ui.place.known':{},
+  'ui.place.known-trails':{},
+  'ui.place.visited':{},
+  'ui.place.located':{},
+  'ui.place.heard':{},
+  // 探索紀錄
+  'ui.survey.title':{},
+  'ui.survey.title-count':{n:'count'},
+  'ui.survey.found':{time:'text',n:'count'},
+  'ui.survey.nothing':{time:'text'},
+  'ui.survey.recent':{n:'count'},
+  'ui.survey.none':{},
+  'ui.survey.old-save':{},
+  // 確認視窗
+  'ui.confirm.walk':{},
+  'ui.confirm.carriage-turn':{fee:'money'},
+  'ui.confirm.carriage-leave':{},
 };
 // Each language file adds one table with exactly the same IDs and variables.
 const TEXT_LANGUAGES={};
@@ -1761,6 +1852,97 @@ TEXT_LANGUAGES['zh-Hant']={
   // 行動的確認視窗
   'ui.confirm.carriage-stay':'此活動超過馬車剩餘自主短停額度，須結束搭乘且已付費用不退。確定？',
   'ui.confirm.end-activity':'結束目前活動？已經過的時間及消耗不會退回。',
+  // 地圖
+  'ui.map.world':'世界地圖',
+  'ui.map.near':'附近地圖',
+  'ui.map.zoom-in':'看附近',
+  'ui.map.zoom-out':'看全圖',
+  'ui.map.you':'旅人目前位置',
+  'ui.map.go':'在地圖上前往{place}',
+  'ui.map.look':'查看{place}',
+  'ui.map.ask':'查看怎麼前往{place}',
+  'ui.map.here':'你現在就在{place}。',
+  'ui.map.route':'{place}無法一次抵達，依已知的路要經過：{route}。',
+  'ui.map.no-route':'{place}：還不知道怎麼前往。',
+  // 移動方式與接觸意願
+  'ui.road.mode':'移動方式',
+  'ui.road.mode-rush':'全力趕路',
+  'ui.road.mode-steady':'穩定步行',
+  'ui.road.mode-stopgo':'走走停停',
+  'ui.road.mode-carriage':'搭乘馬車',
+  'ui.road.contact':'接觸意願',
+  'ui.road.contact-passive':'被動接觸',
+  'ui.road.contact-active':'主動接觸',
+  'ui.road.contact-avoid':'避開接觸',
+  // 出發前的設定
+  'ui.road.setup':'旅行設定',
+  'ui.road.setup-title':'前往 {place}',
+  'ui.road.length':'路程 {length}',
+  'ui.road.about':'約 {time}',
+  'ui.road.arrive-guess':'預估抵達 {time}',
+  'ui.road.fare':'車資 {fee} G',
+  'ui.road.note-entrance':'抵達入口後停在路上，再選擇是否進入。',
+  'ui.road.note-fare':'車資以全程計算，離開道路即結束搭乘。',
+  'ui.road.note-risk':'疲勞、停留與遭遇可能改變抵達時間。避開接觸不能免除匪徒風險。',
+  'ui.road.no-carriage':'記憶的馬車方式不適用此路段，已暫選穩定步行',
+  'ui.road.no-fare':'車資不足，請選擇徒步方式或補足車資',
+  'ui.road.depart':'開始旅行',
+  'ui.road.choose':'先選道路、移動方式及接觸意願。',
+  // 前往與停留
+  'ui.road.go':'前往{place}',
+  'ui.road.go-on':'繼續前往{place}',
+  'ui.road.go-back':'回頭前往{place}',
+  'ui.road.go-back-fee':'回頭前往{place}（加付 {fee} G）',
+  'ui.road.go-back-poor':'回頭前往{place}：車資不足',
+  'ui.road.status':'道路狀態',
+  'ui.road.parked':'道路停留',
+  'ui.road.moving':'旅行中',
+  'ui.road.resting':'正在恢復體力',
+  'ui.road.left':'距目的地 {left} 路程',
+  'ui.road.left-of':'距目的地 {left} / {length} 路程',
+  'ui.road.arrive':'預計抵達 {time}',
+  'ui.road.carriage-paid':'車資已支付 {fee} G · 自主短停剩餘 {time}',
+  'ui.road.note-stop':'途中停留不等於抵達城鎮。徒步可改變移動方式；馬車提前下車不退款。',
+  'ui.road.local-note':'依已知通路實際移動。',
+  // 野外與道路上的分頁
+  'ui.place.on-path':'小徑上',
+  'ui.place.on-road':'道路上',
+  'ui.place.outside-note':'抵達城鎮後才能使用市集、旅館、打零工與城鎮委託交付。',
+  'ui.place.path-note':'抵達後才能採集與探索。',
+  'ui.place.resources':'已知資源',
+  'ui.place.no-resources':'還沒有發現可以採集的資源。',
+  'ui.place.resource-special':'{good}（特殊點）',
+  'ui.place.resource-cache':'{good}（殘留物資）',
+  'ui.place.resource-seen':'{condition}，{time} 觀察',
+  'ui.place.resource-brief':'{good} · {condition}',
+  'ui.place.resource-dated':'{good} · {condition}（{time}）',
+  'list.semicolon':'；',
+  'ui.place.bandits':'盜匪情報',
+  'ui.place.no-bandits':'沒有發現盜匪',
+  'ui.place.bandits-seen':'發現盜匪群體 #{id}',
+  'ui.place.looked':'{time} 查看',
+  'ui.place.trails':'已發現的去路',
+  'ui.place.no-trails':'還沒有在這裡發現小徑。',
+  'ui.place.trail-to':'通往{place}',
+  'ui.place.unvisited':'還沒去過',
+  'ui.place.distance':'距離 {length} 路程',
+  'ui.place.known':'已知場所',
+  'ui.place.known-trails':'已知通路',
+  'ui.place.visited':'曾造訪',
+  'ui.place.located':'位置已知',
+  'ui.place.heard':'僅知存在',
+  // 探索紀錄
+  'ui.survey.title':'探索紀錄',
+  'ui.survey.title-count':'探索紀錄（共 {n} 次）',
+  'ui.survey.found':'{time}，{n} 項新發現',
+  'ui.survey.nothing':'{time}，沒有新的發現',
+  'ui.survey.recent':'只列出最近 {n} 次。',
+  'ui.survey.none':'還沒有在這裡探索過。',
+  'ui.survey.old-save':'更新前的探索沒有留下紀錄。',
+  // 確認視窗
+  'ui.confirm.walk':'提前下車不退費，確定改為徒步？',
+  'ui.confirm.carriage-turn':'馬車折返追加 {fee} G，確定？',
+  'ui.confirm.carriage-leave':'進入此通路須提前下車，已付車資不退。確定？',
 };
 
 'use strict';
@@ -2633,7 +2815,7 @@ function startLocalJourney(id){
   const position=actorPlacePosition(s,s.player),known=s.player.placeKnowledge.routes;
   if(!knownLocalConnections(position,known).some(c=>c.id===id))return false;
   const previous=s.playerRoad,returnRoad=s.playerLocal?.returnRoad;
-  if(previous?.carriage&&!askConfirm('進入此通路須提前下車，已付車資不退。確定？'))return false;
+  if(previous?.carriage&&!askConfirm(textOf('ui.confirm.carriage-leave')))return false;
   const path=localDeparture(position,id,known);
   if(garrisonEnabled()&&!leaveGarrisonForTravel())return false;
   if(previous){
@@ -4193,7 +4375,7 @@ function changeRoadMode(mode){
   const t=playerTrip();if(!t||s.dead||s.battle||s.playerActivity&&s.playerActivity.kind!=='travel'||!ROAD_MODES.includes(mode))return false;
   if(mode===t.road.mode)return true;
   if(mode==='carriage')return false; // Cannot hire a new carriage out on the road.
-  if(t.carriage){if(!askConfirm('提前下車不退費，確定改為徒步？'))return false;disembarkRoadTrip(t);}
+  if(t.carriage){if(!askConfirm(textOf('ui.confirm.walk')))return false;disembarkRoadTrip(t);}
   t.road=roadSetMode(t.road,mode);updateActiveRoadEstimate(t);commit();return true;
 }
 function setRoadContactMode(mode){
@@ -4215,7 +4397,7 @@ function turnRoadTrip(){
   const road=roadTurn(t.road);
   if(t.carriage){
     const fee=roadFare(roadRemaining(road),false);
-    if(s.player.gold<fee||!Number.isSafeInteger(t.cost+fee)||!askConfirm('馬車折返追加 '+fee+' G，確定？'))return false;
+    if(s.player.gold<fee||!Number.isSafeInteger(t.cost+fee)||!askConfirm(textOf('ui.confirm.carriage-turn',{fee})))return false;
     if(!settleTownCash(s,t.loc,s.player,'background',true,fee))return false;
     t.cost+=fee;
   }
@@ -8328,12 +8510,12 @@ function mapTargets(){
   }else if(s.playerLocal)links(knownLocalConnections(actorPlacePosition(s,s.player),routes));
   else if(t){
     const r=roadById(t.road.roadId),back=t.to===r.a?r.b:r.a;
-    add('town-'+t.to,towns[t.to].n,'continueRoadTrip()');
-    add('town-'+back,towns[back].n,'if(turnRoadTrip())continueRoadTrip()');
+    add('town-'+t.to,townName(t.to),'continueRoadTrip()');
+    add('town-'+back,townName(back),'if(turnRoadTrip())continueRoadTrip()');
     for(const e of knownRoadEntrances(t))if(e.distance!==t.road.distance)for(const k of ['entry-'+e.id,key(e.to)])add(k,entranceName(e.id),"if(approachRoadEntrance('"+e.id+"'))playLifeActivity()");
     links(knownLocalConnections(actorPlacePosition(s,s.player),routes));
   }else{
-    for(const i of adj(s.player.loc))add('town-'+i,towns[i].n,(minuteNpcEnabled()?'openRoadDeparture(':'travel(')+i+')');
+    for(const i of adj(s.player.loc))add('town-'+i,townName(i),(minuteNpcEnabled()?'openRoadDeparture(':'travel(')+i+')');
     for(const e of townRoadEntrances())for(const k of ['entry-'+e.id,key(e.to)])add(k,entranceName(e.id),'openRoadDeparture('+e.town+",'"+e.id+"')");
     links(knownLocalConnections(actorPlacePosition(s,s.player),routes));
   }
@@ -8344,7 +8526,7 @@ let mapAsk=null;
 function mapAskRoute(key){mapAsk={key,journey:s,at:JSON.stringify(actorPlacePosition(s,s.player))};roadSetup=null;render();}
 function mapPointName(key){
   if(key.startsWith('entry-'))return entranceName(key.slice(6));
-  return placeById(key).name;
+  return placeText(key);
 }
 function knownRouteTo(target){
   const links=(s.player.placeKnowledge?.routes??[]).map(localLinkById).filter(Boolean),p=actorPlacePosition(s,s.player);
@@ -8370,9 +8552,9 @@ function knownRouteTo(target){
 }
 function mapRouteMarkup(){
   if(!mapAsk||mapAsk.journey!==s||blocked()||mapAsk.at!==JSON.stringify(actorPlacePosition(s,s.player)))return '';
-  const stops=knownRouteTo(mapAsk.key);
-  if(stops&&!stops.length)return '<p id="map-route" role="status">你現在就在<strong>'+esc(mapPointName(mapAsk.key))+'</strong>。</p>';
-  return '<p id="map-route" role="status"><strong>'+esc(mapPointName(mapAsk.key))+'</strong>'+(stops?'無法一次抵達，依已知的路要經過：'+esc(stops.map(mapPointName).join(' → ')):'：還不知道怎麼前往')+'。</p>';
+  const stops=knownRouteTo(mapAsk.key),name='<strong>'+esc(mapPointName(mapAsk.key))+'</strong>';
+  if(stops&&!stops.length)return '<p id="map-route" role="status">'+uiMarkup('ui.map.here',{},'place',name)+'</p>';
+  return '<p id="map-route" role="status">'+(stops?uiMarkup('ui.map.route',{route:stops.map(mapPointName).join(' → ')},'place',name):uiMarkup('ui.map.no-route',{},'place',name))+'</p>';
 }
 function mapKey(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();e.currentTarget.dispatchEvent(new MouseEvent('click',{bubbles:true}));}}
 // Outside a town the map closes in on the traveller; the frame depends only on the known position.
@@ -8381,8 +8563,8 @@ let mapWhole=false;
 function mapHasCloseUp(){const trip=playerTrip();return !!(s.playerLocal||s.playerRoad&&trip&&knownRoadEntrances(trip).length);}
 function toggleMapWhole(){mapWhole=!mapWhole;render();}
 function mapHeading(){
-  if(!mapHasCloseUp())return '<h2>世界地圖</h2>';
-  return '<div class="map-heading"><h2>'+(mapWhole?'世界地圖':'附近地圖')+'</h2>'+btn(mapWhole?'看附近':'看全圖','toggleMapWhole()',false,'alt')+'</div>';
+  if(!mapHasCloseUp())return '<h2>'+uiText('ui.map.world')+'</h2>';
+  return '<div class="map-heading"><h2>'+uiText(mapWhole?'ui.map.world':'ui.map.near')+'</h2>'+btn(uiText(mapWhole?'ui.map.zoom-in':'ui.map.zoom-out'),'toggleMapWhole()',false,'alt')+'</div>';
 }
 function mapFrame(point){
   if(mapWhole||!mapHasCloseUp())return {zoom:false,frame:[20,0,770,430]};
@@ -8397,30 +8579,31 @@ function map(){
     // Keep a name readable when its mark sits close to the edge of the frame.
     const shift=outside?0:(clamp(x,frame[0]+half,frame[0]+frame[2]-half)-x)/k,above=y+50*k>frame[1]+frame[3];
     return '<g class="map-node '+cls+(here?' here':'')+(to?' reachable':'')+(ask?' asking':'')+(roadSetup&&key===(roadSetup.entry?'entry-'+roadSetup.entry:'town-'+roadSetup.to)?' chosen':'')+'" data-map="'+key+'" transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') scale('+k+')"'+
-      (to?' role="button" tabindex="0" aria-label="在地圖上前往'+esc(to.name)+'" onclick="'+to.action+'" onkeydown="mapKey(event)"':ask?' role="button" tabindex="0" aria-label="'+(cls==='entry'&&x===point[0]&&y===point[1]?'查看':'查看怎麼前往')+esc(mapPointName(key))+'" onclick="mapAskRoute(\''+key+'\')" onkeydown="mapKey(event)"':'')+'><circle class="map-hit" r="'+(cls==='entry'?36:48)+'"/><circle class="map-ring" r="'+(cls==='entry'?13:25)+'"/>'+mark+(label?'<text x="'+shift.toFixed(1)+'" y="'+(above?-22:cls==='town'?45:36)+'" text-anchor="middle">'+esc(label)+'</text>':'')+'</g>';
+      (to?' role="button" tabindex="0" aria-label="'+uiText('ui.map.go',{place:to.name})+'" onclick="'+to.action+'" onkeydown="mapKey(event)"':ask?' role="button" tabindex="0" aria-label="'+uiText(cls==='entry'&&x===point[0]&&y===point[1]?'ui.map.look':'ui.map.ask',{place:mapPointName(key)})+'" onclick="mapAskRoute(\''+key+'\')" onkeydown="mapKey(event)"':'')+'><circle class="map-hit" r="'+(cls==='entry'?36:48)+'"/><circle class="map-ring" r="'+(cls==='entry'?13:25)+'"/>'+mark+(label?'<text x="'+shift.toFixed(1)+'" y="'+(above?-22:cls==='town'?45:36)+'" text-anchor="middle">'+esc(label)+'</text>':'')+'</g>';
   };
   const links=(known?.routes??[]).map(localLinkById).filter(Boolean);
   const places=Object.entries(known?.places??{}).filter(([id,v])=>v.located&&MAP_PLACES[id]);
-  return '<svg id="road-map" class="'+(zoom?'zoom':'')+'" viewBox="'+frame.join(' ')+'" role="group" aria-label="'+(zoom?'附近地圖':'世界地圖')+'">'+mapScenery+
+  return '<svg id="road-map" class="'+(zoom?'zoom':'')+'" viewBox="'+frame.join(' ')+'" role="group" aria-label="'+uiText(zoom?'ui.map.near':'ui.map.world')+'">'+mapScenery+
     '<g aria-hidden="true">'+roadProfiles.map(r=>'<path class="map-road'+(roadSetup&&roadBetween(s.player.loc,roadSetup.to)===r||p.kind==='road'&&p.roadId===r.id?' chosen':'')+'" d="'+mapArcPath(mapRoadArc(r))+'"/>').join('')+
     links.map(l=>'<path class="map-trail" d="'+mapArcPath(mapLinkArc(l))+'"/>').join('')+'</g>'+
     links.flatMap(l=>[l.a,l.b].filter(e=>e.kind==='road').map(e=>node('entry-'+l.id,mapEndpoint(e),'entry','<circle class="map-mark" r="5"/>','',false))).join('')+
-    places.map(([id,v])=>node(id,MAP_PLACES[id],'site'+(v.visited?'':' unvisited'),'<path class="map-mark" d="M-10 0L0-12L10 0L0 12Z"/>',placeById(id).name,p.kind==='place'&&p.placeId===id)).join('')+
-    towns.map((t,i)=>node('town-'+i,MAP_TOWNS[i],'town',mapTownMark,t.n,p.kind==='place'&&p.placeId==='town-'+i)).join('')+
-    (p.kind==='place'?'':'<circle id="road-player-dot" cx="'+point[0].toFixed(1)+'" cy="'+point[1].toFixed(1)+'" r="'+(zoom?5.5:9)+'"><title>旅人目前位置</title></circle>')+'</svg>';
+    places.map(([id,v])=>node(id,MAP_PLACES[id],'site'+(v.visited?'':' unvisited'),'<path class="map-mark" d="M-10 0L0-12L10 0L0 12Z"/>',placeName(id),p.kind==='place'&&p.placeId===id)).join('')+
+    towns.map((t,i)=>node('town-'+i,MAP_TOWNS[i],'town',mapTownMark,townName(i),p.kind==='place'&&p.placeId==='town-'+i)).join('')+
+    (p.kind==='place'?'':'<circle id="road-player-dot" cx="'+point[0].toFixed(1)+'" cy="'+point[1].toFixed(1)+'" r="'+(zoom?5.5:9)+'"><title>'+uiText('ui.map.you')+'</title></circle>')+'</svg>';
 }
-const roadModeNames={rush:'全力趕路',steady:'穩定步行',stopgo:'走走停停',carriage:'搭乘馬車'};
-const roadContactNames={passive:'被動接觸',active:'主動接觸',avoid:'避開接觸'};
+function roadModeText(mode){return textOf('ui.road.mode-'+mode);}
+function roadContactText(mode){return textOf('ui.road.contact-'+mode);}
+function roadLeftText(units){return (units/ROAD_UNIT).toFixed(1);}
 function roadRouteLabel(t){const r=roadById(t.road.roadId);return placeName(townId(t.to===r.a?r.b:r.a))+' → '+(t.entryTarget?entranceName(t.entryTarget):placeName(townId(t.to)));}
 function roadArrivalMarkup(t){
   const p=t.road,eta=roadLegMinutes(t),l=roadLeg(t);
-  return '<small>'+roadModeNames[p.mode]+(p.resting?' · 正在恢復體力':'')+' · 預計抵達 '+worldTimeLabel(s.worldMinute+eta)+'<span class="wide-only"> · 距目的地 '+(roadRemaining(l.road,l.route)/ROAD_UNIT).toFixed(1)+' 路程</span></small>';
+  return '<small>'+esc(roadModeText(p.mode))+(p.resting?' · '+uiText('ui.road.resting'):'')+' · '+uiText('ui.road.arrive',{time:worldTimeLabel(s.worldMinute+eta)})+'<span class="wide-only"> · '+uiText('ui.road.left',{left:roadLeftText(roadRemaining(l.road,l.route))})+'</span></small>';
 }
 function roadPositionSummary(t){
   const p=t.road,l=roadLeg(t),r=l.route,remaining=roadRemaining(l.road,r),eta=roadLegMinutes(t);
-  return roadModeNames[p.mode]+(p.resting?' · 正在恢復體力':'')+' · 距目的地 '+(remaining/ROAD_UNIT).toFixed(1)+' / '+r.length/ROAD_UNIT+' 路程 · 約 '+durationText(eta)+' · 預計抵達 '+worldTimeLabel(s.worldMinute+eta);
+  return [roadModeText(p.mode),...(p.resting?[textOf('ui.road.resting')]:[]),textOf('ui.road.left-of',{left:roadLeftText(remaining),length:String(r.length/ROAD_UNIT)}),textOf('ui.road.about',{time:durationText(eta)}),textOf('ui.road.arrive',{time:worldTimeLabel(s.worldMinute+eta)})].join(' · ');
 }
-function roadSelect(label,values,selected,names,action,disabled=false){return '<label>'+label+'<select aria-label="'+label+'" onchange="if('+action+'(this.value)===false)render()" '+(disabled?'disabled':'')+'>'+values.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+names[v]+'</option>').join('')+'</select></label>';}
+function roadSelect(label,values,selected,nameOfValue,action,disabled=false){return '<label>'+label+'<select aria-label="'+label+'" onchange="if('+action+'(this.value)===false)render()" '+(disabled?'disabled':'')+'>'+values.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+esc(nameOfValue(v))+'</option>').join('')+'</select></label>';}
 const ROAD_PREF_KEY='wanderer_road_pref_v1';
 let roadPrefCache={mode:'steady',contact:'passive'};
 function readRoadPreference(){
@@ -8461,81 +8644,80 @@ function confirmRoadDeparture(){
 function roadSetupMarkup(){
   const t=roadSetup;if(!t||townBlocked()||!adj(s.player.loc).includes(t.to))return '';
   const r=roadBetween(s.player.loc,t.to),trip={road:roadDeparture(s.player.loc,t.to,t.mode),...(t.entry?{entryTarget:t.entry}:{})},eta=roadLegMinutes(trip),fee=t.mode==='carriage'?roadFare(r.length):0;
-  return '<div class="road-setup" aria-label="旅行設定"><strong>前往 '+esc(t.entry?entranceName(t.entry):towns[t.to].n)+'</strong><div class="road-fields">'+roadSelect('移動方式',ROAD_MODES.filter(v=>v!=='carriage'||r.carriage),t.mode,roadModeNames,'roadSetupMode')+roadSelect('接觸意願',ROAD_CONTACT_MODES,t.contact,roadContactNames,'roadSetupContact')+'</div><small>路程 '+roadLeg(trip).route.length/ROAD_UNIT+' · 約 '+durationText(eta)+' · 預估抵達 '+worldTimeLabel(s.worldMinute+eta)+' · 車資 '+moneyText(fee)+'</small><small>'+(t.entry?'抵達入口後停在路上，再選擇是否進入。'+(fee?'車資以全程計算，離開道路即結束搭乘。':''):'')+'疲勞、停留與遭遇可能改變抵達時間。避開接觸不能免除匪徒風險。</small>'+actionReasons([...(t.fallback?['記憶的馬車方式不適用此路段，已暫選穩定步行']:[]),...(fee>s.player.gold?['車資不足，請選擇徒步方式或補足車資']:[])])+'<div class="actions">'+btn('開始旅行','confirmRoadDeparture()',fee>s.player.gold)+btn('取消','cancelRoadSetup()',false,'alt')+'</div></div>';
+  return '<div class="road-setup" aria-label="'+uiText('ui.road.setup')+'"><strong>'+uiText('ui.road.setup-title',{place:t.entry?entranceName(t.entry):townName(t.to)})+'</strong><div class="road-fields">'+roadSelect(uiText('ui.road.mode'),ROAD_MODES.filter(v=>v!=='carriage'||r.carriage),t.mode,roadModeText,'roadSetupMode')+roadSelect(uiText('ui.road.contact'),ROAD_CONTACT_MODES,t.contact,roadContactText,'roadSetupContact')+'</div><small>'+uiText('ui.road.length',{length:String(roadLeg(trip).route.length/ROAD_UNIT)})+' · '+uiText('ui.road.about',{time:durationText(eta)})+' · '+uiText('ui.road.arrive-guess',{time:worldTimeLabel(s.worldMinute+eta)})+' · '+moneyMarkup(textOf('ui.road.fare',{fee}))+'</small><small>'+esc(joinSentences(t.entry&&textOf('ui.road.note-entrance'),t.entry&&fee&&textOf('ui.road.note-fare'),textOf('ui.road.note-risk')))+'</small>'+actionReasons([...(t.fallback?[textOf('ui.road.no-carriage')]:[]),...(fee>s.player.gold?[textOf('ui.road.no-fare')]:[])])+'<div class="actions">'+btn(uiText('ui.road.depart'),'confirmRoadDeparture()',fee>s.player.gold)+btn(uiText('ui.dialog.no'),'cancelRoadSetup()',false,'alt')+'</div></div>';
 }
 function localConnectionButtons(){
   if(!s.player.placeKnowledge||blocked())return '';
   const links=knownLocalConnections(actorPlacePosition(s,s.player),s.player.placeKnowledge.routes);
-  return links.length?'<div class="actions">'+links.map(l=>btn('前往'+esc(endpointName(l.to)),"enterLocalJourney('"+l.id+"')")).join('')+'</div>':'';
+  return links.length?'<div class="actions">'+links.map(l=>btn(uiText('ui.road.go',{place:endpointName(l.to)}),"enterLocalJourney('"+l.id+"')")).join('')+'</div>':'';
 }
 function localNavigationMarkup(){
   const l=s.playerLocal,p=l.path;
-  if(!p)return '<div class="road-setup"><strong>'+esc(playerLocalLabel())+'</strong>'+localConnectionButtons()+'<small>依已知通路實際移動。</small></div>';
+  if(!p)return '<div class="road-setup"><strong>'+esc(playerLocalLabel())+'</strong>'+localConnectionButtons()+'<small>'+uiText('ui.road.local-note')+'</small></div>';
   const link=localLinkById(p.roadId),[behind,ahead]=p.direction===1?[link.a,link.b]:[link.b,link.a];
-  return '<div class="road-setup"><strong>'+esc(playerLocalLabel())+'</strong><small>距目的地 '+(localRemaining(p)/ROAD_UNIT).toFixed(1)+' 路程</small>'+
-    (s.playerActivity?'':'<div class="actions">'+btn('繼續前往'+esc(endpointName(ahead)),'continueLocalJourney()',blocked())+btn('回頭前往'+esc(endpointName(behind)),'if(turnLocalJourney())continueLocalJourney()',blocked()||localRemaining(localTurn(p))===0,'alt')+'</div>')+'</div>';
+  return '<div class="road-setup"><strong>'+esc(playerLocalLabel())+'</strong><small>'+uiText('ui.road.left',{left:roadLeftText(localRemaining(p))})+'</small>'+
+    (s.playerActivity?'':'<div class="actions">'+btn(uiText('ui.road.go-on',{place:endpointName(ahead)}),'continueLocalJourney()',blocked())+btn(uiText('ui.road.go-back',{place:endpointName(behind)}),'if(turnLocalJourney())continueLocalJourney()',blocked()||localRemaining(localTurn(p))===0,'alt')+'</div>')+'</div>';
 }
 function roadEntranceMarkup(t){
   if(!s.playerRoad||blocked())return '';
   return localConnectionButtons()+knownRoadEntrances(t).filter(e=>e.distance!==t.road.distance).map(e=>
-    '<div class="actions">'+btn('前往'+esc(entranceName(e.id)),"if(approachRoadEntrance('"+e.id+"'))playLifeActivity()")+'</div>').join('');
+    '<div class="actions">'+btn(uiText('ui.road.go',{place:entranceName(e.id)}),"if(approachRoadEntrance('"+e.id+"'))playLifeActivity()")+'</div>').join('');
 }
 function knownResources(scope){
-  const names=resourceStateNames;
   return Object.entries(s.player.placeKnowledge?.resources??{}).filter(([id])=>resourceById(id).scope===scope).map(([id,r])=>{
     const d=resourceById(id);
-    return {name:goodName(d.kind)+(d.type==='special'?'（特殊點）':d.type==='cache'?'（殘留物資）':''),
-      state:names[r.condition]??'狀況不明',at:r.observedAt===null?'':worldTimeLabel(r.observedAt)};
+    return {name:['special','cache'].includes(d.type)?textOf('ui.place.resource-'+d.type,{good:d.kind}):goodName(d.kind),
+      state:conditionName(r.condition),at:r.observedAt===null?'':worldTimeLabel(r.observedAt)};
   });
 }
 function knownPlacesMarkup(){
   if(!explorationEnabled())return '';
   const k=s.player.placeKnowledge,items=Object.entries(k.places).map(([id,p])=>{
-    const place=placeById(id),resources=knownResources(id).map(r=>esc(r.name)+' · '+r.state+(r.at?'（'+r.at+'）':'')).join('；');
-    return '<div class="row"><div><strong>'+esc(place.name)+'</strong><small> · '+(p.visited?'曾造訪':p.located?'位置已知':'僅知存在')+'</small>'+(resources?'<div class="muted">'+resources+'</div>':'')+'</div></div>';
+    const resources=knownResources(id).map(r=>r.at?uiText('ui.place.resource-dated',{good:r.name,condition:r.state,time:r.at}):uiText('ui.place.resource-brief',{good:r.name,condition:r.state})).join(uiText('list.semicolon'));
+    return '<div class="row"><div><strong>'+esc(placeName(id))+'</strong><small> · '+uiText(p.visited?'ui.place.visited':p.located?'ui.place.located':'ui.place.heard')+'</small>'+(resources?'<div class="muted">'+resources+'</div>':'')+'</div></div>';
   });
   const routes=k.routes.filter(id=>localLinkById(id)).map(id=>{const l=localLinkById(id);return '<div class="muted">'+esc(endpointName(l.a)+' ↔ '+endpointName(l.b))+'</div>';});
-  return '<details id="known-places"><summary>已知場所</summary>'+items.join('')+(routes.length?'<small>已知通路</small>'+routes.join(''):'')+'</details>';
+  return '<details id="known-places"><summary>'+uiText('ui.place.known')+'</summary>'+items.join('')+(routes.length?'<small>'+uiText('ui.place.known-trails')+'</small>'+routes.join(''):'')+'</details>';
 }
 // Each button names its destination and leaves at once, like the same place on the map.
 function roadStopActions(t){
   const r=roadById(t.road.roadId),back=t.to===r.a?r.b:r.a,fee=t.carriage?roadFare(roadRemaining(roadTurn(t.road)),false):0,poor=s.player.gold<fee;
-  return '<div class="actions">'+btn('繼續前往'+towns[t.to].n,'continueRoadTrip()',blocked())+btn('回頭前往'+towns[back].n+(fee?'（加付 '+moneyText(fee)+'）':''),'if(turnRoadTrip())continueRoadTrip()',blocked()||poor,'alt')+'</div>'+
-    actionReasons(poor&&!blocked()?['回頭前往'+towns[back].n+'：車資不足']:[]);
+  return '<div class="actions">'+btn(uiText('ui.road.go-on',{place:townName(t.to)}),'continueRoadTrip()',blocked())+btn(fee?moneyMarkup(textOf('ui.road.go-back-fee',{place:townName(back),fee})):uiText('ui.road.go-back',{place:townName(back)}),'if(turnRoadTrip())continueRoadTrip()',blocked()||poor,'alt')+'</div>'+
+    actionReasons(poor&&!blocked()?[textOf('ui.road.go-back-poor',{place:townName(back)})]:[]);
 }
 function roadNavigationMarkup(){
   if(s.playerLocal)return localNavigationMarkup();
   const t=playerTrip();
-  if(!t)return '<div class="actions">'+adj(s.player.loc).map(i=>btn('前往'+towns[i].n,(minuteNpcEnabled()?'openRoadDeparture(':'travel(')+i+')',townBlocked())).join('')+townRoadEntrances().map(e=>btn('前往'+esc(entranceName(e.id)),'openRoadDeparture('+e.town+",'"+e.id+"')",townBlocked())).join('')+'</div>'+roadSetupMarkup()+localConnectionButtons()+'<small>'+ (minuteNpcEnabled()?'先選道路、移動方式及接觸意願。':'移動暫耗 1 日。')+'</small>';
+  if(!t)return '<div class="actions">'+adj(s.player.loc).map(i=>btn(uiText('ui.road.go',{place:townName(i)}),(minuteNpcEnabled()?'openRoadDeparture(':'travel(')+i+')',townBlocked())).join('')+townRoadEntrances().map(e=>btn(uiText('ui.road.go',{place:entranceName(e.id)}),'openRoadDeparture('+e.town+",'"+e.id+"')",townBlocked())).join('')+'</div>'+roadSetupMarkup()+localConnectionButtons()+'<small>'+ (minuteNpcEnabled()?uiText('ui.road.choose'):'移動暫耗 1 日。')+'</small>';
   const parked=!!s.playerRoad,disabled=s.dead||!!s.battle||!!s.playerActivity&&s.playerActivity.kind!=='travel',modes=ROAD_MODES.filter(v=>v!=='carriage'||t.road.mode==='carriage');
-  return '<div class="road-setup" aria-label="道路狀態"><strong>'+esc(roadRouteLabel(t))+' · '+(parked?'道路停留':'旅行中')+'</strong><small id="road-position-summary">'+roadPositionSummary(t)+'</small><div class="road-fields">'+roadSelect('移動方式',modes,t.road.mode,roadModeNames,'chooseRoadMode',disabled)+roadSelect('接觸意願',ROAD_CONTACT_MODES,t.contactMode,roadContactNames,'chooseRoadContact',disabled)+'</div>'+
-    (t.carriage?'<small>車資已支付 '+moneyText(t.cost)+' · 自主短停剩餘 '+durationText(ROAD_SHORT_STOP-t.carriage.shortStopMinutes)+'</small>':'')+
-    (parked?roadStopActions(t):'')+roadEntranceMarkup(t)+'<small>途中停留不等於抵達城鎮。徒步可改變移動方式；馬車提前下車不退款。</small></div>';
+  return '<div class="road-setup" aria-label="'+uiText('ui.road.status')+'"><strong>'+esc(roadRouteLabel(t))+' · '+uiText(parked?'ui.road.parked':'ui.road.moving')+'</strong><small id="road-position-summary">'+esc(roadPositionSummary(t))+'</small><div class="road-fields">'+roadSelect(uiText('ui.road.mode'),modes,t.road.mode,roadModeText,'chooseRoadMode',disabled)+roadSelect(uiText('ui.road.contact'),ROAD_CONTACT_MODES,t.contactMode,roadContactText,'chooseRoadContact',disabled)+'</div>'+
+    (t.carriage?'<small>'+moneyMarkup(textOf('ui.road.carriage-paid',{fee:t.cost,time:durationText(ROAD_SHORT_STOP-t.carriage.shortStopMinutes)}))+'</small>':'')+
+    (parked?roadStopActions(t):'')+roadEntranceMarkup(t)+'<small>'+uiText('ui.road.note-stop')+'</small></div>';
 }
 // What the traveller personally knows about the current place or road, and nothing about the rest.
 function placeIntelMarkup(){
   if(!explorationEnabled())return '';
   const p=actorPlacePosition(s,s.player),k=s.player.placeKnowledge;
-  if(p.kind==='path')return '<small>抵達後才能採集與探索。</small>';
+  if(p.kind==='path')return '<small>'+uiText('ui.place.path-note')+'</small>';
   const id=p.kind==='place'?p.placeId:p.roadId,resources=knownResources(id),seen=banditHuntEnabled()?s.player.banditSeen?.[id]:null;
   const line=(name,detail,cls='')=>'<div class="row"><strong>'+esc(name)+'</strong><small'+(cls?' class="'+cls+'"':'')+'>'+esc(detail)+'</small></div>';
   const trails=k.routes.map(localLinkById).filter(l=>l&&[l.a,l.b].some(e=>p.kind==='place'?e.placeId===id:e.roadId===id)).map(l=>{
     const far=[l.a,l.b].find(e=>p.kind==='place'?e.placeId!==id:e.kind==='place'),known=far.kind==='place'?k.places[far.placeId]:null;
-    return line('通往'+endpointName(far),known&&!known.visited?'還沒去過':'距離 '+(l.length/ROAD_UNIT)+' 路程');
+    return line(textOf('ui.place.trail-to',{place:endpointName(far)}),known&&!known.visited?textOf('ui.place.unvisited'):textOf('ui.place.distance',{length:String(l.length/ROAD_UNIT)}));
   });
-  return '<h3>已知資源</h3>'+(resources.map(r=>line(r.name,r.state+(r.at?'，'+r.at+' 觀察':''))).join('')||'<small>還沒有發現可以採集的資源。</small>')+
-    (seen?'<h3>盜匪情報</h3>'+line(seen.id===null?'沒有發現盜匪':'發現盜匪群體 #'+seen.id,worldTimeLabel(seen.observedAt)+' 查看',seen.id===null?'':'alert'):'')+
-    '<h3>已發現的去路</h3>'+(trails.join('')||'<small>還沒有在這裡發現小徑。</small>')+surveyMarkup(id);
+  return '<h3>'+uiText('ui.place.resources')+'</h3>'+(resources.map(r=>line(r.name,r.at?textOf('ui.place.resource-seen',{condition:r.state,time:r.at}):r.state)).join('')||'<small>'+uiText('ui.place.no-resources')+'</small>')+
+    (seen?'<h3>'+uiText('ui.place.bandits')+'</h3>'+line(seen.id===null?textOf('ui.place.no-bandits'):textOf('ui.place.bandits-seen',{id:String(seen.id)}),textOf('ui.place.looked',{time:worldTimeLabel(seen.observedAt)}),seen.id===null?'':'alert'):'')+
+    '<h3>'+uiText('ui.place.trails')+'</h3>'+(trails.join('')||'<small>'+uiText('ui.place.no-trails')+'</small>')+surveyMarkup(id);
 }
 function surveyMarkup(id){
   if(!s.chronicle)return '';
   const row=s.chronicle.surveys[id],n=row?.count??0;
-  return '<div id="survey-record"><h3>探索紀錄'+(n?'（共 '+n+' 次）':'')+'</h3>'+(n?row.recent.map(e=>'<div class="row"><span>'+worldTimeLabel(e.at)+'</span><small>'+durationText(e.minutes)+'，'+(e.found?e.found+' 項新發現':'沒有新的發現')+'</small></div>').join('')+(n>row.recent.length?'<small>只列出最近 '+row.recent.length+' 次。</small>':''):
-    '<small>還沒有在這裡探索過。'+(chronicleComplete(s)?'':'更新前的探索沒有留下紀錄。')+'</small>')+'</div>';
+  return '<div id="survey-record"><h3>'+(n?uiText('ui.survey.title-count',{n}):uiText('ui.survey.title'))+'</h3>'+(n?row.recent.map(e=>'<div class="row"><span>'+worldTimeLabel(e.at)+'</span><small>'+(e.found?uiText('ui.survey.found',{time:durationText(e.minutes),n:e.found}):uiText('ui.survey.nothing',{time:durationText(e.minutes)}))+'</small></div>').join('')+(n>row.recent.length?'<small>'+uiText('ui.survey.recent',{n:row.recent.length})+'</small>':''):
+    '<small>'+esc(joinSentences(textOf('ui.survey.none'),!chronicleComplete(s)&&textOf('ui.survey.old-save')))+'</small>')+'</div>';
 }
 function outsidePanel(active){
-  const p=actorPlacePosition(s,s.player),title=p.kind==='place'?placeById(p.placeId).name:p.kind==='path'?'小徑上':'道路上';
-  return '<div class="panel" id="outside-panel"><h2>'+esc(title)+'</h2><small>抵達城鎮後才能使用市集、旅館、打零工與城鎮委託交付。</small><div id="place-intel">'+placeIntelMarkup()+'</div></div>'+
+  const p=actorPlacePosition(s,s.player),title=p.kind==='place'?placeName(p.placeId):textOf(p.kind==='path'?'ui.place.on-path':'ui.place.on-road');
+  return '<div class="panel" id="outside-panel"><h2>'+esc(title)+'</h2><small>'+uiText('ui.place.outside-note')+'</small><div id="place-intel">'+placeIntelMarkup()+'</div></div>'+
     '<div class="panel">'+todoMarkup(active)+'</div>'+localPeople();
 }
 
@@ -8552,6 +8734,7 @@ function compactGearEffect(i){
   const label=({food:'糧+',herb:'藥+',work:'+'}[t.action])+t.bonus+(t.action==='work'?'G':'')+'/4h';
   return '<span title="'+esc(gearEffect(i))+'" aria-label="'+esc(gearEffect(i))+'">'+label+'</span>';
 }
+function townName(i){return placeName(townId(i));}
 function goodName(id){return nameOf('good',id,goods[goodIds.indexOf(id)]);}
 function goodEffect(g){return g===0?'飽食 +40%':g===1?'恢復 '+CONFIG.survival.herbRecovery+' 生命':''}
 function detailLink(name,kind,id,owner,context){
@@ -9253,7 +9436,7 @@ function activityPanel(){
   const a=s.playerActivity,r=s.activityResult,work=s.v===6&&a?.kind==='work'?workReservationFor(s,s.player):null;
   if(a){
     const elapsed=s.worldMinute-a.startMinute,goal=activityGoal(a),leg=a.kind==='travel'?roadLeg(a):null,progress=leg?100*(1-roadRemaining(leg.road,leg.route)/leg.route.length):elapsed/a.duration*100;
-    return '<div class="activity-panel" aria-label="'+uiText('ui.activity.now')+'"><div class="activity-main"><strong>'+activityDisplayName(a.kind)+'</strong><small>'+durationText(elapsed)+' / '+durationText(a.entryTarget?elapsed+roadLegMinutes(a):a.duration)+(goal?(['travel','localTravel'].includes(a.kind)?'<span class="wide-only"> · '+goal+'</span>':' · '+goal):'')+' · '+uiText(a.state==='paused'?'ui.activity.paused':'ui.activity.running')+'</small><div class="bar" aria-label="'+uiText('ui.activity.progress')+'"><i style="width:'+progress+'%"></i></div><small>'+activitySummary(a)+'</small>'+(work?'<small>'+uiText(work.type==='production'?'ui.activity.hired-production':'ui.activity.hired-service',{wage:work.wage,held:work.escrow})+'</small>':'')+(a.kind==='travel'?roadArrivalMarkup(a):a.kind==='localTravel'?'<small>距目的地 '+(localRemaining(s.playerLocal.path)/ROAD_UNIT).toFixed(1)+' 路程</small>':'')+'</div><div class="activity-controls">'+(a.state==='paused'?btn(uiText('ui.activity.resume'),'resumeWaitActivity()'):btn(uiText('ui.activity.skip'),'skipLifePlayback()',false,'alt'))+(a.kind==='travel'?btn(uiText('ui.activity.stop-road'),'stopRoadTravel()',false,'alt'):btn(uiText('ui.activity.end'),'endWaitActivity()',false,'alt'))+'</div></div>';
+    return '<div class="activity-panel" aria-label="'+uiText('ui.activity.now')+'"><div class="activity-main"><strong>'+activityDisplayName(a.kind)+'</strong><small>'+durationText(elapsed)+' / '+durationText(a.entryTarget?elapsed+roadLegMinutes(a):a.duration)+(goal?(['travel','localTravel'].includes(a.kind)?'<span class="wide-only"> · '+goal+'</span>':' · '+goal):'')+' · '+uiText(a.state==='paused'?'ui.activity.paused':'ui.activity.running')+'</small><div class="bar" aria-label="'+uiText('ui.activity.progress')+'"><i style="width:'+progress+'%"></i></div><small>'+activitySummary(a)+'</small>'+(work?'<small>'+uiText(work.type==='production'?'ui.activity.hired-production':'ui.activity.hired-service',{wage:work.wage,held:work.escrow})+'</small>':'')+(a.kind==='travel'?roadArrivalMarkup(a):a.kind==='localTravel'?'<small>'+uiText('ui.road.left',{left:roadLeftText(localRemaining(s.playerLocal.path))})+'</small>':'')+'</div><div class="activity-controls">'+(a.state==='paused'?btn(uiText('ui.activity.resume'),'resumeWaitActivity()'):btn(uiText('ui.activity.skip'),'skipLifePlayback()',false,'alt'))+(a.kind==='travel'?btn(uiText('ui.activity.stop-road'),'stopRoadTravel()',false,'alt'):btn(uiText('ui.activity.end'),'endWaitActivity()',false,'alt'))+'</div></div>';
   }
   const canContinueEncounter=r?.reason==='road-meeting'&&!!s.playerRoad&&!blocked(),interrupted=interruptedRemainder();
   if(r)return '<div class="activity-panel" aria-label="'+uiText('ui.activity.result')+'"><div class="activity-main"><strong>'+uiText('ui.activity.'+r.outcome,{activity:activityDisplayName(r.kind)})+'</strong><small>'+uiText('ui.activity.elapsed',{time:durationText(r.endMinute-r.startMinute)})+' · '+activitySummary(r)+'</small>'+(r.kind==='hunt'&&r.outcome==='completed'&&s.battle?'<small>'+uiText('ui.activity.enemy-found')+'</small>':'')+(resultReasonText(r)?'<small class="alert">'+esc(resultReasonText(r))+'</small>':'')+'</div><div class="activity-controls">'+(interrupted?btn(uiText('ui.activity.continue',{activity:activityDisplayName(interrupted.kind)}),'resumeInterruptedActivity()'):canContinueEncounter?btn(uiText('ui.activity.continue-trip'),'continueEncounteredTrip()'):'')+btn(uiText('ui.activity.dismiss'),'dismissActivityResult()',false,'alt')+'</div></div>';
@@ -9503,7 +9686,7 @@ function renderLifeFrame(){
   const roadMarker=document.getElementById('road-player-dot'),trip=playerTrip();
   if(roadMarker&&s.player){const p=actorPlacePosition(s,s.player);if(p.kind!=='place'){const [x,y]=mapPosition(p);roadMarker.setAttribute('cx',x.toFixed(1));roadMarker.setAttribute('cy',y.toFixed(1));}}
   const summary=document.getElementById('road-position-summary');if(summary&&trip)summary.textContent=roadPositionSummary(trip);
-  const modeSelect=document.querySelector('select[aria-label="移動方式"]');if(trip&&modeSelect&&document.activeElement!==modeSelect)modeSelect.value=trip.road.mode;
+  const modeSelect=document.querySelector('select[aria-label="'+uiText('ui.road.mode')+'"]');if(trip&&modeSelect&&document.activeElement!==modeSelect)modeSelect.value=trip.road.mode;
   const from=scratch.querySelectorAll('.hud-secondary .stat'),to=root.querySelectorAll('.hud-secondary .stat');
   from.forEach((e,i)=>{if(to[i]&&to[i].innerHTML!==e.innerHTML)to[i].innerHTML=e.innerHTML;});
   const self=document.getElementById('self-summary');

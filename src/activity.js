@@ -404,7 +404,7 @@ function changeRoadMode(mode){
   const t=playerTrip();if(!t||s.dead||s.battle||s.playerActivity&&s.playerActivity.kind!=='travel'||!ROAD_MODES.includes(mode))return false;
   if(mode===t.road.mode)return true;
   if(mode==='carriage')return false; // Cannot hire a new carriage out on the road.
-  if(t.carriage){if(!askConfirm('提前下車不退費，確定改為徒步？'))return false;disembarkRoadTrip(t);}
+  if(t.carriage){if(!askConfirm(textOf('ui.confirm.walk')))return false;disembarkRoadTrip(t);}
   t.road=roadSetMode(t.road,mode);updateActiveRoadEstimate(t);commit();return true;
 }
 function setRoadContactMode(mode){
@@ -426,7 +426,7 @@ function turnRoadTrip(){
   const road=roadTurn(t.road);
   if(t.carriage){
     const fee=roadFare(roadRemaining(road),false);
-    if(s.player.gold<fee||!Number.isSafeInteger(t.cost+fee)||!askConfirm('馬車折返追加 '+fee+' G，確定？'))return false;
+    if(s.player.gold<fee||!Number.isSafeInteger(t.cost+fee)||!askConfirm(textOf('ui.confirm.carriage-turn',{fee})))return false;
     if(!settleTownCash(s,t.loc,s.player,'background',true,fee))return false;
     t.cost+=fee;
   }

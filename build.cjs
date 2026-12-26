@@ -36,7 +36,7 @@ function checkTexts() {
     read(file).split('\n').forEach((line, i) => {
       if (comparison.test(line)) problems.push(file + ':' + (i + 1) + ' compares displayed wording');
       if (/\b(?:log|battleMessage|endBattleRecord)\([^)]*[\u4e00-\u9fff]/.test(line)) problems.push(file + ':' + (i + 1) + ' writes wording into the journal');
-      for (const m of line.matchAll(/['"]((?:(?:journal|battle|trade|rumor|save|time|duration|place)\.|ui\.[a-z]+\.)[a-z-]*[a-z])['"]/g)) if (!Object.hasOwn(messages, m[1])) problems.push(file + ':' + (i + 1) + ' uses unknown message ' + m[1]);
+      for (const m of line.matchAll(/['"]((?:(?:journal|battle|trade|rumor|save|time|duration|place|list)\.|ui\.[a-z]+\.)[a-z-]*[a-z])['"]/g)) if (!Object.hasOwn(messages, m[1])) problems.push(file + ':' + (i + 1) + ' uses unknown message ' + m[1]);
     });
   if (untranslated.length) console.warn('Not translated yet\n' + untranslated.join('\n'));
   if (problems.length) throw new Error('Text check failed\n' + problems.join('\n'));
