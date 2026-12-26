@@ -381,6 +381,8 @@ const TEXT_MESSAGES={
   'goal.sell-herb':{},
   'goal.seek-herb':{},
   'goal.seek-herb-market':{},
+  'goal.cut-wood':{},
+  'goal.mine-iron':{},
   'goal.haul-goods':{},
   'goal.seek-trade':{},
   'goal.seek-goods-market':{},
@@ -414,6 +416,8 @@ const TEXT_MESSAGES={
   'action.gather-contract-food':{},
   'action.gather-herb':{},
   'action.gather-contract-herb':{},
+  'action.cut-wood':{},
+  'action.mine-iron':{},
   'action.gather-road-food':{},
   'action.sell-own':{},
   'action.sell-cargo':{},
@@ -487,6 +491,10 @@ const TEXT_MESSAGES={
   'journal.not-hired':{},
   'journal.gathered':{who:'person',good:'good',qty:'count'},
   'journal.gathered-own':{good:'good',qty:'count'},
+  'journal.wood-cut':{who:'person',qty:'count'},
+  'journal.wood-cut-own':{qty:'count'},
+  'journal.iron-mined':{who:'person',qty:'count'},
+  'journal.iron-mined-own':{qty:'count'},
   'journal.fur-found':{who:'person',qty:'count'},
   'journal.fur-found-own':{qty:'count'},
   'journal.mine-iron':{who:'person',qty:'count'},
@@ -500,6 +508,7 @@ const TEXT_MESSAGES={
   'journal.road-forage':{who:'person'},
   'journal.detour-food':{who:'person'},
   'journal.detour-explore':{who:'person'},
+  'journal.detour-wood':{who:'person'},
   'journal.went-wild':{who:'person'},
   'journal.back-on-road':{who:'person'},
   'journal.back-in-town':{who:'person',town:'place'},
@@ -744,6 +753,12 @@ const TEXT_MESSAGES={
   'ui.order.unknown':{place:'place'},
   'ui.order.row':{place:'place',gear:'gear',item:'count'},
   'ui.order.mine':{},
+  'ui.life.wood':{},
+  'ui.life.iron':{},
+  'ui.life.amount-mode':{good:'good'},
+  'ui.life.amount-field':{good:'good'},
+  'ui.gear.material-label':{},
+  'ui.gear.material-effect':{qty:'count'},
 };
 // Each language file adds one table with exactly the same IDs and variables.
 const TEXT_LANGUAGES={};
@@ -790,6 +805,8 @@ TEXT_LANGUAGES['zh-Hant']={
   'goal.sell-herb':'出售藥草',
   'goal.seek-herb':'尋找藥草資源',
   'goal.seek-herb-market':'尋找藥草銷路',
+  'goal.cut-wood':'砍柴',
+  'goal.mine-iron':'採礦',
   'goal.haul-goods':'商貨運輸',
   'goal.seek-trade':'尋找商機',
   'goal.seek-goods-market':'尋找商貨銷路',
@@ -823,6 +840,8 @@ TEXT_LANGUAGES['zh-Hant']={
   'action.gather-contract-food':'採集委託糧食',
   'action.gather-herb':'採集藥草',
   'action.gather-contract-herb':'採集委託藥草',
+  'action.cut-wood':'砍柴',
+  'action.mine-iron':'採礦',
   'action.gather-road-food':'途中採集糧食',
   'action.sell-own':'出售自有商品',
   'action.sell-cargo':'出售商貨',
@@ -896,6 +915,10 @@ TEXT_LANGUAGES['zh-Hant']={
   'journal.not-hired':'未獲聘僱，未開始工作。',
   'journal.gathered':'{who}採集{good} ×{qty}。',
   'journal.gathered-own':'採集{good} ×{qty}。',
+  'journal.wood-cut':'{who}砍柴，得到木材 ×{qty}。',
+  'journal.wood-cut-own':'你砍柴，得到木材 ×{qty}。',
+  'journal.iron-mined':'{who}挖到礦石，得到鐵料 ×{qty}。',
+  'journal.iron-mined-own':'你挖到礦石，得到鐵料 ×{qty}。',
   'journal.fur-found':'{who}採集時順便取得毛皮 ×{qty}。',
   'journal.fur-found-own':'採集時順便取得毛皮 ×{qty}。',
   'journal.mine-iron':'{who}取走殘留的糧食，也帶走旁邊的鐵料 ×{qty}。',
@@ -909,6 +932,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'journal.road-forage':'{who}在道路上停留尋找糧食。',
   'journal.detour-food':'{who}在途中轉往野外尋找補給。',
   'journal.detour-explore':'{who}在途中轉往野外探索。',
+  'journal.detour-wood':'{who}離開道路去砍柴。',
   'journal.went-wild':'{who}離開城鎮前往野外。',
   'journal.back-on-road':'{who}回到原道路入口，繼續旅行。',
   'journal.back-in-town':'{who}返回{town}。',
@@ -1152,17 +1176,23 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.order.unknown':'已過取貨期限，回到{place}才能得知訂單狀況。',
   'ui.order.row':'{place}・{gear} #{item}',
   'ui.order.mine':'你的訂單',
+  'ui.life.wood':'砍柴',
+  'ui.life.iron':'採礦',
+  'ui.life.amount-mode':'指定{good}數量',
+  'ui.life.amount-field':'{good}數量（份）',
+  'ui.gear.material-label':'砍柴與採礦',
+  'ui.gear.material-effect':'多得 {qty} 份／4h 有效使用',
 };
 
 'use strict';
 // Only the explicit legacy regression fixture changes this release switch.
 const RELEASE_VERSION=6;
-const RELEASE_MODEL='world-v27';
+const RELEASE_MODEL='world-v28';
 const KEY='wanderer_sandbox_v'+RELEASE_VERSION;
 // Every world model, oldest first. A new release adds its model at the end. The number orders
 // them: bandit-v13 and v14 were never used, and v18 to v21 tried rules that later models only
 // partly kept, so those rules still name their models.
-const WORLD_MODELS=['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21','bandit-v22','bandit-v23','bandit-v24','world-v25','world-v26','world-v27'];
+const WORLD_MODELS=['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21','bandit-v22','bandit-v23','bandit-v24','world-v25','world-v26','world-v27','world-v28'];
 function modelNumber(model){return Number(model.slice(model.lastIndexOf('-v')+2));}
 // True for a known model that is first or comes after it.
 function modelSince(model,first){return WORLD_MODELS.includes(model)&&modelNumber(model)>=modelNumber(first);}
@@ -1173,6 +1203,11 @@ function validModelPlace(w,model){return model.startsWith('world-')?w.worldModel
 function setWorldModel(w,model){if(model.startsWith('world-')){delete w.banditState.model;w.worldModel=model;}else{delete w.worldModel;w.banditState.model=model;}}
 // Iron and fur came with bandit-v24 (later models keep them). Earlier models, and the legacy v:5 fixture, keep two goods.
 const MATERIAL_GOODS=RELEASE_VERSION===6&&modelSince(RELEASE_MODEL,'bandit-v24');
+// Wood, cutting it and mining iron came with world-v28.
+const WOOD_GOODS=RELEASE_VERSION===6&&modelSince(RELEASE_MODEL,'world-v28');
+// Hourly material work. Each is an activity of its own, named after the good it brings: never
+// town work, so nobody goes shopping for a work tool because of it.
+const MATERIAL_WORK=WOOD_GOODS?['wood','iron']:[];
 // 既有平衡參數維持原值；visitor 為原型設定。保留容量已確認，重逢間隔及機率為可調整的 C 首版預設。
 const CONFIG = {
   start: { day: 1, loc: 0, hp: 30, gold: 60, food: 6, herb: 1, xp: 0, level: 1, rep: 0 },
@@ -1181,8 +1216,8 @@ const CONFIG = {
   survival: { dailyFood: 1, hungerDamage: 4, innCost: 5, herbCost: 1, herbRecovery: 3 },
   // Minute-life prototype. The disabled mode is only for the immutable original baseline adapter.
   minuteLife: {enabled:true,npcEnabled:true,scale:6000,mealAt:2400,mealGain:2400,hungerPerMinute:5,starvationInterval:360,starvationDamage:1,
-    staminaRate:{garrison:-5,barracks:10,guard:-5,wait:-2,explore:-4,food:-4,herb:-4,work:-5,travel:-4,hunt:-5,rest:8,inn:12},
-    duration:{garrison:240,barracks:120,guard:120,wait:60,explore:120,food:120,herb:240,work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,serviceJobs:2,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
+    staminaRate:{garrison:-5,barracks:10,guard:-5,wait:-2,explore:-4,food:-4,herb:-4,...(WOOD_GOODS?{wood:-5,iron:-5}:{}),work:-5,travel:-4,hunt:-5,rest:8,inn:12},
+    duration:{garrison:240,barracks:120,guard:120,wait:60,explore:120,food:120,herb:240,...(WOOD_GOODS?{wood:60,iron:60}:{}),work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,serviceJobs:2,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
   // Regional economy for the selected v:6 model; legacy v:5 is test-only.
   // Size indices are relative modelling assumptions, not canonical population counts.
   // Seven days of liquidity: historical 200 G/day food spending, 186 G/day work income
@@ -1200,15 +1235,21 @@ const CONFIG = {
   defenseSupport:{periodDays:3,rationReferenceTown:2,rationPay:89},
   externalEconomy:{
     revenue:[6,10,5,8,6],maintenance:[3,5,2,5,4],
-    imports:[[0,1,0,0],[1,1,0,0],[0,0,0,0],[1,1,0,0],[2,1,0,0]],
-    exports:[[2,0,0,0],[1,1,0,1],[1,2,0,0],[0,0,0,0],[0,0,0,0]]
+    imports:[[0,1,0,0,0],[1,1,0,0,0],[0,0,0,0,0],[1,1,0,0,0],[2,1,0,0,0]],
+    exports:[[2,0,0,0,0],[1,1,0,1,0],[1,2,0,0,0],[0,0,0,0,0],[0,0,0,0,0]]
   },
-  // Goods used up only by gear. target, cap, priceStep and production follow the same regional scale
+  // Goods used up by gear, and wood that towns burn. target, cap, priceStep and production follow the same regional scale
   // as other goods; opening is the stock each town starts with, also when an older save is converted.
   materials:{
     iron:{target:12,cap:30,priceStep:3,production:[0,0,0,1,0],opening:[24,30,18,36,24]},
-    fur:{target:3,cap:8,priceStep:1,production:[0,0,1,0,0],opening:[4,6,6,6,4]}
+    fur:{target:3,cap:8,priceStep:1,production:[0,0,1,0,0],opening:[4,6,6,6,4]},
+    // Each town burns one piece every useEvery days, without a random draw; running out has no penalty.
+    // local: no town delivery contracts, and merchants do not carry it between towns.
+    wood:{target:6,cap:15,priceStep:2,production:[0,0,1,1,0],opening:[6,8,5,9,6],useEvery:[3,3,3,2,10],local:true}
   },
+  // Cutting wood and mining. An NPC plans tripUnits pieces for one trip outside town. A work tool
+  // brings toolBonus more after every four effective hours, as knives do for food and herbs.
+  materialWork:{tripUnits:8,toolBonus:1},
   // One piece per repair or new item. The repair price includes it: bringing one takes off its local
   // price, at most half the repair, and a town without any charges shortagePercent. A market that
   // needs new gear but has no material is stocked only every other restock.
@@ -1218,7 +1259,7 @@ const CONFIG = {
   foundMaterial:{fur:{resource:'woodland:food',percent:10,knifePercent:20},iron:{resource:'cache-mine',qty:2}},
   // v0.4-C reversible initial resource / discovery parameters.
   placeExploration: {
-    townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],specialHerb:[8,2],
+    townFood:[8,2],townHerb:[4,1],road:[6,1],wildFood:[24,6],wildHerb:[12,3],townWood:[8,1],wildWood:[24,4],mineIron:[16,1],specialHerb:[8,2],
     activeMinutes:60,passiveMinutes:120,travelUnits:120,activeChance:.25,passiveChance:.10,
     visibleLinks:['path-woodland-entry','path-woodland-stream','path-stream-village','path-cave-inner','path-riverbank-entry'],
     hiddenRange:120,perceptionMin:.5,perceptionMax:1.5,
@@ -1254,7 +1295,7 @@ const CONFIG = {
 };
 // 靜態內容定義（非動態遊戲狀態）。索引順序維持 v0.1。
 const DATA = {
-  towns: [{n:'青石鎮',x:92,y:108,food:5,herb:12,iron:7,fur:8},{n:'白河港',x:280,y:57,food:8,herb:7,iron:7,fur:9},{n:'赤松村',x:280,y:174,food:4,herb:5,iron:7,fur:5},{n:'灰岩城',x:470,y:110,food:10,herb:15,iron:4,fur:9},{n:'北境要塞',x:465,y:25,food:12,herb:12,iron:8,fur:9}],
+  towns: [{n:'青石鎮',x:92,y:108,food:5,herb:12,iron:7,fur:8,wood:4},{n:'白河港',x:280,y:57,food:8,herb:7,iron:7,fur:9,wood:5},{n:'赤松村',x:280,y:174,food:4,herb:5,iron:7,fur:5,wood:3},{n:'灰岩城',x:470,y:110,food:10,herb:15,iron:4,fur:9,wood:7},{n:'北境要塞',x:465,y:25,food:12,herb:12,iron:8,fur:9,wood:5}],
   roads: [[0,1],[0,2],[1,2],[1,3],[2,3],[3,4],[1,4]],
   // v0.4-C 初始場所配置；距離以遊戲單位表示，非地圖像素。
   placeSites:[
@@ -1276,26 +1317,26 @@ const DATA = {
     {id:'path-mine-entry',a:{road:'road-3-4',at:240},b:{place:'abandoned-mine'},length:60}
   ],
   // Natural resources are separate from city market production.
-  townGather:[['food'],['food'],['food','herb'],[],[]],
+  townGather:[['food'],['food'],['food','herb'],[],[]].map((kinds,i)=>WOOD_GOODS&&i!==3?[...kinds,'wood']:kinds),
   roadGather:{
     'road-0-1':['food','herb'],'road-0-2':['food','herb'],'road-1-2':['food'],
     'road-1-3':['food'],'road-2-3':['herb'],'road-3-4':[],'road-1-4':['herb']
   },
-  siteGather:{woodland:['food','herb'],stream:['food'],riverbank:['food']},
+  siteGather:{woodland:['food','herb',...(WOOD_GOODS?['wood']:[])],stream:['food'],riverbank:['food'],...(WOOD_GOODS?{'abandoned-mine':['iron']}:{})},
   finiteCaches:[
     {id:'cache-cave-inner',placeId:'cave-inner',kind:'herb',capacity:1},
     {id:'cache-mine',placeId:'abandoned-mine',kind:'food',capacity:2}
   ],
-  goods: ['糧食','藥草',...(MATERIAL_GOODS?['鐵料','毛皮']:[])],
+  goods: ['糧食','藥草',...(MATERIAL_GOODS?['鐵料','毛皮']:[]),...(WOOD_GOODS?['木材']:[])],
   roles: ['merchant','hunter','mercenary'],
   names: ['person-01','person-02','person-03','person-04','person-05','person-06','person-07','person-08','person-09','person-10'],
   attributeNames:['力量','敏捷','耐力','智識','感知','魅力'],
   skillNames:['近戰','防禦','採集','交易','勞作'],
   // [skill, primary attribute, secondary attribute]
-  abilityActions:{attack:[0,0,1],defend:[1,2,1],food:[2,4,2],herb:[2,4,3],trade:[3,5,3],work:[4,0,2]},
+  abilityActions:{attack:[0,0,1],defend:[1,2,1],food:[2,4,2],herb:[2,4,3],trade:[3,5,3],work:[4,0,2],wood:[2,0,2],iron:[2,0,2]},
   abilityRoles:{'merchant':[3,3,5],'hunter':[2,4,2],'mercenary':[0,0,2]},
   consumableInfo: [{sub:'食物',description:'旅途中維持日常生活的基本食物。'},{sub:'藥品',description:'可用於簡易療傷的常見植物。'},
-    {sub:'材料',description:'用來維修和製作短劍、獵刀、採藥刀與勞作工具。'},{sub:'材料',description:'用來維修和製作皮甲。'}],
+    {sub:'材料',description:'用來維修和製作短劍、獵刀、採藥刀與勞作工具。'},{sub:'材料',description:'用來維修和製作皮甲。'},{sub:'材料',description:'城鎮用木材當燃料。'}],
   equipmentTypes: {
     sword:{name:'短劍',description:'構造簡單、便於攜帶的防身短劍。',slot:'weapon',action:'attack',bonus:2,price:32,wear:4},
     armor:{name:'皮甲',description:'以皮革製成的輕便護甲，提供基礎防護。',slot:'armor',action:'defend',bonus:1,price:40,wear:4},
@@ -1312,8 +1353,8 @@ const TEXT_FORMAT=1;
 let textLanguage='zh-Hant';
 function hasText(group,id){return typeof id==='string'&&Object.hasOwn(TEXT_MESSAGES,group+'.'+id);}
 // Saved stocks and cargo keep one number per good, in this order: only add at the end.
-const goodIds=['food','herb',...(MATERIAL_GOODS?['iron','fur']:[])];
-// The rules of a good that only repairs and new gear use up; nothing for food and herbs.
+const goodIds=['food','herb',...(MATERIAL_GOODS?['iron','fur']:[]),...(WOOD_GOODS?['wood']:[])];
+// The rules of a material; nothing for food and herbs.
 function materialRule(g){return CONFIG.materials[goodIds[g]]??null;}
 function validGood(g){return Number.isSafeInteger(g)&&g>=0&&g<goodIds.length;}
 function townId(i){return 'town-'+i;}
@@ -1986,7 +2027,7 @@ function validPlayerLocal(w){
     w.worldMinute-a.startMinute+localEstimate(l.path,w.player.stamina,actorRoadStatsForSave(w,w.player)).minutes===a.duration;
   return !a||['wait','rest'].includes(a.kind)||!l.path&&(a.kind==='explore'||banditHuntEnabled(w)&&a.kind==='hunt'||isGatherKind(a.kind)&&validGatherTarget(w,w.player,a));
 }
-function clearLocationProduction(){const q=s.player.lifeProgress;q.food=q.herb=q.work=0;delete q.foodTarget;delete q.herbTarget;}
+function clearLocationProduction(){clearProduction(s.player.lifeProgress);}
 function beginLocalMovement(){
   const p=s.playerLocal?.path;
   if(!p||localRemaining(p)===0||blocked())return false;
@@ -1994,7 +2035,7 @@ function beginLocalMovement(){
   if(!Number.isSafeInteger(s.worldMinute+duration)||duration<1)return false;
   delete s.activityResult;
   s.playerActivity={kind:'localTravel',state:'running',startMinute:s.worldMinute,duration,stop:{mode:'time'},loc:s.player.loc,
-    localLinkId:p.roadId,cost:0,food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
+    localLinkId:p.roadId,cost:0,food:0,herb:0,...noMaterialWork(),wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
 }
 function startLocalJourney(id){
@@ -2121,10 +2162,11 @@ function npcRoadDetourEligible(n,a){
   return n.bold+(perception-CONFIG.ability.start)/10>=c.npcCuriosityScore&&personalFood(n)>=c.npcCuriosityFood&&n.stamina>=c.npcCuriosityStamina;
 }
 function npcRoadDetourLinks(n,a){
-  if(!npcRoadDetourEligible(n,a))return [];
+  const curious=npcRoadDetourEligible(n,a);
   return localLinks.flatMap(l=>{
-    const e=npcRoadDetourEndpoint(l.id);
-    if(!e||e.anchor.roadId!==a.road.roadId||
+    const e=npcRoadDetourEndpoint(l.id),material=e&&e.anchor.roadId===a.road.roadId?npcMaterialDetour(n,a,l,e):null;
+    if(material)return [{id:l.id,...e,material}];
+    if(!curious||!e||e.anchor.roadId!==a.road.roadId||
       !(n.placeKnowledge.routes.includes(l.id)||explorationVisible(l)))return [];
     const visited=n.placeKnowledge.places[e.site.placeId]?.visited;
     if(banditSearchEnabled()&&a.goal===BANDIT_SEARCH_GOAL){if(!searchDue(n,l.id))return [];return [{id:l.id,...e}];}
@@ -2149,23 +2191,23 @@ function npcDetourReturnEstimate(n,stamina){
   return {minutes:x.minutes+road.minutes,stamina:road.stamina};
 }
 function startNpcRoadDetour(n){
-  const a=n.npcActivity;if(!npcRoadDetourEligible(n,a)||playerRoadContacts().some(c=>c.a===n.id||c.b===n.id))return false;
+  const a=n.npcActivity;if(a?.kind!=='travel'||playerRoadContacts().some(c=>c.a===n.id||c.b===n.id))return false;
   const position=actorPlacePosition(s,n);
   const e=npcRoadDetourLinks(n,a).find(x=>n.placeKnowledge.routes.includes(x.id)&&samePlacePosition(position,x.anchor));
   if(!e)return false;
   const path=localDeparture(position,e.id,n.placeKnowledge.routes),out=localEstimate(path,n.stamina,actorRoadStats(n));
-  const survival=a.goal===NPC_SUPPLY_GOAL,purpose=survival?'food':'explore';
-  const work=lifeConfig.duration[purpose],stamina=Math.max(0,out.stamina+lifeConfig.staminaRate[purpose]*work);
+  const survival=a.goal===NPC_SUPPLY_GOAL,purpose=survival?'food':e.material??'explore';
+  const work=e.material?materialTripMinutes(purpose):lifeConfig.duration[purpose],stamina=Math.max(0,out.stamina+lifeConfig.staminaRate[purpose]*work);
   const back=localEstimate(localDeparture(e.site,e.id,n.placeKnowledge.routes),stamina,actorRoadStats(n));
   const onward=roadEstimate({...a.road,staminaRemainder:0},back.stamina,...actorRoadStats(n));
   const minutes=out.minutes+work+back.minutes+onward.minutes;
   if(!survival&&roadMeals(n.satiety,minutes)>personalFood(n)-1||isVisitor(n)&&s.worldMinute+minutes>=n.visitorUntil*MINUTES_PER_DAY)return false;
   const returnRoad={loc:n.loc,to:a.to,road:{...a.road},goal:a.goal,linkId:e.id};
   const searching=banditSearchEnabled()&&a.goal===BANDIT_SEARCH_GOAL;
-  const oldGoal=n.npcGoal;n.npcGoal=searching?BANDIT_SEARCH_GOAL:survival?'wild-provision':'explore';
+  const oldGoal=n.npcGoal;n.npcGoal=searching?BANDIT_SEARCH_GOAL:survival?'wild-provision':e.material?MATERIAL_ACTIONS[purpose]:'explore';
   if(startNpcLocalTravel(n,e.id,{home:n.loc,purpose,returning:false,visited:[],surveyed:[],returnRoad,...(searching?{banditSearch:true}:{})},a)){
     if(searching)markBanditSearch(n,e.id);
-    log(survival?'journal.detour-food':'journal.detour-explore',{who:n});return true;
+    log(survival?'journal.detour-food':e.material==='wood'?'journal.detour-wood':'journal.detour-explore',{who:n});return true;
   }
   n.npcGoal=oldGoal;return false;
 }
@@ -2173,7 +2215,7 @@ function npcLocalBudget(n,from,route,home,purpose){
   const out=npcLocalRouteEstimate(n,from,route.links);
   const back=npcKnownPlaceRoute(n,out.at,home);
   if(!back)return false;
-  const work=purpose==='explore'?lifeConfig.duration.explore:lifeConfig.duration[purpose]*2;
+  const work=purpose==='explore'?lifeConfig.duration.explore:isMaterialWork(purpose)?materialTripMinutes(purpose):lifeConfig.duration[purpose]*2;
   const stamina=Math.max(0,out.stamina-(lifeConfig.staminaRate[purpose]===undefined?4:-lifeConfig.staminaRate[purpose])*work);
   const ret=npcLocalRouteEstimate(n,out.at,back.links,stamina);
   const minutes=out.minutes+work+ret.minutes+npcDetourReturnEstimate(n,ret.stamina).minutes;
@@ -2199,7 +2241,7 @@ function validNpcLocal(w,n){
   const l=n.npcLocal,a=n.npcActivity,active=w.npcs.includes(n);
   if(!l||typeof l!=='object'||Array.isArray(l)||Object.keys(l).length!==(Object.hasOwn(l,'returnRoad')?7:6)+(Object.hasOwn(l,'banditDestination')?1:0)+(Object.hasOwn(l,'banditSearch')?1:0)||
     Object.hasOwn(l,'banditDestination')&&(!banditHuntEnabled(w)||l.purpose!=='explore'||!BANDIT_SITES.some(x=>x.placeId===l.banditDestination)||!n.banditSeen?.[l.banditDestination])||
-    l.home!==n.loc||!['food','herb','explore'].includes(l.purpose)||typeof l.returning!=='boolean'||
+    l.home!==n.loc||!isGatherKind(l.purpose)&&l.purpose!=='explore'||typeof l.returning!=='boolean'||
     !Array.isArray(l.visited)||!Array.isArray(l.surveyed)||new Set(l.visited).size!==l.visited.length||new Set(l.surveyed).size!==l.surveyed.length||
     !l.visited.every(id=>placeById(id)?.kind!=='town'&&!!n.placeKnowledge.places[id]?.visited)||
     !l.surveyed.every(id=>l.visited.includes(id))||Object.hasOwn(l,'path')===Object.hasOwn(l,'placeId'))return false;
@@ -2219,10 +2261,10 @@ function validNpcLocal(w,n){
     return !active?!a:a?.kind==='localTravel'&&a.endMinute===w.worldMinute+localEstimate(p,n.stamina,actorRoadStatsForSave(w,n)).minutes;
   }
   if(!l.visited.includes(l.placeId)||!npcKnownPlaceRoute(n,l.placeId,home))return false;
-  return !active?!a:!!a&&(['food','herb','explore','wait','rest'].includes(a.kind)||banditHuntEnabled(w)&&a.kind==='hunt');
+  return !active?!a:!!a&&((isGatherKind(a.kind)||['explore','wait','rest'].includes(a.kind))||banditHuntEnabled(w)&&a.kind==='hunt');
 }
 function resetNpcLocationProduction(n){
-  const q=n.npcProgress;q.loc=n.loc;q.food=q.herb=q.work=0;delete q.foodTarget;delete q.herbTarget;
+  const q=n.npcProgress;q.loc=n.loc;clearProduction(q);
 }
 function startNpcLocalTravel(n,id,expedition=null,roadTrip=null){
   if(n.npcActivity&&n.npcActivity!==roadTrip||!explorationEnabled()||n.npcLocal?.path)return false;
@@ -2252,7 +2294,7 @@ function startNpcExpedition(n,purpose){
   }
   const candidate=npcLocalCandidates(n,'town-'+n.loc,purpose)[0];
   if(!candidate)return false;
-  const goal=purpose==='food'?'wild-provision':purpose==='herb'?'seek-herb':'explore';
+  const goal=purpose==='food'?'wild-provision':purpose==='herb'?'seek-herb':isMaterialWork(purpose)?MATERIAL_ACTIONS[purpose]:'explore';
   const oldGoal=n.npcGoal;n.npcGoal=goal;
   if(startNpcLocalTravel(n,candidate.route.links[0],{home:n.loc,purpose,returning:false,visited:[],surveyed:[]})){
     log('journal.went-wild',{who:n});return true;
@@ -2316,13 +2358,19 @@ function chooseNpcLocalAction(n){
     }
     return returning();
   }
-  if(l.returning||l.purpose==='food'&&personalFood(n)>=lifeConfig.npcReserve||l.purpose==='herb'&&n.cargo[1]>0||
+  if(l.returning||l.purpose==='food'&&personalFood(n)>=lifeConfig.npcReserve||l.purpose==='herb'&&n.cargo[1]>0||isMaterialWork(l.purpose)&&n.cargo[goodIds.indexOf(l.purpose)]>=CONFIG.materialWork.tripUnits||
     isVisitor(n)&&s.worldMinute+360>=n.visitorUntil*MINUTES_PER_DAY)return returning();
   if(banditHuntEnabled()&&l.banditDestination&&id!==l.banditDestination){const route=npcKnownPlaceRoute(n,id,l.banditDestination);if(route?.links.length&&startNpcLocalTravel(n,route.links[0]))return;return returning();}
   if(banditSearchEnabled()&&l.banditSearch&&!l.surveyed.includes(id)){if(startNpcActivity(n,'explore',BANDIT_SEARCH_GOAL,lifeConfig.duration.explore))return;}
   if(banditHuntEnabled()&&n.role==='mercenary'&&banditKnownHere(s,n)&&townOperatingBudget(n.loc).defense>=CONFIG.npc.mercIncome){if(!banditSearchEnabled()||npcBanditHuntAffordable(n,id,home)){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend');if(startNpcActivity(n,'hunt','clear-site',lifeConfig.huntMinutes))return;}}
   if(banditHuntEnabled()&&l.banditDestination&&id===l.banditDestination)return returning();
   if(l.purpose!=='explore'&&npcGatherLocal(n,l.purpose,n.npcGoal))return;
+  // Someone out for wood or iron goes to the place they know and comes straight back.
+  if(isMaterialWork(l.purpose)){
+    const next=npcMaterialSite(id)?null:npcLocalCandidates(n,id,l.purpose,l.visited).find(x=>x.known);
+    if(next&&startNpcLocalTravel(n,next.route.links[0]))return;
+    return returning();
+  }
   if(!l.surveyed.includes(id)){
     if(startNpcActivity(n,'explore',n.npcGoal,lifeConfig.duration.explore))return;
   }
@@ -2336,9 +2384,9 @@ function chooseNpcLocalAction(n){
 const resourceDefinitions=(()=>{
   const c=CONFIG.placeExploration,defs=[];
   const add=(scope,kind,values)=>defs.push(Object.freeze({id:scope+':'+kind,scope,kind,capacity:values[0],recovery:values[1],type:'ordinary'}));
-  DATA.townGather.forEach((ks,i)=>ks.forEach(k=>add('town-'+i,k,{food:c.townFood,herb:c.townHerb}[k])));
+  DATA.townGather.forEach((ks,i)=>ks.forEach(k=>add('town-'+i,k,{food:c.townFood,herb:c.townHerb,wood:c.townWood}[k])));
   for(const r of roadProfiles)for(const k of DATA.roadGather[r.id]??[])add(r.id,k,c.road);
-  for(const [id,ks] of Object.entries(DATA.siteGather))for(const k of ks)add(id,k,{food:c.wildFood,herb:c.wildHerb}[k]);
+  for(const [id,ks] of Object.entries(DATA.siteGather))for(const k of ks)add(id,k,{food:c.wildFood,herb:c.wildHerb,wood:c.wildWood,iron:c.mineIron}[k]);
   for(const d of DATA.finiteCaches)defs.push(Object.freeze({id:d.id,scope:d.placeId,kind:d.kind,capacity:d.capacity,recovery:0,type:'cache'}));
   defs.push(Object.freeze({id:'point-woodland-herb',scope:'woodland',kind:'herb',capacity:c.specialHerb[0],recovery:c.specialHerb[1],type:'special',generated:true}));
   return Object.freeze(defs);
@@ -2479,8 +2527,10 @@ function validPlaceState(world){
 
 // Historical isolated daily regression retains its old production rules.
 function gatherRulesEnabled(){return minuteNpcEnabled();}
-// Food and herbs only: other goods are not gathered as an activity.
-function isGatherKind(k){return k==='food'||k==='herb';}
+// Goods gathered as an activity from a shared stock; the activity is named after the good.
+const GATHER_KINDS=['food','herb',...MATERIAL_WORK];
+function isGatherKind(k){return GATHER_KINDS.includes(k);}
+function gatherToolBonus(tool,kind){return isMaterialWork(kind)?CONFIG.materialWork.toolBonus:DATA.equipmentTypes[tool.type].bonus;}
 function ordinaryGatherPool(world,actor,kind){
   const id=positionScope(actorPlacePosition(world,actor))+':'+kind;
   return isGatherKind(kind)&&resourceExists(world,id)?id:null;
@@ -2499,7 +2549,7 @@ function playerGatherProgress(kind,id){
   return previous===id||!previous&&resourceById(id)?.type==='ordinary'?q[kind]:0;
 }
 function validGatherProgress(world,actor,q){
-  for(const kind of ['food','herb'])if(Object.hasOwn(q,kind+'Target')){
+  for(const kind of GATHER_KINDS)if(Object.hasOwn(q,kind+'Target')){
     const d=resourceById(q[kind+'Target']);
     if(!d||d.kind!==kind||!resourceExists(world,d.id)||d.type!=='ordinary'&&!actor.placeKnowledge.resources[d.id])return false;
     if(q[kind]>0&&d.scope!==positionScope(actorPlacePosition(world,actor)))return false;
@@ -2531,7 +2581,7 @@ function gatherClaim(actor,a,units){
   const cache=resourceById(id)?.type==='cache';
   const base=prod[k]+units>=lifeConfig.duration[k]*100?Math.min(space,cache?1:1+gatherAbilityExtra(actor,k,q)):0;
   space-=base;
-  const bonus=!cache&&tool&&(tool.lifeWearUnits??0)+units>=lifeConfig.practiceUnits?Math.min(space,DATA.equipmentTypes[tool.type].bonus):0;
+  const bonus=!cache&&tool&&(tool.lifeWearUnits??0)+units>=lifeConfig.practiceUnits?Math.min(space,gatherToolBonus(tool,k)):0;
   return {actor,id,units,base,bonus,requested:base+bonus,baseGranted:0,toolGranted:0,tied:false};
 }
 // Same effective-time settlement for PC and NPC. No pre-reservation or PC priority.
@@ -2648,7 +2698,7 @@ function explorationTimeMode(kind,position){
   if(!explorationEnabled()||!explorationScopeAllowed(position))return null;
   if(kind==='explore')return 'active';
   // Rest and waiting do not constitute an effective search.
-  return ['food','herb','work','hunt'].includes(kind)?'passive':null;
+  return isGatherKind(kind)||['work','hunt'].includes(kind)?'passive':null;
 }
 function explorationRolls(world,actor,position,mode){
   const c=CONFIG.placeExploration,perception=CONFIG.ability.enabled?abilitiesFor(actor).attrs[4]:CONFIG.ability.start;
@@ -3149,10 +3199,13 @@ function validBanditState(w,model){
 }
 // v0.4-A player needs and resumable life activities. NPC scheduling is separate.
 const lifeConfig=CONFIG.minuteLife;
-const LIFE_PRODUCTION=['food','herb','work'];
+const LIFE_PRODUCTION=['food','herb','work',...MATERIAL_WORK];
+function noMaterialWork(){return Object.fromEntries(MATERIAL_WORK.map(k=>[k,0]));}
+// Unfinished gathering and work stay behind when somebody leaves a place.
+function clearProduction(q){for(const k of LIFE_PRODUCTION){q[k]=0;if(isGatherKind(k))delete q[k+'Target'];}}
 function initialPlayerLife(loc){
   return {satiety:lifeConfig.scale,stamina:lifeConfig.scale,starvationMinutes:0,recoveryRemainder:0,foodShortage:false,
-    lifeProgress:{loc,food:0,herb:0,work:0,gatherPractice:0,workPractice:0}};
+    lifeProgress:{loc,food:0,herb:0,work:0,...noMaterialWork(),gatherPractice:0,workPractice:0}};
 }
 function validPlayerLife(p,w){
   const int=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
@@ -3160,7 +3213,7 @@ function validPlayerLife(p,w){
   return int(p.satiety,lifeConfig.scale)&&int(p.stamina,lifeConfig.scale)&&int(p.starvationMinutes,lifeConfig.starvationInterval-1)&&
     (p.satiety===0||p.starvationMinutes===0)&&int(p.recoveryRemainder,719)&&typeof p.foodShortage==='boolean'&&
     q&&typeof q==='object'&&!Array.isArray(q)&&Number.isInteger(q.loc)&&q.loc>=0&&q.loc<towns.length&&
-    (q.loc===p.loc||q.food===0&&q.herb===0&&q.work===0)&&
+    (q.loc===p.loc||LIFE_PRODUCTION.every(k=>q[k]===0))&&
     LIFE_PRODUCTION.every(k=>int(q[k],lifeConfig.duration[k]*100-1))&&
     int(q.gatherPractice,lifeConfig.practiceUnits-1)&&int(q.workPractice,lifeConfig.practiceUnits-1)&&validGatherProgress(w,p,q)&&
     (!Object.hasOwn(q,'herbAbilityDay')||Number.isSafeInteger(q.herbAbilityDay)&&q.herbAbilityDay>=1&&q.herbAbilityDay<=w.day);
@@ -3169,7 +3222,7 @@ function reconcileLifeProgress(){
   const q=s.player.lifeProgress;
   if(q.loc!==s.player.loc){q.loc=s.player.loc;clearLocationProduction();}
   if(CONFIG.minuteLife.enabled&&!playerWorkAvailable(s.player.loc))q.work=0;
-  if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;v.food=v.herb=v.work=0;}if(v&&!playerWorkAvailable(n.loc,n))v.work=0;}
+  if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;for(const k of LIFE_PRODUCTION)v[k]=0;}if(v&&!playerWorkAvailable(n.loc,n))v.work=0;}
 }
 function productionWorkSlots(i){return Math.max(0,Math.min(s.v===6?marketTarget(i,0):lifeConfig.workDemand,marketCap(0,i)-garrisonFoodHeld(s,i)-postedSourceHeld(s,i,0))-s.towns[i].stock[0]-reservedWorkCount(s,i,'production')-reservedTownDelivery(s,i,0));}
 function serviceWorkSlots(i){
@@ -3328,7 +3381,7 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
 function activityTool(kind){
   if(!CONFIG.equipment.enabled||!LIFE_PRODUCTION.includes(kind))return null;
   const p=s.player,tool=p.gear?.items.find(i=>i.id===p.gear.slots.tool);
-  return tool&&tool.durability>0&&DATA.equipmentTypes[tool.type].action===kind?tool:null;
+  return tool&&tool.durability>0&&DATA.equipmentTypes[tool.type].action===toolAction(kind)?tool:null;
 }
 function productionNode(kind){
   if(!LIFE_PRODUCTION.includes(kind))return Infinity;
@@ -3370,7 +3423,7 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
       if(claim&&!qty){production[kind]=0;denied=claim.tied?'gather-tie':'gather-failed';}
       else if(!Number.isSafeInteger(p[kind]+qty)){production[kind]=0;denied='goods-cap';}
       else{if(kind==='herb'&&extra&&qty>1&&resourceById(claim?.id)?.type!=='cache')q.herbAbilityDay=s.day;
-        p[kind]+=qty;a[kind]+=qty;a.produced+=qty;log('journal.gathered-own',{good:kind,qty});gatherMaterials(p,claim);}
+        p[kind]+=qty;a[kind]+=qty;a.produced+=qty;logGathered(p,kind,qty);gatherMaterials(p,claim);}
     }
   }
   if(q[practice]>=lifeConfig.practiceUnits){q[practice]-=lifeConfig.practiceUnits;trainAbility(p,kind);}
@@ -3389,6 +3442,13 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
   }
   if(claim&&resourceStock(s,claim.id)===0){production[kind]=0;return resourceById(claim.id)?.type==='cache'?'cache-empty':'resource-empty';}
   return denied;
+}
+// Mining is told as ore dug up. The mine is a single far place, so an NPC's haul there is only
+// written down in sight, like other finds that would tell where somebody is.
+function logGathered(n,good,qty){
+  const own=n===s.player?'-own':'';
+  if(isMaterialWork(good)){if(own||good==='wood'||playerSees(n))log('journal.'+(good==='wood'?'wood-cut':'iron-mined')+own,{who:n,qty});}
+  else log('journal.gathered'+own,{who:n,good,qty});
 }
 function validLifeStop(kind,stop){
   if(!stop||typeof stop!=='object'||Array.isArray(stop))return false;
@@ -3430,7 +3490,7 @@ function validPlayerActivity(w){
   const base=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.hasOwn(lifeConfig.duration,x.kind)&&
     whole(x.startMinute)&&whole(x.duration)&&x.duration>0&&Number.isSafeInteger(x.startMinute+x.duration)&&
     (!['inn','hunt'].includes(x.kind)||x.duration===lifeConfig.duration[x.kind])&&Number.isSafeInteger(x.loc)&&x.loc>=0&&x.loc<towns.length&&
-    (x.kind==='travel'?whole(x.cost):x.cost===(x.kind==='inn'?CONFIG.survival.innCost:0))&&validLifeStop(x.kind,x.stop)&&['food','herb','wage','healed','produced','foodUsed'].every(k=>whole(x[k]))&&
+    (x.kind==='travel'?whole(x.cost):x.cost===(x.kind==='inn'?CONFIG.survival.innCost:0))&&validLifeStop(x.kind,x.stop)&&['food','herb',...MATERIAL_WORK,'wage','healed','produced','foodUsed'].every(k=>whole(x[k]))&&
     Number.isSafeInteger(x.staminaChange)&&Math.abs(x.staminaChange)<=lifeConfig.scale&&
     (x.kind==='travel'?validPlayerTripFields(x):!Object.hasOwn(x,'to')&&!Object.hasOwn(x,'road')&&!Object.hasOwn(x,'carriage')&&!Object.hasOwn(x,'entryTarget'))&&
     (x.kind==='localTravel'?!!localLinkById(x.localLinkId):!Object.hasOwn(x,'localLinkId'))&&
@@ -3510,7 +3570,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   if(kind==='travel'&&garrisonEnabled()&&!leaveGarrisonForTravel())return false;
   if(!settleTownCash(s,s.player.loc,s.player,'background',true,cost))throw Error('service payment changed after validation');
   delete s.activityResult;
-  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{}),...(entryTarget?{entryTarget}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,...(s.v===6&&kind==='work'?{workGoods:0}:{}),foodUsed:0,healed:0,staminaChange:0};
+  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{}),...(entryTarget?{entryTarget}:{})}:{}),cost,food:0,herb:0,...noMaterialWork(),wage:0,produced:0,...(s.v===6&&kind==='work'?{workGoods:0}:{}),foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
@@ -3579,7 +3639,7 @@ function startRoadContinuation(entryTarget=null){
     s.player.loc=t.to;observePlace(s,s.player,'town-'+t.to);delete s.playerRoad;reconcileLifeProgress();log('journal.arrived',{place:townId(t.to)});noticeOrders();commit();return true;
   }
   const duration=roadEstimate(t.road,s.player.stamina,...actorRoadStats(s.player)).minutes;
-  s.playerActivity={kind:'travel',state:'running',startMinute:s.worldMinute,duration,stop:{mode:'time'},...roadTripSnapshot(t),...(entryTarget?{entryTarget}:{}),food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
+  s.playerActivity={kind:'travel',state:'running',startMinute:s.worldMinute,duration,stop:{mode:'time'},...roadTripSnapshot(t),...(entryTarget?{entryTarget}:{}),food:0,herb:0,...noMaterialWork(),wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
   delete s.playerRoad;commit();return true;
 }
 function continueRoadTrip(){if(startRoadContinuation()&&s.playerActivity)playLifeActivity();}
@@ -3710,7 +3770,7 @@ function skipLifePlayback(){
 // Legacy helpers remain available only for the original isolated regression.
 function minuteNpcEnabled(){return CONFIG.minuteLife.enabled&&CONFIG.minuteLife.npcEnabled;}
 function npcFoodReserve(){return minuteNpcEnabled()?lifeConfig.npcReserve:CONFIG.life.npcReserve;}
-function initialNpcLife(loc){return {satiety:6000,stamina:6000,npcGoal:'provision',npcProgress:{loc,food:0,herb:0,work:0,gatherPractice:0,workPractice:0}};}
+function initialNpcLife(loc){return {satiety:6000,stamina:6000,npcGoal:'provision',npcProgress:{loc,food:0,herb:0,work:0,...noMaterialWork(),gatherPractice:0,workPractice:0}};}
 function npcInTransit(n){return !!(minuteNpcEnabled()&&n&&actorPosition(s,n).kind!=='town');}
 function validNpcRoadStop(w,n){
   const a=n.npcActivity;if(!a||!Object.hasOwn(a,'roadStop'))return true;
@@ -3735,7 +3795,7 @@ function validNpcLife(w){
     if(Object.hasOwn(q,'herbAbilityDay')&&(!Number.isSafeInteger(q.herbAbilityDay)||q.herbAbilityDay<1||q.herbAbilityDay>w.day))return false;
     if(Object.hasOwn(n,'npcDayKind')&&!['hunt','labor'].includes(n.npcDayKind))return false;
     if(Object.hasOwn(n,'npcActivity')){
-      if(!a||!w.npcs.includes(n)||!['food','herb','work','rest','travel','localTravel','explore','hunt','wait','guard','garrison','barracks'].includes(a.kind)||
+      if(!a||!w.npcs.includes(n)||!isGatherKind(a.kind)&&!['work','rest','travel','localTravel','explore','hunt','wait','guard','garrison','barracks'].includes(a.kind)||
         !validGatherTarget(w,n,a)||!int(a.startMinute,w.worldMinute)||!int(a.loc,towns.length-1)||a.loc!==n.loc||!hasText('goal',a.goal))return false;
       if(LIFE_PRODUCTION.includes(a.kind)){if(Object.hasOwn(a,'endMinute')||Object.hasOwn(a,'to'))return false;}
       else if(!Number.isSafeInteger(a.endMinute)||a.endMinute<=w.worldMinute||a.endMinute<=a.startMinute)return false;
@@ -3749,7 +3809,7 @@ function validNpcLife(w){
   }
   return true;
 }
-function npcTool(n,kind){const i=n.gear?.items.find(i=>i.id===n.gear.slots.tool);return CONFIG.equipment.enabled&&i&&i.durability>0&&Equipment.types[i.type].action===kind?i:null;}
+function npcTool(n,kind){const i=n.gear?.items.find(i=>i.id===n.gear.slots.tool);return CONFIG.equipment.enabled&&i&&i.durability>0&&Equipment.types[i.type].action===toolAction(kind)?i:null;}
 function npcMeal(n){
   let ate=garrisonEnabled()?garrisonMeal(n):false;while(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0){n.food--;n.satiety=Math.min(6000,n.satiety+lifeConfig.mealGain);ate=true;}return ate;
 }
@@ -3758,14 +3818,14 @@ function npcWorkRequested(n){return !!pendingWorkRequests?.some(x=>x.actor===n);
 function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
   if(s.v===6&&npcWorkRequested(n))return kind==='work';
   if(s.v===6&&kind==='work'&&(rejectedWorkRequests?.has(n.id)||!playerWorkAvailable(n.loc,n)))return false;
-  if(n.npcActivity||kind==='localTravel'||n.npcLocal&&!['food','herb','rest','wait','explore'].includes(kind)&&!(banditHuntEnabled()&&kind==='hunt')||kind==='explore'&&!n.npcLocal?.placeId)return false;
+  if(n.npcActivity||kind==='localTravel'||n.npcLocal&&!isGatherKind(kind)&&!['rest','wait','explore'].includes(kind)&&!(banditHuntEnabled()&&kind==='hunt')||kind==='explore'&&!n.npcLocal?.placeId)return false;
   if(kind==='guard'&&(!securityEnabled()||securityJob(s,n)?.type!=='guard'))return false;
   if(kind==='garrison'&&(!garrisonEnabled()||minutes!==GARRISON.shift||!garrisonShiftAvailable(n))||kind==='barracks'&&(!garrisonEnabled()||!garrisonBarracksAvailable(n,minutes)))return false;
   const banditId=banditHuntEnabled()&&kind==='hunt'?banditKnownHere(s,n):null;if(banditHuntEnabled()&&kind==='hunt'&&!banditId)return false;
   const resourceId=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,n,kind,targetResource)?.id??null:null;
   if(resourceId)observeKnownResource(s,n,resourceId);
   if(gatherRulesEnabled()&&isGatherKind(kind)&&(!resourceId||!resourceStock(s,resourceId)))return false;
-  if(n.npcProgress.loc!==n.loc)n.npcProgress={...n.npcProgress,loc:n.loc,food:0,herb:0,work:0};
+  if(n.npcProgress.loc!==n.loc)n.npcProgress={...n.npcProgress,loc:n.loc,food:0,herb:0,work:0,...noMaterialWork()};
   if(kind==='food'||kind==='herb'){
     const purpose=goal==='contract'?'contract':kind==='food'?'personal':'market',key=kind+'Purpose';
     if(n.npcProgress[key]!==purpose||resourceId&&n.npcProgress[kind+'Target']&&n.npcProgress[kind+'Target']!==resourceId)n.npcProgress[kind]=0;
@@ -3782,7 +3842,7 @@ function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
   n.npcGoal=goal;
   n.npcActivity={kind,goal,loc:n.loc,startMinute:s.worldMinute,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{})};
   if(!LIFE_PRODUCTION.includes(kind))n.npcActivity.endMinute=s.worldMinute+(minutes??lifeConfig.duration[kind]);
-  const labels={garrison:'garrison',barracks:'barracks',guard:'guard',explore:'explore',food:goal==='contract'?'gather-contract-food':'gather-food',herb:goal==='contract'?'gather-contract-herb':'gather-herb',work:'work',rest:'rest',hunt:'prepare-hunt',wait:'wait',travel:'travel'};
+  const labels={garrison:'garrison',barracks:'barracks',guard:'guard',explore:'explore',food:goal==='contract'?'gather-contract-food':'gather-food',herb:goal==='contract'?'gather-contract-herb':'gather-herb',...MATERIAL_ACTIONS,work:'work',rest:'rest',hunt:'prepare-hunt',wait:'wait',travel:'travel'};
   n.action={id:labels[kind]};return true;
 }
 // The same estimator used for the PC; no random choice or mutations while evaluating.
@@ -3993,6 +4053,7 @@ function chooseNpcActivity(n){
   if(npcPrepareProvisionIncome(n))return;
   if(banditHuntEnabled()&&n.role==='mercenary'&&startNpcBanditExpedition(n))return;
   if((banditHuntEnabled()||!(n.role==='mercenary'&&s.towns[n.loc].danger>0))&&startNpcExpedition(n,'explore'))return;
+  if(n.role!=='hunter'&&npcMaterialDecision(n))return;
   if(n.role==='merchant'&&CONFIG.personTrade.enabled){
     npcPersonalMerchant(n);
     if(n.npcActivity||s.v===6&&npcWorkRequested(n))return;
@@ -4001,12 +4062,56 @@ function chooseNpcActivity(n){
   }else if(n.role==='hunter'){
     if(n.cargo[1])npcSellHerbs(n);
     if(!n.cargo[1]&&s.towns[n.loc].stock[1]<marketCap(1,n.loc)&&(startNpcActivity(n,'herb','sell-herb')||startNpcExpedition(n,'herb')))return;
+    if(npcMaterialDecision(n))return;
     if(n.cargo[1]||s.towns[n.loc].stock[1]>=marketCap(1,n.loc)||gatherRulesEnabled()){const a=adj(n.loc);startNpcTravel(n,a[rand(0,a.length-1)],'seek-herb-market');return;}
   }else if(n.role==='mercenary'){
     if(!banditHuntEnabled()&&s.towns[n.loc].danger>0){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend');startNpcActivity(n,'hunt','clear-bandits',lifeConfig.huntMinutes);return;}
     const a=adj(n.loc);if(rng()<CONFIG.npc.patrolMoveChance){startNpcTravel(n,a[rand(0,a.length-1)],'patrol');return;}
   }
   startNpcActivity(n,'wait','seek-chance',60);
+}
+// Cutting wood and mining, only when it pays better than this town's own work. People go by the
+// prices here and the usual price elsewhere, and only to places they have seen themselves.
+const MATERIAL_ACTIONS={wood:'cut-wood',iron:'mine-iron'};
+function npcMaterialSite(id){return WOOD_GOODS?({woodland:'wood','abandoned-mine':'iron'})[id]??null:null;}
+function materialTripMinutes(kind){return lifeConfig.duration[kind]*CONFIG.materialWork.tripUnits;}
+function npcMaterialFree(n){
+  return WOOD_GOODS&&n.role!=='merchant'&&!n.npcLocal&&!n.personTradeRoute&&!contractActorHeld(n.id)&&!npcPublicDelivery(s,n.id)&&
+    !personalQuests().some(q=>q.carrier===n.id)&&n.stamina>=lifeConfig.npcRestBelow&&personalFood(n)>=lifeConfig.npcBuyBelow;
+}
+// What selling this many would bring: at the real price here, or from the usual stock of another town.
+function npcMaterialValue(kind,town,qty,here){
+  const g=goodIds.indexOf(kind),stock=here?s.towns[town].stock[g]:marketTarget(town,g);let sum=0;
+  for(let k=0;k<qty&&stock+k<marketCap(g,town);k++)sum+=Math.max(1,price(town,g,stock+k)-CONFIG.market.spread);
+  return sum;
+}
+function npcMaterialDecision(n){
+  if(!npcMaterialFree(n))return false;
+  const wage=payableWorkSlots(n.loc,n)>0?workWage(n.loc,n)/2:0,units=CONFIG.materialWork.tripUnits,here='town-'+n.loc;
+  // Beside the town: one piece at a time, while there is plenty.
+  if(gatherSelection(s,n,'wood')&&resourceCondition(s,here+':wood')==='available'&&npcMaterialValue('wood',n.loc,1,true)>wage&&startNpcActivity(n,'wood',MATERIAL_ACTIONS.wood))return true;
+  const options=[],near=npcLocalCandidates(n,here,'wood').find(x=>x.known);
+  if(near){
+    const minutes=npcLocalRouteEstimate(n,here,near.route.links).minutes*2+materialTripMinutes('wood');
+    options.push({rate:npcMaterialValue('wood',n.loc,units,true)*60/minutes,go:()=>startNpcExpedition(n,'wood')});
+  }
+  // On the way to the next town, stopping at a known place. Visitors stay near the town.
+  if(!isVisitor(n))for(const l of localLinks){
+    const e=npcRoadDetourEndpoint(l.id),kind=e&&npcMaterialSite(e.site.placeId);
+    if(!kind||!n.placeKnowledge.routes.includes(l.id)||!npcObservedOpportunity(n,e.site.placeId,kind))continue;
+    const road=roadById(e.anchor.roadId);if(![road.a,road.b].includes(n.loc))continue;
+    const to=road.a===n.loc?road.b:road.a,trip=npcTravelChoice(n,to,MATERIAL_ACTIONS[kind],{mode:'steady'});
+    if(trip)options.push({rate:npcMaterialValue(kind,to,units,false)*60/(trip.minutes+2*l.length+materialTripMinutes(kind)),go:()=>startNpcTravel(n,to,MATERIAL_ACTIONS[kind],{mode:'steady'})});
+  }
+  options.sort((a,b)=>b.rate-a.rate);
+  return !!options.length&&options[0].rate>wage&&options[0].go();
+}
+// A traveller passing a known place turns off when it pays better than ordinary work at the destination.
+function npcMaterialDetour(n,a,l,e){
+  if(!npcMaterialFree(n)||isVisitor(n)||a.kind!=='travel'||a.road.mode==='carriage'||a.goal===NPC_SUPPLY_GOAL||a.goal===BANDIT_SEARCH_GOAL||securityEnabled()&&securityJob(s,n))return null;
+  const kind=npcMaterialSite(e.site.placeId);
+  if(!kind||!n.placeKnowledge.routes.includes(l.id)||!npcObservedOpportunity(n,e.site.placeId,kind))return null;
+  return npcMaterialValue(kind,a.to,CONFIG.materialWork.tripUnits,false)*60/(2*l.length+materialTripMinutes(kind))>baseTownWorkWage(goodBasePrice(a.to,0))/2?kind:null;
 }
 // Waiting is a real activity: unchanged hunger is not a new interruption.
 function npcWaitNeedsReview(n){
@@ -4221,7 +4326,7 @@ function npcProduce(n,a,units,work,gather){
       if(type){log(type==='service'?'journal.service-done':'journal.work-paid',{who:n,wage});}
       else{q.work=0;unpaid=true;}
     }else{
-      const bonus=gatherAbilityExtra(n,k,q);const qty=claim?claim.baseGranted:1+bonus;if(k==='herb'&&bonus&&qty>1)q.herbAbilityDay=s.day;if(qty){give(qty);log('journal.gathered',{who:n,good:k,qty});gatherMaterials(n,claim);}
+      const bonus=gatherAbilityExtra(n,k,q);const qty=claim?claim.baseGranted:1+bonus;if(k==='herb'&&bonus&&qty>1)q.herbAbilityDay=s.day;if(qty){give(qty);logGathered(n,k,qty);gatherMaterials(n,claim);}
     }
   }
   if(q[practice]>=lifeConfig.practiceUnits){q[practice]-=lifeConfig.practiceUnits;trainAbility(n,k);}
@@ -4229,7 +4334,7 @@ function npcProduce(n,a,units,work,gather){
     tool.lifeWearUnits=(tool.lifeWearUnits??0)+units;
     if(tool.lifeWearUnits>=lifeConfig.practiceUnits){
       tool.lifeWearUnits-=lifeConfig.practiceUnits;
-      const bonus=Equipment.types[tool.type].bonus;
+      const bonus=gatherToolBonus(tool,k);
       if(k==='work'){if(!denied&&(s.v!==6||!unpaid)&&!settleWorkToolBonus(n.loc,n,bonus,workType)&&s.v===6)completed=true;}
       else if(!claim||claim.toolGranted)give(claim?claim.toolGranted:bonus);
       gearWear(n,k);if(tool.durability===0)completed=true;
@@ -4699,6 +4804,9 @@ function validAbility(n,world){
   return v.attrs.every((x,i)=>v.gains[i]<=x&&v.gains[i]<=maxima[i])&&v.skills.every((x,i)=>v.gains[DATA.attributeNames.length+i]<=x&&v.gains[DATA.attributeNames.length+i]<=v.uses[i]*c.skillGain);
 }
 // D third batch equipment core. Type definitions and prototype parameters live in CONFIG / DATA.
+function isMaterialWork(k){return MATERIAL_WORK.includes(k);}
+// Which gear helps with an activity: material work uses the tool made for town work.
+function toolAction(kind){return isMaterialWork(kind)?'work':kind;}
 const Equipment = (function equipmentCore(){
   // Reversible prototype defaults, not final balance. No game RNG is consumed here.
   const types=DATA.equipmentTypes,config=CONFIG.equipment;
@@ -4766,7 +4874,7 @@ const Equipment = (function equipmentCore(){
     if(!n.gear)return null;
     for(const slot of slots){
       const item=find(n,n.gear.slots[slot]);
-      if(item&&item.durability>0&&types[item.type].action===action)return item;
+      if(item&&item.durability>0&&types[item.type].action===toolAction(action))return item;
     }
     return null;
   }
@@ -4935,7 +5043,7 @@ function bestOwned(n,type){
 }
 function prepareNpcGear(n,action){
   if(!CONFIG.equipment.enabled||n===s.player||!n.gear)return;
-  const type=Object.keys(Equipment.types).find(k=>Equipment.types[k].action===action);
+  const type=Object.keys(Equipment.types).find(k=>Equipment.types[k].action===toolAction(action));
   const item=bestOwned(n,type)[0];
   if(item?.durability>0)Equipment.equip(s,n,item.id);
 }
@@ -5521,6 +5629,12 @@ function settleRegionalBackground(world,i,g,requested,production){
   const cap=marketCap(g,i,world),supply=scaled(production);
   return settleBackgroundGood(world,i,g,scaled(requested),supply,cap,Math.min(cap,marketTarget(i,g,world)+supply));
 }
+// One day of a material in one town: what it burns, on fixed days, then what it makes up to its target.
+function settleMaterialDay(i,g){
+  const r=materialRule(g),every=r.useEvery?.[i];
+  if(every&&(s.day+i)%every===0&&!settleBackgroundGood(s,i,g,1,0,marketCap(g,i))||
+    !settleRegionalBackground(s,i,g,0,r.production[i]))throw Error('invalid background settlement');
+}
 // Funded v6 work reservation kernel. Admission ordering and activity lifecycle
 // are callers' responsibilities. One contract reserves one base result.
 // Tool premium is separately earned; unused premium returns to its payer.
@@ -5930,6 +6044,7 @@ function makeFundedDeliveryQuest(i){
   if(s.quests.some(q=>q.from===i&&q.type==='delivery'&&['open','active'].includes(q.status)))return null;
   const targets=CONFIG.quest.longDistance?towns.map((_,j)=>j).filter(j=>j!==i&&Number.isFinite(roadDistance(i,j))):adj(i),offers=[];
   for(const to of targets)for(const g of goodIds.keys()){
+    if(materialRule(g)?.local)continue;
     const d=publicDeliveryDemand(to,g),limit=publicDeliveryLimit(i,to,g,d.uncommitted-d.open);
     if(!limit)continue;
     const terms=publicDeliveryTerms(i,to,g,limit);if(!terms)continue;
@@ -6447,6 +6562,7 @@ function merchantTravelCost(n,trip){
   return {mealCost:trip.meals*price(n.loc,0),timeCost:Math.ceil((trip.minutes+recovery)*wage/(work+recover))};
 }
 function merchantMarketPlans(n,g,privateCost=null,mixed=false){
+  if(materialRule(g)?.local)return [];
   if(s.v!==6||n.role!=='merchant'||!personNpcCanAct(n)||n.cargo.some(Boolean)||n.personTradeRoute||contractActorHeld(n.id))return [];
   const i=n.loc,stock=s.towns[i].stock[g],plans=[];
   for(const to of adj(i)){
@@ -7074,7 +7190,7 @@ function contractOwnedValue(q,n,source,item){
     personGoodPurposes(p,q.g).map(purpose=>personGoodQuote(n,p,q.g,source,purpose,'bid')?.cost??0)));
 }
 function contractGatherEstimate(q,n){
-  const kind=goodIds[q.g];if(!isGatherKind(kind))return null;
+  const kind=goodIds[q.g];if(!isGatherKind(kind)||isMaterialWork(kind))return null;
   const p=n.npcProgress,limit=lifeConfig.duration[kind]*100,
     target=gatherRulesEnabled()?gatherSelection(s,n,kind):null;
   if(gatherRulesEnabled()&&(!target||!resourceStock(s,target.id)))return null;
@@ -7240,7 +7356,7 @@ function npcContractStep(n){
   }
   // Gathering consumes the one existing major action, and uses normal yield/wear.
   if(n.personTradeRoute)return false;
-  const action=goodIds[g];if(!isGatherKind(action))return false;
+  const action=goodIds[g];if(!isGatherKind(action)||isMaterialWork(action))return false;
   if(minuteNpcEnabled())return startNpcActivity(n,action,'contract');prepareNpcGear(n,action);
   const qty=gatherYield(g,n);if(!Number.isSafeInteger(n.cargo[g]+qty))return false;
   n.cargo[g]+=qty;trainAbility(n,action);gearWear(n,action);n.action={id:'gather-contract-'+action};
@@ -7273,7 +7389,7 @@ function validPersonQuests(w){
 function personalFood(n){return n.food??0}
 // Food: a bounded quantity increase. Herbs: at most one extra unit in four game days,
 // identity/day phased, no additional RNG, same rule for player and hunter; no gathering failure.
-function gatherYield(g,n=s.player){if(!isGatherKind(goodIds[g]))return 0;const c=CONFIG.ability,base=g===0?CONFIG.life.gatherFood:CONFIG.life.gatherHerb;if(g===0)return base+abilityBonus(n,'food',c.gatherStep,c.gatherMax)+gearBonus(n,'food');return base+gearBonus(n,'herb')+Number(c.enabled&&abilityScore(n,'herb')>=c.start+c.herbBonusStep&&(s.day%c.herbBonusPeriod+n.id%c.herbBonusPeriod)%c.herbBonusPeriod===0)}
+function gatherYield(g,n=s.player){if(!isGatherKind(goodIds[g])||isMaterialWork(goodIds[g]))return 0;const c=CONFIG.ability,base=g===0?CONFIG.life.gatherFood:CONFIG.life.gatherHerb;if(g===0)return base+abilityBonus(n,'food',c.gatherStep,c.gatherMax)+gearBonus(n,'food');return base+gearBonus(n,'herb')+Number(c.enabled&&abilityScore(n,'herb')>=c.start+c.herbBonusStep&&(s.day%c.herbBonusPeriod+n.id%c.herbBonusPeriod)%c.herbBonusPeriod===0)}
 function workAvailable(i,n=s.player){if(CONFIG.minuteLife.enabled&&(n===s.player||minuteNpcEnabled()))return playerWorkAvailable(i,n);const t=s.towns[i],c=CONFIG.life;return c.enabled&&t.workDay!==s.day&&t.stock[0]<=c.workStockLimit&&t.stock[0]+c.workOutput<=CONFIG.market.stockCap}
 // S6-A: independent wage candidate on S4-2C (no S5-A early sales).
 // Four two-hour effective work results cover three daily rations at the quote.
@@ -7344,7 +7460,7 @@ function townWork(){
   log('journal.work-done-own',{wage,stock:CONFIG.life.workOutput});tick();commit();
 }
 function refreshHuntObjectives(){for(const q of s.quests){if(q.type==='hunt'&&!q.done&&['open','active'].includes(q.status)&&huntObjectiveGone(q)){if(q.status==='active')log('journal.quest-cancelled',{quest:questValue(q)});expireTownQuest(q);}}}
-function updateWorld(){const externalAccessToday=externalEconomyEnabled()?towns.map((_,i)=>externalAccess(s,i)):null;if(banditEnabled())advanceBanditDay(s);recoverResourceStocks(s);ensureEquipment();refreshPersonContracts();expireVisitors();if(CONFIG.equipment.enabled){advanceCustomOrders(s);Equipment.restock(s);}for(let i=0;i<towns.length;i++){let t=s.towns[i];for(let g=0;g<goods.length;g++){if(materialRule(g)){if(!settleRegionalBackground(s,i,g,0,materialRule(g).production[i]))throw Error('invalid background settlement');continue}let food=minuteNpcEnabled()&&g===0,cheap=goodBasePrice(i,g)<=CONFIG.market.cheapBaseMax;let production=food?(cheap?lifeConfig.foodCheapProduction:lifeConfig.foodProduction):(cheap?CONFIG.market.cheapProduction:CONFIG.market.normalProduction);const requested=rand(...(food?lifeConfig.foodConsumption:CONFIG.market.consumption));if(s.v===6){if(!settleRegionalBackground(s,i,g,requested,production))throw Error('invalid background settlement')}else t.stock[g]=clamp(t.stock[g]+production-requested,0,marketCap(g))}if(!banditEnabled()&&rng()<CONFIG.world.dangerRiseChance){t.danger=clamp(t.danger+CONFIG.world.dangerRise,0,CONFIG.world.dangerMax);log('journal.bandits-appeared',{town:townId(i)},'world')}}if(externalAccessToday)advanceExternalEconomy(s,externalAccessToday);if(!minuteNpcEnabled())for(let n of s.npcs){const from=n.loc;try{if(CONFIG.life.enabled&&npcProvision(n))continue;if(npcContractStep(n))continue;let i=n.loc,t=s.towns[i];if(n.role==='merchant'){if(CONFIG.personTrade.enabled){npcPersonalMerchant(n);continue}let g=n.cargo[0]>0?0:n.cargo[1]>0?1:-1;if(g>=0&&t.stock[g]<CONFIG.npc.sellStockBelow){let amt=Math.min(n.cargo[g],CONFIG.market.stockCap-t.stock[g]),revenue=salePriceFor(n,i,g)*amt;if(amt>0&&Number.isSafeInteger(n.gold+revenue)){n.gold+=revenue;t.stock[g]+=amt;n.cargo[g]-=amt;n.action={id:'sell',good:goodIds[g]};trainAbility(n,'trade')}else n.action={id:'seek-trade'};}else{let opts=[];for(let j of adj(i))for(let k=0;k<goods.length;k++)opts.push({j,k,profit:salePriceFor(n,j,k)-price(i,k)});opts.sort((a,b)=>b.profit-a.profit);let o=opts[0];if(g<0&&o.profit>0&&t.stock[o.k]>=CONFIG.npc.tradeQty&&n.gold>=price(i,o.k)*CONFIG.npc.tradeQty){n.gold-=price(i,o.k)*CONFIG.npc.tradeQty;t.stock[o.k]-=CONFIG.npc.tradeQty;n.cargo[o.k]=CONFIG.npc.tradeQty;trainAbility(n,'trade');n.loc=o.j;n.action={id:'haul',good:goodIds[o.k],to:'town-'+(o.j)};log('journal.left-with-goods',{who:n,good:goodIds[o.k],town:townId(i)})}else{n.action={id:'seek-trade'};if(rng()<CONFIG.npc.seekChance)n.loc=adj(i)[rand(0,adj(i).length-1)]}}}else if(n.role==='hunter'){if(CONFIG.personTrade.enabled){npcPersonalHunter(n);continue}if(t.stock[1]<CONFIG.market.stockCap){prepareNpcGear(n,'herb');let qty=Math.min(CONFIG.market.stockCap-t.stock[1],CONFIG.ability.enabled?gatherYield(1,n):1);t.stock[1]+=qty;n.gold+=CONFIG.npc.hunterIncome*qty;n.action={id:'gather-sell-herb'};trainAbility(n,'herb');gearWear(n,'herb')}else{n.action={id:'relocate'};n.loc=adj(i)[rand(0,adj(i).length-1)]}}else{if(t.danger>0){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend')}if(t.danger>0&&rng()<mercChance(n)){t.danger--;n.gold+=CONFIG.npc.mercIncome;n.wins++;n.action={id:'clear-bandits'};trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);log('journal.bandits-cleared',{who:n,town:townId(i)})}else{n.action={id:'patrol'};if(rng()<CONFIG.npc.patrolMoveChance)n.loc=adj(i)[rand(0,adj(i).length-1)]}}}finally{contractIssuerMoved(n,from);refreshPersonContracts()}}if(CONFIG.life.enabled)for(const n of s.npcs){npcUseHerb(n);if(minuteNpcEnabled())delete n.npcDayKind;}if(CONFIG.equipment.enabled)for(const n of s.npcs)if(!npcInTransit(n)&&(!minuteNpcEnabled()||!n.npcActivity))npcEquipmentDecision(n);for(let q of s.quests){if(q.type==='hunt'&&!q.done&&['open','active'].includes(q.status)&&huntObjectiveGone(q)){if(q.status==='active')log('journal.quest-cancelled',{quest:questValue(q)});expireTownQuest(q);continue}if(['open','active'].includes(q.status)&&s.day>q.until&&!(transportQuest(q)&&q.returning)){if(playerTownQuest(q)){s.player.rep-=CONFIG.quest.expiryRepLoss;log('journal.quest-expired',{quest:questValue(q),rep:CONFIG.quest.expiryRepLoss},'player',true)}expireTownQuest(q)}}s.quests=s.quests.filter(q=>['open','active'].includes(q.status)||s.day-q.until<CONFIG.quest.historyDays);if(s.v===6)refreshPublicDeliveryOffers();for(let i=0;i<towns.length;i++)makeQuests(i);refreshPersonContracts();expireVisitors();publishPersonContracts();spawnVisitor();noticeOrders()}
+function updateWorld(){const externalAccessToday=externalEconomyEnabled()?towns.map((_,i)=>externalAccess(s,i)):null;if(banditEnabled())advanceBanditDay(s);recoverResourceStocks(s);ensureEquipment();refreshPersonContracts();expireVisitors();if(CONFIG.equipment.enabled){advanceCustomOrders(s);Equipment.restock(s);}for(let i=0;i<towns.length;i++){let t=s.towns[i];for(let g=0;g<goods.length;g++){if(materialRule(g)){settleMaterialDay(i,g);continue}let food=minuteNpcEnabled()&&g===0,cheap=goodBasePrice(i,g)<=CONFIG.market.cheapBaseMax;let production=food?(cheap?lifeConfig.foodCheapProduction:lifeConfig.foodProduction):(cheap?CONFIG.market.cheapProduction:CONFIG.market.normalProduction);const requested=rand(...(food?lifeConfig.foodConsumption:CONFIG.market.consumption));if(s.v===6){if(!settleRegionalBackground(s,i,g,requested,production))throw Error('invalid background settlement')}else t.stock[g]=clamp(t.stock[g]+production-requested,0,marketCap(g))}if(!banditEnabled()&&rng()<CONFIG.world.dangerRiseChance){t.danger=clamp(t.danger+CONFIG.world.dangerRise,0,CONFIG.world.dangerMax);log('journal.bandits-appeared',{town:townId(i)},'world')}}if(externalAccessToday)advanceExternalEconomy(s,externalAccessToday);if(!minuteNpcEnabled())for(let n of s.npcs){const from=n.loc;try{if(CONFIG.life.enabled&&npcProvision(n))continue;if(npcContractStep(n))continue;let i=n.loc,t=s.towns[i];if(n.role==='merchant'){if(CONFIG.personTrade.enabled){npcPersonalMerchant(n);continue}let g=n.cargo[0]>0?0:n.cargo[1]>0?1:-1;if(g>=0&&t.stock[g]<CONFIG.npc.sellStockBelow){let amt=Math.min(n.cargo[g],CONFIG.market.stockCap-t.stock[g]),revenue=salePriceFor(n,i,g)*amt;if(amt>0&&Number.isSafeInteger(n.gold+revenue)){n.gold+=revenue;t.stock[g]+=amt;n.cargo[g]-=amt;n.action={id:'sell',good:goodIds[g]};trainAbility(n,'trade')}else n.action={id:'seek-trade'};}else{let opts=[];for(let j of adj(i))for(let k=0;k<goods.length;k++)opts.push({j,k,profit:salePriceFor(n,j,k)-price(i,k)});opts.sort((a,b)=>b.profit-a.profit);let o=opts[0];if(g<0&&o.profit>0&&t.stock[o.k]>=CONFIG.npc.tradeQty&&n.gold>=price(i,o.k)*CONFIG.npc.tradeQty){n.gold-=price(i,o.k)*CONFIG.npc.tradeQty;t.stock[o.k]-=CONFIG.npc.tradeQty;n.cargo[o.k]=CONFIG.npc.tradeQty;trainAbility(n,'trade');n.loc=o.j;n.action={id:'haul',good:goodIds[o.k],to:'town-'+(o.j)};log('journal.left-with-goods',{who:n,good:goodIds[o.k],town:townId(i)})}else{n.action={id:'seek-trade'};if(rng()<CONFIG.npc.seekChance)n.loc=adj(i)[rand(0,adj(i).length-1)]}}}else if(n.role==='hunter'){if(CONFIG.personTrade.enabled){npcPersonalHunter(n);continue}if(t.stock[1]<CONFIG.market.stockCap){prepareNpcGear(n,'herb');let qty=Math.min(CONFIG.market.stockCap-t.stock[1],CONFIG.ability.enabled?gatherYield(1,n):1);t.stock[1]+=qty;n.gold+=CONFIG.npc.hunterIncome*qty;n.action={id:'gather-sell-herb'};trainAbility(n,'herb');gearWear(n,'herb')}else{n.action={id:'relocate'};n.loc=adj(i)[rand(0,adj(i).length-1)]}}else{if(t.danger>0){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend')}if(t.danger>0&&rng()<mercChance(n)){t.danger--;n.gold+=CONFIG.npc.mercIncome;n.wins++;n.action={id:'clear-bandits'};trainAbility(n,'attack');trainAbility(n,'defend');gearWear(n,'attack');gearWear(n,'defend');equipmentDrop(n);log('journal.bandits-cleared',{who:n,town:townId(i)})}else{n.action={id:'patrol'};if(rng()<CONFIG.npc.patrolMoveChance)n.loc=adj(i)[rand(0,adj(i).length-1)]}}}finally{contractIssuerMoved(n,from);refreshPersonContracts()}}if(CONFIG.life.enabled)for(const n of s.npcs){npcUseHerb(n);if(minuteNpcEnabled())delete n.npcDayKind;}if(CONFIG.equipment.enabled)for(const n of s.npcs)if(!npcInTransit(n)&&(!minuteNpcEnabled()||!n.npcActivity))npcEquipmentDecision(n);for(let q of s.quests){if(q.type==='hunt'&&!q.done&&['open','active'].includes(q.status)&&huntObjectiveGone(q)){if(q.status==='active')log('journal.quest-cancelled',{quest:questValue(q)});expireTownQuest(q);continue}if(['open','active'].includes(q.status)&&s.day>q.until&&!(transportQuest(q)&&q.returning)){if(playerTownQuest(q)){s.player.rep-=CONFIG.quest.expiryRepLoss;log('journal.quest-expired',{quest:questValue(q),rep:CONFIG.quest.expiryRepLoss},'player',true)}expireTownQuest(q)}}s.quests=s.quests.filter(q=>['open','active'].includes(q.status)||s.day-q.until<CONFIG.quest.historyDays);if(s.v===6)refreshPublicDeliveryOffers();for(let i=0;i<towns.length;i++)makeQuests(i);refreshPersonContracts();expireVisitors();publishPersonContracts();spawnVisitor();noticeOrders()}
 function travel(i){if(townBlocked()||!adj(s.player.loc).includes(i))return;if(minuteNpcEnabled()){if(startLifeActivity('travel',lifeConfig.roadMinutes,{mode:'time'},i))playLifeActivity();return;}s.player.loc=i;reconcileLifeProgress();tick('travel');if(!s.dead){log('journal.arrived',{place:townId(i)});if(rng()<s.towns[i].danger*CONFIG.world.travelEncounterPerDanger)startBattle(false)}commit()}
 function trade(g,buy){if(townBlocked()||!validGood(g))return;let t=s.towns[s.player.loc],k=inventory(g),p=buy?price(s.player.loc,g):salePriceFor(s.player,s.player.loc,g);if(townMarketGood(s,s.player,g,'personal',buy,1,p,marketCap(g,s.player.loc))){trainAbility(s.player,'trade');logMarketTrade(g,buy,p)}commit()}
 function rest(){if(playerOutsideTown())return;if(CONFIG.minuteLife.enabled){runLifeActivity('inn');return;}if(blocked()||!settleTownCash(s,s.player.loc,s.player,'background',true,CONFIG.survival.innCost))return;tick();if(!s.dead){s.player.hp=s.player.maxhp;log('journal.inn-rest')}commit()}// Legacy daily test/simulation entry, until all action policies use minute activities.
@@ -7498,7 +7614,8 @@ function contractPlace(n){
   return npcInTransit(n)?roadRouteLabel(n.npcActivity.roadStop??n.npcActivity)+(n.npcActivity.roadStop?'（停留採集）':'（途中）'):towns[n.loc].n;
 }
 // A distant raid looks like any other search, so it does not give away a hideout.
-function npcActionText(n){return actionText(n.action.id==='prepare-hunt'&&!playerSees(n)?{id:'explore'}:n.action);}
+// Neither does mining give away the mine: on the road towards it, too, the trip reads as a search.
+function npcActionText(n){return actionText(['prepare-hunt','mine-iron'].includes(n.action.id)&&!playerSees(n)?{id:'explore'}:n.action.goal==='mine-iron'?{...n.action,goal:'explore'}:n.action);}
 function deliveryEtaMarkup(to){return '<span data-delivery-town="'+to+'">'+esc(deliveryDistance(to))+'</span>';}
 function contractEtaMarkup(n){return '<span data-delivery-person="'+n.id+'">'+esc(contractDistance(n))+'</span>';}
 function procurementActions(q,reasons){
@@ -8086,6 +8203,7 @@ function itemDetailMarkup(kind,id,owner,context){
     const t=Equipment.types[i.type];
     name=t.name;category='裝備／'+gearSlotNames[t.slot];description=t.description;
     field('效果',gearEffect(i)+(i.durability===0?'（失效）':''));
+    if(MATERIAL_WORK.length&&t.action==='work')field(textOf('ui.gear.material-label'),textOf('ui.gear.material-effect',{qty:CONFIG.materialWork.toolBonus}));
     field('物品 ID','#'+i.id);field('耐久',i.durability+'/'+i.maxDurability);field('原始最大耐久',CONFIG.equipment.maxDurability);field(t.slot==='tool'?'每 4 小時有效使用損耗':'每次使用損耗',t.wear);
     if(context!=='stock')field('狀態',Object.values(v.gear.slots).includes(i.id)?'已裝備':'未裝備');
     if(context==='stock')field('買價',Equipment.buyPrice(i)+' G');
@@ -8486,7 +8604,7 @@ if(typeof document!=='undefined'&&document.addEventListener)document.addEventLis
 if(typeof window!=='undefined')window.addEventListener('resize',measureJourneyStatus);
 function render(){const v=captureMainUI();if(renderedJourney!==s){diaryView=s?.dead&&s.chronicle?'recap':'log';localPeopleExpanded=true;lifeAdjust=null;roadSetup=null;}else if(s?.playerActivity){lifeAdjust=null;roadSetup=null;}const turned=trackFight(),ended=!!s?.dead&&renderedJourney===s&&!renderedDead;if(ended){if(s.chronicle)diaryView='recap';uiPref.tab=!wideLayout||wideLayout.matches?'diary':'trip';saveUiPreference();}const heading=document.activeElement?.matches?.('.fight-head h2');renderPage();renderedJourney=s;renderedDead=!!s?.dead;measureJourneyStatus();restoreMainUI(v);const lines=document.querySelector?.('#page-lines .battle-lines');if(lines)lines.scrollTop=lines.scrollHeight;if(turned||ended)showTurningPoint(ended);else if(heading)document.querySelector('#page-fight h2,#journey-end h2')?.focus({preventScroll:true});if(s?.gatherDecision)showGatherDecision();}
 
-const lifeNames={garrison:'北境駐防',barracks:'營舍休息',guard:'城鎮警戒',explore:'探索',localTravel:'移動',travel:'旅行',wait:'等待',rest:'一般休息',inn:'旅館休息',food:'採集糧食',herb:'採集藥草',work:'打零工',hunt:'討伐匪徒',heal:'使用藥草'};
+const lifeNames={garrison:'北境駐防',barracks:'營舍休息',guard:'城鎮警戒',explore:'探索',localTravel:'移動',travel:'旅行',wait:'等待',rest:'一般休息',inn:'旅館休息',food:'採集糧食',herb:'採集藥草',work:'打零工',hunt:'討伐匪徒',heal:'使用藥草',...Object.fromEntries(MATERIAL_WORK.map(k=>[k,textOf('ui.life.'+k)]))};
 const activityDisplayName=kind=>kind==='hunt'?'討伐準備':lifeNames[kind];
 const pointCondition='已確認所有已知特殊點';
 const lifeConditions={hp:'生命回滿',stamina:'體力回滿',both:'生命與體力皆回滿'};
@@ -8505,6 +8623,7 @@ function activitySummary(x){
   else if(x.kind==='explore'&&x.stop?.condition!=='points'&&!quiet&&!(banditHuntEnabled()&&banditKnownHere(s,s.player)))parts.push('尚無新發現');
   if(x.kind==='food')parts.push('糧食 +'+x.food);
   if(x.kind==='herb')parts.push('藥草 +'+x.herb);
+  if(isMaterialWork(x.kind))parts.push(goodName(x.kind)+' +'+x[x.kind]);
   if(x.wage&&x.kind!=='work')parts.push('勤務報酬 '+x.wage+' G');
   if(x.kind==='work')parts.push('工作 '+x.produced+' 次','市集糧食 +'+(s.v===6?x.workGoods:x.produced)+' 份','報酬 '+x.wage+' G'+(x.stop.mode==='income'&&x.endMinute!==undefined?'（目標至少 '+x.stop.target+' G）':''));
   if(['rest','inn','barracks'].includes(x.kind))parts.push('恢復生命 '+x.healed);
@@ -8559,7 +8678,7 @@ function lifeActionReason(kind,resourceId=null){
   if(kind==='heal'&&s.player.hp===s.player.maxhp)return '生命已滿';
   return '';
 }
-function lifeAdjustable(kind){return ['explore','food','herb','work','rest','wait'].includes(kind);}
+function lifeAdjustable(kind){return isGatherKind(kind)||['explore','work','rest','wait'].includes(kind);}
 function toggleLifeAdjust(kind){
   if(!lifeAdjustable(kind)||blocked()||lifeActionReason(kind)&&!(isGatherKind(kind)&&gatherRulesEnabled()&&knownGatherTargets(s,s.player,kind).some(d=>believedCondition(d)!=='depleted')))return;
   lifeAdjust=lifeAdjust?.kind===kind?null:readLifeAdjustment(kind);
@@ -8569,7 +8688,8 @@ function setLifeAdjustMode(value){if(lifeAdjust){lifeAdjust.mode=value;lifeAdjus
 const lifeAmountNames={
   food:{mode:'指定糧食數量',field:'糧食數量（份）',noun:'糧食',unit:'份'},
   herb:{mode:'指定藥草數量',field:'藥草數量（份）',noun:'藥草',unit:'份'},
-  work:{mode:'指定工作次數',field:'工作次數（次）',noun:'工作',unit:'次'}
+  work:{mode:'指定工作次數',field:'工作次數（次）',noun:'工作',unit:'次'},
+  ...Object.fromEntries(MATERIAL_WORK.map(k=>[k,{mode:textOf('ui.life.amount-mode',{good:k}),field:textOf('ui.life.amount-field',{good:k}),noun:goodName(k),unit:'份'}]))
 };
 function lifeAdjustmentPlan(a){
   const stop=a.mode==='income'?{mode:'income',target:Number(a.income)}:a.mode==='amount'?{mode:'amount',target:Number(a.target)}:a.mode==='condition'?{mode:'condition',condition:a.condition}:{mode:'time'};
@@ -8699,8 +8819,8 @@ function lifeAdjustmentForm(){
 }
 function externalEconomyPanel(){
   if(!externalEconomyEnabled()||playerOutsideTown())return '';
-  const i=s.player.loc,x=s.externalEconomy.rows[i],sum=a=>a.reduce((v,k)=>v+BigInt(k),0n).toString();
-  return '<details class="panel" id="external-economy"><summary>地方對外收支</summary><small>累計區域外交易（不含五城間交易與人物薪資）</small><div class="muted">產業收入 '+x.revenue+' G · 維護支出 '+x.maintenance+' G · 未付維護費 '+x.unmetMaintenance+' G</div>'+(defenseSupportEnabled()&&i===GARRISON.loc?'<div class="muted">國防撥款累計 '+s.externalEconomy.defenseSupport+' G · 每 '+defenseSupportQuote().period+' 日 '+defenseSupportQuote().amount+' G（編制薪資與補給補助）</div>':'')+'<div class="muted">出口 '+x.exports.join('／')+' 份（糧／藥） · '+sum(x.exportGold)+' G；進口 '+x.imports.join('／')+' 份 · '+sum(x.importGold)+' G</div></details>';
+  const i=s.player.loc,x=s.externalEconomy.rows[i],traded=a=>a.filter((_,g)=>!materialRule(g)?.local),sum=a=>a.reduce((v,k)=>v+BigInt(k),0n).toString();
+  return '<details class="panel" id="external-economy"><summary>地方對外收支</summary><small>累計區域外交易（不含五城間交易與人物薪資）</small><div class="muted">產業收入 '+x.revenue+' G · 維護支出 '+x.maintenance+' G · 未付維護費 '+x.unmetMaintenance+' G</div>'+(defenseSupportEnabled()&&i===GARRISON.loc?'<div class="muted">國防撥款累計 '+s.externalEconomy.defenseSupport+' G · 每 '+defenseSupportQuote().period+' 日 '+defenseSupportQuote().amount+' G（編制薪資與補給補助）</div>':'')+'<div class="muted">出口 '+traded(x.exports).join('／')+' 份（糧／藥） · '+sum(x.exportGold)+' G；進口 '+traded(x.imports).join('／')+' 份 · '+sum(x.importGold)+' G</div></details>';
 }
 function garrisonPanel(){
   if(!garrisonEnabled()||s.player.loc!==GARRISON.loc||playerOutsideTown())return '';
@@ -8740,6 +8860,7 @@ function lifeActionsPanel(){
     ...(playerExplorationAvailable()&&knownSpecialPoints().length?[['explore','查看特殊點',durationText(knownSpecialPoints().length)+' · 更新已知狀況','checkKnownPoints()','查看特殊點']]:[]),
     ['food','採集糧食',durationText(lifeConfig.duration.food),'gather(0)'],
     ['herb','採集藥草',durationText(lifeConfig.duration.herb),'gather(1)'],
+    ...MATERIAL_WORK.map(k=>[k,lifeNames[k],durationText(lifeConfig.duration[k]),'gather('+goodIds.indexOf(k)+')']),
     ['work','打零工',durationText(lifeConfig.duration.work)+' · '+workWage(s.player.loc)+' G／次','townWork()'],
     ['hunt','討伐匪徒',minuteNpcEnabled()?'準備 '+durationText(lifeConfig.huntMinutes):'暫耗 1 日','hunt()'],
     ['rest','一般休息',durationText(lifeConfig.duration.rest)+' · 免費','freeRest()'],
