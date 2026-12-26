@@ -289,6 +289,7 @@ function merchantTravelCost(n,trip){
   return {mealCost:trip.meals*price(n.loc,0),timeCost:Math.ceil((trip.minutes+recovery)*wage/(work+recover))};
 }
 function merchantMarketPlans(n,g,privateCost=null,mixed=false){
+  if(materialRule(g)?.local)return [];
   if(s.v!==6||n.role!=='merchant'||!personNpcCanAct(n)||n.cargo.some(Boolean)||n.personTradeRoute||contractActorHeld(n.id))return [];
   const i=n.loc,stock=s.towns[i].stock[g],plans=[];
   for(const to of adj(i)){

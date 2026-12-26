@@ -3805,7 +3805,7 @@ def selected_release_checks(p, mode):
         expect(button(page, "打零工")).to_be_visible()
         # Saved NPC action keeps its identifier; only the displayed wording changes.
         assert page.evaluate("()=>{const n=structuredClone(s.npcs[0]);n.action={id:'work'};const t=npcRow(n,true);return t.includes('打零工並補給')&&!t.includes('城鎮工作')&&!t.includes('>交談<')}")
-        assert page.evaluate("s.v===6 && s.worldModel==='world-v27' && !('model' in s.banditState) && validRelease(s)")
+        assert page.evaluate("s.v===6 && s.worldModel==='world-v28' && !('model' in s.banditState) && validRelease(s)")
         assert page.evaluate("localStorage.getItem('wanderer_sandbox_v5')") == "legacy-v5"
         assert page.evaluate("JSON.parse(localStorage.getItem(KEY)).v") == 6
         for width in (1280,390,320):
@@ -3914,7 +3914,7 @@ def material_ui_checks(p):
 
         # Buy iron, then repair with it; the hint and the price say whose material is used.
         rows = page.locator(".goods-market-row").filter(has_text="買 1")
-        expect(rows).to_have_count(4)
+        expect(rows).to_have_count(5)
         row = rows.filter(has_text="鐵料")
         shots("market", row)
         row.get_by_role("button",name="買 1",exact=True).click()

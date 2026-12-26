@@ -23,9 +23,9 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: 'auto: main = Pages only, other branch = candidate; candidate = full offline checks'
+        description: 'auto: main = Pages only, other branch = candidate; candidate = full offline checks; long = one- and five-year simulations only'
         type: choice
-        options: [auto, candidate]
+        options: [auto, candidate, long]
         default: auto
 permissions:
   contents: read
@@ -35,7 +35,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   candidate-gate:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (github.ref != 'refs/heads/main' || inputs.scope == 'candidate'))
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (github.ref != 'refs/heads/main' || inputs.scope != 'auto'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -52,6 +52,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          MANUAL_SCOPE: ${{ inputs.scope }}
           ACTION: ${{ github.event.action }}
           BEFORE: ${{ github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -61,6 +62,7 @@ jobs:
           echo "Candidate head: $HEAD"
           scope=full
           if [[ "$EVENT" == pull_request ]]; then scope=$(bash tests/ci-scope.sh "$BASE" "$HEAD"); fi
+          if [[ "$EVENT" == workflow_dispatch && "$MANUAL_SCOPE" == long ]]; then scope=long; fi
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
           echo "Candidate scope: $scope"
           # PR path filters use the entire PR diff, not the last commit.
@@ -92,14 +94,16 @@ jobs:
     needs: candidate-gate
     if: needs.candidate-gate.outputs.run == 'true'
     runs-on: ubuntu-24.04
-    # Keep every acceptance step and both five-year horizons. The longest single
-    # script (tests/simulate.cjs) alone took about 14 minutes in run 50217339724.
+    # Pull requests stop at 90-day world observations. One- and five-year worlds
+    # run only on manual dispatch with scope "long"; there the longest script
+    # (tests/simulate.cjs) alone took about 14 minutes in run 50217339724.
     timeout-minutes: 45
     strategy:
       # A failure in one group must not hide the results of the others.
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(needs.candidate-gate.outputs.scope == 'full'
+        part: ${{ fromJSON(needs.candidate-gate.outputs.scope == 'long' && '["v6-long","v5-long"]'
+          || needs.candidate-gate.outputs.scope == 'full'
           && '["checks","visitors","life","ability","equipment","contracts","browser","v6-world","v6-policy","v5-simulate","v5-observation"]'
           || '["checks","visitors","life","ability","equipment","contracts","browser"]') }}
     steps:
@@ -139,6 +143,7 @@ jobs:
           node tests/rumors.cjs
           node tests/goods.cjs
           node tests/materials.cjs
+          node tests/mining-logging.cjs
           node tests/custom-order.cjs
           node tests/offer-reservation.cjs
       - name: Saved text IDs match earlier releases
@@ -149,11 +154,14 @@ jobs:
           git show ed77e575ed65e8e50e0685b0330bebebdabc2ee7:index.html > "$RUNNER_TEMP/older-rules.html"
           node tests/text-codes.cjs "$RUNNER_TEMP/same-rules.html" 42 99
           node tests/text-codes.cjs "$RUNNER_TEMP/older-rules.html" 42 7
-      - name: Selected v6 annual and five-year world observation
+      - name: Selected v6 30- and 90-day world observation
         if: matrix.part == 'v6-world'
         run: |
           node tests/release-v6.cjs 30 acceptance-results/selected-v6-30d.json
           node tests/release-v6.cjs 90 acceptance-results/selected-v6-90d.json
+      - name: Selected v6 annual and five-year world observation (manual only)
+        if: matrix.part == 'v6-long'
+        run: |
           node tests/release-v6.cjs 365 acceptance-results/selected-v6-365d.json
           node tests/release-v6.cjs 1825 acceptance-results/selected-v6-1825d.json
       - name: Selected v6 exploration and commercial policies
@@ -213,7 +221,11 @@ jobs:
       - name: Historical v5 world simulation (explicit legacy startup)
         if: matrix.part == 'v5-simulate'
         run: |
-          node -r ./tests/legacy-v5-preload.cjs tests/simulate.cjs acceptance-results/visitor-simulation.json
+          node -r ./tests/legacy-v5-preload.cjs tests/simulate.cjs acceptance-results/visitor-simulation.json 90
+      - name: Historical v5 five-year world simulation (manual only)
+        if: matrix.part == 'v5-long'
+        run: |
+          node -r ./tests/legacy-v5-preload.cjs tests/simulate.cjs acceptance-results/visitor-simulation-1825d.json
       - name: Historical v5 exploration and trade observation (explicit legacy startup)
         if: matrix.part == 'v5-observation'
         run: |

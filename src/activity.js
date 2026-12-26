@@ -1,9 +1,12 @@
 // v0.4-A player needs and resumable life activities. NPC scheduling is separate.
 const lifeConfig=CONFIG.minuteLife;
-const LIFE_PRODUCTION=['food','herb','work'];
+const LIFE_PRODUCTION=['food','herb','work',...MATERIAL_WORK];
+function noMaterialWork(){return Object.fromEntries(MATERIAL_WORK.map(k=>[k,0]));}
+// Unfinished gathering and work stay behind when somebody leaves a place.
+function clearProduction(q){for(const k of LIFE_PRODUCTION){q[k]=0;if(isGatherKind(k))delete q[k+'Target'];}}
 function initialPlayerLife(loc){
   return {satiety:lifeConfig.scale,stamina:lifeConfig.scale,starvationMinutes:0,recoveryRemainder:0,foodShortage:false,
-    lifeProgress:{loc,food:0,herb:0,work:0,gatherPractice:0,workPractice:0}};
+    lifeProgress:{loc,food:0,herb:0,work:0,...noMaterialWork(),gatherPractice:0,workPractice:0}};
 }
 function validPlayerLife(p,w){
   const int=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
@@ -11,7 +14,7 @@ function validPlayerLife(p,w){
   return int(p.satiety,lifeConfig.scale)&&int(p.stamina,lifeConfig.scale)&&int(p.starvationMinutes,lifeConfig.starvationInterval-1)&&
     (p.satiety===0||p.starvationMinutes===0)&&int(p.recoveryRemainder,719)&&typeof p.foodShortage==='boolean'&&
     q&&typeof q==='object'&&!Array.isArray(q)&&Number.isInteger(q.loc)&&q.loc>=0&&q.loc<towns.length&&
-    (q.loc===p.loc||q.food===0&&q.herb===0&&q.work===0)&&
+    (q.loc===p.loc||LIFE_PRODUCTION.every(k=>q[k]===0))&&
     LIFE_PRODUCTION.every(k=>int(q[k],lifeConfig.duration[k]*100-1))&&
     int(q.gatherPractice,lifeConfig.practiceUnits-1)&&int(q.workPractice,lifeConfig.practiceUnits-1)&&validGatherProgress(w,p,q)&&
     (!Object.hasOwn(q,'herbAbilityDay')||Number.isSafeInteger(q.herbAbilityDay)&&q.herbAbilityDay>=1&&q.herbAbilityDay<=w.day);
@@ -20,7 +23,7 @@ function reconcileLifeProgress(){
   const q=s.player.lifeProgress;
   if(q.loc!==s.player.loc){q.loc=s.player.loc;clearLocationProduction();}
   if(CONFIG.minuteLife.enabled&&!playerWorkAvailable(s.player.loc))q.work=0;
-  if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;v.food=v.herb=v.work=0;}if(v&&!playerWorkAvailable(n.loc,n))v.work=0;}
+  if(minuteNpcEnabled())for(const n of s.npcs){const v=n.npcProgress;if(v&&v.loc!==n.loc){v.loc=n.loc;for(const k of LIFE_PRODUCTION)v[k]=0;}if(v&&!playerWorkAvailable(n.loc,n))v.work=0;}
 }
 function productionWorkSlots(i){return Math.max(0,Math.min(s.v===6?marketTarget(i,0):lifeConfig.workDemand,marketCap(0,i)-garrisonFoodHeld(s,i)-postedSourceHeld(s,i,0))-s.towns[i].stock[0]-reservedWorkCount(s,i,'production')-reservedTownDelivery(s,i,0));}
 function serviceWorkSlots(i){
@@ -179,7 +182,7 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
 function activityTool(kind){
   if(!CONFIG.equipment.enabled||!LIFE_PRODUCTION.includes(kind))return null;
   const p=s.player,tool=p.gear?.items.find(i=>i.id===p.gear.slots.tool);
-  return tool&&tool.durability>0&&DATA.equipmentTypes[tool.type].action===kind?tool:null;
+  return tool&&tool.durability>0&&DATA.equipmentTypes[tool.type].action===toolAction(kind)?tool:null;
 }
 function productionNode(kind){
   if(!LIFE_PRODUCTION.includes(kind))return Infinity;
@@ -221,7 +224,7 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
       if(claim&&!qty){production[kind]=0;denied=claim.tied?'gather-tie':'gather-failed';}
       else if(!Number.isSafeInteger(p[kind]+qty)){production[kind]=0;denied='goods-cap';}
       else{if(kind==='herb'&&extra&&qty>1&&resourceById(claim?.id)?.type!=='cache')q.herbAbilityDay=s.day;
-        p[kind]+=qty;a[kind]+=qty;a.produced+=qty;log('journal.gathered-own',{good:kind,qty});gatherMaterials(p,claim);}
+        p[kind]+=qty;a[kind]+=qty;a.produced+=qty;logGathered(p,kind,qty);gatherMaterials(p,claim);}
     }
   }
   if(q[practice]>=lifeConfig.practiceUnits){q[practice]-=lifeConfig.practiceUnits;trainAbility(p,kind);}
@@ -240,6 +243,13 @@ function productionStep(a,minutes,efficiency,work=null,gather=null){
   }
   if(claim&&resourceStock(s,claim.id)===0){production[kind]=0;return resourceById(claim.id)?.type==='cache'?'cache-empty':'resource-empty';}
   return denied;
+}
+// Mining is told as ore dug up. The mine is a single far place, so an NPC's haul there is only
+// written down in sight, like other finds that would tell where somebody is.
+function logGathered(n,good,qty){
+  const own=n===s.player?'-own':'';
+  if(isMaterialWork(good)){if(own||good==='wood'||playerSees(n))log('journal.'+(good==='wood'?'wood-cut':'iron-mined')+own,{who:n,qty});}
+  else log('journal.gathered'+own,{who:n,good,qty});
 }
 function validLifeStop(kind,stop){
   if(!stop||typeof stop!=='object'||Array.isArray(stop))return false;
@@ -281,7 +291,7 @@ function validPlayerActivity(w){
   const base=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.hasOwn(lifeConfig.duration,x.kind)&&
     whole(x.startMinute)&&whole(x.duration)&&x.duration>0&&Number.isSafeInteger(x.startMinute+x.duration)&&
     (!['inn','hunt'].includes(x.kind)||x.duration===lifeConfig.duration[x.kind])&&Number.isSafeInteger(x.loc)&&x.loc>=0&&x.loc<towns.length&&
-    (x.kind==='travel'?whole(x.cost):x.cost===(x.kind==='inn'?CONFIG.survival.innCost:0))&&validLifeStop(x.kind,x.stop)&&['food','herb','wage','healed','produced','foodUsed'].every(k=>whole(x[k]))&&
+    (x.kind==='travel'?whole(x.cost):x.cost===(x.kind==='inn'?CONFIG.survival.innCost:0))&&validLifeStop(x.kind,x.stop)&&['food','herb',...MATERIAL_WORK,'wage','healed','produced','foodUsed'].every(k=>whole(x[k]))&&
     Number.isSafeInteger(x.staminaChange)&&Math.abs(x.staminaChange)<=lifeConfig.scale&&
     (x.kind==='travel'?validPlayerTripFields(x):!Object.hasOwn(x,'to')&&!Object.hasOwn(x,'road')&&!Object.hasOwn(x,'carriage')&&!Object.hasOwn(x,'entryTarget'))&&
     (x.kind==='localTravel'?!!localLinkById(x.localLinkId):!Object.hasOwn(x,'localLinkId'))&&
@@ -361,7 +371,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   if(kind==='travel'&&garrisonEnabled()&&!leaveGarrisonForTravel())return false;
   if(!settleTownCash(s,s.player.loc,s.player,'background',true,cost))throw Error('service payment changed after validation');
   delete s.activityResult;
-  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{}),...(entryTarget?{entryTarget}:{})}:{}),cost,food:0,herb:0,wage:0,produced:0,...(s.v===6&&kind==='work'?{workGoods:0}:{}),foodUsed:0,healed:0,staminaChange:0};
+  s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{}),...(entryTarget?{entryTarget}:{})}:{}),cost,food:0,herb:0,...noMaterialWork(),wage:0,produced:0,...(s.v===6&&kind==='work'?{workGoods:0}:{}),foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
 }
 function startWaitActivity(duration=lifeConfig.duration.wait){return startLifeActivity('wait',duration);}
@@ -430,7 +440,7 @@ function startRoadContinuation(entryTarget=null){
     s.player.loc=t.to;observePlace(s,s.player,'town-'+t.to);delete s.playerRoad;reconcileLifeProgress();log('journal.arrived',{place:townId(t.to)});noticeOrders();commit();return true;
   }
   const duration=roadEstimate(t.road,s.player.stamina,...actorRoadStats(s.player)).minutes;
-  s.playerActivity={kind:'travel',state:'running',startMinute:s.worldMinute,duration,stop:{mode:'time'},...roadTripSnapshot(t),...(entryTarget?{entryTarget}:{}),food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
+  s.playerActivity={kind:'travel',state:'running',startMinute:s.worldMinute,duration,stop:{mode:'time'},...roadTripSnapshot(t),...(entryTarget?{entryTarget}:{}),food:0,herb:0,...noMaterialWork(),wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
   delete s.playerRoad;commit();return true;
 }
 function continueRoadTrip(){if(startRoadContinuation()&&s.playerActivity)playLifeActivity();}

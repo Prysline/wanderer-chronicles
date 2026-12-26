@@ -378,6 +378,12 @@ function settleRegionalBackground(world,i,g,requested,production){
   const cap=marketCap(g,i,world),supply=scaled(production);
   return settleBackgroundGood(world,i,g,scaled(requested),supply,cap,Math.min(cap,marketTarget(i,g,world)+supply));
 }
+// One day of a material in one town: what it burns, on fixed days, then what it makes up to its target.
+function settleMaterialDay(i,g){
+  const r=materialRule(g),every=r.useEvery?.[i];
+  if(every&&(s.day+i)%every===0&&!settleBackgroundGood(s,i,g,1,0,marketCap(g,i))||
+    !settleRegionalBackground(s,i,g,0,r.production[i]))throw Error('invalid background settlement');
+}
 // Funded v6 work reservation kernel. Admission ordering and activity lifecycle
 // are callers' responsibilities. One contract reserves one base result.
 // Tool premium is separately earned; unused premium returns to its payer.
@@ -787,6 +793,7 @@ function makeFundedDeliveryQuest(i){
   if(s.quests.some(q=>q.from===i&&q.type==='delivery'&&['open','active'].includes(q.status)))return null;
   const targets=CONFIG.quest.longDistance?towns.map((_,j)=>j).filter(j=>j!==i&&Number.isFinite(roadDistance(i,j))):adj(i),offers=[];
   for(const to of targets)for(const g of goodIds.keys()){
+    if(materialRule(g)?.local)continue;
     const d=publicDeliveryDemand(to,g),limit=publicDeliveryLimit(i,to,g,d.uncommitted-d.open);
     if(!limit)continue;
     const terms=publicDeliveryTerms(i,to,g,limit);if(!terms)continue;

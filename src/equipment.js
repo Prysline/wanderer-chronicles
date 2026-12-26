@@ -1,4 +1,7 @@
 // D third batch equipment core. Type definitions and prototype parameters live in CONFIG / DATA.
+function isMaterialWork(k){return MATERIAL_WORK.includes(k);}
+// Which gear helps with an activity: material work uses the tool made for town work.
+function toolAction(kind){return isMaterialWork(kind)?'work':kind;}
 const Equipment = (function equipmentCore(){
   // Reversible prototype defaults, not final balance. No game RNG is consumed here.
   const types=DATA.equipmentTypes,config=CONFIG.equipment;
@@ -66,7 +69,7 @@ const Equipment = (function equipmentCore(){
     if(!n.gear)return null;
     for(const slot of slots){
       const item=find(n,n.gear.slots[slot]);
-      if(item&&item.durability>0&&types[item.type].action===action)return item;
+      if(item&&item.durability>0&&types[item.type].action===toolAction(action))return item;
     }
     return null;
   }
@@ -235,7 +238,7 @@ function bestOwned(n,type){
 }
 function prepareNpcGear(n,action){
   if(!CONFIG.equipment.enabled||n===s.player||!n.gear)return;
-  const type=Object.keys(Equipment.types).find(k=>Equipment.types[k].action===action);
+  const type=Object.keys(Equipment.types).find(k=>Equipment.types[k].action===toolAction(action));
   const item=bestOwned(n,type)[0];
   if(item?.durability>0)Equipment.equip(s,n,item.id);
 }
