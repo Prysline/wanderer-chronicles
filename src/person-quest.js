@@ -226,7 +226,7 @@ function contractIssuerMoved(n,from){
 function playerContractAction(id,action){
   if(!s||blocked())return false;
   const q=contractById(id),p=s.player;if(!q)return false;
-  if(action==='finish'){const ready=contractReady(q,p);if(ready?.item&&!confirmEquippedTransfer(p,ready.item.id,'交付'))return false}
+  if(action==='finish'){const ready=contractReady(q,p);if(ready?.item&&!confirmEquippedTransfer(p,ready.item.id,'deliver'))return false}
   const ok=action==='accept'?acceptContract(q,p):action==='finish'?finishContract(q,p):
     action==='abandon'&&q.carrier===p.id?closeContract(q,'abandoned',true):false;
   if(ok){refreshPersonContracts();expireVisitors();commit()}return !!ok;

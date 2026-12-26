@@ -473,15 +473,16 @@ function outsidePanel(active){
 
 
 
-const gearSlotNames={weapon:'武器',armor:'防具',tool:'工具'};
+const gearSlots=['weapon','armor','tool'];
+function slotName(slot){return textOf('ui.slot.'+slot);}
 function gearEffect(i){
   const t=Equipment.types[i.type];
-  return ({attack:'傷害 +',defend:'減傷 ',food:'採糧 +',herb:'採藥 +',work:'報酬 +'}[t.action])+t.bonus+(t.action==='work'?' G':'')+(t.slot==='tool'?'／4h 有效使用':'');
+  return textOf('ui.gear.effect-'+t.action,{n:String(t.bonus)});
 }
 function compactGearEffect(i){
   const t=Equipment.types[i.type];
-  if(t.slot!=='tool')return gearEffect(i).replace(' G','G');
-  const label=({food:'糧+',herb:'藥+',work:'+'}[t.action])+t.bonus+(t.action==='work'?'G':'')+'/4h';
+  if(t.slot!=='tool')return esc(gearEffect(i));
+  const label=uiText('ui.gear.short-'+t.action,{n:String(t.bonus)});
   return '<span title="'+esc(gearEffect(i))+'" aria-label="'+esc(gearEffect(i))+'">'+label+'</span>';
 }
 function townName(i){return placeName(townId(i));}
@@ -489,36 +490,35 @@ function gearName(type){return TEXT_VARIABLES.gear.show(type);}
 const attributeNames=()=>DATA.attributeNames.map((name,i)=>nameOf('attribute',i,name));
 const skillNames=()=>DATA.skillNames.map((name,i)=>nameOf('skill',i,name));
 function goodName(id){return nameOf('good',id,goods[goodIds.indexOf(id)]);}
-function goodEffect(g){return g===0?'飽食 +40%':g===1?'恢復 '+CONFIG.survival.herbRecovery+' 生命':''}
+function goodClass(g){return nameOf('goodClass',goodIds[g],DATA.consumableInfo[g].sub);}
+function goodEffect(g){return g===0?textOf('ui.item.food-effect'):g===1?textOf('ui.item.herb-effect',{n:String(CONFIG.survival.herbRecovery)}):''}
 function detailLink(name,kind,id,owner,context){
   return btn(esc(name),"openItemDetail('"+kind+"',"+id+","+owner+",'"+context+"')",!!s.battle,'item-name');
 }
 function gearItemText(i,owner,context,status='',prefix=''){
-  const t=Equipment.types[i.type];
-  return '<div class="gear-line"><span class="gear-name">'+(prefix?'<small>'+prefix+' </small>':'')+detailLink(t.name,'gear',i.id,owner,context)+(status?'<small class="gear-status"> '+status+'</small>':'')+'</span><span class="gear-effect">'+compactGearEffect(i)+(i.durability===0?'（失效）':'')+'</span><span class="gear-value">'+i.durability+'/'+i.maxDurability+'</span></div>';
+  return '<div class="gear-line"><span class="gear-name">'+(prefix?'<small>'+prefix+' </small>':'')+detailLink(gearName(i.type),'gear',i.id,owner,context)+(status?'<small class="gear-status"> '+status+'</small>':'')+'</span><span class="gear-effect">'+compactGearEffect(i)+(i.durability===0?uiText('ui.gear.broken'):'')+'</span><span class="gear-value">'+i.durability+'/'+i.maxDurability+'</span></div>';
 }
 function itemGroup(label,rows,category){
   return rows.length?'<section class="item-group" data-category="'+category+'"><div class="item-group-label">'+label+'</div>'+rows.join('')+'</section>':'';
 }
 function gearGroups(items,renderRow){
-  return Object.keys(gearSlotNames).map(slot=>itemGroup('裝備・'+gearSlotNames[slot],items.filter(i=>Equipment.types[i.type].slot===slot).map(renderRow),'gear')).join('');
+  return gearSlots.map(slot=>itemGroup(uiText('ui.slot.group',{slot:slotName(slot)}),items.filter(i=>Equipment.types[i.type].slot===slot).map(renderRow),'gear')).join('');
 }
 
 function inventoryRow(name,effect,value,action,slot=''){
   return '<div class="gear-row inventory-row'+(slot?' equip-row':'')+'">'+(slot?'<span class="equip-slot">'+slot+'</span>':'')+'<span class="inventory-name">'+name+'</span><span class="inventory-effect">'+effect+'</span><span class="inventory-value">'+value+'</span><span class="inventory-action">'+action+'</span></div>';
 }
 function inventoryHeading(equip=false){
-  return '<div class="inventory-head '+(equip?'equip-row':'')+'">'+(equip?'<span class="equip-slot">部位</span>':'')+'<span class="inventory-name">'+(equip?'<span class="wide-name">名稱</span><span class="narrow-name">部位／名稱</span>':'名稱')+'</span><span class="inventory-effect">效果</span><span class="inventory-value">'+(equip?'耐久':'耐久／量')+'</span><span class="inventory-action">操作</span></div>';
+  return '<div class="inventory-head '+(equip?'equip-row':'')+'">'+(equip?'<span class="equip-slot">'+uiText('ui.item.head-slot')+'</span>':'')+'<span class="inventory-name">'+(equip?'<span class="wide-name">'+uiText('ui.item.head-name')+'</span><span class="narrow-name">'+uiText('ui.item.head-slot-name')+'</span>':uiText('ui.item.head-name'))+'</span><span class="inventory-effect">'+uiText('ui.item.head-effect')+'</span><span class="inventory-value">'+uiText(equip?'ui.item.head-durability':'ui.item.head-amount')+'</span><span class="inventory-action">'+uiText('ui.trade.head-action')+'</span></div>';
 }
 function inventorySub(label,rows){return rows.length?'<div class="inventory-sub">'+label+'</div>'+rows.join(''):''}
 function inventoryCategory(label,contents,category){return contents?'<section class="inventory-category" data-category="'+category+'"><div class="inventory-main">'+label+'</div>'+contents+'</section>':''}
 function personGearRow(i,n,action,slot=''){
-  const t=Equipment.types[i.type];
-  return inventoryRow(detailLink(t.name,'gear',i.id,n.id,'person'),compactGearEffect(i)+(i.durability===0?'（失效）':''),i.durability+'/'+i.maxDurability,action,slot);
+  return inventoryRow(detailLink(gearName(i.type),'gear',i.id,n.id,'person'),compactGearEffect(i)+(i.durability===0?uiText('ui.gear.broken'):''),i.durability+'/'+i.maxDurability,action,slot);
 }
 function stackRow(g,qty,n,context,pc){
-  const purpose=pc?'':'<small class="inventory-purpose">'+(context==='cargo'?'商貨':'自用口糧')+'</small>';
-  return inventoryRow(detailLink(goods[g],'good',g,n.id,context)+purpose,g===0?'<span class="compact-food-effect" title="飽食 +40 個百分點" aria-label="飽食 +40 個百分點">飽+40%</span>':g===1?'生命 +'+CONFIG.survival.herbRecovery:'—','×'+qty,'—');
+  const purpose=pc?'':'<small class="inventory-purpose">'+uiText(context==='cargo'?'ui.trade.cargo':'ui.trade.for-food')+'</small>';
+  return inventoryRow(detailLink(goodName(goodIds[g]),'good',g,n.id,context)+purpose,g===0?'<span class="compact-food-effect" title="'+uiText('ui.item.food-long')+'" aria-label="'+uiText('ui.item.food-long')+'">'+uiText('ui.item.food-short')+'</span>':g===1?uiText('ui.item.herb-short',{n:String(CONFIG.survival.herbRecovery)}):'—','×'+qty,'—');
 }
 function filterItems(value){
   const panel=document.getElementById('person-items');if(!panel)return;
@@ -532,14 +532,14 @@ function gearChoices(n,slot){
 }
 function openGearPicker(slot){
   const d=document.getElementById('person-dialog'),panel=d?.querySelector('#gear-picker');
-  if(!panel||blocked()||!Object.hasOwn(gearSlotNames,slot)||d.querySelector('#person-gear').hidden)return false;
+  if(!panel||blocked()||!gearSlots.includes(slot)||d.querySelector('#person-gear').hidden)return false;
   // Only a player gear panel has actionable slot buttons (never an NPC panel).
   if(!d.querySelector('#person-gear button[onclick="openGearPicker(\''+slot+'\')"]'))return false;
   const choices=gearChoices(s.player,slot);if(!choices.length)return false;
   // The button that opened the list also folds it.
   if(!panel.hidden&&panel.dataset.slot===slot){closeGearPicker();return false;}
   closeGearPicker(false);panel.dataset.slot=slot;
-  panel.innerHTML='<div class="gear-picker-heading"><strong>選擇'+gearSlotNames[slot]+'</strong></div><div class="inventory-list">'+inventoryHeading()+choices.map(i=>inventoryRow(esc(Equipment.types[i.type].name)+' <small>#'+i.id+'</small>',compactGearEffect(i),i.durability+'/'+i.maxDurability,btn('裝備',"chooseGear('"+slot+"',"+i.id+")"))).join('')+'</div>';
+  panel.innerHTML='<div class="gear-picker-heading"><strong>'+uiText('ui.slot.choose',{slot:slotName(slot)})+'</strong></div><div class="inventory-list">'+inventoryHeading()+choices.map(i=>inventoryRow(esc(gearName(i.type))+' <small>#'+i.id+'</small>',compactGearEffect(i),i.durability+'/'+i.maxDurability,btn(uiText('ui.gear.equip'),"chooseGear('"+slot+"',"+i.id+")"))).join('')+'</div>';
   panel.hidden=false;const opener=gearPickerButton(slot);opener.setAttribute('aria-expanded','true');opener.focus();panel.scrollIntoView?.({block:'nearest'});return true;
 }
 function gearPickerButton(slot){return document.querySelector('#person-gear button[onclick="openGearPicker(\''+slot+'\')"]');}
@@ -556,24 +556,24 @@ function chooseGear(slot,id){
 function gearPanels(n){
   const v=gearActorView(n),g=v.gear,pc=n===s.player,disabled=blocked();
   if(!g)return '';
-  const slots=Object.keys(gearSlotNames),dash='—',readOnly=pc&&disabled?actionReasons([blockedReason()+'，僅可查看']):'';
+  const slots=gearSlots,dash='—',readOnly=pc&&disabled?actionReasons([textOf('ui.gear.view-only',{reason:blockedReason()})]):'';
   const equipRows=slots.map(slot=>{
     const i=g.items.find(i=>i.id===g.slots[slot]);
-    const options=gearChoices(n,slot),pick=btn(i?'更換':'裝備',"openGearPicker('"+slot+"')",disabled||!options.length,'alt').replace('<button ','<button aria-expanded="false" aria-controls="gear-picker" ');
-    const action=pc?(i?pick+btn('卸下',"playerGearAction('unequip','"+slot+"',2)",disabled,'alt'):pick):dash;
-    return i?personGearRow(i,n,action,gearSlotNames[slot]):inventoryRow('未裝備',dash,dash,action,gearSlotNames[slot]);
+    const options=gearChoices(n,slot),pick=btn(uiText(i?'ui.gear.change':'ui.gear.equip'),"openGearPicker('"+slot+"')",disabled||!options.length,'alt').replace('<button ','<button aria-expanded="false" aria-controls="gear-picker" ');
+    const action=pc?(i?pick+btn(uiText('ui.gear.unequip'),"playerGearAction('unequip','"+slot+"',2)",disabled,'alt'):pick):dash;
+    return i?personGearRow(i,n,action,esc(slotName(slot))):inventoryRow(uiText('ui.gear.not-worn'),dash,dash,action,esc(slotName(slot)));
   }).join('');
-  const equipment=slots.map(slot=>inventorySub(gearSlotNames[slot],g.items.filter(i=>Equipment.types[i.type].slot===slot).map(i=>{
+  const equipment=slots.map(slot=>inventorySub(esc(slotName(slot)),g.items.filter(i=>Equipment.types[i.type].slot===slot).map(i=>{
     const equipped=Object.values(g.slots).includes(i.id);
-    const action=equipped?(pc?btn('卸下',"playerGearAction('unequip','"+slot+"',3)",disabled,'alt'):'<span class="gear-status">已裝備</span>'):pc?btn('裝備',"playerGearAction('equip',"+i.id+",3)",disabled||!i.durability,'alt'):dash;
+    const action=equipped?(pc?btn(uiText('ui.gear.unequip'),"playerGearAction('unequip','"+slot+"',3)",disabled,'alt'):'<span class="gear-status">'+uiText('ui.gear.worn')+'</span>'):pc?btn(uiText('ui.gear.equip'),"playerGearAction('equip',"+i.id+",3)",disabled||!i.durability,'alt'):dash;
     return personGearRow(i,n,action);
   }))).join('');
   // Others keep their own rations; everything else they hold is cargo.
   const goodRows=g=>(id=>pc?[stackRow(g,n[id],n,'personal',true)]:
     [...(g===0?[stackRow(g,personalFood(n),n,'personal',false)]:[]),stackRow(g,n.cargo[g],n,'cargo',false)])(goodIds[g]);
-  const all=[...goodIds.keys()],goodsRows=all.filter(g=>!materialRule(g)).map(g=>inventorySub(DATA.consumableInfo[g].sub,goodRows(g))).join('');
+  const all=[...goodIds.keys()],goodsRows=all.filter(g=>!materialRule(g)).map(g=>inventorySub(esc(goodClass(g)),goodRows(g))).join('');
   const materialRows=all.filter(materialRule).flatMap(goodRows).join('');
-  return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden>'+readOnly+'<div class="inventory-list equip-list">'+inventoryHeading(true)+equipRows+'</div><div id="gear-picker" hidden></div></div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden>'+readOnly+'<div class="item-filter"><label>分類 <select aria-label="物品分類" onchange="filterItems(this.value)"><option value="all">全部</option><option value="gear">裝備</option><option value="good">消耗品</option>'+(materialRows?'<option value="material">材料</option>':'')+'</select></label></div><div class="gear-list inventory-list">'+inventoryHeading()+inventoryCategory('裝備',equipment,'gear')+inventoryCategory('消耗品',goodsRows,'good')+inventoryCategory('材料',materialRows,'material')+'<small class="item-empty" hidden>此分類沒有物品。</small></div></div>';
+  return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden>'+readOnly+'<div class="inventory-list equip-list">'+inventoryHeading(true)+equipRows+'</div><div id="gear-picker" hidden></div></div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden>'+readOnly+'<div class="item-filter"><label>'+uiText('ui.item.filter')+' <select aria-label="'+uiText('ui.item.filter-label')+'" onchange="filterItems(this.value)"><option value="all">'+uiText('ui.item.all')+'</option><option value="gear">'+uiText('ui.item.gear')+'</option><option value="good">'+uiText('ui.item.goods')+'</option>'+(materialRows?'<option value="material">'+uiText('ui.item.materials')+'</option>':'')+'</select></label></div><div class="gear-list inventory-list">'+inventoryHeading()+inventoryCategory(uiText('ui.item.gear'),equipment,'gear')+inventoryCategory(uiText('ui.item.goods'),goodsRows,'good')+inventoryCategory(uiText('ui.item.materials'),materialRows,'material')+'<small class="item-empty" hidden>'+uiText('ui.item.none')+'</small></div></div>';
 }
 function publicPurchaseMarkup(){
   if(!publicPurchaseEnabled())return '';
@@ -636,7 +636,7 @@ function openPageConfirm(message,again){
   });
   return true;
 }
-function equipmentMarket(){return CONFIG.equipment.enabled?'<div class="actions">'+btn('裝備市集與維修','openEquipmentMarket()',!!s.battle,'alt')+'</div>':''}
+function equipmentMarket(){return CONFIG.equipment.enabled?'<div class="actions">'+btn(uiText('ui.armory.title'),'openEquipmentMarket()',!!s.battle,'alt')+'</div>':''}
 // Notes sit beside the buttons they explain. A normal condition (true) is not shown as an alert.
 function gearNotes(notes){
   const shown=notes.filter(([text])=>text);
@@ -675,22 +675,22 @@ function equipmentMarketContents(){
   if(!g)return '';
   const ordered=id=>customOrders(w).some(o=>o.id===id&&o.by.id===p.id);
   const rows=gearGroups(market,i=>ordered(i.id)?'<div class="gear-row">'+gearItemText(i,p.id,'stock',esc(textOf('ui.order.mine')))+gearNotes([[blockedReason()]])+btn(esc(textOf('ui.order.reclaim')),"runMarketOrder('collect',"+i.id+")",blocked())+'</div>':
-    '<div class="gear-row">'+gearItemText(i,p.id,'stock')+gearNotes([[blockedReason()||(p.gold<Equipment.buyPrice(i)?'資金不足':'')]])+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn('購買裝備',"runMarketGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+'</div>');
+    '<div class="gear-row">'+gearItemText(i,p.id,'stock')+gearNotes([[blockedReason()||(p.gold<Equipment.buyPrice(i)?textOf('ui.life.no-gold'):'')]])+'<small class="gear-price">'+moneyText(Equipment.buyPrice(i))+'</small>'+btn(uiText('ui.armory.buy'),"runMarketGearAction('buy',"+i.id+")",blocked()||p.gold<Equipment.buyPrice(i))+'</div>');
   const own=gearGroups(g.items,i=>{
     const quote=Equipment.repairQuote(w,p,i),cost=quote.cost,useless=i.maxDurability-CONFIG.equipment.repairLoss<=i.durability,value=Equipment.sellPrice(i),full=market.filter(m=>m.type===i.type).length>=CONFIG.equipment.stockPerType,
       poor=!!value&&!full&&!townCashAvailable(w,p.loc,p,'market',false,value);
-    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?'已裝備':'')+gearNotes(blocked()?[[blockedReason()]]:[
-      [p.gold<cost?'維修：資金不足':''],
-      [useless?'維修：目前無法提升耐久':quote.from?textOf('repair.'+quote.from,{good:goodIds[quote.g],saved:quote.saved}):'',true],
-      [!value?'出售：無出售價值':full?'出售：市集同類裝備已滿':poor?'出售：市集收購資金不足':'']
-    ])+'<div class="actions">'+btn('維修 '+cost+' G',"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||useless,'alt')+btn('出售 '+value+' G',"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full||poor,'alt')+'</div></div>';
+    return '<div class="gear-row">'+gearItemText(i,p.id,'own',Object.values(g.slots).includes(i.id)?uiText('ui.gear.worn'):'')+gearNotes(blocked()?[[blockedReason()]]:[
+      [p.gold<cost?textOf('ui.armory.repair-no-gold'):''],
+      [useless?textOf('ui.armory.repair-useless'):quote.from?textOf('repair.'+quote.from,{good:goodIds[quote.g],saved:quote.saved}):'',true],
+      [!value?textOf('ui.armory.sell-worthless'):full?textOf('ui.armory.sell-full'):poor?textOf('ui.armory.sell-no-gold'):'']
+    ])+'<div class="actions">'+btn(uiText('ui.armory.repair',{cost}),"runMarketGearAction('repair',"+i.id+")",blocked()||p.gold<cost||useless,'alt')+btn(uiText('ui.armory.sell',{price:value}),"runMarketGearAction('sell',"+i.id+")",blocked()||!value||full||poor,'alt')+'</div></div>';
   });
   const panels=[['buy',textOf('ui.market.buy'),'<h3>'+esc(textOf('ui.market.stock'))+'</h3><div class="gear-list">'+(rows||'<small>'+esc(textOf('ui.market.stock-empty'))+'</small>')+'</div>'],
     ['own',textOf('ui.market.own'),'<h3>'+esc(textOf('ui.market.own'))+'</h3><div class="gear-list">'+(own||'<small>'+esc(textOf('ui.market.own-empty'))+'</small>')+'</div>'],
     ...(customOrderEnabled(w)?[['order',textOf('ui.order.title'),orderPanelMarkup(w)]]:[])];
   const shown=Math.min(marketTabIndex,panels.length-1);
   const tabs=panels.map(([k,label],i)=>'<button id="market-'+k+'-tab" role="tab" aria-selected="'+(i===shown)+'" aria-controls="market-'+k+'" tabindex="'+(i===shown?0:-1)+'" onclick="marketTab('+i+')">'+esc(label)+'</button>').join('');
-  return '<div class="person-tabs market-tabs" role="tablist" aria-label="'+esc(textOf('ui.market.tabs'))+'" onkeydown="marketTabKey(event)">'+tabs+'</div><section id="equipment-market"><small>'+esc(textOf('ui.market.summary'))+'</small>'+actionReasons(blocked()?[blockedReason()+'，僅可查看']:[])+
+  return '<div class="person-tabs market-tabs" role="tablist" aria-label="'+esc(textOf('ui.market.tabs'))+'" onkeydown="marketTabKey(event)">'+tabs+'</div><section id="equipment-market"><small>'+esc(textOf('ui.market.summary'))+'</small>'+actionReasons(blocked()?[textOf('ui.gear.view-only',{reason:blockedReason()})]:[])+
     panels.map(([k,,body],i)=>'<div id="market-'+k+'" role="tabpanel" aria-labelledby="market-'+k+'-tab"'+(i===shown?'':' hidden')+'>'+body+'</div>').join('')+'</section>';
 }
 function openEquipmentMarket(view=null){
@@ -698,7 +698,7 @@ function openEquipmentMarket(view=null){
   const d=document.getElementById('person-dialog');if(!d||d.open)return false;
   if(!view)marketTabIndex=0;
   delete d._itemReturn;delete d._tradeReturn;d.setAttribute('aria-labelledby','market-title');
-  d.innerHTML='<div class="person-modal-heading"><div><h2 id="market-title">裝備市集與維修</h2><small>'+towns[s.player.loc].n+' · 財產 '+moneyText(s.player.gold)+'</small></div><button class="alt person-close" aria-label="關閉裝備市集" onclick="closePerson()">×</button></div>'+equipmentMarketContents();
+  d.innerHTML='<div class="person-modal-heading"><div><h2 id="market-title">'+uiText('ui.armory.title')+'</h2><small>'+esc(townName(s.player.loc))+' · '+uiText('ui.stat.gold')+' '+moneyText(s.player.gold)+'</small></div><button class="alt person-close" aria-label="'+uiText('ui.armory.close')+'" onclick="closePerson()">×</button></div>'+equipmentMarketContents();
   d.showModal();
   if(view){d.querySelector('#equipment-market').scrollTop=view.marketScroll||0;[...d.querySelectorAll('.gear-list')].forEach((el,i)=>el.scrollTop=view.lists[i]||0);const target=[...d.querySelectorAll('button')].find(b=>b.getAttribute('onclick')===view.action&&!b.disabled);if(target)target.focus({preventScroll:true});d.scrollTop=view.scroll;}
   return true;
@@ -731,27 +731,27 @@ function itemDetailMarkup(kind,id,owner,context){
     const v=gearActorView(n),i=(context==='stock'?gearWorldView().equipment?.markets[n.loc]:v.gear?.items)?.find(i=>i.id===id);
     if(!i)return '';
     const t=Equipment.types[i.type];
-    name=t.name;category='裝備／'+gearSlotNames[t.slot];description=t.description;
-    field('效果',gearEffect(i)+(i.durability===0?'（失效）':''));
+    name=gearName(i.type);category=textOf('ui.item.class-gear',{slot:slotName(t.slot)});description=nameOf('gearInfo',i.type,t.description);
+    field(textOf('ui.item.head-effect'),gearEffect(i)+(i.durability===0?textOf('ui.gear.broken'):''));
     if(MATERIAL_WORK.length&&t.action==='work')field(textOf('ui.gear.material-label'),textOf('ui.gear.material-effect',{qty:CONFIG.materialWork.toolBonus}));
-    field('物品 ID','#'+i.id);field('耐久',i.durability+'/'+i.maxDurability);field('原始最大耐久',CONFIG.equipment.maxDurability);field(t.slot==='tool'?'每 4 小時有效使用損耗':'每次使用損耗',t.wear);
-    if(context!=='stock')field('狀態',Object.values(v.gear.slots).includes(i.id)?'已裝備':'未裝備');
-    if(context==='stock')field('買價',Equipment.buyPrice(i)+' G');
+    field(textOf('ui.item.id'),'#'+i.id);field(textOf('ui.item.head-durability'),i.durability+'/'+i.maxDurability);field(textOf('ui.item.max'),CONFIG.equipment.maxDurability);field(textOf(t.slot==='tool'?'ui.item.wear-tool':'ui.item.wear'),t.wear);
+    if(context!=='stock')field(textOf('ui.item.state'),textOf(Object.values(v.gear.slots).includes(i.id)?'ui.gear.worn':'ui.gear.not-worn'));
+    if(context==='stock')field(textOf('ui.item.buy'),Equipment.buyPrice(i)+' G');
     // Away from town the plain price is shown: what the town has in stock is not known there.
     const repair=n===s.player&&!playerOutsideTown()?Equipment.repairPrice(i,s,n):Equipment.repairPrice(i);
-    if(context==='own'){field('售價',Equipment.sellPrice(i)+' G');field('維修費',repair+' G')}else if(context==='person'&&n===s.player)field('維修費',repair+' G');
-    field('維修','最大耐久 −'+CONFIG.equipment.repairLoss+'；修復至降低後上限（須能增加當前耐久）');
-    if(n!==s.player&&n.role==='mercenary'&&['attack','defend'].includes(t.action))field('傭兵清剿','以簡化方式判定成敗');
+    if(context==='own'){field(textOf('ui.item.sell'),Equipment.sellPrice(i)+' G');field(textOf('ui.item.repair-cost'),repair+' G')}else if(context==='person'&&n===s.player)field(textOf('ui.item.repair-cost'),repair+' G');
+    field(textOf('ui.item.repair'),textOf('ui.item.repair-note',{n:String(CONFIG.equipment.repairLoss)}));
+    if(n!==s.player&&n.role==='mercenary'&&['attack','defend'].includes(t.action))field(textOf('ui.item.mercenary'),textOf('ui.item.mercenary-note'));
   }else if(kind==='good'&&validGood(id)){
     if(context==='personal'&&n!==s.player&&id!==0)return '';
     if(context==='cargo'&&n===s.player)return '';
-    name=goods[id];category=materialRule(id)?DATA.consumableInfo[id].sub:'消耗品／'+DATA.consumableInfo[id].sub;description=DATA.consumableInfo[id].description;
-    if(goodEffect(id))field('效果',goodEffect(id));
-    if(context==='goodsMarket'){field('庫存',s.towns[n.loc].stock[id]);field('買價',price(n.loc,id)+' G');field('售價',salePriceFor(n,n.loc,id)+' G')}
-    else{field('數量',context==='cargo'?n.cargo[id]:n===s.player?n[inventory(id)]:personalFood(n));field('用途',context==='cargo'?'商貨':'自用')}
-    if(id===1)field('使用消耗',CONFIG.survival.herbCost+' 份');
+    name=goodName(goodIds[id]);category=materialRule(id)?goodClass(id):textOf('ui.item.class-goods',{kind:goodClass(id)});description=nameOf('goodInfo',goodIds[id],DATA.consumableInfo[id].description);
+    if(goodEffect(id))field(textOf('ui.item.head-effect'),goodEffect(id));
+    if(context==='goodsMarket'){field(textOf('ui.item.stock'),s.towns[n.loc].stock[id]);field(textOf('ui.item.buy'),price(n.loc,id)+' G');field(textOf('ui.item.sell'),salePriceFor(n,n.loc,id)+' G')}
+    else{field(textOf('ui.item.amount'),context==='cargo'?n.cargo[id]:n===s.player?n[inventory(id)]:personalFood(n));field(textOf('ui.item.use'),textOf(context==='cargo'?'ui.trade.cargo':'ui.item.own-use'))}
+    if(id===1)field(textOf('ui.item.use-cost'),textOf('ui.item.portions',{n:CONFIG.survival.herbCost}));
   }else return '';
-  return '<div class="person-modal-heading"><div><h2 id="item-title">'+esc(name)+'</h2><small>'+esc(category)+'</small></div><button type="button" class="alt item-back" onclick="backItemDetail()">返回</button></div><dl class="item-detail-fields">'+fields.join('')+'</dl><p class="item-description">'+esc(description)+'</p>';
+  return '<div class="person-modal-heading"><div><h2 id="item-title">'+esc(name)+'</h2><small>'+esc(category)+'</small></div><button type="button" class="alt item-back" onclick="backItemDetail()">'+uiText('ui.trade.back')+'</button></div><dl class="item-detail-fields">'+fields.join('')+'</dl><p class="item-description">'+esc(description)+'</p>';
 }
 function openItemDetail(kind,id,owner,context){
   if(!s||s.battle||!CONFIG.equipment.enabled)return;
@@ -1545,12 +1545,12 @@ function selfSummary(){
 }
 function selfGearMarkup(){
   const g=CONFIG.equipment.enabled?gearActorView(s.player).gear:null;if(!g)return '';
-  const slots=Object.entries(gearSlotNames),spare=g.items.filter(i=>!Object.values(g.slots).includes(i.id));
-  return '<h3>裝備</h3>'+actionReasons(blocked()?[blockedReason()+'，僅可查看']:[])+slots.map(([slot,label])=>{
+  const slots=gearSlots.map(slot=>[slot,slotName(slot)]),spare=g.items.filter(i=>!Object.values(g.slots).includes(i.id));
+  return '<h3>'+uiText('ui.person.tab-gear')+'</h3>'+actionReasons(blocked()?[textOf('ui.gear.view-only',{reason:blockedReason()})]:[])+slots.map(([slot,label])=>{
     const i=g.items.find(i=>i.id===g.slots[slot]),choices=gearChoices(s.player,slot).length;
-    return '<div class="row self-gear-row"><div><small>'+label+'</small> '+(i?detailLink(Equipment.types[i.type].name,'gear',i.id,s.player.id,'person')+' <small>'+compactGearEffect(i)+(i.durability===0?'（失效）':'')+' · 耐久 '+i.durability+'/'+i.maxDurability+'</small>':'<span class="muted">未裝備</span>')+'</div>'+
-      (choices?'<button class="alt" onclick="openOwnGear(\''+slot+'\')" aria-label="'+(i?'更換':'選擇')+label+'" '+(blocked()?'disabled':'')+'>'+(i?'更換':'選擇')+'</button>':'')+'</div>';
-  }).join('')+(spare.length?'<small>另有 '+spare.length+' 件未裝備的物品。</small>':'');
+    return '<div class="row self-gear-row"><div><small>'+esc(label)+'</small> '+(i?detailLink(gearName(i.type),'gear',i.id,s.player.id,'person')+' <small>'+compactGearEffect(i)+(i.durability===0?uiText('ui.gear.broken'):'')+' · '+uiText('ui.gear.durability',{now:String(i.durability),max:String(i.maxDurability)})+'</small>':'<span class="muted">'+uiText('ui.gear.not-worn')+'</span>')+'</div>'+
+      (choices?'<button class="alt" onclick="openOwnGear(\''+slot+'\')" aria-label="'+uiText(i?'ui.slot.change':'ui.slot.choose',{slot:label})+'" '+(blocked()?'disabled':'')+'>'+uiText(i?'ui.gear.change':'ui.gear.choose')+'</button>':'')+'</div>';
+  }).join('')+(spare.length?'<small>'+uiText('ui.gear.spare',{n:spare.length})+'</small>':'');
 }
 function openOwnGear(slot){
   if(blocked()||!gearChoices(s.player,slot).length)return false;
@@ -1587,7 +1587,7 @@ function townPanel(open,active){const t=s.towns[s.player.loc];return `${playerOu
 // Display-only memory of the fight on screen. The save keeps the battle and its messages,
 // so a reload resumes the fight; only the comparison with its start is then unknown.
 let fightView=null;
-const gearPlain=i=>Equipment.types[i.type].name+' #'+i.id;
+const gearPlain=i=>gearName(i.type)+' #'+i.id;
 function trackFight(){
   const b=s?.battle,p=s?.player;
   if(b){
@@ -1606,22 +1606,22 @@ function trackFight(){
 }
 function fightResult(f,outcome){
   const p=s.player,rows=[],items=p.gear?.items??[],change=(a,b)=>f.fresh?a+' → '+b:String(b);
-  rows.push(['生命',change(f.hp,p.hp)+'／'+p.maxhp]);
-  if(p.gold>f.gold)rows.push(['獲得',(p.gold-f.gold)+' G']);
-  if(p.herb!==f.herb)rows.push(['藥草',f.herb+' → '+p.herb]);
+  rows.push([textOf('ui.stat.hp'),textOf('ui.fight.of',{now:change(f.hp,p.hp),max:String(p.maxhp)})]);
+  if(p.gold>f.gold)rows.push([textOf('ui.fight.gold'),(p.gold-f.gold)+' G']);
+  if(p.herb!==f.herb)rows.push([textOf('ui.stat.herb'),f.herb+' → '+p.herb]);
   for(const g of f.gear.filter(g=>g.worn)){
     const now=items.find(i=>i.id===g.id);
-    if(!now)rows.push([g.name,'已永久損毀',true]);
-    else rows.push([g.name,'耐久 '+change(g.durability,now.durability)+'／'+now.maxDurability+(now.durability?'':'（已失效）'),!now.durability]);
+    if(!now)rows.push([g.name,textOf('ui.fight.gear-lost'),true]);
+    else rows.push([g.name,textOf(now.durability?'ui.fight.gear-now':'ui.fight.gear-broken',{now:change(g.durability,now.durability),max:String(now.maxDurability)}),!now.durability]);
   }
-  for(const i of items)if(!f.gear.some(g=>g.id===i.id))rows.push(['取得裝備',gearPlain(i)]);
+  for(const i of items)if(!f.gear.some(g=>g.id===i.id))rows.push([textOf('ui.fight.gear'),gearPlain(i)]);
   // Only a hunt shows the group itself; on the road the traveller cannot tell how many remain.
   const gone=f.banditId!==null&&!banditGroupById(s,f.banditId);
-  if(f.hunt&&f.banditId!==null)rows.push(['盜匪',outcome==='fled'?'仍在原地':gone?'已清除':'人數減少，尚未清除']);
+  if(f.hunt&&f.banditId!==null)rows.push([textOf('ui.fight.group'),textOf(outcome==='fled'?'ui.fight.group-stays':gone?'ui.fight.group-gone':'ui.fight.group-less')]);
   for(const id of f.quests){
     const q=s.quests.find(q=>q.id===id);if(!q)continue;
-    if(q.done)rows.push(['委託',questName(q)+'：已完成討伐，回'+towns[q.to].n+'交付']);
-    else if(f.hunt&&f.banditId!==null&&q.banditId===f.banditId)rows.push(['委託',questName(q)+'：尚未完成']);
+    if(q.done)rows.push([textOf('ui.fight.quest'),textOf('ui.fight.quest-done',{quest:questName(q),place:townId(q.to)})]);
+    else if(f.hunt&&f.banditId!==null&&q.banditId===f.banditId)rows.push([textOf('ui.fight.quest'),textOf('ui.fight.quest-open',{quest:questName(q)})]);
   }
   return {outcome,minutes:f.fresh?s.worldMinute-f.minute:null,rows};
 }
@@ -1631,26 +1631,26 @@ function closeFightResult(){
 }
 function fightStamp(text,quiet=false){return '<span class="fight-stamp'+stampSize(text)+(quiet?' quiet':'')+'" aria-hidden="true">'+stampLines(text)+'</span>';}
 function fightBar(name,hp,max,cls,detail=''){
-  return '<div class="fight-side"><div class="fight-name"><strong>'+esc(name)+'</strong><span>生命 '+hp+'/'+max+'</span></div><div class="bar '+cls+'"><i style="width:'+hp/max*100+'%"></i></div>'+detail+'</div>';
+  return '<div class="fight-side"><div class="fight-name"><strong>'+esc(name)+'</strong><span>'+uiText('ui.fight.hp',{now:String(hp),max:String(max)})+'</span></div><div class="bar '+cls+'"><i style="width:'+hp/max*100+'%"></i></div>'+detail+'</div>';
 }
 function fightGear(){
   const g=CONFIG.equipment.enabled?gearActorView(s.player).gear:null;if(!g)return '';
   return '<small>'+['weapon','armor'].map(slot=>{const i=g.items.find(i=>i.id===g.slots[slot]);
-    return i?esc(Equipment.types[i.type].name)+' '+compactGearEffect(i)+' · 耐久 '+i.durability+'/'+i.maxDurability+(i.durability?'':'（失效）'):'未裝備'+gearSlotNames[slot];}).join('；')+'</small>';
+    return i?esc(gearName(i.type))+' '+compactGearEffect(i)+' · '+uiText('ui.gear.durability',{now:String(i.durability),max:String(i.maxDurability)})+(i.durability?'':uiText('ui.gear.broken')):uiText('ui.slot.none',{slot:slotName(slot)});}).join(uiText('list.semicolon'))+'</small>';
 }
 function fightMarkup(){
   const b=s.battle,r=fightView?.result;
-  if(r)return '<div id="fight-result"><div class="fight-head">'+fightStamp(r.outcome==='victory'?'勝利':'脫身',r.outcome!=='victory')+'<div><h2 tabindex="-1">'+(r.outcome==='victory'?'擊敗匪徒':'成功脫離戰鬥')+'</h2>'+(r.minutes?'<small>戰鬥歷時 '+durationText(r.minutes)+'</small>':'')+'</div></div><dl>'+
-    r.rows.map(([k,v,bad])=>'<div class="row"><dt>'+esc(k)+'</dt><dd'+(bad?' class="alert"':'')+'>'+esc(v)+'</dd></div>').join('')+'</dl><div class="fight-moves single"><button type="button" class="main" onclick="closeFightResult()">繼續旅程</button></div></div>';
-  const p=s.player,herb=p.hp===p.maxhp?'生命已滿':p.herb<CONFIG.survival.herbCost?'藥草不足':'';
+  if(r)return '<div id="fight-result"><div class="fight-head">'+fightStamp(textOf(r.outcome==='victory'?'ui.fight.stamp-won':'ui.fight.stamp-fled'),r.outcome!=='victory')+'<div><h2 tabindex="-1">'+uiText(r.outcome==='victory'?'ui.fight.won':'ui.fight.fled')+'</h2>'+(r.minutes?'<small>'+uiText('ui.fight.took',{time:durationText(r.minutes)})+'</small>':'')+'</div></div><dl>'+
+    r.rows.map(([k,v,bad])=>'<div class="row"><dt>'+esc(k)+'</dt><dd'+(bad?' class="alert"':'')+'>'+esc(v)+'</dd></div>').join('')+'</dl><div class="fight-moves single"><button type="button" class="main" onclick="closeFightResult()">'+uiText('ui.fight.go-on')+'</button></div></div>';
+  const p=s.player,herb=p.hp===p.maxhp?uiText('ui.life.hp-full'):p.herb<CONFIG.survival.herbCost?uiText('ui.fight.no-herb'):'';
   const move=(name,action,note,reason='',cls='')=>'<button type="button" class="'+cls+'" aria-label="'+name+'" aria-describedby="fight-'+action+'" onclick="'+action+'()" '+(reason?'disabled':'')+'><strong>'+name+'</strong><small id="fight-'+action+'"'+(reason?' class="alert"':'')+'>'+(reason||note)+'</small></button>';
-  return '<div class="fight-head">'+fightStamp(b.hunt?'討伐':'遭遇')+'<div><h2 tabindex="-1">'+(b.hunt?'討伐匪徒':'途中遭遇匪徒')+'</h2><small>'+(b.hunt?'你找到一夥匪徒。':'途中遭遇匪徒襲擊！')+'</small></div></div>'+
-    fightBar('匪徒',b.hp,b.max,'foe')+fightBar(p.name,p.hp,p.maxhp,p.hp*3<=p.maxhp?'low':'',fightGear())+
-    '<div class="fight-moves">'+move('攻擊','attack',p.gear?.slots.weapon!=null?'消耗武器耐久':'未裝備武器','','main')+move('使用藥草','heal','生命 +'+CONFIG.survival.herbRecovery+'，剩 '+p.herb,herb)+move('逃跑','flee','可能失敗')+'</div>'+
-    '<small class="fight-hint">沒有擊倒敵人、使用藥草或逃跑失敗，敵人都會反擊。'+(minuteNpcEnabled()?'每次行動 5 分鐘。':'')+'</small>';
+  return '<div class="fight-head">'+fightStamp(textOf(b.hunt?'ui.fight.stamp-hunt':'ui.fight.stamp-met'))+'<div><h2 tabindex="-1">'+uiText(b.hunt?'ui.fight.title-hunt':'ui.fight.title-met')+'</h2><small>'+uiText(b.hunt?'ui.fight.intro-hunt':'ui.fight.intro-met')+'</small></div></div>'+
+    fightBar(textOf('ui.fight.bandits'),b.hp,b.max,'foe')+fightBar(p.name,p.hp,p.maxhp,p.hp*3<=p.maxhp?'low':'',fightGear())+
+    '<div class="fight-moves">'+move(uiText('ui.fight.attack'),'attack',uiText(p.gear?.slots.weapon!=null?'ui.fight.attack-note':'ui.fight.attack-bare'),'','main')+move(esc(lifeName('heal')),'heal',uiText('ui.fight.herb-note',{n:String(CONFIG.survival.herbRecovery),left:String(p.herb)}),herb)+move(uiText('ui.fight.flee'),'flee',uiText('ui.fight.flee-note'))+'</div>'+
+    '<small class="fight-hint">'+esc(joinSentences(textOf('ui.fight.hint'),minuteNpcEnabled()&&textOf('ui.fight.hint-time')))+'</small>';
 }
 function fightPages(){
-  return pageMarkup('fight',fightMarkup())+pageMarkup('lines','<h2>戰鬥紀錄</h2>'+battleLines(s.battleRecord));
+  return pageMarkup('fight',fightMarkup())+pageMarkup('lines','<h2>'+uiText('ui.fight.lines')+'</h2>'+battleLines(s.battleRecord));
 }
 function fightBack(){return fighting()?'<div class="fight-back">'+btn(uiText(s.battle?'ui.fight.back':'ui.fight.back-result'),"setTab('fight')",false,'main')+'</div>':'';}
 // The end of a journey takes the place of the trip controls; the other tabs stay readable.
