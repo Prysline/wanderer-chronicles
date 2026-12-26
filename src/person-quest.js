@@ -262,7 +262,7 @@ function contractOwnedValue(q,n,source,item){
     personGoodPurposes(p,q.g).map(purpose=>personGoodQuote(n,p,q.g,source,purpose,'bid')?.cost??0)));
 }
 function contractGatherEstimate(q,n){
-  const kind=goodIds[q.g];if(!isGatherKind(kind))return null;
+  const kind=goodIds[q.g];if(!isGatherKind(kind)||isMaterialWork(kind))return null;
   const p=n.npcProgress,limit=lifeConfig.duration[kind]*100,
     target=gatherRulesEnabled()?gatherSelection(s,n,kind):null;
   if(gatherRulesEnabled()&&(!target||!resourceStock(s,target.id)))return null;
@@ -428,7 +428,7 @@ function npcContractStep(n){
   }
   // Gathering consumes the one existing major action, and uses normal yield/wear.
   if(n.personTradeRoute)return false;
-  const action=goodIds[g];if(!isGatherKind(action))return false;
+  const action=goodIds[g];if(!isGatherKind(action)||isMaterialWork(action))return false;
   if(minuteNpcEnabled())return startNpcActivity(n,action,'contract');prepareNpcGear(n,action);
   const qty=gatherYield(g,n);if(!Number.isSafeInteger(n.cargo[g]+qty))return false;
   n.cargo[g]+=qty;trainAbility(n,action);gearWear(n,action);n.action={id:'gather-contract-'+action};

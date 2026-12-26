@@ -135,7 +135,8 @@ function contractPlace(n){
   return npcInTransit(n)?roadRouteLabel(n.npcActivity.roadStop??n.npcActivity)+(n.npcActivity.roadStop?'（停留採集）':'（途中）'):towns[n.loc].n;
 }
 // A distant raid looks like any other search, so it does not give away a hideout.
-function npcActionText(n){return actionText(n.action.id==='prepare-hunt'&&!playerSees(n)?{id:'explore'}:n.action);}
+// Neither does mining give away the mine: on the road towards it, too, the trip reads as a search.
+function npcActionText(n){return actionText(['prepare-hunt','mine-iron'].includes(n.action.id)&&!playerSees(n)?{id:'explore'}:n.action.goal==='mine-iron'?{...n.action,goal:'explore'}:n.action);}
 function deliveryEtaMarkup(to){return '<span data-delivery-town="'+to+'">'+esc(deliveryDistance(to))+'</span>';}
 function contractEtaMarkup(n){return '<span data-delivery-person="'+n.id+'">'+esc(contractDistance(n))+'</span>';}
 function procurementActions(q,reasons){
@@ -721,6 +722,7 @@ function itemDetailMarkup(kind,id,owner,context){
     const t=Equipment.types[i.type];
     name=t.name;category='裝備／'+gearSlotNames[t.slot];description=t.description;
     field('效果',gearEffect(i)+(i.durability===0?'（失效）':''));
+    if(MATERIAL_WORK.length&&t.action==='work')field(textOf('ui.gear.material-label'),textOf('ui.gear.material-effect',{qty:CONFIG.materialWork.toolBonus}));
     field('物品 ID','#'+i.id);field('耐久',i.durability+'/'+i.maxDurability);field('原始最大耐久',CONFIG.equipment.maxDurability);field(t.slot==='tool'?'每 4 小時有效使用損耗':'每次使用損耗',t.wear);
     if(context!=='stock')field('狀態',Object.values(v.gear.slots).includes(i.id)?'已裝備':'未裝備');
     if(context==='stock')field('買價',Equipment.buyPrice(i)+' G');
@@ -1121,7 +1123,7 @@ if(typeof document!=='undefined'&&document.addEventListener)document.addEventLis
 if(typeof window!=='undefined')window.addEventListener('resize',measureJourneyStatus);
 function render(){const v=captureMainUI();if(renderedJourney!==s){diaryView=s?.dead&&s.chronicle?'recap':'log';localPeopleExpanded=true;lifeAdjust=null;roadSetup=null;}else if(s?.playerActivity){lifeAdjust=null;roadSetup=null;}const turned=trackFight(),ended=!!s?.dead&&renderedJourney===s&&!renderedDead;if(ended){if(s.chronicle)diaryView='recap';uiPref.tab=!wideLayout||wideLayout.matches?'diary':'trip';saveUiPreference();}const heading=document.activeElement?.matches?.('.fight-head h2');renderPage();renderedJourney=s;renderedDead=!!s?.dead;measureJourneyStatus();restoreMainUI(v);const lines=document.querySelector?.('#page-lines .battle-lines');if(lines)lines.scrollTop=lines.scrollHeight;if(turned||ended)showTurningPoint(ended);else if(heading)document.querySelector('#page-fight h2,#journey-end h2')?.focus({preventScroll:true});if(s?.gatherDecision)showGatherDecision();}
 
-const lifeNames={garrison:'北境駐防',barracks:'營舍休息',guard:'城鎮警戒',explore:'探索',localTravel:'移動',travel:'旅行',wait:'等待',rest:'一般休息',inn:'旅館休息',food:'採集糧食',herb:'採集藥草',work:'打零工',hunt:'討伐匪徒',heal:'使用藥草'};
+const lifeNames={garrison:'北境駐防',barracks:'營舍休息',guard:'城鎮警戒',explore:'探索',localTravel:'移動',travel:'旅行',wait:'等待',rest:'一般休息',inn:'旅館休息',food:'採集糧食',herb:'採集藥草',work:'打零工',hunt:'討伐匪徒',heal:'使用藥草',...Object.fromEntries(MATERIAL_WORK.map(k=>[k,textOf('ui.life.'+k)]))};
 const activityDisplayName=kind=>kind==='hunt'?'討伐準備':lifeNames[kind];
 const pointCondition='已確認所有已知特殊點';
 const lifeConditions={hp:'生命回滿',stamina:'體力回滿',both:'生命與體力皆回滿'};
@@ -1140,6 +1142,7 @@ function activitySummary(x){
   else if(x.kind==='explore'&&x.stop?.condition!=='points'&&!quiet&&!(banditHuntEnabled()&&banditKnownHere(s,s.player)))parts.push('尚無新發現');
   if(x.kind==='food')parts.push('糧食 +'+x.food);
   if(x.kind==='herb')parts.push('藥草 +'+x.herb);
+  if(isMaterialWork(x.kind))parts.push(goodName(x.kind)+' +'+x[x.kind]);
   if(x.wage&&x.kind!=='work')parts.push('勤務報酬 '+x.wage+' G');
   if(x.kind==='work')parts.push('工作 '+x.produced+' 次','市集糧食 +'+(s.v===6?x.workGoods:x.produced)+' 份','報酬 '+x.wage+' G'+(x.stop.mode==='income'&&x.endMinute!==undefined?'（目標至少 '+x.stop.target+' G）':''));
   if(['rest','inn','barracks'].includes(x.kind))parts.push('恢復生命 '+x.healed);
@@ -1194,7 +1197,7 @@ function lifeActionReason(kind,resourceId=null){
   if(kind==='heal'&&s.player.hp===s.player.maxhp)return '生命已滿';
   return '';
 }
-function lifeAdjustable(kind){return ['explore','food','herb','work','rest','wait'].includes(kind);}
+function lifeAdjustable(kind){return isGatherKind(kind)||['explore','work','rest','wait'].includes(kind);}
 function toggleLifeAdjust(kind){
   if(!lifeAdjustable(kind)||blocked()||lifeActionReason(kind)&&!(isGatherKind(kind)&&gatherRulesEnabled()&&knownGatherTargets(s,s.player,kind).some(d=>believedCondition(d)!=='depleted')))return;
   lifeAdjust=lifeAdjust?.kind===kind?null:readLifeAdjustment(kind);
@@ -1204,7 +1207,8 @@ function setLifeAdjustMode(value){if(lifeAdjust){lifeAdjust.mode=value;lifeAdjus
 const lifeAmountNames={
   food:{mode:'指定糧食數量',field:'糧食數量（份）',noun:'糧食',unit:'份'},
   herb:{mode:'指定藥草數量',field:'藥草數量（份）',noun:'藥草',unit:'份'},
-  work:{mode:'指定工作次數',field:'工作次數（次）',noun:'工作',unit:'次'}
+  work:{mode:'指定工作次數',field:'工作次數（次）',noun:'工作',unit:'次'},
+  ...Object.fromEntries(MATERIAL_WORK.map(k=>[k,{mode:textOf('ui.life.amount-mode',{good:k}),field:textOf('ui.life.amount-field',{good:k}),noun:goodName(k),unit:'份'}]))
 };
 function lifeAdjustmentPlan(a){
   const stop=a.mode==='income'?{mode:'income',target:Number(a.income)}:a.mode==='amount'?{mode:'amount',target:Number(a.target)}:a.mode==='condition'?{mode:'condition',condition:a.condition}:{mode:'time'};
@@ -1334,8 +1338,8 @@ function lifeAdjustmentForm(){
 }
 function externalEconomyPanel(){
   if(!externalEconomyEnabled()||playerOutsideTown())return '';
-  const i=s.player.loc,x=s.externalEconomy.rows[i],sum=a=>a.reduce((v,k)=>v+BigInt(k),0n).toString();
-  return '<details class="panel" id="external-economy"><summary>地方對外收支</summary><small>累計區域外交易（不含五城間交易與人物薪資）</small><div class="muted">產業收入 '+x.revenue+' G · 維護支出 '+x.maintenance+' G · 未付維護費 '+x.unmetMaintenance+' G</div>'+(defenseSupportEnabled()&&i===GARRISON.loc?'<div class="muted">國防撥款累計 '+s.externalEconomy.defenseSupport+' G · 每 '+defenseSupportQuote().period+' 日 '+defenseSupportQuote().amount+' G（編制薪資與補給補助）</div>':'')+'<div class="muted">出口 '+x.exports.join('／')+' 份（糧／藥） · '+sum(x.exportGold)+' G；進口 '+x.imports.join('／')+' 份 · '+sum(x.importGold)+' G</div></details>';
+  const i=s.player.loc,x=s.externalEconomy.rows[i],traded=a=>a.filter((_,g)=>!materialRule(g)?.local),sum=a=>a.reduce((v,k)=>v+BigInt(k),0n).toString();
+  return '<details class="panel" id="external-economy"><summary>地方對外收支</summary><small>累計區域外交易（不含五城間交易與人物薪資）</small><div class="muted">產業收入 '+x.revenue+' G · 維護支出 '+x.maintenance+' G · 未付維護費 '+x.unmetMaintenance+' G</div>'+(defenseSupportEnabled()&&i===GARRISON.loc?'<div class="muted">國防撥款累計 '+s.externalEconomy.defenseSupport+' G · 每 '+defenseSupportQuote().period+' 日 '+defenseSupportQuote().amount+' G（編制薪資與補給補助）</div>':'')+'<div class="muted">出口 '+traded(x.exports).join('／')+' 份（糧／藥） · '+sum(x.exportGold)+' G；進口 '+traded(x.imports).join('／')+' 份 · '+sum(x.importGold)+' G</div></details>';
 }
 function garrisonPanel(){
   if(!garrisonEnabled()||s.player.loc!==GARRISON.loc||playerOutsideTown())return '';
@@ -1375,6 +1379,7 @@ function lifeActionsPanel(){
     ...(playerExplorationAvailable()&&knownSpecialPoints().length?[['explore','查看特殊點',durationText(knownSpecialPoints().length)+' · 更新已知狀況','checkKnownPoints()','查看特殊點']]:[]),
     ['food','採集糧食',durationText(lifeConfig.duration.food),'gather(0)'],
     ['herb','採集藥草',durationText(lifeConfig.duration.herb),'gather(1)'],
+    ...MATERIAL_WORK.map(k=>[k,lifeNames[k],durationText(lifeConfig.duration[k]),'gather('+goodIds.indexOf(k)+')']),
     ['work','打零工',durationText(lifeConfig.duration.work)+' · '+workWage(s.player.loc)+' G／次','townWork()'],
     ['hunt','討伐匪徒',minuteNpcEnabled()?'準備 '+durationText(lifeConfig.huntMinutes):'暫耗 1 日','hunt()'],
     ['rest','一般休息',durationText(lifeConfig.duration.rest)+' · 免費','freeRest()'],

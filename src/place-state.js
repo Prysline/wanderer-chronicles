@@ -4,9 +4,9 @@
 const resourceDefinitions=(()=>{
   const c=CONFIG.placeExploration,defs=[];
   const add=(scope,kind,values)=>defs.push(Object.freeze({id:scope+':'+kind,scope,kind,capacity:values[0],recovery:values[1],type:'ordinary'}));
-  DATA.townGather.forEach((ks,i)=>ks.forEach(k=>add('town-'+i,k,{food:c.townFood,herb:c.townHerb}[k])));
+  DATA.townGather.forEach((ks,i)=>ks.forEach(k=>add('town-'+i,k,{food:c.townFood,herb:c.townHerb,wood:c.townWood}[k])));
   for(const r of roadProfiles)for(const k of DATA.roadGather[r.id]??[])add(r.id,k,c.road);
-  for(const [id,ks] of Object.entries(DATA.siteGather))for(const k of ks)add(id,k,{food:c.wildFood,herb:c.wildHerb}[k]);
+  for(const [id,ks] of Object.entries(DATA.siteGather))for(const k of ks)add(id,k,{food:c.wildFood,herb:c.wildHerb,wood:c.wildWood,iron:c.mineIron}[k]);
   for(const d of DATA.finiteCaches)defs.push(Object.freeze({id:d.id,scope:d.placeId,kind:d.kind,capacity:d.capacity,recovery:0,type:'cache'}));
   defs.push(Object.freeze({id:'point-woodland-herb',scope:'woodland',kind:'herb',capacity:c.specialHerb[0],recovery:c.specialHerb[1],type:'special',generated:true}));
   return Object.freeze(defs);
@@ -147,8 +147,10 @@ function validPlaceState(world){
 
 // Historical isolated daily regression retains its old production rules.
 function gatherRulesEnabled(){return minuteNpcEnabled();}
-// Food and herbs only: other goods are not gathered as an activity.
-function isGatherKind(k){return k==='food'||k==='herb';}
+// Goods gathered as an activity from a shared stock; the activity is named after the good.
+const GATHER_KINDS=['food','herb',...MATERIAL_WORK];
+function isGatherKind(k){return GATHER_KINDS.includes(k);}
+function gatherToolBonus(tool,kind){return isMaterialWork(kind)?CONFIG.materialWork.toolBonus:DATA.equipmentTypes[tool.type].bonus;}
 function ordinaryGatherPool(world,actor,kind){
   const id=positionScope(actorPlacePosition(world,actor))+':'+kind;
   return isGatherKind(kind)&&resourceExists(world,id)?id:null;
@@ -167,7 +169,7 @@ function playerGatherProgress(kind,id){
   return previous===id||!previous&&resourceById(id)?.type==='ordinary'?q[kind]:0;
 }
 function validGatherProgress(world,actor,q){
-  for(const kind of ['food','herb'])if(Object.hasOwn(q,kind+'Target')){
+  for(const kind of GATHER_KINDS)if(Object.hasOwn(q,kind+'Target')){
     const d=resourceById(q[kind+'Target']);
     if(!d||d.kind!==kind||!resourceExists(world,d.id)||d.type!=='ordinary'&&!actor.placeKnowledge.resources[d.id])return false;
     if(q[kind]>0&&d.scope!==positionScope(actorPlacePosition(world,actor)))return false;
@@ -199,7 +201,7 @@ function gatherClaim(actor,a,units){
   const cache=resourceById(id)?.type==='cache';
   const base=prod[k]+units>=lifeConfig.duration[k]*100?Math.min(space,cache?1:1+gatherAbilityExtra(actor,k,q)):0;
   space-=base;
-  const bonus=!cache&&tool&&(tool.lifeWearUnits??0)+units>=lifeConfig.practiceUnits?Math.min(space,DATA.equipmentTypes[tool.type].bonus):0;
+  const bonus=!cache&&tool&&(tool.lifeWearUnits??0)+units>=lifeConfig.practiceUnits?Math.min(space,gatherToolBonus(tool,k)):0;
   return {actor,id,units,base,bonus,requested:base+bonus,baseGranted:0,toolGranted:0,tied:false};
 }
 // Same effective-time settlement for PC and NPC. No pre-reservation or PC priority.
@@ -316,7 +318,7 @@ function explorationTimeMode(kind,position){
   if(!explorationEnabled()||!explorationScopeAllowed(position))return null;
   if(kind==='explore')return 'active';
   // Rest and waiting do not constitute an effective search.
-  return ['food','herb','work','hunt'].includes(kind)?'passive':null;
+  return isGatherKind(kind)||['work','hunt'].includes(kind)?'passive':null;
 }
 function explorationRolls(world,actor,position,mode){
   const c=CONFIG.placeExploration,perception=CONFIG.ability.enabled?abilitiesFor(actor).attrs[4]:CONFIG.ability.start;

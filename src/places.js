@@ -99,7 +99,7 @@ function validPlayerLocal(w){
     w.worldMinute-a.startMinute+localEstimate(l.path,w.player.stamina,actorRoadStatsForSave(w,w.player)).minutes===a.duration;
   return !a||['wait','rest'].includes(a.kind)||!l.path&&(a.kind==='explore'||banditHuntEnabled(w)&&a.kind==='hunt'||isGatherKind(a.kind)&&validGatherTarget(w,w.player,a));
 }
-function clearLocationProduction(){const q=s.player.lifeProgress;q.food=q.herb=q.work=0;delete q.foodTarget;delete q.herbTarget;}
+function clearLocationProduction(){clearProduction(s.player.lifeProgress);}
 function beginLocalMovement(){
   const p=s.playerLocal?.path;
   if(!p||localRemaining(p)===0||blocked())return false;
@@ -107,7 +107,7 @@ function beginLocalMovement(){
   if(!Number.isSafeInteger(s.worldMinute+duration)||duration<1)return false;
   delete s.activityResult;
   s.playerActivity={kind:'localTravel',state:'running',startMinute:s.worldMinute,duration,stop:{mode:'time'},loc:s.player.loc,
-    localLinkId:p.roadId,cost:0,food:0,herb:0,wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
+    localLinkId:p.roadId,cost:0,food:0,herb:0,...noMaterialWork(),wage:0,produced:0,foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
 }
 function startLocalJourney(id){
@@ -234,10 +234,11 @@ function npcRoadDetourEligible(n,a){
   return n.bold+(perception-CONFIG.ability.start)/10>=c.npcCuriosityScore&&personalFood(n)>=c.npcCuriosityFood&&n.stamina>=c.npcCuriosityStamina;
 }
 function npcRoadDetourLinks(n,a){
-  if(!npcRoadDetourEligible(n,a))return [];
+  const curious=npcRoadDetourEligible(n,a);
   return localLinks.flatMap(l=>{
-    const e=npcRoadDetourEndpoint(l.id);
-    if(!e||e.anchor.roadId!==a.road.roadId||
+    const e=npcRoadDetourEndpoint(l.id),material=e&&e.anchor.roadId===a.road.roadId?npcMaterialDetour(n,a,l,e):null;
+    if(material)return [{id:l.id,...e,material}];
+    if(!curious||!e||e.anchor.roadId!==a.road.roadId||
       !(n.placeKnowledge.routes.includes(l.id)||explorationVisible(l)))return [];
     const visited=n.placeKnowledge.places[e.site.placeId]?.visited;
     if(banditSearchEnabled()&&a.goal===BANDIT_SEARCH_GOAL){if(!searchDue(n,l.id))return [];return [{id:l.id,...e}];}
@@ -262,23 +263,23 @@ function npcDetourReturnEstimate(n,stamina){
   return {minutes:x.minutes+road.minutes,stamina:road.stamina};
 }
 function startNpcRoadDetour(n){
-  const a=n.npcActivity;if(!npcRoadDetourEligible(n,a)||playerRoadContacts().some(c=>c.a===n.id||c.b===n.id))return false;
+  const a=n.npcActivity;if(a?.kind!=='travel'||playerRoadContacts().some(c=>c.a===n.id||c.b===n.id))return false;
   const position=actorPlacePosition(s,n);
   const e=npcRoadDetourLinks(n,a).find(x=>n.placeKnowledge.routes.includes(x.id)&&samePlacePosition(position,x.anchor));
   if(!e)return false;
   const path=localDeparture(position,e.id,n.placeKnowledge.routes),out=localEstimate(path,n.stamina,actorRoadStats(n));
-  const survival=a.goal===NPC_SUPPLY_GOAL,purpose=survival?'food':'explore';
-  const work=lifeConfig.duration[purpose],stamina=Math.max(0,out.stamina+lifeConfig.staminaRate[purpose]*work);
+  const survival=a.goal===NPC_SUPPLY_GOAL,purpose=survival?'food':e.material??'explore';
+  const work=e.material?materialTripMinutes(purpose):lifeConfig.duration[purpose],stamina=Math.max(0,out.stamina+lifeConfig.staminaRate[purpose]*work);
   const back=localEstimate(localDeparture(e.site,e.id,n.placeKnowledge.routes),stamina,actorRoadStats(n));
   const onward=roadEstimate({...a.road,staminaRemainder:0},back.stamina,...actorRoadStats(n));
   const minutes=out.minutes+work+back.minutes+onward.minutes;
   if(!survival&&roadMeals(n.satiety,minutes)>personalFood(n)-1||isVisitor(n)&&s.worldMinute+minutes>=n.visitorUntil*MINUTES_PER_DAY)return false;
   const returnRoad={loc:n.loc,to:a.to,road:{...a.road},goal:a.goal,linkId:e.id};
   const searching=banditSearchEnabled()&&a.goal===BANDIT_SEARCH_GOAL;
-  const oldGoal=n.npcGoal;n.npcGoal=searching?BANDIT_SEARCH_GOAL:survival?'wild-provision':'explore';
+  const oldGoal=n.npcGoal;n.npcGoal=searching?BANDIT_SEARCH_GOAL:survival?'wild-provision':e.material?MATERIAL_ACTIONS[purpose]:'explore';
   if(startNpcLocalTravel(n,e.id,{home:n.loc,purpose,returning:false,visited:[],surveyed:[],returnRoad,...(searching?{banditSearch:true}:{})},a)){
     if(searching)markBanditSearch(n,e.id);
-    log(survival?'journal.detour-food':'journal.detour-explore',{who:n});return true;
+    log(survival?'journal.detour-food':e.material==='wood'?'journal.detour-wood':'journal.detour-explore',{who:n});return true;
   }
   n.npcGoal=oldGoal;return false;
 }
@@ -286,7 +287,7 @@ function npcLocalBudget(n,from,route,home,purpose){
   const out=npcLocalRouteEstimate(n,from,route.links);
   const back=npcKnownPlaceRoute(n,out.at,home);
   if(!back)return false;
-  const work=purpose==='explore'?lifeConfig.duration.explore:lifeConfig.duration[purpose]*2;
+  const work=purpose==='explore'?lifeConfig.duration.explore:isMaterialWork(purpose)?materialTripMinutes(purpose):lifeConfig.duration[purpose]*2;
   const stamina=Math.max(0,out.stamina-(lifeConfig.staminaRate[purpose]===undefined?4:-lifeConfig.staminaRate[purpose])*work);
   const ret=npcLocalRouteEstimate(n,out.at,back.links,stamina);
   const minutes=out.minutes+work+ret.minutes+npcDetourReturnEstimate(n,ret.stamina).minutes;
@@ -312,7 +313,7 @@ function validNpcLocal(w,n){
   const l=n.npcLocal,a=n.npcActivity,active=w.npcs.includes(n);
   if(!l||typeof l!=='object'||Array.isArray(l)||Object.keys(l).length!==(Object.hasOwn(l,'returnRoad')?7:6)+(Object.hasOwn(l,'banditDestination')?1:0)+(Object.hasOwn(l,'banditSearch')?1:0)||
     Object.hasOwn(l,'banditDestination')&&(!banditHuntEnabled(w)||l.purpose!=='explore'||!BANDIT_SITES.some(x=>x.placeId===l.banditDestination)||!n.banditSeen?.[l.banditDestination])||
-    l.home!==n.loc||!['food','herb','explore'].includes(l.purpose)||typeof l.returning!=='boolean'||
+    l.home!==n.loc||!isGatherKind(l.purpose)&&l.purpose!=='explore'||typeof l.returning!=='boolean'||
     !Array.isArray(l.visited)||!Array.isArray(l.surveyed)||new Set(l.visited).size!==l.visited.length||new Set(l.surveyed).size!==l.surveyed.length||
     !l.visited.every(id=>placeById(id)?.kind!=='town'&&!!n.placeKnowledge.places[id]?.visited)||
     !l.surveyed.every(id=>l.visited.includes(id))||Object.hasOwn(l,'path')===Object.hasOwn(l,'placeId'))return false;
@@ -332,10 +333,10 @@ function validNpcLocal(w,n){
     return !active?!a:a?.kind==='localTravel'&&a.endMinute===w.worldMinute+localEstimate(p,n.stamina,actorRoadStatsForSave(w,n)).minutes;
   }
   if(!l.visited.includes(l.placeId)||!npcKnownPlaceRoute(n,l.placeId,home))return false;
-  return !active?!a:!!a&&(['food','herb','explore','wait','rest'].includes(a.kind)||banditHuntEnabled(w)&&a.kind==='hunt');
+  return !active?!a:!!a&&((isGatherKind(a.kind)||['explore','wait','rest'].includes(a.kind))||banditHuntEnabled(w)&&a.kind==='hunt');
 }
 function resetNpcLocationProduction(n){
-  const q=n.npcProgress;q.loc=n.loc;q.food=q.herb=q.work=0;delete q.foodTarget;delete q.herbTarget;
+  const q=n.npcProgress;q.loc=n.loc;clearProduction(q);
 }
 function startNpcLocalTravel(n,id,expedition=null,roadTrip=null){
   if(n.npcActivity&&n.npcActivity!==roadTrip||!explorationEnabled()||n.npcLocal?.path)return false;
@@ -365,7 +366,7 @@ function startNpcExpedition(n,purpose){
   }
   const candidate=npcLocalCandidates(n,'town-'+n.loc,purpose)[0];
   if(!candidate)return false;
-  const goal=purpose==='food'?'wild-provision':purpose==='herb'?'seek-herb':'explore';
+  const goal=purpose==='food'?'wild-provision':purpose==='herb'?'seek-herb':isMaterialWork(purpose)?MATERIAL_ACTIONS[purpose]:'explore';
   const oldGoal=n.npcGoal;n.npcGoal=goal;
   if(startNpcLocalTravel(n,candidate.route.links[0],{home:n.loc,purpose,returning:false,visited:[],surveyed:[]})){
     log('journal.went-wild',{who:n});return true;
@@ -429,13 +430,19 @@ function chooseNpcLocalAction(n){
     }
     return returning();
   }
-  if(l.returning||l.purpose==='food'&&personalFood(n)>=lifeConfig.npcReserve||l.purpose==='herb'&&n.cargo[1]>0||
+  if(l.returning||l.purpose==='food'&&personalFood(n)>=lifeConfig.npcReserve||l.purpose==='herb'&&n.cargo[1]>0||isMaterialWork(l.purpose)&&n.cargo[goodIds.indexOf(l.purpose)]>=CONFIG.materialWork.tripUnits||
     isVisitor(n)&&s.worldMinute+360>=n.visitorUntil*MINUTES_PER_DAY)return returning();
   if(banditHuntEnabled()&&l.banditDestination&&id!==l.banditDestination){const route=npcKnownPlaceRoute(n,id,l.banditDestination);if(route?.links.length&&startNpcLocalTravel(n,route.links[0]))return;return returning();}
   if(banditSearchEnabled()&&l.banditSearch&&!l.surveyed.includes(id)){if(startNpcActivity(n,'explore',BANDIT_SEARCH_GOAL,lifeConfig.duration.explore))return;}
   if(banditHuntEnabled()&&n.role==='mercenary'&&banditKnownHere(s,n)&&townOperatingBudget(n.loc).defense>=CONFIG.npc.mercIncome){if(!banditSearchEnabled()||npcBanditHuntAffordable(n,id,home)){prepareNpcGear(n,'attack');prepareNpcGear(n,'defend');if(startNpcActivity(n,'hunt','clear-site',lifeConfig.huntMinutes))return;}}
   if(banditHuntEnabled()&&l.banditDestination&&id===l.banditDestination)return returning();
   if(l.purpose!=='explore'&&npcGatherLocal(n,l.purpose,n.npcGoal))return;
+  // Someone out for wood or iron goes to the place they know and comes straight back.
+  if(isMaterialWork(l.purpose)){
+    const next=npcMaterialSite(id)?null:npcLocalCandidates(n,id,l.purpose,l.visited).find(x=>x.known);
+    if(next&&startNpcLocalTravel(n,next.route.links[0]))return;
+    return returning();
+  }
   if(!l.surveyed.includes(id)){
     if(startNpcActivity(n,'explore',n.npcGoal,lifeConfig.duration.explore))return;
   }
