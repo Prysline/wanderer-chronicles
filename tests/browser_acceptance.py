@@ -1385,6 +1385,16 @@ def road_mode_ui_checks(p):
         assert page.evaluate("readRoadPreference().mode")=="rush"
         page.get_by_label("移動方式",exact=True).select_option("stopgo")
         assert page.evaluate("readRoadPreference().mode")=="stopgo"
+        page.evaluate("advanceLifeActivity(30)")
+        stopped=state(page)
+        assert stopped["playerActivity"]["road"]["resting"] and stopped["playerActivity"]["road"]["distance"]==0
+        expect(page.get_by_label("目前活動")).to_contain_text("正在恢復體力")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":600})
+            page.locator("#journey-status").screenshot(path=OUT/f"travel-short-rest-{width}.png")
+        page.evaluate("advanceLifeActivity(121)")
+        assert state(page)["playerActivity"]["road"]["distance"]>0
+        assert page.evaluate("valid(s)")
         # Getting off a carriage and walking keeps the carriage as the choice in town.
         start(page,42)
         page.evaluate("""() => {
@@ -1396,19 +1406,9 @@ def road_mode_ui_checks(p):
         button(page,"開始旅行").click()
         assert page.evaluate("readRoadPreference().mode")=="carriage"
         page.get_by_label("移動方式",exact=True).select_option("steady")
-        assert state(page)["playerActivity"]["road"]["mode"]=="steady"
+        page.wait_for_function("s.playerActivity.road.mode==='steady'")
         assert page.evaluate("readRoadPreference().mode")=="carriage"
         page.evaluate("rememberRoadPreference({mode:'stopgo'})")
-        page.evaluate("advanceLifeActivity(30)")
-        stopped=state(page)
-        assert stopped["playerActivity"]["road"]["resting"] and stopped["playerActivity"]["road"]["distance"]==0
-        expect(page.get_by_label("目前活動")).to_contain_text("正在恢復體力")
-        for width in (1280,390,320):
-            page.set_viewport_size({"width":width,"height":600})
-            page.locator("#journey-status").screenshot(path=OUT/f"travel-short-rest-{width}.png")
-        page.evaluate("advanceLifeActivity(121)")
-        assert state(page)["playerActivity"]["road"]["distance"]>0
-        assert page.evaluate("valid(s)")
         start(page,123)
         page.evaluate("""() => {
             CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
