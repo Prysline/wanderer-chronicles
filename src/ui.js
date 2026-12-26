@@ -360,7 +360,9 @@ function rememberRoadPreference(patch){
 }
 function chooseRoadMode(v){
   if(!changeRoadMode(v))return false;
-  rememberRoadPreference({mode:v});return true;
+  // A carriage cannot be hired out on the road, so a change made there must not drop that preference.
+  if(readRoadPreference().mode!=='carriage')rememberRoadPreference({mode:v});
+  return true;
 }
 function chooseRoadContact(v){
   if(!setRoadContactMode(v))return false;
