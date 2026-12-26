@@ -11,12 +11,12 @@ function toggleFollow(id){
     if(n.followed===true)delete n.followed;
     else{
       if(isVisitor(n)&&!sameTownPosition(s,n,s.player))return;
-      if(isVisitor(n)&&retainedCount()>=CONFIG.visitor.maxRetained){showNotice('保留訪客名額已滿，請先管理人物名冊。');return}
+      if(isVisitor(n)&&retainedCount()>=CONFIG.visitor.maxRetained){showNotice(textOf('ui.roster.full-notice'));return}
       n.followed=true;
     }
   }else{
     const d=dormantVisitors().find(n=>n.id===id);
-    if(!d||!askConfirm('解除關注後，此已離開人物的保留資料將永久移除，無法恢復。確定？'))return;
+    if(!d||!askConfirm(textOf('ui.confirm.unfollow-gone')))return;
     recordEconomyBoundary(s,'visitorOut',d.gold);
     removeDormant(id);
   }

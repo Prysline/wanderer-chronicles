@@ -10,7 +10,7 @@ function materialRule(g){return CONFIG.materials[goodIds[g]]??null;}
 function validGood(g){return Number.isSafeInteger(g)&&g>=0&&g<goodIds.length;}
 function townId(i){return 'town-'+i;}
 // A name in the current language, or the game data's Chinese name.
-function nameOf(kind,id,name){return TEXT_NAMES[textLanguage]?.[kind][id]??name;}
+function nameOf(kind,id,name){return TEXT_NAMES[textLanguage]?.[kind]?.[id]??name;}
 function withArticle(name){return (TEXT_NAMES[textLanguage]?.the??'')+name;}
 // A place on its own, as in a heading or list; placeText is for the middle of a sentence.
 function placeName(id){return nameOf('place',id,placeById(id).name);}

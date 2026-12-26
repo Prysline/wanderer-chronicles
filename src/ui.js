@@ -161,8 +161,8 @@ function deadlineHint(q,id){
 function questDateHint(q){return deadlineHint(q,'quest-'+q.id);}
 function visitorDateHint(n,context){
   const days=n.visitorUntil-s.day;
-  if(days<=0&&contractActorHeld(n.id))return dateHint('義務保留','原定第 '+n.visitorUntil+' 日離開；未結'+(npcPublicDelivery(s,n.id)?'公共':'個人')+'委託結清後才會離開','visitor-'+context+'-'+n.id,true);
-  return dateHint(days>1?days+' 天後離開':days===1?'明日離開':'今日離開','第 '+n.visitorUntil+' 日離開地區','visitor-'+context+'-'+n.id,days<=1);
+  if(days<=0&&contractActorHeld(n.id))return dateHint(textOf('ui.visitor.held'),textOf(npcPublicDelivery(s,n.id)?'ui.visitor.held-public':'ui.visitor.held-personal',{day:n.visitorUntil}),'visitor-'+context+'-'+n.id,true);
+  return dateHint(days>1?textOf('ui.visitor.days',{n:days}):textOf(days===1?'ui.visitor.tomorrow':'ui.visitor.today'),textOf('ui.visitor.until',{day:n.visitorUntil}),'visitor-'+context+'-'+n.id,days<=1);
 }
 function hideDateHint(trigger){
   const tip=trigger?.nextElementSibling;
@@ -485,6 +485,9 @@ function compactGearEffect(i){
   return '<span title="'+esc(gearEffect(i))+'" aria-label="'+esc(gearEffect(i))+'">'+label+'</span>';
 }
 function townName(i){return placeName(townId(i));}
+function gearName(type){return TEXT_VARIABLES.gear.show(type);}
+const attributeNames=()=>DATA.attributeNames.map((name,i)=>nameOf('attribute',i,name));
+const skillNames=()=>DATA.skillNames.map((name,i)=>nameOf('skill',i,name));
 function goodName(id){return nameOf('good',id,goods[goodIds.indexOf(id)]);}
 function goodEffect(g){return g===0?'飽食 +40%':g===1?'恢復 '+CONFIG.survival.herbRecovery+' 生命':''}
 function detailLink(name,kind,id,owner,context){
@@ -777,7 +780,7 @@ function personCancel(e){if(e.currentTarget._itemReturn){e.preventDefault();back
 // Explicit personal trading view; browsing offers never changes the journey.
 function personTradeRow(n,side,kind,id,source,purpose,name,sub,amount,cost,disabled){
   const action="runPersonTrade("+n.id+",'"+side+"','"+kind+"',"+id+",'"+source+"','"+purpose+"')";
-  return '<div class="person-trade-row" data-trade-side="'+side+'" data-trade-kind="'+kind+'" data-trade-id="'+id+'" data-trade-source="'+source+'" data-trade-purpose="'+purpose+'"><span class="trade-name">'+esc(name)+(sub?'<small>'+esc(sub)+'</small>':'')+'</span><span class="trade-amount">'+esc(amount)+'</span><span class="trade-price">'+moneyText(cost)+'</span><span class="trade-action">'+btn(side==='buy'?'購買':'出售',action,disabled)+'</span></div>';
+  return '<div class="person-trade-row" data-trade-side="'+side+'" data-trade-kind="'+kind+'" data-trade-id="'+id+'" data-trade-source="'+source+'" data-trade-purpose="'+purpose+'"><span class="trade-name">'+esc(name)+(sub?'<small>'+esc(sub)+'</small>':'')+'</span><span class="trade-amount">'+esc(amount)+'</span><span class="trade-price">'+moneyText(cost)+'</span><span class="trade-action">'+btn(uiText(side==='buy'?'ui.trade.buy':'ui.trade.sell'),action,disabled)+'</span></div>';
 }
 function personTradeMarkup(n,direct=false){
   if(!personPair(n,s.player))return '';
@@ -785,41 +788,41 @@ function personTradeMarkup(n,direct=false){
   for(let g=0;g<goods.length;g++){
     for(const source of personGoodSources(n,g)){
       const cost=personGoodAsk(n,g,source),qty=personGoodCount(n,g,source);
-      sale.push(personTradeRow(n,'buy','good',g,source,'personal',goods[g],source==='food'?'剩餘口糧':'商貨','×'+qty,cost,!personGoodQuote(n,p,g,source,'personal','ask')));
+      sale.push(personTradeRow(n,'buy','good',g,source,'personal',goodName(goodIds[g]),textOf(source==='food'?'ui.trade.spare-food':'ui.trade.cargo'),'×'+qty,cost,!personGoodQuote(n,p,g,source,'personal','ask')));
     }
     for(const purpose of personGoodPurposes(n,g)){
       const proposed=personGoodBid(n,g,purpose),offer=s.v===6?personGoodBidOffer(n,g,purpose):proposed,
         cost=offer||proposed,need=personGoodNeed(n,g,purpose,cost);
       if(!need)continue;
       const qty=Math.max(0,Math.min(need.qty,offer?Math.floor((n.gold-need.reserve)/cost):0));
-      const label=purpose==='food'?'自用口糧':purpose==='herb'?'活動後使用':'商貨採購';
-      if(!qty){potential.push(goods[g]+'（'+label+'，資金不足）');continue}
-      wanted.push(personTradeRow(n,'sell','good',g,'personal',purpose,goods[g],label,'×'+qty,cost,!personGoodQuote(p,n,g,'personal',purpose,'bid')));
+      const label=textOf('ui.trade.for-'+(['food','herb'].includes(purpose)?purpose:'cargo'));
+      if(!qty){potential.push(textOf('ui.trade.other-poor',{good:goodIds[g],purpose:label}));continue}
+      wanted.push(personTradeRow(n,'sell','good',g,'personal',purpose,goodName(goodIds[g]),label,'×'+qty,cost,!personGoodQuote(p,n,g,'personal',purpose,'bid')));
     }
   }
   if(CONFIG.equipment.enabled){
     for(const item of v.gear?.items||[]){
       if(!personGearSale(n,item))continue;
       const cost=personGearAsk(n,item);
-      sale.push(personTradeRow(n,'buy','gear',item.id,'gear','gear',Equipment.types[item.type].name,'#'+item.id,item.durability+'/'+item.maxDurability,cost,!personGearQuote(n,p,item.id,'ask')));
+      sale.push(personTradeRow(n,'buy','gear',item.id,'gear','gear',gearName(item.type),'#'+item.id,item.durability+'/'+item.maxDurability,cost,!personGearQuote(n,p,item.id,'ask')));
     }
     for(const item of pv.gear?.items||[]){
       const q=personGearQuote(p,n,item.id,'bid');
       if(!q)continue;
-      wanted.push(personTradeRow(n,'sell','gear',item.id,'gear','gear',Equipment.types[item.type].name,'#'+item.id+(Object.values(pv.gear.slots).includes(item.id)?' · 已裝備':''),item.durability+'/'+item.maxDurability,q.cost,false));
+      wanted.push(personTradeRow(n,'sell','gear',item.id,'gear','gear',gearName(item.type),Object.values(pv.gear.slots).includes(item.id)?textOf('ui.trade.gear-worn',{id:String(item.id)}):'#'+item.id,item.durability+'/'+item.maxDurability,q.cost,false));
     }
     for(const type of personWantedGear(n)){
       const best=bestOwned(v,type)[0];
       if((!best||best.durability<=CONFIG.equipment.npcRepairAt)&&!(pv.gear?.items||[]).some(i=>i.type===type&&personGearQuote(p,n,i.id,'bid')))
-        potential.push(Equipment.types[type].name+'（目前無可成交裝備）');
+        potential.push(textOf('ui.trade.other-gear',{gear:type}));
     }
   }
-  const head='<div class="person-trade-row person-trade-head"><span>名稱／用途</span><span class="trade-amount">量／耐久</span><span class="trade-price">單價</span><span class="trade-action">操作</span></div>';
+  const head='<div class="person-trade-row person-trade-head"><span>'+uiText('ui.trade.head-name')+'</span><span class="trade-amount">'+uiText('ui.trade.head-amount')+'</span><span class="trade-price">'+uiText('ui.trade.head-price')+'</span><span class="trade-action">'+uiText('ui.trade.head-action')+'</span></div>';
   const group=(title,rows,empty)=>'<section class="person-trade-group"><h3>'+title+'</h3>'+(rows.length?head+rows.join(''):'<small class="trade-empty">'+empty+'</small>')+'</section>';
-  return '<div class="person-modal-heading"><div><h2 id="trade-title">'+esc(personText(n))+'｜交易</h2><small>'+esc(roleText(n))+' · '+esc(contractPlace(n))+'</small></div><button type="button" class="alt trade-back" onclick="backPersonTrade()">'+(direct?'關閉':'返回')+'</button></div>'+
-    '<div class="person-trade-summary"><span>我的財產 '+p.gold+' G</span><span>對方財產 '+n.gold+' G</span><span>我的糧食 '+p.food+'</span><span>我的藥草 '+p.herb+'</span></div>'+
-    '<div class="person-trade-list">'+group('對方願意出售',sale,'目前沒有可出售物品。')+group('對方願意購買',wanted,'目前沒有可直接成交的需求。')+
-    (potential.length?'<p class="muted trade-potential">其他需求：'+esc(potential.join('、'))+'</p>':'')+'</div><small>逐件／逐份成交，不推進時間。買賣條件隨實際需求及持有量改變。</small>';
+  return '<div class="person-modal-heading"><div><h2 id="trade-title">'+uiText('ui.trade.title',{who:personText(n)})+'</h2><small>'+esc(roleText(n))+' · '+esc(contractPlace(n))+'</small></div><button type="button" class="alt trade-back" onclick="backPersonTrade()">'+uiText(direct?'ui.dialog.close':'ui.trade.back')+'</button></div>'+
+    '<div class="person-trade-summary"><span>'+uiText('ui.trade.my-gold',{gold:p.gold})+'</span><span>'+uiText('ui.trade.their-gold',{gold:n.gold})+'</span><span>'+uiText('ui.trade.my-food',{n:p.food})+'</span><span>'+uiText('ui.trade.my-herb',{n:p.herb})+'</span></div>'+
+    '<div class="person-trade-list">'+group(uiText('ui.trade.selling'),sale,uiText('ui.trade.selling-none'))+group(uiText('ui.trade.wanting'),wanted,uiText('ui.trade.wanting-none'))+
+    (potential.length?'<p class="muted trade-potential">'+uiText('ui.trade.other',{items:potential.join(textOf('list.separator'))})+'</p>':'')+'</div><small>'+uiText('ui.trade.note')+'</small>';
 }
 function openPersonTrade(id){
   const n=s?.npcs.find(n=>n.id===id),d=document.getElementById('person-dialog');
@@ -867,14 +870,15 @@ function runPersonTrade(id,side,kind,item,source,purpose){
 function personName(n){return CONFIG.ability.enabled?btn(esc(personText(n)),'openPerson('+n.id+')',!!s.battle,'person-name'):esc(personText(n))}
 function personInfoMarkup(n){
   const pc=n===s.player,sleeping=!pc&&dormantVisitors().includes(n),v=abilitiesFor(n);
-  const a=DATA.attributeNames,k=DATA.skillNames;
+  const a=attributeNames(),k=skillNames();
   const gain=i=>v.gains[i]?'<small class="ability-gain">+'+(v.gains[i]/10).toFixed(1)+'</small>':'';
   const attrs=a.map((name,i)=>'<div class="attribute-card"><small>'+esc(name)+'</small><div class="attribute-value"><strong>'+(v.attrs[i]/10).toFixed(1)+'</strong>'+gain(i)+'</div></div>').join('');
   const skills=k.map((name,i)=>'<div class="skill-row"><span class="skill-name">'+esc(name)+'</span><span class="skill-value">'+(v.skills[i]/10).toFixed(1)+'</span><span class="skill-gain">'+gain(a.length+i)+'</span><span class="bar" aria-hidden="true"><i style="width:'+clamp(v.skills[i]/CONFIG.ability.cap*100,0,100)+'%"></i></span></div>').join('');
-  const gearTabs=CONFIG.equipment.enabled?'<button id="person-gear-tab" role="tab" aria-selected="false" aria-controls="person-gear" tabindex="-1" onclick="personTab(2)">裝備</button><button id="person-items-tab" role="tab" aria-selected="false" aria-controls="person-items" tabindex="-1" onclick="personTab(3)">物品</button>':'';
-  const sub=pc?'玩家角色 · '+esc(hudLocation()):esc(roleText(n))+' · '+(sleeping?'已離開 · 最後已知：'+esc(n.npcLocal?contractPlace(n):towns[n.loc].n):'活動中 · '+esc(contractPlace(n)));
-  const summary=pc?'<div class="person-summary-values"><span>生命 '+n.hp+'/'+n.maxhp+'</span><span>飽食 '+lifePercent(n.satiety)+'</span><span>體力 '+lifePercent(n.stamina)+'</span><span>財產 '+n.gold+' G</span><span>聲望 '+n.rep+'</span><span>糧食 '+n.food+'</span><span>藥草 '+n.herb+'</span></div>':'<div class="person-summary-values"><span>財產 '+n.gold+' G</span><span>自用糧食 '+personalFood(n)+'</span>'+ (minuteNpcEnabled()?'<span>飽食 '+lifePercent(n.satiety)+'</span><span>體力 '+lifePercent(n.stamina)+'</span>':'') +'</div><small>'+(sleeping?'離開時活動：':'目前活動：')+esc(npcActionText(n))+'</small>'+(isVisitor(n)?'<small>'+(sleeping?'第 '+n.visitorUntil+' 日離開':visitorDateHint(n,'person'))+'</small>':'');
-  return '<div class="person-modal-heading"><div><h2 id="person-title">'+esc(personText(n))+'</h2><small>'+sub+'</small></div><div class="person-heading-actions">'+(personPair(n,s.player)?btn('交易','openPersonTrade('+n.id+')',false,'alt person-trade-entry'):!pc&&!sleeping&&(sameTownPosition(s,n,s.player)||sameSitePosition(s,n,s.player))&&s.playerActivity?btn('交易','openPersonTrade('+n.id+')',true,'alt person-trade-entry'):'')+'<button type="button" class="alt person-close" aria-label="關閉人物資訊" onclick="closePerson()">×</button></div></div><div class="person-summary">'+summary+(s.playerActivity?actionReasons(['活動進行中，僅可查看']):'')+'</div><div class="person-tabs '+(CONFIG.equipment.enabled?'gear-tabs':'')+'" role="tablist" aria-label="人物資訊" onkeydown="personTabKey(event)"><button id="person-attr-tab" role="tab" aria-selected="true" aria-controls="person-attr" tabindex="0" onclick="personTab(0)">基礎屬性</button><button id="person-skill-tab" role="tab" aria-selected="false" aria-controls="person-skill" tabindex="-1" onclick="personTab(1)">專業技能</button>'+gearTabs+'</div><div id="person-attr" role="tabpanel" aria-labelledby="person-attr-tab"><div class="attribute-grid">'+attrs+'</div>'+personContractsMarkup(n)+'</div><div id="person-skill" role="tabpanel" aria-labelledby="person-skill-tab" hidden><div class="skill-list" tabindex="0" aria-label="技能清單">'+skills+'</div><small>共 '+k.length+' 項技能</small></div>'+(CONFIG.equipment.enabled?gearPanels(n):'')+'<small class="person-growth">'+(v.day?(v.gains.some(Boolean)?'最近成長：第 ':'最近有效活動：第 ')+v.day+' 日':'初始能力 · 尚未成長')+'</small>';
+  const gearTabs=CONFIG.equipment.enabled?'<button id="person-gear-tab" role="tab" aria-selected="false" aria-controls="person-gear" tabindex="-1" onclick="personTab(2)">'+uiText('ui.person.tab-gear')+'</button><button id="person-items-tab" role="tab" aria-selected="false" aria-controls="person-items" tabindex="-1" onclick="personTab(3)">'+uiText('ui.person.tab-items')+'</button>':'';
+  const sub=pc?uiText('ui.person.player',{place:hudLocation()}):esc(roleText(n))+' · '+(sleeping?uiText('ui.person.gone',{place:n.npcLocal?contractPlace(n):townName(n.loc)}):uiText('ui.person.active',{place:contractPlace(n)}));
+  const value=(k,v)=>'<span>'+uiText('ui.stat.'+k)+' '+v+'</span>';
+  const summary=pc?'<div class="person-summary-values">'+[['hp',n.hp+'/'+n.maxhp],['satiety',lifePercent(n.satiety)],['stamina',lifePercent(n.stamina)],['gold',n.gold+' G'],['rep',n.rep],['food',n.food],['herb',n.herb]].map(([k,v])=>value(k,v)).join('')+'</div>':'<div class="person-summary-values">'+value('gold',n.gold+' G')+value('own-food',personalFood(n))+ (minuteNpcEnabled()?value('satiety',lifePercent(n.satiety))+value('stamina',lifePercent(n.stamina)):'') +'</div><small>'+uiText(sleeping?'ui.person.did':'ui.person.doing',{action:npcActionText(n)})+'</small>'+(isVisitor(n)?'<small>'+(sleeping?uiText('ui.person.left-day',{day:n.visitorUntil}):visitorDateHint(n,'person'))+'</small>':'');
+  return '<div class="person-modal-heading"><div><h2 id="person-title">'+esc(personText(n))+'</h2><small>'+sub+'</small></div><div class="person-heading-actions">'+(personPair(n,s.player)?btn(uiText('ui.person.trade'),'openPersonTrade('+n.id+')',false,'alt person-trade-entry'):!pc&&!sleeping&&(sameTownPosition(s,n,s.player)||sameSitePosition(s,n,s.player))&&s.playerActivity?btn(uiText('ui.person.trade'),'openPersonTrade('+n.id+')',true,'alt person-trade-entry'):'')+'<button type="button" class="alt person-close" aria-label="'+uiText('ui.person.close')+'" onclick="closePerson()">×</button></div></div><div class="person-summary">'+summary+(s.playerActivity?actionReasons([textOf('ui.person.view-only')]):'')+'</div><div class="person-tabs '+(CONFIG.equipment.enabled?'gear-tabs':'')+'" role="tablist" aria-label="'+uiText('ui.person.info')+'" onkeydown="personTabKey(event)"><button id="person-attr-tab" role="tab" aria-selected="true" aria-controls="person-attr" tabindex="0" onclick="personTab(0)">'+uiText('ui.person.tab-attributes')+'</button><button id="person-skill-tab" role="tab" aria-selected="false" aria-controls="person-skill" tabindex="-1" onclick="personTab(1)">'+uiText('ui.person.tab-skills')+'</button>'+gearTabs+'</div><div id="person-attr" role="tabpanel" aria-labelledby="person-attr-tab"><div class="attribute-grid">'+attrs+'</div>'+personContractsMarkup(n)+'</div><div id="person-skill" role="tabpanel" aria-labelledby="person-skill-tab" hidden><div class="skill-list" tabindex="0" aria-label="'+uiText('ui.person.skill-list')+'">'+skills+'</div><small>'+uiText('ui.person.skill-count',{n:k.length})+'</small></div>'+(CONFIG.equipment.enabled?gearPanels(n):'')+'<small class="person-growth">'+(v.day?uiText(v.gains.some(Boolean)?'ui.person.grew':'ui.person.used',{day:v.day}):uiText('ui.person.no-growth'))+'</small>';
 }
 function capturePersonUI(){
   const d=document.getElementById('person-dialog');
@@ -911,12 +915,12 @@ function personTab(i){
   if(i!==2)closeGearPicker(false);tabs.forEach((t,j)=>{t.setAttribute('aria-selected',String(j===i));t.tabIndex=j===i?0:-1;panels[j].hidden=j!==i});d.querySelector('.person-summary').hidden=i!==0;d.querySelector('.person-growth').hidden=i>1;tabs[i].focus();
 }
 function personTabKey(e){if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const tabs=[...e.currentTarget.querySelectorAll('[role=tab]')],i=tabs.indexOf(e.target);if(i<0)return;e.preventDefault();personTab(e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length)}
-function followButton(n){return btn(n.followed===true?'解除關注':'關注','toggleFollow('+n.id+')',s.dead||!!s.playerActivity,'alt')+(s.playerActivity?actionReasons(['活動進行中']):'')}
+function followButton(n){return btn(uiText(n.followed===true?'ui.roster.unfollow':'ui.roster.follow'),'toggleFollow('+n.id+')',s.dead||!!s.playerActivity,'alt')+(s.playerActivity?actionReasons([textOf('ui.activity.running')]):'')}
 function roster(){
   const active=s.npcs.filter(n=>n.followed===true);
   const sleeping=dormantVisitors();
-  const rows=active.map(n=>'<div class="row person-row"><div class="person-info"><strong>'+personName(n)+'</strong> <span class="tag">#'+n.id+' · '+roleText(n)+'</span><div class="muted">活動中 · '+esc(contractPlace(n))+' · 自用糧食 '+personalFood(n)+' · ' +esc(npcActionText(n))+(isVisitor(n)?' · '+visitorDateHint(n,'roster'):'')+'</div></div>'+followButton(n)+'</div>').concat(sleeping.map(n=>'<div class="row person-row"><div class="person-info"><strong>'+personName(n)+'</strong> <span class="tag">訪客 #'+n.id+' · '+roleText(n)+'</span><div class="muted">已離開 · 第 '+n.visitorUntil+' 日 · 最後已知：'+towns[n.loc].n+' · 自用糧食 '+personalFood(n)+' · ' +esc(npcActionText(n))+'</div></div>'+followButton(n)+'</div>'));
-  return '<div class="panel"><h2>人物名冊</h2><small>保留訪客 '+retainedCount()+'/'+CONFIG.visitor.maxRetained+' 名（常駐人物不占名額）</small><p class="muted">關注不影響人物行程。重逢並非必然。'+(retainedCount()>=CONFIG.visitor.maxRetained?' 名額已滿，請解除不再保留的訪客關注。':'')+'</p>'+(rows.join('')||'<small>尚未關注人物。</small>')+'</div>';
+  const rows=active.map(n=>'<div class="row person-row"><div class="person-info"><strong>'+personName(n)+'</strong> <span class="tag">#'+n.id+' · '+roleText(n)+'</span><div class="muted">'+uiText('ui.person.active',{place:contractPlace(n)})+' · '+uiText('ui.stat.own-food')+' '+personalFood(n)+' · ' +esc(npcActionText(n))+(isVisitor(n)?' · '+visitorDateHint(n,'roster'):'')+'</div></div>'+followButton(n)+'</div>').concat(sleeping.map(n=>'<div class="row person-row"><div class="person-info"><strong>'+personName(n)+'</strong> <span class="tag">'+uiText('ui.visitor.tag',{id:String(n.id)})+' · '+roleText(n)+'</span><div class="muted">'+uiText('ui.person.gone-day',{day:n.visitorUntil,place:townId(n.loc)})+' · '+uiText('ui.stat.own-food')+' '+personalFood(n)+' · ' +esc(npcActionText(n))+'</div></div>'+followButton(n)+'</div>'));
+  return '<div class="panel"><h2>'+uiText('ui.roster.title')+'</h2><small>'+uiText('ui.roster.kept',{n:String(retainedCount()),max:String(CONFIG.visitor.maxRetained)})+'</small><p class="muted">'+uiText('ui.roster.note')+(retainedCount()>=CONFIG.visitor.maxRetained?' '+uiText('ui.roster.full'):'')+'</p>'+(rows.join('')||'<small>'+uiText('ui.roster.empty')+'</small>')+'</div>';
 }
 function openLocalTrade(id){
   if(blocked())return false;
@@ -929,7 +933,7 @@ function openLocalTrade(id){
   d._tradeReturn={id,direct:true,focus};d.setAttribute('aria-labelledby','trade-title');d.showModal();d.scrollTop=0;panel.querySelector('.trade-back').focus();
   return true;
 }
-function npcRow(n,local=false){return `<div class="row person-row"><div class="person-info"><strong>${personName(n)}</strong> <span class="tag">${roleText(n)}${isVisitor(n)?' · 訪客 #'+n.id:''}</span><div class="muted">${esc(contractPlace(n))} · ${esc(npcActionText(n))}${isVisitor(n)?' · '+visitorDateHint(n,'local'):''}</div><small class="person-assets">${n.gold} G · 自用糧食 ${personalFood(n)}</small></div>${local?'<div class="local-person-actions">'+btn('交易','openLocalTrade('+n.id+')',blocked()||!personPair(n,s.player),'alt')+talkButton(n)+(s.playerActivity?actionReasons(['活動進行中，僅可查看']):'')+followButton(n)+'</div>':followButton(n)}</div>${local?rumorReplyMarkup(n.id):''}`}
+function npcRow(n,local=false){return `<div class="row person-row"><div class="person-info"><strong>${personName(n)}</strong> <span class="tag">${roleText(n)}${isVisitor(n)?' · '+uiText('ui.visitor.tag',{id:String(n.id)}):''}</span><div class="muted">${esc(contractPlace(n))} · ${esc(npcActionText(n))}${isVisitor(n)?' · '+visitorDateHint(n,'local'):''}</div><small class="person-assets">${uiText('ui.nearby.assets',{gold:n.gold,n:personalFood(n)})}</small></div>${local?'<div class="local-person-actions">'+btn(uiText('ui.person.trade'),'openLocalTrade('+n.id+')',blocked()||!personPair(n,s.player),'alt')+talkButton(n)+(s.playerActivity?actionReasons([textOf('ui.person.view-only')]):'')+followButton(n)+'</div>':followButton(n)}</div>${local?rumorReplyMarkup(n.id):''}`}
 // What was just heard stays beside the control that asked, until time moves on.
 function rumorReplyMarkup(id=null){
   const r=rumorReply;
@@ -952,12 +956,12 @@ function nearbyPeople(){
 // People beside the player already have their own list with trade actions.
 function worldPeopleRows(){
   const near=new Set(nearbyPeople());
-  return s.npcs.filter(n=>!isVisitor(n)&&!near.has(n)).map(n=>npcRow(n)).join('')||'<small>所有常駐人物都在你身邊。</small>';
+  return s.npcs.filter(n=>!isVisitor(n)&&!near.has(n)).map(n=>npcRow(n)).join('')||'<small>'+uiText('ui.nearby.all-here')+'</small>';
 }
 function toggleLocalPeople(){localPeopleExpanded=!localPeopleExpanded;render();}
 function localPeople(){
   const onRoad=!s.playerLocal&&playerOnRoad(),people=nearbyPeople();
-  return `<section class="panel" id="local-people" aria-labelledby="local-people-title"><h2 id="local-people-title"><button type="button" class="local-people-toggle" aria-expanded="${localPeopleExpanded}" aria-controls="local-people-body" onclick="toggleLocalPeople()">${onRoad?'途中相遇':s.playerLocal?'這裡的人物':'當地人物'}（${people.length}）<span aria-hidden="true">${localPeopleExpanded?'收合':'展開'}</span></button></h2><div id="local-people-body" ${localPeopleExpanded?'':'hidden'}><small>${hudLocation()} · 點擊姓名查看人物資訊。臨時訪客可能移動，期限到達便離開地區。</small>${onRoad&&people.length?roadTalkHint():''}${people.map(n=>npcRow(n,true)+(onRoad?'<div class="actions">'+btn('結束接觸','declineRoadContact('+n.id+')',blocked(),'alt')+'</div>':'')).join('')||'<div class="muted">目前沒有其他人物在此地。</div>'}</div></section>`;
+  return `<section class="panel" id="local-people" aria-labelledby="local-people-title"><h2 id="local-people-title"><button type="button" class="local-people-toggle" aria-expanded="${localPeopleExpanded}" aria-controls="local-people-body" onclick="toggleLocalPeople()">${uiText(onRoad?'ui.nearby.road':s.playerLocal?'ui.nearby.site':'ui.nearby.town',{n:people.length})}<span aria-hidden="true">${uiText(localPeopleExpanded?'ui.fold.collapse':'ui.fold.expand')}</span></button></h2><div id="local-people-body" ${localPeopleExpanded?'':'hidden'}><small>${uiText('ui.nearby.note',{place:hudLocation()})}</small>${onRoad&&people.length?roadTalkHint():''}${people.map(n=>npcRow(n,true)+(onRoad?'<div class="actions">'+btn(uiText('ui.nearby.leave'),'declineRoadContact('+n.id+')',blocked(),'alt')+'</div>':'')).join('')||'<div class="muted">'+uiText('ui.nearby.empty')+'</div>'}</div></section>`;
 }
 let journalView='player';
 function setJournalView(view){if(['player','world','all'].includes(view)){const log=document.querySelector?.('#journey-journal .log');if(log)log.scrollTop=0;journalView=view;render()}}
@@ -1534,10 +1538,10 @@ function tabsMarkup(){
 // Life, food, stamina, money and supplies already sit in the status bar on every page.
 function selfSummary(){
   const p=s.player,row=(k,v,extra='')=>'<div><span>'+esc(k)+'</span><b>'+v+extra+'</b></div>',values=rows=>'<div class="self-values">'+rows.join('')+'</div>';
-  if(!CONFIG.ability.enabled)return values([row('聲望',p.rep),row('等級',p.level),row('經驗',p.xp+'/'+p.level*CONFIG.growth.xpPerLevel)]);
+  if(!CONFIG.ability.enabled)return values([row(textOf('ui.stat.rep'),p.rep),row('等級',p.level),row('經驗',p.xp+'/'+p.level*CONFIG.growth.xpPerLevel)]);
   const v=abilitiesFor(p),count=DATA.attributeNames.length,level=(name,value,gain)=>row(name,(value/10).toFixed(1),gain?' <small class="ability-gain">+'+(gain/10).toFixed(1)+'</small>':'');
-  return values([row('聲望',p.rep)])+'<h3>基礎屬性</h3>'+values(DATA.attributeNames.map((n,i)=>level(n,v.attrs[i],v.gains[i])))+
-    '<h3>專業技能</h3>'+values(DATA.skillNames.map((n,i)=>level(n,v.skills[i],v.gains[count+i])));
+  return values([row(textOf('ui.stat.rep'),p.rep)])+'<h3>'+uiText('ui.person.tab-attributes')+'</h3>'+values(attributeNames().map((n,i)=>level(n,v.attrs[i],v.gains[i])))+
+    '<h3>'+uiText('ui.person.tab-skills')+'</h3>'+values(skillNames().map((n,i)=>level(n,v.skills[i],v.gains[count+i])));
 }
 function selfGearMarkup(){
   const g=CONFIG.equipment.enabled?gearActorView(s.player).gear:null;if(!g)return '';
