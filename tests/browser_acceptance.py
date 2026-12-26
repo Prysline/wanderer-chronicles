@@ -1385,6 +1385,20 @@ def road_mode_ui_checks(p):
         assert page.evaluate("readRoadPreference().mode")=="rush"
         page.get_by_label("移動方式",exact=True).select_option("stopgo")
         assert page.evaluate("readRoadPreference().mode")=="stopgo"
+        # Getting off a carriage and walking keeps the carriage as the choice in town.
+        start(page,42)
+        page.evaluate("""() => {
+            CONFIG.world.travelEncounterPerDanger=0;CONFIG.visitor.maxActive=0;CONFIG.personQuest.enabled=false;
+            s.player.gold=1000;playLifeActivity=()=>true;commit();
+        }""")
+        button(page,"前往白河港").click()
+        page.get_by_label("移動方式",exact=True).select_option("carriage")
+        button(page,"開始旅行").click()
+        assert page.evaluate("readRoadPreference().mode")=="carriage"
+        page.get_by_label("移動方式",exact=True).select_option("steady")
+        assert state(page)["playerActivity"]["road"]["mode"]=="steady"
+        assert page.evaluate("readRoadPreference().mode")=="carriage"
+        page.evaluate("rememberRoadPreference({mode:'stopgo'})")
         page.evaluate("advanceLifeActivity(30)")
         stopped=state(page)
         assert stopped["playerActivity"]["road"]["resting"] and stopped["playerActivity"]["road"]["distance"]==0
