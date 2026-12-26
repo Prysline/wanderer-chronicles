@@ -16,59 +16,59 @@ function groupedActionReasons(items){
 }
 function townQuestReasons(q){
   if(blocked())return [blockedReason()];
-  if(playerOutsideTown())return [s.playerLocal?'尚未抵達城鎮':'尚在道路上，須抵達城鎮'];
+  if(playerOutsideTown())return [textOf(s.playerLocal?'ui.quest.not-in-town':'ui.quest.on-road')];
   if(transportQuest(q)&&q.returning)return [];
-  if(q.until<s.day)return ['委託已逾期'];
+  if(q.until<s.day)return [textOf('ui.quest.expired')];
   if(q.status==='open'){
-    const reasons=s.quests.filter(playerTownQuest).length>=CONFIG.quest.activeMax?['城鎮委託名額已滿']:[];
-    if(!townQuestCapacityAvailable(q))reasons.push('目的地無法預留交貨空間');
-    else if(!publicDeliveryOfferAvailable(q))reasons.push('來源供應或目的地需求已改變');
-    else if(!canReserveTownQuest(q))reasons.push(demandProcurementEnabled()&&q.type==='delivery'?'需求城鎮預算不足':'城鎮委託預算不足');return reasons;
+    const reasons=s.quests.filter(playerTownQuest).length>=CONFIG.quest.activeMax?[textOf('ui.quest.full')]:[];
+    if(!townQuestCapacityAvailable(q))reasons.push(textOf('ui.quest.no-space'));
+    else if(!publicDeliveryOfferAvailable(q))reasons.push(textOf('ui.quest.changed'));
+    else if(!canReserveTownQuest(q))reasons.push(textOf(demandProcurementEnabled()&&q.type==='delivery'?'ui.quest.no-budget-buyer':'ui.quest.no-budget'));return reasons;
   }
   const reasons=[];
   if(q.type==='delivery'&&!demandProcurementEnabled()&&s.player[inventory(q.g)]<q.qty)reasons.push('尚缺'+goods[q.g]+' ×'+(q.qty-s.player[inventory(q.g)]));
-  if(s.v===6&&q.type==='delivery'&&s.towns[q.to].stock[q.g]+q.qty>reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q))reasons.push('目的地庫存空間不足，保留原貨物');
-  if(q.type==='hunt'&&!q.done)reasons.push('尚未討伐目標');
-  if(q.to!==s.player.loc)reasons.push('尚未抵達'+towns[q.to].n);
+  if(s.v===6&&q.type==='delivery'&&s.towns[q.to].stock[q.g]+q.qty>reservedMarketCapacity(s,q.to,q.g,marketCap(q.g,q.to),q))reasons.push(textOf('ui.quest.stock-full'));
+  if(q.type==='hunt'&&!q.done)reasons.push(textOf('ui.quest.not-killed'));
+  if(q.to!==s.player.loc)reasons.push(textOf('ui.quest.not-there',{place:townId(q.to)}));
   return reasons;
 }
 function personalQuestReasons(q,n,need,item,mine){
   if(blocked())return [blockedReason()];
-  if(q.until<s.day)return ['委託已逾期'];
+  if(q.until<s.day)return [textOf('ui.quest.expired')];
   const reasons=[];
-  if(!personPair(n,s.player))reasons.push('尚未與委託人相遇');
-  if(!need)reasons.push('需求已消失');
+  if(!personPair(n,s.player))reasons.push(textOf('ui.contract.not-met'));
+  if(!need)reasons.push(textOf('ui.contract.need-gone'));
   if(mine){
-    if(q.kind==='gear'&&!item)reasons.push('尚無合格裝備');
-    if(q.kind!=='gear'&&s.player[inventory(q.g)]<1)reasons.push('尚缺'+goods[q.g]+' ×1');
-    if(!reasons.length&&!contractReady(q,s.player))reasons.push('目前無法結算');
+    if(q.kind==='gear'&&!item)reasons.push(textOf('ui.contract.no-gear'));
+    if(q.kind!=='gear'&&s.player[inventory(q.g)]<1)reasons.push(textOf('ui.contract.missing',{good:goodIds[q.g]}));
+    if(!reasons.length&&!contractReady(q,s.player))reasons.push(textOf('ui.contract.not-ready'));
   }else{
-    if(!contractOpenActor(n))reasons.push('委託人不再承接新義務');
-    if(n.gold-q.reward<contractBudgetReserve(q,n))reasons.push('委託人可支配資金不足');
-    if(personalQuests().filter(x=>x.carrier===s.player.id).length>=CONFIG.personQuest.playerMax)reasons.push('個人委託名額已滿');
+    if(!contractOpenActor(n))reasons.push(textOf('ui.contract.issuer-closed'));
+    if(n.gold-q.reward<contractBudgetReserve(q,n))reasons.push(textOf('ui.contract.issuer-poor'));
+    if(personalQuests().filter(x=>x.carrier===s.player.id).length>=CONFIG.personQuest.playerMax)reasons.push(textOf('ui.contract.full'));
   }
   return reasons;
 }
 function contractRow(q,context='board'){
   const n=contractActor(q.issuer),p=s.player,active=q.carrier!==null,mine=q.carrier===p.id;
   if(!n)return '';
-  const days=q.until-s.day,deadline=dateHint(days>0?'剩餘 '+days+' 天':days===0?'今日截止':'已逾期','第 '+q.until+' 日截止','personal-'+context+'-'+q.id,days<=1);
+  const deadline=deadlineHint(q,'personal-'+context+'-'+q.id);
   const need=contractNeed(q,n),item=q.kind==='gear'?contractGearItem(q,p,need):null;
   const equipped=item&&Object.values(gearActorView(p).gear?.slots||{}).includes(item.id);
-  const progress=q.kind==='gear'?('耐久 ≥'+(need?need.min+1:'—')+' · '+(item?'預計交付 #'+item.id+' '+item.durability+'/'+item.maxDurability+(equipped?'（已裝備）':''):'尚無合格裝備')):'持有 '+p[inventory(q.g)]+'／1';
+  const progress=q.kind==='gear'?textOf('ui.contract.min-durability',{n:need?String(need.min+1):'—'})+' · '+(item?textOf(equipped?'ui.contract.handover-worn':'ui.contract.handover',{id:String(item.id),now:String(item.durability),max:String(item.maxDurability)}):textOf('ui.contract.no-gear')):textOf('ui.contract.have',{n:String(p[inventory(q.g)])});
   const from=context==='person'?n.id:0,call=action=>"runContractUI("+q.id+",'"+action+"',"+from+")";
-  const actions=mine?btn('交付',call('finish'),!contractReady(q,p)||blocked())+btn('放棄',call('abandon'),blocked(),'alt'):
-    !active?btn('承接',call('accept'),!canAcceptContract(q,p)||blocked()):'';
-  const reason=q.kind==='food'?(s.v===6&&personFoodDemand(n)?.urgent?'急需進食補給':'補充預備口糧'):q.kind==='cargo'?'採購商貨':'取得適用裝備';
-  const status=mine?'進行中 · 報酬已預留':active?'由 '+(contractActor(q.carrier)?personText(contractActor(q.carrier)):'其他人物')+' 承接':'尚未承接';
+  const actions=mine?btn(uiText('ui.contract.deliver'),call('finish'),!contractReady(q,p)||blocked())+btn(uiText('ui.quest.give-up'),call('abandon'),blocked(),'alt'):
+    !active?btn(uiText('ui.contract.accept'),call('accept'),!canAcceptContract(q,p)||blocked()):'';
+  const reason=q.kind==='food'?(s.v===6&&personFoodDemand(n)?.urgent?'food-urgent':'food'):q.kind==='cargo'?'cargo':'gear';
+  const status=mine?textOf('ui.contract.mine'):active?textOf('ui.contract.taken',{who:contractActor(q.carrier)?personText(contractActor(q.carrier)):textOf('ui.contract.someone')}):textOf('ui.contract.open');
   const reasons=mine||!active?personalQuestReasons(q,n,need,item,mine):[];
-  return '<div class="personal-contract" data-contract-id="'+q.id+'"><div class="contract-line"><strong>'+esc(contractLabel(q))+'</strong><strong class="contract-pay">'+moneyText(q.reward)+'</strong></div><div class="contract-line"><span>'+(context==='board'?personName(n):esc(personText(n)))+' · '+esc(roleText(n))+'</span><span>'+deadline+'</span></div><small>交付：'+contractPlace(n)+' · '+esc(status)+(mine?' · '+contractEtaMarkup(n):'')+' · '+esc(progress)+(s.v===6&&!active&&q.firstPosted!=null?' · 已等待 '+(s.day-q.firstPosted)+' 日':'')+'</small><details><summary>委託詳情</summary><small>需求：'+reason+'。'+(q.kind==='gear'?'交付符合耐久條件的個體裝備。':'')+'</small></details>'+actionReasons(reasons)+(actions?'<div class="actions">'+actions+'</div>':'')+'</div>';
+  return '<div class="personal-contract" data-contract-id="'+q.id+'"><div class="contract-line"><strong>'+esc(contractLabel(q))+'</strong><strong class="contract-pay">'+moneyText(q.reward)+'</strong></div><div class="contract-line"><span>'+(context==='board'?personName(n):esc(personText(n)))+' · '+esc(roleText(n))+'</span><span>'+deadline+'</span></div><small>'+uiText('ui.contract.at',{place:contractPlace(n)})+' · '+esc(status)+(mine?' · '+contractEtaMarkup(n):'')+' · '+esc(progress)+(s.v===6&&!active&&q.firstPosted!=null?' · '+uiText('ui.contract.waited',{n:s.day-q.firstPosted}):'')+'</small><details><summary>'+uiText('ui.contract.detail')+'</summary><small>'+esc(joinSentences(textOf('ui.contract.need-'+reason),q.kind==='gear'&&textOf('ui.contract.need-gear-note')))+'</small></details>'+actionReasons(reasons)+(actions?'<div class="actions">'+actions+'</div>':'')+'</div>';
 }
 function personContractsMarkup(n){
   if(!CONFIG.personQuest.enabled||!s.npcs.includes(n))return '';
   const qs=personalQuests().filter(q=>q.issuer===n.id);
   if(!qs.length)return '';
-  return '<div class="person-contracts"><h3>發布的個人委託</h3>'+qs.map(q=>contractRow(q,'person')).join('')+'</div>';
+  return '<div class="person-contracts"><h3>'+uiText('ui.contract.title')+'</h3>'+qs.map(q=>contractRow(q,'person')).join('')+'</div>';
 }
 function localPersonalQuests(){return personalQuests().filter(q=>q.carrier===null&&q.until>=s.day&&(()=>{const n=contractActor(q.issuer);return n&&(sameTownPosition(s,n,s.player)||sameSitePosition(s,n,s.player)||openRoadPair(n,s.player));})())}
 // Each kind of ongoing work is one part; custom orders will join as another part.
@@ -104,7 +104,7 @@ function questBoardMarkup(open){
   return foldSection('quests','quest-board',esc(title),town+personal);
 }
 function runContractUI(id,action,issuer){
-  if(action==='abandon'&&!askConfirm('放棄個人委託將降低聲望，確定？'))return false;
+  if(action==='abandon'&&!askConfirm(textOf('ui.confirm.drop-personal')))return false;
   const view=issuer?capturePersonUI():null;
   if(!playerContractAction(id,action))return false;
   if(issuer&&contractActor(issuer)){openPerson(issuer);restorePersonUI(view)}
@@ -118,25 +118,25 @@ function durationText(minutes){
 }
 function roadTimeText(roads){return minuteNpcEnabled()?durationText(roads*lifeConfig.roadMinutes):roads+' 日'}
 function deliveryDistance(to){
-  if(!minuteNpcEnabled()){const days=roadDistance(s.player.loc,to);return days===0?'已抵達交付地':'距交付地 '+roadTimeText(days);}
+  if(!minuteNpcEnabled()){const days=roadDistance(s.player.loc,to);return days===0?textOf('ui.distance.arrived'):'距交付地 '+roadTimeText(days);}
   const pos=actorPosition(s,s.player);
-  if(pos.kind==='town'&&pos.town===to)return '已抵達交付地';
+  if(pos.kind==='town'&&pos.town===to)return textOf('ui.distance.arrived');
   const eta=roadActorEta(s.player,to);
-  return Number.isFinite(eta)?'距交付地約 '+durationText(eta)+'（依目前方向及可行交通預估）':'目前補給下無可行的連續旅行估算';
+  return Number.isFinite(eta)?textOf('ui.distance.about',{time:durationText(eta)}):textOf('ui.distance.none');
 }
 function contractDistance(n){
   if(!minuteNpcEnabled())return deliveryDistance(n.loc);
-  if(sameTownPosition(s,s.player,n)||sameSitePosition(s,s.player,n)||openRoadPair(s.player,n))return '已與委託人相遇';
-  if(n.npcLocal)return '委託人在野外，須實際相遇';
-  if(n.npcActivity?.roadStop)return '委託人在道路停留，須實際相遇';
+  if(sameTownPosition(s,s.player,n)||sameSitePosition(s,s.player,n)||openRoadPair(s.player,n))return textOf('ui.distance.met');
+  if(n.npcLocal)return textOf('ui.distance.wild');
+  if(n.npcActivity?.roadStop)return textOf('ui.distance.road-stop');
   const trip=n.npcActivity?.kind==='travel'?n.npcActivity:null;
   if(!trip)return deliveryDistance(n.loc);
   const eta=roadActorEta(s.player,trip.to);
-  return Number.isFinite(eta)?'至委託人目前目的地約 '+durationText(eta)+'（不保證相遇）':'目前補給下無可行的連續旅行估算';
+  return Number.isFinite(eta)?textOf('ui.distance.moving',{time:durationText(eta)}):textOf('ui.distance.none');
 }
 function contractPlace(n){
-  if(n.npcLocal)return playerSees(n)?placeById(n.npcLocal.placeId).name:'野外';
-  return npcInTransit(n)?roadRouteLabel(n.npcActivity.roadStop??n.npcActivity)+(n.npcActivity.roadStop?'（停留採集）':'（途中）'):towns[n.loc].n;
+  if(n.npcLocal)return playerSees(n)?placeName(n.npcLocal.placeId):textOf('ui.distance.in-wild');
+  return npcInTransit(n)?textOf(n.npcActivity.roadStop?'ui.distance.gathering':'place.moving',{place:roadRouteLabel(n.npcActivity.roadStop??n.npcActivity)}):townName(n.loc);
 }
 // A distant raid looks like any other search, so it does not give away a hideout.
 // Neither does mining give away the mine: on the road towards it, too, the trip reads as a search.
@@ -144,20 +144,21 @@ function npcActionText(n){return actionText(['prepare-hunt','mine-iron'].include
 function deliveryEtaMarkup(to){return '<span data-delivery-town="'+to+'">'+esc(deliveryDistance(to))+'</span>';}
 function contractEtaMarkup(n){return '<span data-delivery-person="'+n.id+'">'+esc(contractDistance(n))+'</span>';}
 function procurementActions(q,reasons){
-  if(transportQuest(q))return btn('承接運送（無需商品本金）',`accept(${q.id})`,!!reasons.length);
+  if(transportQuest(q))return btn(uiText('ui.quest.accept-transport'),`accept(${q.id})`,!!reasons.length);
   const cost=playerProcurementCost(q),own=s.player[inventory(q.g)]>=q.qty;
-  return btn('採購貨物並承接'+(cost===null?'':' · '+cost+' G'),`accept(${q.id})`,!!reasons.length||cost===null||s.player.gold<cost)+btn('以自備貨物承接',`accept(${q.id},true)`,!!reasons.length||!own,'alt');
+  return btn(cost===null?uiText('ui.quest.accept-buy-none'):uiText('ui.quest.accept-buy',{cost}),`accept(${q.id})`,!!reasons.length||cost===null||s.player.gold<cost)+btn(uiText('ui.quest.accept-own'),`accept(${q.id},true)`,!!reasons.length||!own,'alt');
 }
-function quest(q){const active=q.status==='active',reasons=townQuestReasons(q);return `<div class="quest" data-town-quest-id="${q.id}"><strong>${questName(q)}</strong><div class="muted">${q.type==='delivery'?goods[q.g]+' ×'+q.qty+(transportQuest(q)?'（委託方貨物）':demandProcurementEnabled()?(active?'（貨物已鎖定）':'（採購或自備）'):'（自備）')+' · '+(active?deliveryEtaMarkup(q.to):'最短移動 '+roadTimeText(roadDistance(q.from,q.to)))+' · ':''}${moneyText(q.reward)} · ${questDateHint(q)} ${q.done?'· 已討伐':''}</div>${transportQuest(q)?'<div class="muted">委託方：'+towns[q.to].n+' · '+(q.returning?'待交還：至實際抵達的任一城鎮交還貨物，不取得運費。':(postedOffer(q)?'貨物與款項已預留 · 貨款 ':q.heldCargo===q.qty?'貨款已付 ':'預計貨款 ')+(q.heldCargo===q.qty?q.goodsCost:transportPurchaseCost(q)??q.goodsCost)+' G（委託方負擔） · 運費 '+q.reward+' G · 無需商品本金')+'</div>':demandProcurementEnabled()&&q.type==='delivery'?'<div class="muted">付款：'+towns[q.to].n+' · 貨款 '+q.unitReward*q.qty+' G · 運費 '+q.transportReward+' G'+(active?'':' · 承接時鎖定貨物；取消退回貨物，不退已支付採購價')+'</div>':''}${banditClueText(q)?'<div class="muted">'+esc(banditClueText(q))+'</div>':''}${actionReasons(reasons)}<div class="actions">${active?(transportQuest(q)&&q.returning?btn('交還委託貨物',`complete(${q.id})`,!!reasons.length):btn('交付委託',`complete(${q.id})`,!!reasons.length)+btn('放棄',`abandonTown(${q.id})`,blocked()||q.until<s.day,'alt')):demandProcurementEnabled()&&q.type==='delivery'?procurementActions(q,reasons):btn('接受',`accept(${q.id})`,!!reasons.length)}</div></div>`}
+function quest(q){const active=q.status==='active',reasons=townQuestReasons(q);return `<div class="quest" data-town-quest-id="${q.id}"><strong>${questName(q)}</strong><div class="muted">${q.type==='delivery'?(transportQuest(q)||demandProcurementEnabled()?uiText('ui.quest.cargo-'+(transportQuest(q)?'client':active?'locked':'choice'),{good:goodIds[q.g],qty:q.qty}):goods[q.g]+' ×'+q.qty+'（自備）')+' · '+(active?deliveryEtaMarkup(q.to):uiText('ui.quest.shortest',{time:roadTimeText(roadDistance(q.from,q.to))}))+' · ':''}${moneyText(q.reward)} · ${questDateHint(q)} ${q.done?'· '+uiText('ui.quest.killed'):''}</div>${transportQuest(q)?'<div class="muted">'+(q.returning?uiText('ui.quest.client-return',{place:townId(q.to)}):uiText('ui.quest.client-'+(postedOffer(q)?'reserved':q.heldCargo===q.qty?'paid':'expected'),{place:townId(q.to),cost:q.heldCargo===q.qty?q.goodsCost:transportPurchaseCost(q)??q.goodsCost,fee:q.reward}))+'</div>':demandProcurementEnabled()&&q.type==='delivery'?'<div class="muted">'+uiText(active?'ui.quest.payer':'ui.quest.payer-open',{place:townId(q.to),cost:q.unitReward*q.qty,fee:q.transportReward})+'</div>':''}${banditClueText(q)?'<div class="muted">'+esc(banditClueText(q))+'</div>':''}${actionReasons(reasons)}<div class="actions">${active?(transportQuest(q)&&q.returning?btn(uiText('ui.quest.return'),`complete(${q.id})`,!!reasons.length):btn(uiText('ui.quest.deliver'),`complete(${q.id})`,!!reasons.length)+btn(uiText('ui.quest.give-up'),`abandonTown(${q.id})`,blocked()||q.until<s.day,'alt')):demandProcurementEnabled()&&q.type==='delivery'?procurementActions(q,reasons):btn(uiText('ui.quest.accept'),`accept(${q.id})`,!!reasons.length)}</div></div>`}
 // Date hints are presentation-only; all dates and countdowns derive from the current journey.
 function dateHint(label,detail,id,urgent=false){
   const tipId='date-tip-'+id;
   return '<span class="date-hint" onpointerenter="dateHintEnter(event)" onpointerleave="dateHintLeave(event)"><button type="button" class="date-hint-trigger'+(urgent?' alert':'')+'" aria-describedby="'+tipId+'" aria-expanded="false" onfocus="showDateHint(this)" onblur="hideDateHint(this)" onclick="showDateHint(this)">'+esc(label)+'</button><span id="'+tipId+'" class="date-hint-popup" role="tooltip" popover="manual" hidden>'+esc(detail)+'</span></span>';
 }
-function questDateHint(q){
+function deadlineHint(q,id){
   const days=q.until-s.day;
-  return dateHint(days>0?'剩餘 '+days+' 天':days===0?'今日截止':'已逾期','第 '+q.until+' 日截止','quest-'+q.id,days<=1);
+  return dateHint(days>0?textOf('ui.date.left',{n:days}):textOf(days===0?'ui.date.today':'ui.date.over'),textOf('ui.date.until',{day:q.until}),id,days<=1);
 }
+function questDateHint(q){return deadlineHint(q,'quest-'+q.id);}
 function visitorDateHint(n,context){
   const days=n.visitorUntil-s.day;
   if(days<=0&&contractActorHeld(n.id))return dateHint('義務保留','原定第 '+n.visitorUntil+' 日離開；未結'+(npcPublicDelivery(s,n.id)?'公共':'個人')+'委託結清後才會離開','visitor-'+context+'-'+n.id,true);
@@ -573,20 +574,20 @@ function gearPanels(n){
 }
 function publicPurchaseMarkup(){
   if(!publicPurchaseEnabled())return '';
-  return '<h3>公開收購</h3><small>當地城鎮收購現有商品；未預留名額，成交時重新報價。</small>'+
-    goods.map((name,g)=>{
-      const q=publicPurchaseQuote(s.player.loc,g),reason=q.remaining===0?'需求已滿':q.qty===0?'收購預算不足':!s.player[inventory(g)]?'無可出售存貨':blocked()?blockedReason():'';
-      return '<div class="row goods-market-row"><div class="goods-market-info"><strong>'+name+'</strong> <small>剩餘需求 '+q.remaining+' · 可收購 '+q.qty+' · 每份 '+moneyText(q.unitPrice)+'</small>'+actionReasons(reason?[reason]:[])+'</div><div class="actions">'+btn('出售 1','sellPublicGood('+g+')',!canPublicPurchase(s.player,g,'personal'))+'</div></div>';
+  return '<h3>'+uiText('ui.goods.public')+'</h3><small>'+uiText('ui.goods.public-note')+'</small>'+
+    goodIds.map((id,g)=>{
+      const q=publicPurchaseQuote(s.player.loc,g),reason=q.remaining===0?textOf('ui.goods.public-full'):q.qty===0?textOf('ui.goods.public-poor'):!s.player[inventory(g)]?textOf('ui.goods.nothing-to-sell'):blocked()?blockedReason():'';
+      return '<div class="row goods-market-row"><div class="goods-market-info"><strong>'+esc(goodName(id))+'</strong> <small>'+moneyMarkup(textOf('ui.goods.public-values',{left:q.remaining,n:q.qty,price:q.unitPrice}))+'</small>'+actionReasons(reason?[reason]:[])+'</div><div class="actions">'+btn(uiText('ui.goods.public-sell'),'sellPublicGood('+g+')',!canPublicPurchase(s.player,g,'personal'))+'</div></div>';
     }).join('');
 }
 function marketReasons(i){
   if(blocked())return [blockedReason()];
   const t=s.towns[s.player.loc],p=s.player,reasons=[];
-  if(!t.stock[i])reasons.push('市集無庫存');
-  else if(p.gold<price(p.loc,i))reasons.push('購買資金不足');
-  if(!p[inventory(i)])reasons.push('無可出售存貨');
-  else if(t.stock[i]>=marketCap(i,s.player.loc))reasons.push('市集庫存已滿');
-  else if(s.v===6&&!townCashAvailable(s,p.loc,p,'market',false,salePriceFor(p,p.loc,i)))reasons.push('市集收購資金不足');
+  if(!t.stock[i])reasons.push(textOf('ui.goods.no-stock'));
+  else if(p.gold<price(p.loc,i))reasons.push(textOf('ui.goods.no-gold'));
+  if(!p[inventory(i)])reasons.push(textOf('ui.goods.nothing-to-sell'));
+  else if(t.stock[i]>=marketCap(i,s.player.loc))reasons.push(textOf('ui.goods.full'));
+  else if(s.v===6&&!townCashAvailable(s,p.loc,p,'market',false,salePriceFor(p,p.loc,i)))reasons.push(textOf('ui.goods.market-poor'));
   return reasons;
 }
 // Every question and notice is part of the page; the browser's own dialogs are
@@ -1342,25 +1343,26 @@ function lifeAdjustmentForm(){
 function externalEconomyPanel(){
   if(!externalEconomyEnabled()||playerOutsideTown())return '';
   const i=s.player.loc,x=s.externalEconomy.rows[i],traded=a=>a.filter((_,g)=>!materialRule(g)?.local),sum=a=>a.reduce((v,k)=>v+BigInt(k),0n).toString();
-  return '<details class="panel" id="external-economy"><summary>地方對外收支</summary><small>累計區域外交易（不含五城間交易與人物薪資）</small><div class="muted">產業收入 '+x.revenue+' G · 維護支出 '+x.maintenance+' G · 未付維護費 '+x.unmetMaintenance+' G</div>'+(defenseSupportEnabled()&&i===GARRISON.loc?'<div class="muted">國防撥款累計 '+s.externalEconomy.defenseSupport+' G · 每 '+defenseSupportQuote().period+' 日 '+defenseSupportQuote().amount+' G（編制薪資與補給補助）</div>':'')+'<div class="muted">出口 '+traded(x.exports).join('／')+' 份（糧／藥） · '+sum(x.exportGold)+' G；進口 '+traded(x.imports).join('／')+' 份 · '+sum(x.importGold)+' G</div></details>';
+  return '<details class="panel" id="external-economy"><summary>'+uiText('ui.economy.title')+'</summary><small>'+uiText('ui.economy.note')+'</small><div class="muted">'+uiText('ui.economy.industry',{income:String(x.revenue),upkeep:String(x.maintenance),unpaid:String(x.unmetMaintenance)})+'</div>'+(defenseSupportEnabled()&&i===GARRISON.loc?'<div class="muted">'+uiText('ui.economy.defense',{total:String(s.externalEconomy.defenseSupport),days:String(defenseSupportQuote().period),amount:String(defenseSupportQuote().amount)})+'</div>':'')+'<div class="muted">'+uiText('ui.economy.trade',{out:traded(x.exports).join('／'),earned:sum(x.exportGold),bought:traded(x.imports).join('／'),spent:sum(x.importGold)})+'</div></details>';
 }
 function garrisonPanel(){
   if(!garrisonEnabled()||s.player.loc!==GARRISON.loc||playerOutsideTown())return '';
   const p=s.player,c=GARRISON,q=garrisonContract(s,p),hire=q?[]:garrisonHireReasons(),shift=q?garrisonShiftReasons():[],barracks=q?garrisonBarracksReasons():[];
-  return '<div class="panel"><h2>北境要塞・駐防契約</h2>'+(q?'<small>三日契約 · 完成 '+garrisonCount(q.mask)+'/3 班 · 預留薪資 '+q.escrow+' G · 預留糧食 '+q.food+' 份 · 剩餘 '+durationText(q.until-s.worldMinute)+'</small><div class="actions">'+btn('守備4小時 · 7 G',"runLifeActivity('garrison')",!!shift.length)+btn('營舍休息2小時',"runLifeActivity('barracks')",!!barracks.length)+btn('提前解約','playerCancelGarrison()',blocked(),'alt')+'</div>'+groupedActionReasons([{name:'守備',reasons:shift},{name:'營舍休息',reasons:barracks}]):'<small>三日 · 每日守備4小時 · 每班7 G · 供餐與營舍 · 攻擊至少250、防禦至少210 · 名額 '+s.garrisonState.contracts.length+'/'+c.slots+'；目前能力 '+abilityScore(p,'attack')+'/'+abilityScore(p,'defend')+'</small><div class="actions">'+btn('申請駐防','playerHireGarrison()',!!hire.length)+'</div>'+actionReasons(hire))+'</div>';
+  return '<div class="panel"><h2>'+uiText('ui.garrison.title')+'</h2>'+(q?'<small>'+uiText('ui.garrison.status',{done:String(garrisonCount(q.mask)),pay:q.escrow,food:String(q.food),time:durationText(q.until-s.worldMinute)})+'</small><div class="actions">'+btn(uiText('ui.garrison.shift'),"runLifeActivity('garrison')",!!shift.length)+btn(uiText('ui.garrison.rest'),"runLifeActivity('barracks')",!!barracks.length)+btn(uiText('ui.garrison.leave'),'playerCancelGarrison()',blocked(),'alt')+'</div>'+groupedActionReasons([{name:textOf('ui.garrison.shift-name'),reasons:shift},{name:lifeName('barracks'),reasons:barracks}]):'<small>'+uiText('ui.garrison.offer',{used:String(s.garrisonState.contracts.length),slots:String(c.slots),attack:String(abilityScore(p,'attack')),defend:String(abilityScore(p,'defend'))})+'</small><div class="actions">'+btn(uiText('ui.garrison.apply'),'playerHireGarrison()',!!hire.length)+'</div>'+actionReasons(hire))+'</div>';
 }
 function securityPanel(){
   if(!securityEnabled())return '';
   const p=s.player,duties=[];
+  const terms=type=>textOf('ui.security.terms',{time:durationText(SECURITY_DUTIES[type].minutes),wage:SECURITY_DUTIES[type].wage});
   const add=(name,detail,action,type,road=null)=>duties.push({name,detail,action,reasons:securityReasons(type,road)});
   if(!playerOutsideTown()){
-    add('城鎮警戒','2 小時 · 3 G',"startPlayerSecurity('guard')",'guard');
-    for(const to of adj(p.loc))add('巡邏至'+towns[to].n,'抵達後 6 G',"startPlayerSecurity('patrol',"+to+")",'patrol',roadBetween(p.loc,to).id);
-  }else if(s.playerLocal?.placeId)add('受聘搜索','2 小時 · 4 G',"startPlayerSecurity('search')",'search');
+    add(lifeName('guard'),terms('guard'),"startPlayerSecurity('guard')",'guard');
+    for(const to of adj(p.loc))add(textOf('ui.security.patrol',{place:townId(to)}),textOf('ui.security.patrol-terms',{wage:SECURITY_DUTIES.patrol.wage}),"startPlayerSecurity('patrol',"+to+")",'patrol',roadBetween(p.loc,to).id);
+  }else if(s.playerLocal?.placeId)add(textOf('ui.security.search'),terms('search'),"startPlayerSecurity('search')",'search');
   // A reason shared by every duty appears once; the others stay beside their own duty.
   const shared=duties.length?duties[0].reasons.filter(r=>duties.every(d=>d.reasons.includes(r))):[];
-  return duties.length?'<div class="panel" id="security-duties"><h2>治安勤務</h2><small>有限每日名額；先預留報酬，完成才支付。巡邏或搜索中斷退回預留款。</small>'+actionReasons(shared)+
-    duties.map(d=>'<div class="row"><div class="duty-info"><strong>'+esc(d.name)+'</strong> <small>'+d.detail+'</small>'+actionReasons(d.reasons.filter(r=>!shared.includes(r)))+'</div><button onclick="'+d.action+'" aria-label="承接'+esc(d.name)+'" '+(d.reasons.length?'disabled':'')+'>承接</button></div>').join('')+'</div>':'';
+  return duties.length?'<div class="panel" id="security-duties"><h2>'+uiText('ui.security.title')+'</h2><small>'+uiText('ui.security.note')+'</small>'+actionReasons(shared)+
+    duties.map(d=>'<div class="row"><div class="duty-info"><strong>'+esc(d.name)+'</strong> <small>'+esc(d.detail)+'</small>'+actionReasons(d.reasons.filter(r=>!shared.includes(r)))+'</div><button onclick="'+d.action+'" aria-label="'+uiText('ui.security.accept-label',{duty:d.name})+'" '+(d.reasons.length?'disabled':'')+'>'+uiText('ui.security.accept')+'</button></div>').join('')+'</div>':'';
 }
 const resourceStateNames={available:'充足',scarce:'稀少',depleted:'暫無'};
 function conditionName(c){return Object.hasOwn(resourceStateNames,c)?TEXT_VARIABLES.condition.show(c):textOf('ui.seen.unknown');}
@@ -1452,7 +1454,7 @@ function renderLifeFrame(){
     const key=el.dataset.deliveryTown!==undefined?'town:'+el.dataset.deliveryTown:'person:'+el.dataset.deliveryPerson;
     if(!deliveryCache.has(key)){
       const n=el.dataset.deliveryPerson!==undefined?contractActor(Number(el.dataset.deliveryPerson)):null;
-      deliveryCache.set(key,n?contractDistance(n):el.dataset.deliveryTown!==undefined?deliveryDistance(Number(el.dataset.deliveryTown)):'委託人已離開');
+      deliveryCache.set(key,n?contractDistance(n):el.dataset.deliveryTown!==undefined?deliveryDistance(Number(el.dataset.deliveryTown)):textOf('ui.distance.gone'));
     }
     const value=deliveryCache.get(key);if(el.textContent!==value)el.textContent=value;
   }
@@ -1577,7 +1579,7 @@ function startFromTitle(){
   unreadableSave=null;newGame(document.getElementById('name').value,document.getElementById('seed').value);
 }
 function pageMarkup(k,html){return '<section class="page" id="page-'+k+'" data-page="'+k+'" '+(tabVisible(k)?'':'hidden')+'>'+html+'</section>';}
-function townPanel(open,active){const t=s.towns[s.player.loc];return `${playerOutsideTown()?outsidePanel(active):`<div class="panel"><h2>${towns[s.player.loc].n}</h2><div class="muted">治安危險度 ${t.danger}/${CONFIG.world.dangerMax}</div>${askTownMarkup()}${todoMarkup(active)}${foldSection('market','town-market','市集',goods.map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+g+'</strong>'}<small class="market-values">持有 ${s.player[inventory(i)]} · 庫存 ${t.stock[i]} · 買 ${price(s.player.loc,i)} / 賣 ${moneyText(salePriceFor(s.player,s.player.loc,i))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn('買 1',`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn('賣 1',`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i,s.player.loc)||(s.v===6&&!townCashAvailable(s,s.player.loc,s.player,'market',false,salePriceFor(s.player,s.player.loc,i))))}</div></div>`).join('')+publicPurchaseMarkup()+equipmentMarket())}${questBoardMarkup(open)}</div>`}`;}
+function townPanel(open,active){const t=s.towns[s.player.loc];return `${playerOutsideTown()?outsidePanel(active):`<div class="panel"><h2>${esc(townName(s.player.loc))}</h2><div class="muted">${uiText('ui.goods.danger',{n:String(t.danger),max:String(CONFIG.world.dangerMax)})}</div>${askTownMarkup()}${todoMarkup(active)}${foldSection('market','town-market',uiText('ui.goods.title'),goodIds.map(goodName).map((g,i)=>`<div class="row goods-market-row"><div class="goods-market-info">${CONFIG.equipment.enabled?detailLink(g,'good',i,s.player.id,'goodsMarket')+' <small>'+goodEffect(i)+'</small>':'<strong>'+esc(g)+'</strong>'}<small class="market-values">${moneyMarkup(textOf('ui.goods.values',{own:s.player[inventory(i)],stock:t.stock[i],buy:price(s.player.loc,i),sell:salePriceFor(s.player,s.player.loc,i)}))}</small>${actionReasons(marketReasons(i))}</div><div class="actions">${btn(uiText('ui.goods.buy'),`trade(${i},true)`,blocked()||!t.stock[i]||s.player.gold<price(s.player.loc,i))}${btn(uiText('ui.goods.sell'),`trade(${i},false)`,blocked()||!s.player[inventory(i)]||t.stock[i]>=marketCap(i,s.player.loc)||(s.v===6&&!townCashAvailable(s,s.player.loc,s.player,'market',false,salePriceFor(s.player,s.player.loc,i))))}</div></div>`).join('')+publicPurchaseMarkup()+equipmentMarket())}${questBoardMarkup(open)}</div>`}`;}
 // Display-only memory of the fight on screen. The save keeps the battle and its messages,
 // so a reload resumes the fight; only the comparison with its start is then unknown.
 let fightView=null;

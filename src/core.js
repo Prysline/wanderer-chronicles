@@ -83,7 +83,7 @@ function blocked(){return s.dead||!!s.battle||!!s.playerActivity}function accept
   if(blocked())return false;
   const q=s.quests.find(q=>q.id===id);
   if(!q||!playerTownQuest(q)||s.day>q.until||transportQuest(q)&&q.returning)return false;
-  if(!askConfirm('放棄城鎮委託將降低聲望，確定？'))return false;
+  if(!askConfirm(textOf('ui.confirm.drop-town')))return false;
   if(!refundTownQuest(q))return false;
   if(!transportQuest(q))q.status='abandoned';s.player.rep-=CONFIG.quest.expiryRepLoss;
   log('journal.quest-abandoned',{quest:questValue(q),rep:CONFIG.quest.expiryRepLoss},'player',true);commit();return true;

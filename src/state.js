@@ -168,12 +168,12 @@ function startNpcActiveBanditSearch(n){
 function banditClueText(q){
   if(!banditSearchEnabled()||q.type!=='hunt'||q.done)return '';
   const site=BANDIT_SITES[q.banditSite];if(!site)return '';
-  const roads='線索：'+site.roads.map(id=>{const r=roadById(id);return towns[r.a].n+'—'+towns[r.b].n;}).join('、')+' 周邊；';
+  const roads=site.roads.map(id=>{const r=roadById(id);return textOf('ui.quest.road',{a:townId(r.a),b:townId(r.b)});}).join(textOf('list.separator'));
   // Only the player's own sighting of this exact group names the site. An empty or
   // different observation must not reveal which searched place the notice refers to.
   const seen=s.player.banditSeen?.[site.placeId];
-  if(seen&&seen.id===q.banditId)return roads+'你於'+worldTimeLabel(seen.observedAt)+' 在'+placeById(site.placeId).name+'發現目標。';
-  return roads+'據點未確認，須自行探索。';
+  if(seen&&seen.id===q.banditId)return textOf('ui.quest.clue-seen',{roads,time:worldTimeLabel(seen.observedAt),place:site.placeId});
+  return textOf('ui.quest.clue',{roads});
 }
 function validBanditSearch(w,model){
   for(const n of [w.player,...w.npcs,...dormantVisitors(w)]){
@@ -209,13 +209,13 @@ function securityQuote(actor,type,road=null){
 function securityReasons(type,road=null){
   const p=s.player;
   if(blocked())return [blockedReason()];
-  if(garrisonContract(s,p))return ['駐防契約期間不能承接治安勤務'];
-  if(securityJob(s,p)||workReservationFor(s,p))return ['已有工作安排'];
-  if(!securityPosition(s,p,type))return ['目前位置無法執行勤務'];
-  if(type==='search'&&!s.towns[p.loc].danger)return ['當地目前沒有搜索需求'];
+  if(garrisonContract(s,p))return [textOf('ui.security.garrison')];
+  if(securityJob(s,p)||workReservationFor(s,p))return [textOf('ui.garrison.busy')];
+  if(!securityPosition(s,p,type))return [textOf('ui.security.bad-place')];
+  if(type==='search'&&!s.towns[p.loc].danger)return [textOf('ui.security.no-search')];
   const key=securityKey(type,p.loc,road),reasons=[];
-  if(securityUsed(s,key)+s.securityState.jobs.filter(q=>q.key===key).length>=securityCap(key))reasons.push('今日名額已滿');
-  if(townOperatingBudget(p.loc).available<SECURITY_DUTIES[type].wage)reasons.push('城鎮預算不足');
+  if(securityUsed(s,key)+s.securityState.jobs.filter(q=>q.key===key).length>=securityCap(key))reasons.push(textOf('ui.security.full'));
+  if(townOperatingBudget(p.loc).available<SECURITY_DUTIES[type].wage)reasons.push(textOf('ui.garrison.no-budget'));
   return reasons;
 }
 function reserveSecurity(actor,type,road=null){
@@ -299,22 +299,23 @@ function garrisonQuote(n){
 function garrisonHireReasons(){
   const p=s.player,c=GARRISON,reasons=[];
   if(blocked())return [blockedReason()];
-  if(securityJob(s,p)||workReservationFor(s,p))return ['已有工作安排'];
-  if(!workTownPosition(s,p))return ['目前位置無法申請'];
-  if(s.garrisonState.contracts.length>=c.slots)reasons.push('駐防名額已滿');
-  if(abilityScore(p,'attack')<c.attack)reasons.push('攻擊能力不足');
-  if(abilityScore(p,'defend')<c.defend)reasons.push('防禦能力不足');
-  if(townOperatingBudget(c.loc).available<c.wage*c.days)reasons.push('城鎮預算不足');
-  if(s.towns[c.loc].stock[0]<c.food+Math.ceil(lifeConfig.foodConsumption[1]*CONFIG.regionalEconomy.size[c.loc]/100))reasons.push('要塞糧食庫存不足');
+  if(securityJob(s,p)||workReservationFor(s,p))return [textOf('ui.garrison.busy')];
+  if(!workTownPosition(s,p))return [textOf('ui.garrison.bad-place')];
+  if(s.garrisonState.contracts.length>=c.slots)reasons.push(textOf('ui.garrison.full'));
+  if(abilityScore(p,'attack')<c.attack)reasons.push(textOf('ui.garrison.weak-attack'));
+  if(abilityScore(p,'defend')<c.defend)reasons.push(textOf('ui.garrison.weak-defend'));
+  if(townOperatingBudget(c.loc).available<c.wage*c.days)reasons.push(textOf('ui.garrison.no-budget'));
+  if(s.towns[c.loc].stock[0]<c.food+Math.ceil(lifeConfig.foodConsumption[1]*CONFIG.regionalEconomy.size[c.loc]/100))reasons.push(textOf('ui.garrison.no-food'));
   return reasons;
 }
 function garrisonShiftReasons(){
   if(blocked())return [blockedReason()];
   if(garrisonShiftAvailable(s.player))return [];
   const q=garrisonContract(s,s.player),i=garrisonWindow(q,s.worldMinute),next=q.started+(i+1)*MINUTES_PER_DAY;
-  return [(q.mask&(1<<i)?'本日班次已完成':'本日剩餘時間不足一班')+(i+1<GARRISON.days?'，下一班'+worldTimeLabel(next)+' 起':'，契約已無後續班次')];
+  const id='ui.garrison.'+(q.mask&(1<<i)?'done':'late');
+  return [i+1<GARRISON.days?textOf(id+'-next',{time:worldTimeLabel(next)}):textOf(id+'-last')];
 }
-function garrisonBarracksReasons(){return blocked()?[blockedReason()]:garrisonBarracksAvailable(s.player)?[]:['契約剩餘時間不足'];}
+function garrisonBarracksReasons(){return blocked()?[blockedReason()]:garrisonBarracksAvailable(s.player)?[]:[textOf('ui.garrison.short-rest')];}
 function hireGarrison(n){
   const q=garrisonQuote(n);if(!q)return false;const c=GARRISON;
   if(!settleAssetMoves([{from:townGoldCell(s.economy.accounts,c.loc,'background'),to:goldCell(q,'escrow',c.wage*c.days),amount:c.wage*c.days},{from:goodCell(s.towns[c.loc].stock,0,0,reservedMarketCapacity(s,c.loc,0,marketCap(0,c.loc))),to:goodCell(q,'food',0,c.food),amount:c.food}]))return false;
@@ -370,11 +371,11 @@ function garrisonNpcDecision(n){
 }
 function leaveGarrisonForTravel(){
   if(!garrisonContract(s,s.player))return true;
-  if(!askConfirm('離開北境要塞將提前解除駐防契約，未完成薪資及未用糧食退回。確定？'))return false;
+  if(!askConfirm(textOf('ui.confirm.garrison-leave')))return false;
   return closeGarrison(s.player);
 }
 function playerHireGarrison(){if(hireGarrison(s.player)){commit();return true;}return false;}
-function playerCancelGarrison(){if(blocked()||!garrisonContract(s,s.player)||!askConfirm('提前解除駐防契約？已完成班次保留報酬。'))return false;if(closeGarrison(s.player)){commit();return true;}return false;}
+function playerCancelGarrison(){if(blocked()||!garrisonContract(s,s.player)||!askConfirm(textOf('ui.confirm.garrison-cancel')))return false;if(closeGarrison(s.player)){commit();return true;}return false;}
 function validGarrisonState(w,model){
   const acts=[w.playerActivity,w.activityResult,...w.npcs.map(n=>n.npcActivity),...dormantVisitors(w).map(n=>n.npcActivity)].filter(Boolean);
   if(!modelSince(model,'bandit-v6'))return !Object.hasOwn(w,'garrisonState')&&acts.every(a=>!['garrison','barracks'].includes(a.kind));
