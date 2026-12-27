@@ -438,7 +438,7 @@ TEXT_LANGUAGES['en']={
   'ui.title.import':'Import Save',
   'ui.title.advanced':'Advanced Settings',
   'ui.title.seed':'World Seed',
-  'ui.title.seed-empty':'Leave blank for a random seed',
+  'ui.title.seed-empty':'Blank for random',
   'ui.title.note-time':'Activities, travel, and battles take time. The world changes as time passes.',
   'ui.title.note-save':'This version cannot read older saves. You’ll need to start a new journey. Your old save will stay in your browser.',
   'ui.tab.label':'Tabs',
