@@ -284,11 +284,12 @@ function equipmentDrop(n){
   const type=(hash&1)?'armor':'sword',item=Equipment.grant(s,n,type);
   if(item)log('journal.gear-looted',{who:n,gear:type,item:item.id});
 }
-function confirmEquippedTransfer(n,id,verb){
+// action is 'sell' or 'deliver'.
+function confirmEquippedTransfer(n,id,action){
   const g=gearActorView(n).gear;
   if(!g||!Object.values(g.slots).includes(id))return true;
   const item=g.items.find(i=>i.id===id);
-  return !!item&&askConfirm('即將'+verb+'已裝備的'+Equipment.types[item.type].name+' #'+id+'（'+item.durability+'/'+item.maxDurability+'），並卸下裝備。確定？');
+  return !!item&&askConfirm(textOf('ui.confirm.'+action+'-worn',{gear:item.type,id:String(id),now:String(item.durability),max:String(item.maxDurability)}));
 }
 function playerGearAction(action,id,tab){
   if(!s||blocked()||!CONFIG.equipment.enabled||playerOutsideTown()&&['buy','sell','repair'].includes(action))return false;
@@ -299,7 +300,7 @@ function playerGearAction(action,id,tab){
   if(action==='equip')ok=Equipment.equip(w,p,id);
   else if(action==='unequip')ok=Equipment.unequip(w,p,id);
   else if(action==='buy')ok=Equipment.buy(w,p,id);
-  else if(action==='sell'){if(!confirmEquippedTransfer(p,id,'出售'))return false;ok=Equipment.sell(w,p,id)}
+  else if(action==='sell'){if(!confirmEquippedTransfer(p,id,'sell'))return false;ok=Equipment.sell(w,p,id)}
   else if(action==='repair')ok=Equipment.repair(w,p,id);
   if(!ok)return false;
   s=w;

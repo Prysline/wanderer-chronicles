@@ -18,10 +18,15 @@ function checkTexts() {
     for (const id of new Set([...Object.keys(messages), ...Object.keys(table)])) {
       const line = table[id];
       if (!Object.hasOwn(messages, id)) problems.push(name + ': unknown message ' + id);
-      else if (typeof line !== 'string' || !line.trim()) (Object.hasOwn(unreleased, name) ? untranslated : problems).push(name + ': missing text for ' + id);
       else {
-        const used = [...new Set(Array.from(line.matchAll(/\{(\w+)\}/g), m => m[1]))].sort().join();
-        if (used !== Object.keys(messages[id]).sort().join()) problems.push(name + ': variables differ in ' + id);
+        // A sentence, or {one, other} chosen by the only count in it.
+        const plural = line !== null && typeof line === 'object', forms = plural ? [line.one, line.other] : [line];
+        if (forms.some(f => typeof f !== 'string' || !f.trim())) { (Object.hasOwn(unreleased, name) ? untranslated : problems).push(name + ': missing text for ' + id); continue; }
+        if (plural && (Object.keys(line).length !== 2 || Object.values(messages[id]).filter(kind => kind === 'count').length !== 1)) problems.push(name + ': singular and plural need exactly one count in ' + id);
+        for (const form of forms) {
+          const used = [...new Set(Array.from(form.matchAll(/\{(\w+)\}/g), m => m[1]))].sort().join();
+          if (used !== Object.keys(messages[id]).sort().join()) problems.push(name + ': variables differ in ' + id);
+        }
       }
     }
   }
@@ -31,7 +36,7 @@ function checkTexts() {
     read(file).split('\n').forEach((line, i) => {
       if (comparison.test(line)) problems.push(file + ':' + (i + 1) + ' compares displayed wording');
       if (/\b(?:log|battleMessage|endBattleRecord)\([^)]*[\u4e00-\u9fff]/.test(line)) problems.push(file + ':' + (i + 1) + ' writes wording into the journal');
-      for (const m of line.matchAll(/['"]((?:journal|battle|trade|rumor)\.[a-z-]*[a-z])['"]/g)) if (!Object.hasOwn(messages, m[1])) problems.push(file + ':' + (i + 1) + ' uses unknown message ' + m[1]);
+      for (const m of line.matchAll(/['"]((?:(?:journal|battle|trade|rumor|save|time|duration|place|list)\.|ui\.[a-z]+\.)[a-z-]*[a-z])['"]/g)) if (!Object.hasOwn(messages, m[1])) problems.push(file + ':' + (i + 1) + ' uses unknown message ' + m[1]);
     });
   if (untranslated.length) console.warn('Not translated yet\n' + untranslated.join('\n'));
   if (problems.length) throw new Error('Text check failed\n' + problems.join('\n'));
@@ -50,7 +55,8 @@ const slots = {
 for (const token of Object.keys(slots)) {
   if (template.split(token).length !== 2) throw new Error('Expected exactly one template slot: ' + token);
 }
-const html = Buffer.from(template.replace(/@@STYLE@@|@@SCRIPT@@/g, token => slots[token]), 'utf8');
+const page = preview ? template.replace('<html lang="zh-Hant">', `<html lang="${preview}">`) : template;
+const html = Buffer.from(page.replace(/@@STYLE@@|@@SCRIPT@@/g, token => slots[token]), 'utf8');
 const target = path.join(root, 'index.html');
 if (preview) {
   fs.writeFileSync(path.join(root, `index.${preview}.html`), html);

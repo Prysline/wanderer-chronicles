@@ -10,9 +10,13 @@ function materialRule(g){return CONFIG.materials[goodIds[g]]??null;}
 function validGood(g){return Number.isSafeInteger(g)&&g>=0&&g<goodIds.length;}
 function townId(i){return 'town-'+i;}
 // A name in the current language, or the game data's Chinese name.
-function nameOf(kind,id,name){return TEXT_NAMES[textLanguage]?.[kind][id]??name;}
+function nameOf(kind,id,name){return TEXT_NAMES[textLanguage]?.[kind]?.[id]??name;}
+// The start of a line on screen; sentences keep names as they are written.
+function upperStart(text){return TEXT_NAMES[textLanguage]?.capital?text.charAt(0).toUpperCase()+text.slice(1):text;}
 function withArticle(name){return (TEXT_NAMES[textLanguage]?.the??'')+name;}
-function placeText(id){const p=placeById(id),name=nameOf('place',id,p.name);return p.kind==='town'?name:withArticle(name);}
+// A place on its own, as in a heading or list; placeText is for the middle of a sentence.
+function placeName(id){return upperStart(nameOf('place',id,placeById(id).name));}
+function placeText(id){const name=nameOf('place',id,placeById(id).name);return placeById(id).kind==='town'?name:withArticle(name);}
 // How each kind of variable is checked in a save (w) and shown.
 const wholeNumber={valid:v=>Number.isSafeInteger(v)&&v>=0,show:String};
 const TEXT_VARIABLES={
@@ -69,15 +73,25 @@ function validCoded(group,v){
   if(!v||typeof v!=='object'||Array.isArray(v)||!hasText(group,v.id))return false;
   const {id,...values}=v;return validValues(group+'.'+id,values);
 }
+// A language may give {one, other} instead of one sentence; the message's only count picks the form.
+function sentenceOf(id,values){
+  const line=TEXT_LANGUAGES[textLanguage][id];if(typeof line==='string')return line;
+  const count=Object.keys(TEXT_MESSAGES[id]).find(k=>TEXT_MESSAGES[id][k]==='count');
+  return Number(values[count])===1?line.one:line.other;
+}
 // The sentence in order: plain text, and {id, text} wherever a person is named.
 function textPieces(id,values={}){
-  return TEXT_LANGUAGES[textLanguage][id].split(/\{(\w+)\}/).map((part,i)=>{
+  return sentenceOf(id,values).split(/\{(\w+)\}/).map((part,i,parts)=>{
     if(i%2===0)return part;
-    const kind=TEXT_MESSAGES[id][part],text=TEXT_VARIABLES[kind].show(values[part]);
+    const kind=TEXT_MESSAGES[id][part],shown=TEXT_VARIABLES[kind].show(values[part]);
+    // Screen text is always a line of its own; other messages may sit inside a sentence.
+    const text=i===1&&!parts[0]&&id.startsWith('ui.')&&['good','gear','place'].includes(kind)?upperStart(shown):shown;
     return kind==='person'?{id:values[part].id,text}:text;
   });
 }
 function textOf(id,values){return textPieces(id,values).map(p=>p.text??p).join('');}
+// Whole sentences shown one after another; some languages put a space between them.
+function joinSentences(...sentences){return sentences.filter(Boolean).join(TEXT_NAMES[textLanguage]?.gap??'');}
 // Only the player has no role; that name is the player's own words.
 function personText(n){return Object.hasOwn(n,'role')?n.nameText??textOf('person.'+n.name):n.name;}
 function validPersonText(n){return Object.hasOwn(n,'nameText')?typeof n.nameText==='string'&&!Object.hasOwn(n,'name'):hasText('person',n.name);}
