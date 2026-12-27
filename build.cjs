@@ -55,7 +55,8 @@ const slots = {
 for (const token of Object.keys(slots)) {
   if (template.split(token).length !== 2) throw new Error('Expected exactly one template slot: ' + token);
 }
-const html = Buffer.from(template.replace(/@@STYLE@@|@@SCRIPT@@/g, token => slots[token]), 'utf8');
+const page = preview ? template.replace('<html lang="zh-Hant">', `<html lang="${preview}">`) : template;
+const html = Buffer.from(page.replace(/@@STYLE@@|@@SCRIPT@@/g, token => slots[token]), 'utf8');
 const target = path.join(root, 'index.html');
 if (preview) {
   fs.writeFileSync(path.join(root, `index.${preview}.html`), html);
