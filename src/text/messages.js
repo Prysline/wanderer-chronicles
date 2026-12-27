@@ -772,6 +772,7 @@ const TEXT_MESSAGES={
   'ui.place.resource-brief':{good:'text',condition:'text'},
   'ui.place.resource-dated':{good:'text',condition:'text',time:'text'},
   'list.semicolon':{},
+  'list.slash':{},
   'ui.place.bandits':{},
   'ui.place.no-bandits':{},
   'ui.place.bandits-seen':{id:'text'},

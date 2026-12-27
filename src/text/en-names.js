@@ -4,6 +4,8 @@ TEXT_NAMES['en']={
   the:'the ',
   // Put between two sentences.
   gap:' ',
+  // A name standing alone, or opening a line on screen, starts with a capital.
+  capital:true,
   place:{
     'town-0':'Bluestone Town','town-1':'Whiteriver Port','town-2':'Redpine Village','town-3':'Grayrock City','town-4':'North Fort',
     woodland:'woodland',stream:'stream',riverbank:'riverbank',cave:'cave','cave-inner':'cave depths','abandoned-mine':'abandoned mine'
@@ -16,5 +18,22 @@ TEXT_NAMES['en']={
     afar:'Reach another town for the first time',towns:'Visit all five towns',savings:'Have 200 G',trust:'Complete 3 contracts',work:'Do your first odd job',
     duty:'Complete your first security or garrison duty',victory:'Defeat bandits for the first time',wild:'Enter a wild site for the first time',
     find:'Make your first discovery while exploring',month:'Survive 30 days'
+  },
+  attribute:{0:'Strength',1:'Agility',2:'Endurance',3:'Intellect',4:'Perception',5:'Charisma'},
+  skill:{0:'Melee',1:'Defense',2:'Gathering',3:'Trade',4:'Labor'},
+  goodClass:{food:'Food',herb:'Medicine',iron:'Materials',fur:'Materials',wood:'Materials'},
+  goodInfo:{
+    food:'A staple for everyday life on the road.',
+    herb:'A common herb used to treat minor wounds.',
+    iron:'Used to make and repair short swords, hunting knives, herb knives, and work tools.',
+    fur:'Used to make and repair leather armor.',
+    wood:'Towns use wood for fuel.'
+  },
+  gearInfo:{
+    sword:'A simple, easy-to-carry short sword for self-defense.',
+    armor:'Light leather armor that offers basic protection.',
+    huntingKnife:'A knife for preparing food in the wild.',
+    herbKnife:'A small knife for cutting plant roots, stems, and leaves.',
+    workTool:'A basic tool for everyday work in town.'
   }
 };

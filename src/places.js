@@ -74,7 +74,7 @@ function localRouteLabel(p){
 }
 function playerLocalLabel(){
   const l=s.playerLocal;
-  return l.path?textOf(s.playerActivity?.kind==='localTravel'?'place.moving':'place.stopped',{place:localRouteLabel(l.path)}):placeName(l.placeId);
+  return l.path?textOf(s.playerActivity?.kind==='localTravel'?'place.moving':'place.stopped',{place:upperStart(localRouteLabel(l.path))}):placeName(l.placeId);
 }
 function localTravelAllowed(kind){
   return !s.playerLocal||banditHuntEnabled()&&kind==='hunt'&&!!banditKnownHere(s,s.player)||['wait','rest','heal'].includes(kind)||kind==='explore'&&!s.playerLocal.path&&playerExplorationAvailable()||(!s.playerLocal.path&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).length>0);

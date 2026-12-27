@@ -11,10 +11,12 @@ function validGood(g){return Number.isSafeInteger(g)&&g>=0&&g<goodIds.length;}
 function townId(i){return 'town-'+i;}
 // A name in the current language, or the game data's Chinese name.
 function nameOf(kind,id,name){return TEXT_NAMES[textLanguage]?.[kind]?.[id]??name;}
+// The start of a line on screen; sentences keep names as they are written.
+function upperStart(text){return TEXT_NAMES[textLanguage]?.capital?text.charAt(0).toUpperCase()+text.slice(1):text;}
 function withArticle(name){return (TEXT_NAMES[textLanguage]?.the??'')+name;}
 // A place on its own, as in a heading or list; placeText is for the middle of a sentence.
-function placeName(id){return nameOf('place',id,placeById(id).name);}
-function placeText(id){const name=placeName(id);return placeById(id).kind==='town'?name:withArticle(name);}
+function placeName(id){return upperStart(nameOf('place',id,placeById(id).name));}
+function placeText(id){const name=nameOf('place',id,placeById(id).name);return placeById(id).kind==='town'?name:withArticle(name);}
 // How each kind of variable is checked in a save (w) and shown.
 const wholeNumber={valid:v=>Number.isSafeInteger(v)&&v>=0,show:String};
 const TEXT_VARIABLES={
@@ -79,9 +81,11 @@ function sentenceOf(id,values){
 }
 // The sentence in order: plain text, and {id, text} wherever a person is named.
 function textPieces(id,values={}){
-  return sentenceOf(id,values).split(/\{(\w+)\}/).map((part,i)=>{
+  return sentenceOf(id,values).split(/\{(\w+)\}/).map((part,i,parts)=>{
     if(i%2===0)return part;
-    const kind=TEXT_MESSAGES[id][part],text=TEXT_VARIABLES[kind].show(values[part]);
+    const kind=TEXT_MESSAGES[id][part],shown=TEXT_VARIABLES[kind].show(values[part]);
+    // Screen text is always a line of its own; other messages may sit inside a sentence.
+    const text=i===1&&!parts[0]&&id.startsWith('ui.')&&['good','gear','place'].includes(kind)?upperStart(shown):shown;
     return kind==='person'?{id:values[part].id,text}:text;
   });
 }

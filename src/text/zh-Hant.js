@@ -769,6 +769,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.place.resource-brief':'{good} · {condition}',
   'ui.place.resource-dated':'{good} · {condition}（{time}）',
   'list.semicolon':'；',
+  'list.slash':'／',
   'ui.place.bandits':'盜匪情報',
   'ui.place.no-bandits':'沒有發現盜匪',
   'ui.place.bandits-seen':'發現盜匪群體 #{id}',

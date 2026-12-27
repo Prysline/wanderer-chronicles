@@ -321,18 +321,39 @@ function mapFrame(point){
   const path=s.playerLocal?.path,c=path?mapArcPoint(mapLinkArc(localLinkById(path.roadId)),.5):point,w=470,h=262;
   return {zoom:true,frame:[clamp(c[0]-w/2,20,790-w),clamp(c[1]+22-h/2,0,430-h),w,h].map(v=>Math.round(v))};
 }
+// Names in letters run long, so each takes the freest side of its mark: below, above, right or left.
+// Sizes are those of the narrowest phone, in map units. Chinese names keep their fixed place.
+function mapLabelSpots(items,[left,top,width,height],k){
+  const seen=items.filter(([,[x,y]])=>x>=left&&x<=left+width&&y>=top&&y<=top+height),spots={};
+  const taken=seen.map(([,[x,y]])=>[x-13*k,y-13*k,x+13*k,y+13*k]);
+  for(const [key,[x,y],label,below] of seen){
+    if(!/^[ -~]+$/.test(label))continue;
+    const half=label.length*8.5,centre=(clamp(x,left+half*k,left+width-half*k)-x)/k;
+    const choices=[[centre,below],[centre,-22],[half+20,9],[-half-20,9]].map(([dx,dy])=>{
+      const box=[x+(dx-half)*k,y+(dy-24)*k,x+(dx+half)*k,y+(dy+6)*k];
+      const over=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
+      const size=(box[2]-box[0])*(box[3]-box[1]);
+      return {spot:[dx,dy],box,cost:taken.reduce((n,b)=>n+over(box,b),0)+2*(size-over(box,[left,top,left+width,top+height]))};
+    });
+    const best=choices.reduce((a,b)=>b.cost<a.cost?b:a);
+    spots[key]=best.spot;taken.push(best.box);
+  }
+  return spots;
+}
 function map(){
   const p=actorPlacePosition(s,s.player),point=mapPosition(p),{zoom,frame}=mapFrame(point),k=zoom?.62:1,targets=mapTargets(),known=s.player.placeKnowledge;
+  const places=Object.entries(known?.places??{}).filter(([id,v])=>v.located&&MAP_PLACES[id]);
+  const labels=mapLabelSpots([...towns.map((t,i)=>['town-'+i,MAP_TOWNS[i],townName(i),45]),...places.map(([id])=>[id,MAP_PLACES[id],placeName(id),36])],frame,k);
   const node=(key,[x,y],cls,mark,label,here)=>{
     const outside=x<frame[0]||x>frame[0]+frame[2]||y<frame[1]||y>frame[1]+frame[3];if(outside&&!targets[key])return '';
-    const to=targets[key],ask=!to&&!here&&!blocked(),half=label.length*17*k;
+    const to=targets[key],ask=!to&&!here&&!blocked(),half=label.length*17*k,free=labels[key];
     // Keep a name readable when its mark sits close to the edge of the frame.
     const shift=outside?0:(clamp(x,frame[0]+half,frame[0]+frame[2]-half)-x)/k,above=y+50*k>frame[1]+frame[3];
+    const dx=free?free[0]:shift,dy=free?free[1]:above?-22:cls==='town'?45:36;
     return '<g class="map-node '+cls+(here?' here':'')+(to?' reachable':'')+(ask?' asking':'')+(roadSetup&&key===(roadSetup.entry?'entry-'+roadSetup.entry:'town-'+roadSetup.to)?' chosen':'')+'" data-map="'+key+'" transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') scale('+k+')"'+
-      (to?' role="button" tabindex="0" aria-label="'+uiText('ui.map.go',{place:to.name})+'" onclick="'+to.action+'" onkeydown="mapKey(event)"':ask?' role="button" tabindex="0" aria-label="'+uiText(cls==='entry'&&x===point[0]&&y===point[1]?'ui.map.look':'ui.map.ask',{place:mapPointName(key)})+'" onclick="mapAskRoute(\''+key+'\')" onkeydown="mapKey(event)"':'')+'><circle class="map-hit" r="'+(cls==='entry'?36:48)+'"/><circle class="map-ring" r="'+(cls==='entry'?13:25)+'"/>'+mark+(label?'<text x="'+shift.toFixed(1)+'" y="'+(above?-22:cls==='town'?45:36)+'" text-anchor="middle">'+esc(label)+'</text>':'')+'</g>';
+      (to?' role="button" tabindex="0" aria-label="'+uiText('ui.map.go',{place:to.name})+'" onclick="'+to.action+'" onkeydown="mapKey(event)"':ask?' role="button" tabindex="0" aria-label="'+uiText(cls==='entry'&&x===point[0]&&y===point[1]?'ui.map.look':'ui.map.ask',{place:mapPointName(key)})+'" onclick="mapAskRoute(\''+key+'\')" onkeydown="mapKey(event)"':'')+'><circle class="map-hit" r="'+(cls==='entry'?36:48)+'"/><circle class="map-ring" r="'+(cls==='entry'?13:25)+'"/>'+mark+(label?'<text x="'+dx.toFixed(1)+'" y="'+dy+'" text-anchor="middle">'+esc(label)+'</text>':'')+'</g>';
   };
   const links=(known?.routes??[]).map(localLinkById).filter(Boolean);
-  const places=Object.entries(known?.places??{}).filter(([id,v])=>v.located&&MAP_PLACES[id]);
   return '<svg id="road-map" class="'+(zoom?'zoom':'')+'" viewBox="'+frame.join(' ')+'" role="group" aria-label="'+uiText(zoom?'ui.map.near':'ui.map.world')+'">'+mapScenery+
     '<g aria-hidden="true">'+roadProfiles.map(r=>'<path class="map-road'+(roadSetup&&roadBetween(s.player.loc,roadSetup.to)===r||p.kind==='road'&&p.roadId===r.id?' chosen':'')+'" d="'+mapArcPath(mapRoadArc(r))+'"/>').join('')+
     links.map(l=>'<path class="map-trail" d="'+mapArcPath(mapLinkArc(l))+'"/>').join('')+'</g>'+
@@ -426,7 +447,7 @@ function knownPlacesMarkup(){
     const resources=knownResources(id).map(r=>r.at?uiText('ui.place.resource-dated',{good:r.name,condition:r.state,time:r.at}):uiText('ui.place.resource-brief',{good:r.name,condition:r.state})).join(uiText('list.semicolon'));
     return '<div class="row"><div><strong>'+esc(placeName(id))+'</strong><small> · '+uiText(p.visited?'ui.place.visited':p.located?'ui.place.located':'ui.place.heard')+'</small>'+(resources?'<div class="muted">'+resources+'</div>':'')+'</div></div>';
   });
-  const routes=k.routes.filter(id=>localLinkById(id)).map(id=>{const l=localLinkById(id);return '<div class="muted">'+esc(endpointName(l.a)+' ↔ '+endpointName(l.b))+'</div>';});
+  const routes=k.routes.filter(id=>localLinkById(id)).map(id=>{const l=localLinkById(id);return '<div class="muted">'+esc(upperStart(endpointName(l.a))+' ↔ '+endpointName(l.b))+'</div>';});
   return '<details id="known-places"><summary>'+uiText('ui.place.known')+'</summary>'+items.join('')+(routes.length?'<small>'+uiText('ui.place.known-trails')+'</small>'+routes.join(''):'')+'</details>';
 }
 // Each button names its destination and leaves at once, like the same place on the map.
@@ -486,10 +507,10 @@ function compactGearEffect(i){
   return '<span title="'+esc(gearEffect(i))+'" aria-label="'+esc(gearEffect(i))+'">'+label+'</span>';
 }
 function townName(i){return placeName(townId(i));}
-function gearName(type){return TEXT_VARIABLES.gear.show(type);}
+function gearName(type){return upperStart(TEXT_VARIABLES.gear.show(type));}
 const attributeNames=()=>DATA.attributeNames.map((name,i)=>nameOf('attribute',i,name));
 const skillNames=()=>DATA.skillNames.map((name,i)=>nameOf('skill',i,name));
-function goodName(id){return nameOf('good',id,goods[goodIds.indexOf(id)]);}
+function goodName(id){return upperStart(nameOf('good',id,goods[goodIds.indexOf(id)]));}
 function goodClass(g){return nameOf('goodClass',goodIds[g],DATA.consumableInfo[g].sub);}
 function goodEffect(g){return g===0?textOf('ui.item.food-effect'):g===1?textOf('ui.item.herb-effect',{n:String(CONFIG.survival.herbRecovery)}):''}
 function detailLink(name,kind,id,owner,context){
@@ -660,12 +681,12 @@ function orderPanelMarkup(w){
       [textOf('ui.order.material-own',{good,qty:q.qty}),true];
     const notes=blocked()?[[blockedReason()]]:[material,...reasons.map(r=>[r==='order.short-gold'?textOf('ui.order.short-gold',{total:q.total}):
       r==='order.full'?textOf('ui.order.full',{max:c.maxOpen}):''])];
-    const name=TEXT_VARIABLES.gear.show(type),quote=textOf('ui.order.quote',{good,qty:q.qty,fee:q.fee,days:q.days});
+    const name=gearName(type),quote=textOf('ui.order.quote',{good,qty:q.qty,fee:q.fee,days:q.days});
     return '<div class="gear-row order-row"><div class="gear-line"><span class="gear-name"><strong>'+esc(name)+'</strong></span><span class="gear-effect">'+esc(quote)+'</span></div>'+gearNotes(notes)+btn(esc(textOf('ui.order.place',{total:q.total})),"runMarketOrder('place','"+type+"')",reasons.length>0)+'</div>';
   }).join('');
   const mine=here.map(o=>{
     const pick=['ready','waiting','listed'].includes(orderSeen(w,o));
-    const name=TEXT_VARIABLES.gear.show(o.type)+' #'+o.id;
+    const name=gearName(o.type)+' #'+o.id;
     return '<div class="gear-row order-row" data-order-id="'+o.id+'"><div class="gear-line"><span class="gear-name"><strong>'+esc(name)+'</strong></span><span class="gear-effect">'+esc(orderStateText(w,o))+'</span></div>'+(pick?btn(esc(textOf('ui.order.collect')),"runMarketOrder('collect',"+o.id+")",blocked()):'')+'</div>';
   }).join('');
   return '<h3>'+esc(textOf('ui.order.title'))+'</h3><small>'+esc(textOf('ui.order.intro',{keep:c.keepDays}))+'</small><div class="gear-list">'+rows+'</div><h3>'+esc(textOf('ui.order.local-title',{count,max:c.maxOpen}))+'</h3><div class="gear-list">'+(mine||'<small>'+esc(textOf('ui.order.local-empty'))+'</small>')+'</div>';
@@ -1044,8 +1065,8 @@ function rumorSeen(r){const days=s.day-worldDayAt(r.at);return days?textOf('rumo
 function rumorsMarkup(){
   const groups=[...placeDefinitions.filter(p=>p.kind==='town'),...roadProfiles,...placeDefinitions.filter(p=>p.kind!=='town')].map(p=>[p.id,s.rumors.filter(r=>rumorScope(r)===p.id)]).filter(([,list])=>list.length);
   return '<div class="panel" id="rumors"><h2>'+textOf('rumor.title')+'</h2>'+(groups.length?'<small>'+textOf('rumor.note',{days:CONFIG.rumor.days})+'</small>':'<small>'+textOf('rumor.empty')+'</small>')+
-    groups.map(([id,list])=>'<section class="rumor-group"><h3>'+esc(TEXT_VARIABLES.area.show(id))+'</h3>'+list.sort((a,b)=>b.at-a.at||RUMOR_ORDER.indexOf(a.kind)-RUMOR_ORDER.indexOf(b.kind)).map(r=>
-      '<div class="rumor"><span>'+moneyMarkup(rumorContent(r))+'</span><small>'+rumorSource(r)+(r.kind==='place'||r.source==='own'&&r.at===s.worldMinute?'':' · '+rumorSeen(r))+'</small></div>').join('')+'</section>').join('')+'</div>';
+    groups.map(([id,list])=>'<section class="rumor-group"><h3>'+esc(upperStart(TEXT_VARIABLES.area.show(id)))+'</h3>'+list.sort((a,b)=>b.at-a.at||RUMOR_ORDER.indexOf(a.kind)-RUMOR_ORDER.indexOf(b.kind)).map(r=>
+      '<div class="rumor"><span>'+moneyMarkup(upperStart(rumorContent(r)))+'</span><small>'+rumorSource(r)+(r.kind==='place'||r.source==='own'&&r.at===s.worldMinute?'':' · '+rumorSeen(r))+'</small></div>').join('')+'</section>').join('')+'</div>';
 }
 function diaryMarkup(){
   if(!s.chronicle)return journalMarkup();
@@ -1144,7 +1165,7 @@ const lifeConditions=['hp','stamina','both'];
 function lifeConditionText(condition){return textOf('ui.life.until-'+(lifeConditions.includes(condition)?condition:'points'));}
 function activityGoal(a){
   if(a.kind==='travel')return roadRouteLabel(a);
-  if(a.kind==='localTravel'&&s.playerLocal?.path)return localRouteLabel(s.playerLocal.path);
+  if(a.kind==='localTravel'&&s.playerLocal?.path)return upperStart(localRouteLabel(s.playerLocal.path));
   if(a.stop.mode==='condition')return lifeConditionText(a.stop.condition);
   if(a.stop.mode==='income')return textOf('ui.activity.goal-income',{wage:a.wage,target:a.stop.target});
   if(a.stop.mode==='amount')return a.kind==='work'?textOf('ui.activity.goal-work',{done:a.produced,target:a.stop.target}):textOf('ui.activity.goal-gather',{good:a.kind,done:a.produced,target:a.stop.target});
@@ -1347,7 +1368,7 @@ function lifeAdjustmentForm(){
 function externalEconomyPanel(){
   if(!externalEconomyEnabled()||playerOutsideTown())return '';
   const i=s.player.loc,x=s.externalEconomy.rows[i],traded=a=>a.filter((_,g)=>!materialRule(g)?.local),sum=a=>a.reduce((v,k)=>v+BigInt(k),0n).toString();
-  return '<details class="panel" id="external-economy"><summary>'+uiText('ui.economy.title')+'</summary><small>'+uiText('ui.economy.note')+'</small><div class="muted">'+uiText('ui.economy.industry',{income:String(x.revenue),upkeep:String(x.maintenance),unpaid:String(x.unmetMaintenance)})+'</div>'+(defenseSupportEnabled()&&i===GARRISON.loc?'<div class="muted">'+uiText('ui.economy.defense',{total:String(s.externalEconomy.defenseSupport),days:String(defenseSupportQuote().period),amount:String(defenseSupportQuote().amount)})+'</div>':'')+'<div class="muted">'+uiText('ui.economy.trade',{out:traded(x.exports).join('／'),earned:sum(x.exportGold),bought:traded(x.imports).join('／'),spent:sum(x.importGold)})+'</div></details>';
+  return '<details class="panel" id="external-economy"><summary>'+uiText('ui.economy.title')+'</summary><small>'+uiText('ui.economy.note')+'</small><div class="muted">'+uiText('ui.economy.industry',{income:String(x.revenue),upkeep:String(x.maintenance),unpaid:String(x.unmetMaintenance)})+'</div>'+(defenseSupportEnabled()&&i===GARRISON.loc?'<div class="muted">'+uiText('ui.economy.defense',{total:String(s.externalEconomy.defenseSupport),days:String(defenseSupportQuote().period),amount:String(defenseSupportQuote().amount)})+'</div>':'')+'<div class="muted">'+uiText('ui.economy.trade',{out:traded(x.exports).join(textOf('list.slash')),earned:sum(x.exportGold),bought:traded(x.imports).join(textOf('list.slash')),spent:sum(x.importGold)})+'</div></details>';
 }
 function garrisonPanel(){
   if(!garrisonEnabled()||s.player.loc!==GARRISON.loc||playerOutsideTown())return '';

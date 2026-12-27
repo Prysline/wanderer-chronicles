@@ -341,3 +341,19 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
   .book.ended:has(#page-trip:not([hidden])) .end-notice{display:none}
   #title-screen{display:flex;flex-direction:column}#title-screen h1{font-size:60px;margin:40px 0 24px 32px;align-self:flex-start}#title-screen .intro{width:auto;margin:auto 20px 28px;place-self:auto}
 }
+
+/* English words are longer: gear buttons get room, on phones below their row. */
+html:lang(en) #person-dialog .inventory-list{--inventory-cols:minmax(0,1.25fr) minmax(0,1fr) minmax(0,5.1em) 4.6em}
+html:lang(en) #person-dialog .equip-list{--inventory-cols:3.6em minmax(0,1.3fr) minmax(0,1fr) minmax(0,5.1em) 4.6em}
+html:lang(en) #person-dialog .inventory-effect{white-space:normal;overflow-wrap:normal}
+html:lang(en) #person-dialog #equipment-market .gear-line{grid-template-columns:minmax(0,1.1fr) minmax(0,1.1fr) auto}
+@media(max-width:420px){
+  .fight-stamp.words{font-size:11px}
+  html:lang(en) #person-dialog .inventory-list,html:lang(en) #person-dialog .equip-list{--inventory-cols:minmax(0,1.25fr) minmax(0,1fr) 4.7em}
+  html:lang(en) #person-dialog .inventory-row{grid-template-areas:"name effect value" "action action action"}
+  html:lang(en) #person-dialog .equip-row{grid-template-areas:"slot effect value" "name effect value" "action action action"}
+  html:lang(en) #person-dialog .equip-row.inventory-head{grid-template-areas:"name effect value"}
+  html:lang(en) #person-dialog .inventory-row .inventory-action{grid-area:action;text-align:right}
+  html:lang(en) #person-dialog .inventory-head .inventory-action,html:lang(en) #person-dialog .inventory-action:not(:has(button)){display:none}
+}
+@media(max-width:360px){html:lang(en) .map-node text{font-size:29px}html:lang(en) .map-node.site text{font-size:26px}}
