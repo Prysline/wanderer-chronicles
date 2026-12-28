@@ -1128,7 +1128,7 @@ function restoreMainUI(v){
 let lifeAdjust=null,roadSetup=null;
 const LIFE_ADJUST_PREF_KEY='wanderer_life_adjust_v1';
 let lifeAdjustPrefs={};
-function adjustmentDefaults(kind){return {kind,mode:'time',minutes:String(lifeConfig.duration[kind]),target:'1',income:'1',condition:kind==='explore'?'points':'both',limit:'',error:'',resourceId:gatherRulesEnabled()?gatherSelection(s,s.player,kind)?.id??'':''};}
+function adjustmentDefaults(kind){return {kind,mode:'time',minutes:String(lifeConfig.duration[kind]),target:'1',income:'1',condition:kind==='explore'?'points':isGatherKind(kind)?'scarce':'both',limit:'',error:'',resourceId:gatherRulesEnabled()?gatherSelection(s,s.player,kind)?.id??'':''};}
 function readLifeAdjustment(kind){
   let prefs=lifeAdjustPrefs;
   try{const stored=JSON.parse(localStorage.getItem(LIFE_ADJUST_PREF_KEY));if(stored&&typeof stored==='object'&&!Array.isArray(stored))prefs=stored;}catch(e){}
@@ -1139,8 +1139,8 @@ function readLifeAdjustment(kind){
   if(positive(p.target))d.target=p.target;
   if(positive(p.income))d.income=p.income;
   if(positive(p.limit))d.limit=p.limit;
-  if(['hp','stamina','both'].includes(p.condition))d.condition=p.condition;
-  if(p.mode==='time'||(p.mode==='amount'&&LIFE_PRODUCTION.includes(kind))||(p.mode==='income'&&kind==='work')||(p.mode==='condition'&&(kind==='rest'||kind==='explore'&&knownSpecialPoints().length)))d.mode=p.mode;
+  if(kind==='rest'&&['hp','stamina','both'].includes(p.condition))d.condition=p.condition;
+  if(p.mode==='time'||(p.mode==='amount'&&LIFE_PRODUCTION.includes(kind))||(p.mode==='income'&&kind==='work')||(p.mode==='condition'&&(kind==='rest'||gatherRulesEnabled()&&isGatherKind(kind)||kind==='explore'&&knownSpecialPoints().length)))d.mode=p.mode;
   return d;
 }
 function rememberLifeAdjustment(a){
@@ -1162,7 +1162,7 @@ function render(){const v=captureMainUI();if(renderedJourney!==s){diaryView=s?.d
 function lifeName(kind){return textOf('ui.life.'+kind);}
 function activityDisplayName(kind){return textOf(kind==='hunt'?'ui.life.hunt-prepare':'ui.life.'+kind);}
 const lifeConditions=['hp','stamina','both'];
-function lifeConditionText(condition){return textOf('ui.life.until-'+(lifeConditions.includes(condition)?condition:'points'));}
+function lifeConditionText(condition){return textOf('ui.life.until-'+([...lifeConditions,'scarce'].includes(condition)?condition:'points'));}
 function activityGoal(a){
   if(a.kind==='travel')return roadRouteLabel(a);
   if(a.kind==='localTravel'&&s.playerLocal?.path)return upperStart(localRouteLabel(s.playerLocal.path));
@@ -1193,7 +1193,7 @@ function interruptedRemainder(){
   if(!r||r.reason!=='road-meeting'||r.outcome!=='interrupted'||!s.playerRoad||blocked()||!roadLifeAllowed(s.playerRoad,r.kind))return null;
   const duration=r.duration-(r.endMinute-r.startMinute),stop={...r.stop};
   if(stop.mode==='amount')stop.target-=r[r.kind];
-  if(duration<1||!validLifeStop(r.kind,stop)||stop.mode==='condition'&&lifeGoalMet({stop})||lifeActionReason(r.kind,r.resourceId))return null;
+  if(duration<1||!validLifeStop(r.kind,stop)||lifeStopMet(r.kind,stop,r.resourceId)||lifeActionReason(r.kind,r.resourceId))return null;
   return {kind:r.kind,duration,stop,resourceId:r.resourceId??null};
 }
 function resumeInterruptedActivity(){
@@ -1244,15 +1244,15 @@ function lifeAdjustmentPlan(a){
   const stop=a.mode==='income'?{mode:'income',target:Number(a.income)}:a.mode==='amount'?{mode:'amount',target:Number(a.target)}:a.mode==='condition'?{mode:'condition',condition:a.condition}:{mode:'time'};
   if(!validLifeStop(a.kind,stop))return null;
   const duration=a.mode==='time'?Number(a.minutes):a.limit===''?null:Number(a.limit);
-  const limit=duration===null?defaultActivityLimit(a.kind,stop):duration;
-  if(stop.mode==='condition'&&lifeGoalMet({stop}))return {stop,duration,limit:0,met:true};
+  const limit=duration===null?defaultActivityLimit(a.kind,stop,a.resourceId):duration;
+  if(lifeStopMet(a.kind,stop,a.resourceId))return {stop,duration,limit:0,met:true};
   if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(s.worldMinute+limit))return null;
   return {stop,duration,limit,met:false};
 }
 function lifeAdjustmentEstimate(a){
   const plan=lifeAdjustmentPlan(a);
   if(!plan)return {text:textOf('ui.estimate.invalid'),zero:false,invalid:true};
-  if(plan.met)return {text:textOf('ui.estimate.met'),zero:false,met:true};
+  if(plan.met)return {text:textOf(plan.stop.condition==='scarce'?'ui.estimate.already-scarce':'ui.estimate.met'),zero:false,met:true};
   const {stop,limit}=plan;
   let expected=limit,result='',zero=false,short='',notice='',count=0,pay=0,available=null,target=Infinity;
   if(LIFE_PRODUCTION.includes(a.kind)){
@@ -1277,14 +1277,17 @@ function lifeAdjustmentEstimate(a){
       if(d&&d.type!=='ordinary'&&playerObservationEnabled())notice=textOf('ui.estimate.seen',{seen:lastSeenText(d)});
     }
   }else if(stop.mode==='condition')expected=Math.min(limit,defaultActivityLimit(a.kind,stop));
+  // How long the stock lasts is not known, so only the latest end is told.
+  const lead=stop.condition==='scarce'?textOf('ui.estimate.until-scarce',{time:durationText(limit)}):'';
   const time=durationText(expected),ends=worldTimeLabel(s.worldMinute+expected),detail=a.kind==='work'?textOf('ui.estimate.ends-work',{time:ends,n:available}):textOf('ui.estimate.ends',{time:ends});
-  const text=(result?textOf('ui.estimate.time-result',{time,result}):textOf('ui.estimate.time',{time}))+' '+detail+(notice?' '+notice:'');
+  const text=lead?lead+(notice?' '+notice:''):(result?textOf('ui.estimate.time-result',{time,result}):textOf('ui.estimate.time',{time}))+' '+detail+(notice?' '+notice:'');
   const warningResult=a.kind==='work'?textOf('ui.warning.income',{pay}):result;
-  return {text,time,result,detail,notice,zero,short,expected,plan,count,pay,target,warningResult};
+  return {text,lead,time,result,detail,notice,zero,short,expected,plan,count,pay,target,warningResult};
 }
 function estimateLifeAdjustment(a){return lifeAdjustmentEstimate(a).text;}
 function lifeEstimateMarkup(est){
   if(est.invalid||est.met)return '<span'+(est.invalid?' class="alert"':'')+'>'+esc(est.text)+'</span>';
+  if(est.lead)return '<span>'+esc(est.lead)+'</span>'+(est.notice?'<span class="alert life-estimate-notice">'+esc(est.notice)+'</span>':'');
   return '<span>'+(est.result?uiMarkup('ui.estimate.time-result',{time:est.time},'result','<span'+(est.zero?' class="alert"':'')+'>'+esc(est.result)+'</span>'):uiText('ui.estimate.time',{time:est.time}))+'</span><span class="life-estimate-detail">'+esc(est.detail)+'</span>'+(est.notice?'<span class="alert life-estimate-notice">'+esc(est.notice)+'</span>':'');
 }
 function updateLifeAdjust(key,value){
@@ -1352,16 +1355,17 @@ function lifeAdjustmentSummary(a){
   const plan=lifeAdjustmentPlan(a);
   if(a.mode==='time')return durationText(Number(a.minutes));
   let text=a.mode==='condition'?lifeConditionText(a.condition):a.mode==='income'?textOf('ui.life.sum-income',{income:a.income}):a.kind==='work'?textOf('ui.life.sum-work',{n:a.target}):textOf('ui.life.sum-gather',{good:a.kind,n:a.target});
-  if(['amount','income'].includes(a.mode)||a.limit!=='')text+=' · '+textOf('ui.life.sum-limit',{time:plan&&!plan.met?durationText(plan.limit):textOf('duration.unknown')});
+  const scarce=a.mode==='condition'&&a.condition==='scarce';
+  if(['amount','income'].includes(a.mode)||(scarce?!plan?.met:a.limit!==''))text+=' · '+textOf('ui.life.sum-limit',{time:plan&&!plan.met?durationText(plan.limit):textOf('duration.unknown')});
   return text;
 }
 function lifeAdjustmentForm(){
   if(!lifeAdjust||blocked())return '';
-  const a=lifeAdjust,modes=[['time',textOf('ui.life.by-time')],...(LIFE_PRODUCTION.includes(a.kind)?[['amount',lifeAmountText(a.kind,'mode')]]:a.kind==='rest'?[['condition',textOf('ui.life.by-condition')]]:a.kind==='explore'&&knownSpecialPoints().length?[['condition',lifeConditionText('points')]]:[]),...(a.kind==='work'?[['income',textOf('ui.life.by-income')]]:[])],est=lifeAdjustmentEstimate(a);
+  const a=lifeAdjust,modes=[['time',textOf('ui.life.by-time')],...(LIFE_PRODUCTION.includes(a.kind)?[['amount',lifeAmountText(a.kind,'mode')],...(gatherRulesEnabled()&&isGatherKind(a.kind)?[['condition',lifeConditionText('scarce')]]:[])]:a.kind==='rest'?[['condition',textOf('ui.life.by-condition')]]:a.kind==='explore'&&knownSpecialPoints().length?[['condition',lifeConditionText('points')]]:[]),...(a.kind==='work'?[['income',textOf('ui.life.by-income')]]:[])],est=lifeAdjustmentEstimate(a);
   const field=(key,label,value,required=true)=>'<label>'+label+'<input type="number" name="'+key+'" min="1" step="1" '+(required?'required':'')+' value="'+esc(value)+'" oninput="updateLifeAdjust(\''+key+'\',this.value)"></label>';
   const choices=gatherRulesEnabled()?knownGatherTargets(s,s.player,a.kind):[],selection=choices.length>1?'<label>'+uiText('ui.life.target')+'<select aria-label="'+uiText('ui.life.target')+'" onchange="updateLifeAdjust(\'resourceId\',this.value)">'+choices.map(d=>'<option value="'+esc(d.id)+'" '+(d.id===a.resourceId?'selected':'')+'>'+esc(d.type!=='ordinary'&&playerObservationEnabled()?textOf('ui.life.target-seen',{target:gatherTargetName(d),seen:lastSeenText(d)}):resourceStock(s,d.id)===0?textOf('ui.life.target-empty',{target:gatherTargetName(d)}):gatherTargetName(d))+'</option>').join('')+'</select></label>':'';
   return '<form id="life-adjust" class="life-adjust" onsubmit="return submitLifeAdjust(event)"><strong>'+uiText('ui.life.adjust-title',{activity:lifeName(a.kind)})+'</strong>'+selection+'<label>'+uiText('ui.life.stop-by')+'<select aria-label="'+uiText('ui.life.stop-by')+'" onchange="setLifeAdjustMode(this.value)">'+modes.map(([v,label])=>'<option value="'+v+'" '+(a.mode===v?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>'+
-    (a.mode==='time'?field('minutes',uiText('ui.life.minutes'),a.minutes):a.mode==='amount'?field('target',esc(lifeAmountText(a.kind,'field')),a.target):a.mode==='income'?field('income',uiText('ui.life.income'),a.income):a.kind==='explore'?'':'<label>'+uiText('ui.life.by-condition')+'<select aria-label="'+uiText('ui.life.by-condition')+'" onchange="updateLifeAdjust(\'condition\',this.value)">'+lifeConditions.map(v=>'<option value="'+v+'" '+(a.condition===v?'selected':'')+'>'+esc(lifeConditionText(v))+'</option>').join('')+'</select></label>')+
+    (a.mode==='time'?field('minutes',uiText('ui.life.minutes'),a.minutes):a.mode==='amount'?field('target',esc(lifeAmountText(a.kind,'field')),a.target):a.mode==='income'?field('income',uiText('ui.life.income'),a.income):a.kind!=='rest'?'':'<label>'+uiText('ui.life.by-condition')+'<select aria-label="'+uiText('ui.life.by-condition')+'" onchange="updateLifeAdjust(\'condition\',this.value)">'+lifeConditions.map(v=>'<option value="'+v+'" '+(a.condition===v?'selected':'')+'>'+esc(lifeConditionText(v))+'</option>').join('')+'</select></label>')+
     (a.mode==='time'?'':field('limit',uiText('ui.life.limit'),a.limit,false))+
     '<button type="submit">'+uiText('ui.life.start')+'</button><button type="button" class="alt" onclick="resetLifeAdjustment()">'+uiText('ui.life.reset')+'</button><small id="life-estimate">'+lifeEstimateMarkup(est)+'</small>'+(a.error?'<small class="alert">'+esc(a.error)+'</small>':'')+'</form>';
 }
