@@ -485,6 +485,7 @@ const TEXT_MESSAGES={
   'ui.self.note':{},
   // 設定
   'ui.settings.display':{},
+  'ui.settings.language':{},
   'ui.settings.theme':{},
   'ui.settings.theme-day':{},
   'ui.settings.theme-night':{},

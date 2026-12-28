@@ -465,6 +465,7 @@ TEXT_LANGUAGES['en']={
   'ui.self.open':'Character Stats',
   'ui.self.note':'Check skill progress and manage your gear and items. Time pauses while this window is open.',
   'ui.settings.display':'Display',
+  'ui.settings.language':'Language',
   'ui.settings.theme':'Theme',
   'ui.settings.theme-day':'Day',
   'ui.settings.theme-night':'Night',

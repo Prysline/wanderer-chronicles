@@ -317,6 +317,7 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
 #title-screen h1{position:relative;writing-mode:vertical-rl;font-size:clamp(58px,11vh,104px);line-height:1;letter-spacing:.14em;white-space:nowrap;color:var(--ink);margin:9vh 0 0 9vw}
 /* A name of several words runs across, one word to a line. */
 #title-screen h1.words{writing-mode:horizontal-tb;width:min-content;white-space:normal;font-size:clamp(36px,12vw,76px);letter-spacing:.02em}
+#title-screen .title-language{position:absolute;top:20px;right:9vw;z-index:1}#title-screen .choice button{background:var(--paper)}#title-screen .choice button[aria-pressed=true]{background:var(--ink)}
 #title-screen .intro{position:relative;place-self:end;width:min(380px,100% - 48px);margin:24px 9vw 9vh 24px;padding:22px 24px;background:var(--paper);border:1px solid var(--ink)}
 .intro .title-lead{margin:0 0 16px;font-family:var(--serif);font-size:18px}.intro label{display:block;margin:10px 0}.intro small{display:block;margin-top:8px}.unreadable-save{margin:14px 0;padding:10px 12px;border:1px solid var(--alert)}.unreadable-save p{margin:0 0 8px}
 @media(max-width:820px){
@@ -339,7 +340,7 @@ button.hud-name[aria-current],button.hud-settings[aria-current]{border-color:var
   .fight-moves{position:fixed;left:0;right:0;bottom:0;z-index:6;margin:0;padding:9px 12px;background:var(--paper2);border-top:1px solid var(--ink)}.fight-moves.single{grid-template-columns:minmax(0,1fr)}.fight-moves button{padding:8px 4px}
   .book.spread{padding-bottom:80px}.book.spread #page-fight{padding-bottom:6px}.book.spread #page-lines,.book.spread #page-self,.book.spread #page-set{padding:8px 12px 12px}#page-lines .battle-lines{display:flex;flex-direction:column-reverse;max-height:none;overflow:visible}#page-lines .battle-lines>div:first-child{border-bottom:0}
   .book.ended:has(#page-trip:not([hidden])) .end-notice{display:none}
-  #title-screen{display:flex;flex-direction:column}#title-screen h1{font-size:60px;margin:40px 0 24px 32px;align-self:flex-start}#title-screen .intro{width:auto;margin:auto 20px 28px;place-self:auto}
+  #title-screen{display:flex;flex-direction:column}#title-screen .title-language{position:relative;top:auto;right:auto;align-self:flex-end;margin:16px 20px 0 0}#title-screen h1{font-size:60px;margin:8px 0 24px 32px;align-self:flex-start}#title-screen .intro{width:auto;margin:auto 20px 28px;place-self:auto}
 }
 
 /* English words are longer: gear buttons get room, on phones below their row. */

@@ -1505,7 +1505,17 @@ function renderLifeFrame(){
 }
 // Display preferences only. They never enter the journey or its save.
 const UI_PREF_KEY='wanderer_ui_pref_v1',UI_TABS=['trip','town','people','self','diary','set'];
-const uiPref={tab:'trip',theme:'paper',size:'normal',closed:[]};
+const uiPref={tab:'trip',theme:'paper',size:'normal',lang:'zh-Hant',closed:[]};
+// Each language is offered under its own name.
+const UI_LANGUAGES=[['zh-Hant','中文'],['en','English']];
+// A new player starts in the browser's language: Chinese for any kind of Chinese, English for the rest.
+// Anyone who already has something stored by the game stays in Chinese until they choose.
+function firstLanguage(){
+  if(typeof window==='undefined')return 'zh-Hant';
+  try{if(Object.keys(localStorage).some(k=>k.startsWith('wanderer_')))return 'zh-Hant';}catch(e){}
+  const wanted=window.navigator?.languages?.[0]??window.navigator?.language??'zh';
+  return /^zh\b/i.test(wanted)?'zh-Hant':'en';
+}
 // Collapsible page sections, open by default; uiPref.closed lists the ones the player closed.
 const FOLD_SECTIONS=['market','todo','quests'];
 function sectionOpen(key){return !uiPref.closed.includes(key)}
@@ -1515,13 +1525,20 @@ function foldSection(key,id,title,body){
   return '<section class="fold-section" id="'+id+'" aria-labelledby="'+id+'-title"><h3 id="'+id+'-title"><button type="button" class="local-people-toggle" aria-expanded="'+open+'" aria-controls="'+id+'-body" onclick="toggleSection(\''+key+'\')">'+title+'<span aria-hidden="true">'+esc(textOf(open?'ui.fold.collapse':'ui.fold.expand'))+'</span></button></h3><div id="'+id+'-body"'+(open?'':' hidden')+'>'+body+'</div></section>';
 }
 function readUiPreference(){
+  let chosen=false;
   try{
     const p=JSON.parse(localStorage.getItem(UI_PREF_KEY));
+    if(UI_LANGUAGES.some(([id])=>id===p?.lang)){uiPref.lang=p.lang;chosen=true;}
     if(UI_TABS.includes(p?.tab))uiPref.tab=p.tab;
     if(['paper','night'].includes(p?.theme))uiPref.theme=p.theme;
     if(['normal','large'].includes(p?.size))uiPref.size=p.size;
     if(Array.isArray(p?.closed))uiPref.closed=FOLD_SECTIONS.filter(k=>p.closed.includes(k));
   }catch(e){}
+  if(!chosen){
+    uiPref.lang=firstLanguage();
+    // Kept at once, or the journey saved next would look like an existing player's.
+    if(uiPref.lang!=='zh-Hant')saveUiPreference();
+  }
 }
 function saveUiPreference(){try{localStorage.setItem(UI_PREF_KEY,JSON.stringify(uiPref));}catch(e){}}
 // The open book shows the trip page beside another tab; narrow screens show one page.
@@ -1541,14 +1558,32 @@ function setTab(k){
   uiPref.tab=k;saveUiPreference();applyTab();window.scrollTo(0,0);return true;
 }
 function applyDisplay(){
+  textLanguage=uiPref.lang;
   const root=document.documentElement;if(!root?.dataset)return;
-  root.dataset.theme=uiPref.theme;root.dataset.size=uiPref.size;
+  root.dataset.theme=uiPref.theme;root.dataset.size=uiPref.size;root.lang=uiPref.lang;document.title=textOf('ui.title.name');
   document.querySelectorAll('[data-pref]').forEach(e=>e.setAttribute('aria-pressed',String(uiPref[e.dataset.pref]===e.dataset.value)));
   measureJourneyStatus();
 }
 function setDisplay(key,value){
   if(!({theme:['paper','night'],size:['normal','large']}[key]?.includes(value)))return false;
   uiPref[key]=value;saveUiPreference();applyDisplay();return true;
+}
+function setLanguage(id){
+  if(!UI_LANGUAGES.some(([k])=>k===id))return false;
+  if(id===uiPref.lang)return true;
+  uiPref.lang=id;saveUiPreference();applyDisplay();
+  if(s){render();return true;}
+  // The title page is drawn again: keep what was typed and which button was used.
+  const field=k=>document.getElementById(k),name=field('name')?.value??'',seed=field('seed')?.value??'',open=!!field('title-advanced')?.open;
+  render();
+  if(field('name'))field('name').value=name;
+  if(field('seed'))field('seed').value=seed;
+  if(field('title-advanced'))field('title-advanced').open=open;
+  document.querySelector('[data-lang="'+id+'"]')?.focus({preventScroll:true});
+  return true;
+}
+function languageChoice(){
+  return '<span class="choice" role="group" aria-label="'+uiText('ui.settings.language')+'">'+UI_LANGUAGES.map(([id,name])=>'<button type="button" data-lang="'+id+'" lang="'+id+'" aria-pressed="'+(uiPref.lang===id)+'" onclick="setLanguage(\''+id+'\')">'+name+'</button>').join('')+'</span>';
 }
 readUiPreference();applyDisplay();
 wideLayout?.addEventListener?.('change',()=>{if(s)applyTab();});
@@ -1585,14 +1620,14 @@ function selfPanel(){
 const GAME_VERSION='0.4-C';
 function settingsPanel(){
   const choice=(key,label,values)=>'<div class="row"><strong>'+label+'</strong><span class="choice" role="group" aria-label="'+label+'">'+values.map(([v,n])=>'<button type="button" data-pref="'+key+'" data-value="'+v+'" aria-pressed="'+(uiPref[key]===v)+'" onclick="setDisplay(\''+key+'\',\''+v+'\')">'+n+'</button>').join('')+'</span></div>';
-  return '<div class="panel" id="settings-panel"><h2>'+uiText('ui.tab.set')+'</h2><h3>'+uiText('ui.settings.display')+'</h3>'+choice('theme',uiText('ui.settings.theme'),[['paper',uiText('ui.settings.theme-day')],['night',uiText('ui.settings.theme-night')]])+choice('size',uiText('ui.settings.size'),[['normal',uiText('ui.settings.size-normal')],['large',uiText('ui.settings.size-large')]])+
+  return '<div class="panel" id="settings-panel"><h2>'+uiText('ui.tab.set')+'</h2><h3>'+uiText('ui.settings.display')+'</h3><div class="row"><strong>'+uiText('ui.settings.language')+'</strong>'+languageChoice()+'</div>'+choice('theme',uiText('ui.settings.theme'),[['paper',uiText('ui.settings.theme-day')],['night',uiText('ui.settings.theme-night')]])+choice('size',uiText('ui.settings.size'),[['normal',uiText('ui.settings.size-normal')],['large',uiText('ui.settings.size-large')]])+
     '<h3>'+uiText('ui.settings.save')+'</h3><div class="row"><div><strong>'+uiText('ui.settings.autosave')+'</strong><br><small>'+uiText('ui.settings.autosave-note')+'</small></div><span class="'+(storageError?'alert':'muted')+'">'+uiText(storageError?'ui.settings.autosave-failed':'ui.settings.autosave-on')+'</span></div>'+
     '<div class="row"><div><strong>'+uiText('ui.settings.backup')+'</strong><br><small>'+uiText('ui.settings.backup-note')+'</small></div><div class="actions">'+btn(uiText('ui.settings.export'),'exportSave()')+btn(uiText('ui.settings.import'),'importSave()')+'</div></div>'+
     '<h3>'+uiText('ui.settings.journey')+'</h3><div class="row"><strong>'+uiText('ui.title.seed')+'</strong><span id="world-seed">'+s.seed+'</span></div><div class="row"><div><strong>'+uiText('ui.settings.restart')+'</strong><br><small>'+uiText('ui.settings.restart-note')+'</small></div>'+btn(uiText('ui.settings.restart-button'),'resetGame()',false,'danger')+'</div>'+
     '<h3>'+uiText('ui.settings.about')+'</h3><p class="muted">'+uiText('ui.settings.about-note',{version:GAME_VERSION})+'</p></div>';
 }
 function titleMarkup(){
-  return '<div id="title-screen"><svg class="title-map" viewBox="60 0 700 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+mapScenery+roadProfiles.map(r=>'<path class="map-road" d="'+mapArcPath(mapRoadArc(r))+'"/>').join('')+MAP_TOWNS.map(([x,y])=>'<g transform="translate('+x+' '+y+')">'+mapTownMark+'</g>').join('')+'</svg><h1'+(textOf('ui.title.name').includes(' ')?' class="words"':'')+'>'+uiText('ui.title.name')+'</h1>'+
+  return '<div id="title-screen"><svg class="title-map" viewBox="60 0 700 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+mapScenery+roadProfiles.map(r=>'<path class="map-road" d="'+mapArcPath(mapRoadArc(r))+'"/>').join('')+MAP_TOWNS.map(([x,y])=>'<g transform="translate('+x+' '+y+')">'+mapTownMark+'</g>').join('')+'</svg><div class="title-language">'+languageChoice()+'</div><h1'+(textOf('ui.title.name').includes(' ')?' class="words"':'')+'>'+uiText('ui.title.name')+'</h1>'+
     '<form class="intro" onsubmit="startFromTitle();return false"><p class="title-lead">'+uiText('ui.title.lead-world')+'<br>'+uiText('ui.title.lead-you')+'</p><label>'+uiText('ui.title.your-name')+'<input id="name" maxlength="24" placeholder="'+uiText('ui.title.default-name')+'"></label>'+
     (unreadableSave===null?'':'<div class="unreadable-save" role="alert"><p>'+esc(textOf('save.unreadable'))+'</p><button type="button" class="alt" onclick="exportUnreadableSave()">'+esc(textOf('save.unreadable-export'))+'</button></div>')+
     '<div class="actions"><button type="submit" class="main">'+uiText('ui.title.start')+'</button><button type="button" onclick="importSave()">'+uiText('ui.title.import')+'</button></div>'+
@@ -1608,13 +1643,14 @@ function townPanel(open,active){const t=s.towns[s.player.loc];return `${playerOu
 // Display-only memory of the fight on screen. The save keeps the battle and its messages,
 // so a reload resumes the fight; only the comparison with its start is then unknown.
 let fightView=null;
+// The result can stay on screen while the language changes, so its wording is made when it is drawn.
 const gearPlain=i=>gearName(i.type)+' #'+i.id;
 function trackFight(){
   const b=s?.battle,p=s?.player;
   if(b){
     if(fightView?.world===s&&!fightView.result&&fightView.battle===b)return false;
     fightView={world:s,battle:b,hunt:b.hunt,banditId:b.banditId??null,fresh:b.hp===b.max&&!s.battleRecord?.lines.length,minute:s.worldMinute,hp:p.hp,gold:p.gold,herb:p.herb,
-      gear:(p.gear?.items??[]).map(i=>({id:i.id,name:gearPlain(i),durability:i.durability,worn:Object.values(p.gear.slots).includes(i.id)})),
+      gear:(p.gear?.items??[]).map(i=>({id:i.id,type:i.type,durability:i.durability,worn:Object.values(p.gear.slots).includes(i.id)})),
       quests:s.quests.filter(q=>q.type==='hunt'&&q.status==='active'&&!q.done).map(q=>q.id),side:null,result:null};
     return true;
   }
@@ -1626,23 +1662,23 @@ function trackFight(){
   fightView.result=fightResult(fightView,outcome);fightView.side=null;return true;
 }
 function fightResult(f,outcome){
-  const p=s.player,rows=[],items=p.gear?.items??[],change=(a,b)=>f.fresh?a+' → '+b:String(b);
-  rows.push([textOf('ui.stat.hp'),textOf('ui.fight.of',{now:change(f.hp,p.hp),max:String(p.maxhp)})]);
-  if(p.gold>f.gold)rows.push([textOf('ui.fight.gold'),(p.gold-f.gold)+' G']);
-  if(p.herb!==f.herb)rows.push([textOf('ui.stat.herb'),f.herb+' → '+p.herb]);
+  const p=s.player,rows=[],items=p.gear?.items??[],say=(id,values)=>()=>textOf(id,values),change=(a,b)=>f.fresh?a+' → '+b:String(b);
+  rows.push([say('ui.stat.hp'),say('ui.fight.of',{now:change(f.hp,p.hp),max:String(p.maxhp)})]);
+  if(p.gold>f.gold){const won=(p.gold-f.gold)+' G';rows.push([say('ui.fight.gold'),()=>won]);}
+  if(p.herb!==f.herb){const left=f.herb+' → '+p.herb;rows.push([say('ui.stat.herb'),()=>left]);}
   for(const g of f.gear.filter(g=>g.worn)){
     const now=items.find(i=>i.id===g.id);
-    if(!now)rows.push([g.name,textOf('ui.fight.gear-lost'),true]);
-    else rows.push([g.name,textOf(now.durability?'ui.fight.gear-now':'ui.fight.gear-broken',{now:change(g.durability,now.durability),max:String(now.maxDurability)}),!now.durability]);
+    if(!now)rows.push([()=>gearPlain(g),say('ui.fight.gear-lost'),true]);
+    else rows.push([()=>gearPlain(g),say(now.durability?'ui.fight.gear-now':'ui.fight.gear-broken',{now:change(g.durability,now.durability),max:String(now.maxDurability)}),!now.durability]);
   }
-  for(const i of items)if(!f.gear.some(g=>g.id===i.id))rows.push([textOf('ui.fight.gear'),gearPlain(i)]);
+  for(const i of items)if(!f.gear.some(g=>g.id===i.id))rows.push([say('ui.fight.gear'),()=>gearPlain(i)]);
   // Only a hunt shows the group itself; on the road the traveller cannot tell how many remain.
   const gone=f.banditId!==null&&!banditGroupById(s,f.banditId);
-  if(f.hunt&&f.banditId!==null)rows.push([textOf('ui.fight.group'),textOf(outcome==='fled'?'ui.fight.group-stays':gone?'ui.fight.group-gone':'ui.fight.group-less')]);
+  if(f.hunt&&f.banditId!==null)rows.push([say('ui.fight.group'),say(outcome==='fled'?'ui.fight.group-stays':gone?'ui.fight.group-gone':'ui.fight.group-less')]);
   for(const id of f.quests){
     const q=s.quests.find(q=>q.id===id);if(!q)continue;
-    if(q.done)rows.push([textOf('ui.fight.quest'),textOf('ui.fight.quest-done',{quest:questName(q),place:townId(q.to)})]);
-    else if(f.hunt&&f.banditId!==null&&q.banditId===f.banditId)rows.push([textOf('ui.fight.quest'),textOf('ui.fight.quest-open',{quest:questName(q)})]);
+    if(q.done)rows.push([say('ui.fight.quest'),()=>textOf('ui.fight.quest-done',{quest:questName(q),place:townId(q.to)})]);
+    else if(f.hunt&&f.banditId!==null&&q.banditId===f.banditId)rows.push([say('ui.fight.quest'),()=>textOf('ui.fight.quest-open',{quest:questName(q)})]);
   }
   return {outcome,minutes:f.fresh?s.worldMinute-f.minute:null,rows};
 }
@@ -1662,7 +1698,7 @@ function fightGear(){
 function fightMarkup(){
   const b=s.battle,r=fightView?.result;
   if(r)return '<div id="fight-result"><div class="fight-head">'+fightStamp(textOf(r.outcome==='victory'?'ui.fight.stamp-won':'ui.fight.stamp-fled'),r.outcome!=='victory')+'<div><h2 tabindex="-1">'+uiText(r.outcome==='victory'?'ui.fight.won':'ui.fight.fled')+'</h2>'+(r.minutes?'<small>'+uiText('ui.fight.took',{time:durationText(r.minutes)})+'</small>':'')+'</div></div><dl>'+
-    r.rows.map(([k,v,bad])=>'<div class="row"><dt>'+esc(k)+'</dt><dd'+(bad?' class="alert"':'')+'>'+esc(v)+'</dd></div>').join('')+'</dl><div class="fight-moves single"><button type="button" class="main" onclick="closeFightResult()">'+uiText('ui.fight.go-on')+'</button></div></div>';
+    r.rows.map(([k,v,bad])=>'<div class="row"><dt>'+esc(k())+'</dt><dd'+(bad?' class="alert"':'')+'>'+esc(v())+'</dd></div>').join('')+'</dl><div class="fight-moves single"><button type="button" class="main" onclick="closeFightResult()">'+uiText('ui.fight.go-on')+'</button></div></div>';
   const p=s.player,herb=p.hp===p.maxhp?uiText('ui.life.hp-full'):p.herb<CONFIG.survival.herbCost?uiText('ui.fight.no-herb'):'';
   const move=(name,action,note,reason='',cls='')=>'<button type="button" class="'+cls+'" aria-label="'+name+'" aria-describedby="fight-'+action+'" onclick="'+action+'()" '+(reason?'disabled':'')+'><strong>'+name+'</strong><small id="fight-'+action+'"'+(reason?' class="alert"':'')+'>'+(reason||note)+'</small></button>';
   return '<div class="fight-head">'+fightStamp(textOf(b.hunt?'ui.fight.stamp-hunt':'ui.fight.stamp-met'))+'<div><h2 tabindex="-1">'+uiText(b.hunt?'ui.fight.title-hunt':'ui.fight.title-met')+'</h2><small>'+uiText(b.hunt?'ui.fight.intro-hunt':'ui.fight.intro-met')+'</small></div></div>'+

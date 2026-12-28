@@ -207,8 +207,14 @@ function earlierQuestLayout(html,current,seen){
   if(removed)seen.add('layout.quests');
   return {html:html.replace('<div class="panel"></div>',''),rows:contractRows(removed)};
 }
+// The settings offer a language since the earlier release.
+function withoutLanguage(html,seen){
+  const [rest,row]=cutOut(html,'<div class="row"><strong>語言</strong>','div');
+  assert(row.includes('data-lang="en"'));seen.add('settings.language');return rest;
+}
 function samePage(old,seen,where){
-  const mine=earlierQuestLayout(now.app.innerHTML,true,seen),theirs=earlierQuestLayout(old.app.innerHTML,false,seen);
+  const page=old.app.innerHTML.includes('data-lang="en"')?now.app.innerHTML:withoutLanguage(now.app.innerHTML,seen);
+  const mine=earlierQuestLayout(page,true,seen),theirs=earlierQuestLayout(old.app.innerHTML,false,seen);
   for(const row of mine.rows)assert(theirs.rows.includes(row),where+': contract row differs\n'+row);
   // Off the town page only contracts in hand are listed now; contracts on offer are taken from the person summary.
   const outside=now.run('playerOutsideTown()');
