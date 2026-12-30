@@ -31,11 +31,14 @@ try {
   ok(run());
   assert.notDeepEqual(fs.readFileSync(target), expected, 'source edits must reach output');
   ok(run('--check'));
-  const zh = path.join(tmp, 'src/text/zh-Hant.js'), rules = path.join(tmp, 'src/core.js');
+  const zh = path.join(tmp, 'src/text/zh-Hant.js'), en = path.join(tmp, 'src/text/en.js'), rules = path.join(tmp, 'src/core.js');
   for (const [file, change, message] of [
     [zh, t => t.replace("'action.rest':'休息恢復體力',", ''), /missing text for action\.rest/],
     [zh, t => t.replace('抵達{town}', '抵達{place}'), /variables differ in action\.arrive/],
     [zh, t => t.replace("'action.rest':", "'action.nap':'小睡','action.rest':"), /unknown message action\.nap/],
+    // Every language on the page is complete.
+    [en, t => t.replace(/  'action\.rest':.*\r?\n/, ''), /en: missing text for action\.rest/],
+    [en, t => t.replace('Arriving in {town}', 'Arriving in {place}'), /en: variables differ in action\.arrive/],
     [rules, t => t + "\nfunction wrong(n){return n.role==='商人';}\n", /core\.js:\d+ compares displayed wording/],
     [rules, t => t + "\nfunction wrong(){log('下雨了。');}\n", /core\.js:\d+ writes wording into the journal/],
     [rules, t => t + "\nfunction wrong(){log('journal.rain');}\n", /core\.js:\d+ uses unknown message journal\.rain/],
@@ -53,18 +56,6 @@ try {
     assert.match(failed.stderr, message);
     fs.writeFileSync(file, original);
   }
-  // An unfinished language is listed without stopping the build, but a wrong variable still fails.
-  const en = path.join(tmp, 'src/text/en.js'), english = fs.readFileSync(en, 'utf8');
-  fs.writeFileSync(en, english.replace(/  'action\.rest':.*\r?\n/, ''));
-  const partial = run();
-  ok(partial);
-  assert.match(partial.stderr, /Not translated yet\nen: missing text for action\.rest/);
-  fs.writeFileSync(en, english.replace('Arriving in {town}', 'Arriving in {place}'));
-  const wrong = run();
-  assert.notEqual(wrong.status, 0);
-  assert.match(wrong.stderr, /en: variables differ in action\.arrive/);
-  fs.writeFileSync(en, english);
-  assert.notEqual(run('--preview-lang=xx').status, 0);
   ok(run());
   console.log('PASS: text tables and wording comparisons are checked');
   console.log('PASS: single-file generation, reproducibility, missing/stale output rejection and rebuild');

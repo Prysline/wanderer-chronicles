@@ -13,6 +13,8 @@ HTML = LIVE_HTML
 FIX = ROOT / "baseline/v0.1/fixtures"
 OUT = ROOT / "acceptance-results"
 OUT.mkdir(exist_ok=True)
+# A new player gets the language of the browser; these checks read the Chinese page.
+LOCALE = "zh-TW"
 legacy_initial = json.loads((FIX / "seed12345_initial.json").read_text(encoding="utf-8"))
 
 def player_life_fixture(loc):
@@ -271,7 +273,7 @@ def assert_local_people(page, journey):
 def personal_trade_checks(p):
     """Actual local UI actions and rendered trade screens before legacy date checks."""
     browser = p.chromium.launch()
-    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    page = browser.new_page(locale=LOCALE,viewport={"width": 1280, "height": 800})
     errors = []
     dialogs = {"accept": True, "messages": []}
     attach(page, errors, dialogs, legacy_npc=True)
@@ -384,7 +386,7 @@ def personal_trade_checks(p):
 
 def personal_contract_checks(p):
     browser = p.chromium.launch()
-    page = browser.new_page(viewport={"width":1280,"height":800})
+    page = browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors, dialogs = [], {"accept":True,"messages":[]}
     attach(page,errors,dialogs,legacy_npc=True)
     try:
@@ -475,7 +477,7 @@ def personal_contract_checks(p):
 def fold_section_checks(p):
     """To-do, contract board and market sections: contents, order, folding remembered outside the save, focus and scroll."""
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     pref=lambda:page.evaluate("JSON.parse(localStorage.getItem('wanderer_ui_pref_v1'))")
@@ -554,7 +556,7 @@ def fold_section_checks(p):
 def custom_order_checks(p):
     """Market tabs and gear made to order through real controls: placing asks first, the window keeps its tab, the order sits in the to-do section, collecting is free."""
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     try:
@@ -628,7 +630,7 @@ def custom_order_checks(p):
 
 def long_delivery_checks(p):
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs,legacy_npc=True)
     try:
@@ -688,7 +690,7 @@ def long_delivery_checks(p):
 
 def polish_checks(p):
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs,legacy_npc=True)
     try:
@@ -841,7 +843,7 @@ def polish_checks(p):
 
 def interaction_refinement_checks(p):
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs,legacy_npc=True)
     try:
@@ -983,7 +985,7 @@ def interaction_refinement_checks(p):
 
 def minute_life_ui_checks(p):
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     try:
@@ -1054,7 +1056,7 @@ def minute_life_ui_checks(p):
 
 def life_preference_ui_checks(p):
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     try:
@@ -1232,7 +1234,7 @@ def life_preference_ui_checks(p):
 
 def npc_life_ui_checks(p):
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     try:
@@ -1364,7 +1366,7 @@ def npc_life_ui_checks(p):
 
 def road_mode_ui_checks(p):
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":760})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":760})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     try:
@@ -1549,7 +1551,7 @@ def map_ui_checks(p):
     dot="() => {const e=document.getElementById('road-player-dot');return [Number(e.getAttribute('cx')),Number(e.getAttribute('cy'))];}"
     try:
         for width,way in ((1280,"mouse"),(1280,"keyboard"),(390,"touch"),(320,"keyboard")):
-            context=browser.new_context(viewport={"width":width,"height":760},has_touch=way=="touch")
+            context=browser.new_context(locale=LOCALE,viewport={"width":width,"height":760},has_touch=way=="touch")
             page=context.new_page()
             attach(page,errors,{"accept":True,"messages":[]})
             page.goto(HTML.as_uri())
@@ -1675,7 +1677,7 @@ def road_entrance_checks(p):
     errors=[]
     try:
         for width,way in ((1280,"keyboard"),(390,"touch"),(320,"touch")):
-            context=browser.new_context(viewport={"width":width,"height":760},has_touch=way=="touch")
+            context=browser.new_context(locale=LOCALE,viewport={"width":width,"height":760},has_touch=way=="touch")
             page=context.new_page()
             attach(page,errors,{"accept":True,"messages":[]})
             page.goto(LIVE_HTML.as_uri())
@@ -1771,7 +1773,7 @@ def road_entrance_checks(p):
 
 def place_exploration_ui_checks(p):
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":760},accept_downloads=True)
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":760},accept_downloads=True)
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     try:
@@ -1916,7 +1918,7 @@ def offline_checks(p):
     dialogs = {"accept": True, "messages": []}
     with tempfile.TemporaryDirectory() as profile:
         def open_context():
-            c = p.chromium.launch_persistent_context(profile, headless=True, accept_downloads=True)
+            c = p.chromium.launch_persistent_context(profile, locale=LOCALE, headless=True, accept_downloads=True)
             c.set_offline(True)
             return c
         context = open_context()
@@ -2763,7 +2765,7 @@ def offline_checks(p):
             assert state(page)==storage(page)==today
             # Real touch events in a separate mobile Chromium context.
             touch_browser = p.chromium.launch()
-            touch_context = touch_browser.new_context(has_touch=True, is_mobile=True, viewport={"width":320,"height":600})
+            touch_context = touch_browser.new_context(locale=LOCALE,has_touch=True, is_mobile=True, viewport={"width":320,"height":600})
             touch_context.set_offline(True)
             touch_page = touch_context.new_page()
             attach(touch_page, errors, dialogs, legacy_npc=True)
@@ -2797,7 +2799,7 @@ def offline_checks(p):
 
 def pages_checks(p):
     browser = p.chromium.launch()
-    page = browser.new_page()
+    page = browser.new_page(locale=LOCALE)
     errors = []
     dialogs = {"accept": True, "messages": []}
     attach(page, errors, dialogs)
@@ -2828,7 +2830,7 @@ def pages_checks(p):
 def fight_page_checks(p):
     """Hunt, road encounter, reload, flight and death on the full-page fight of the released game."""
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     shown=lambda:page.locator(".page:visible").evaluate_all("e=>e.map(x=>x.dataset.page)")
@@ -3004,7 +3006,7 @@ def fight_page_checks(p):
 def page_content_checks(p):
     """What each tab lists, from town to road to a wild place, on the released game."""
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":900})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":900})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     people=lambda scope:page.locator(f"{scope} button.person-name").evaluate_all("b=>b.map(x=>Number(x.getAttribute('onclick').match(/\\d+/)[0]))")
@@ -3139,7 +3141,7 @@ def page_content_checks(p):
 def journey_diary_checks(p):
     """Goals, recap and surveys of the released game, including a save from before they existed."""
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     goals,recap=page.locator("#diary-goals"),page.locator("#diary-recap")
@@ -3241,7 +3243,7 @@ def journey_diary_checks(p):
 def rumor_ui_checks(p):
     """Asking in town and talking to people with real clicks, the rumors page, and an older save."""
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     rumors,reply=page.locator("#rumors"),page.locator(".rumor-reply")
@@ -3327,7 +3329,7 @@ def rumor_ui_checks(p):
 def page_question_checks(p):
     """Every question and notice is part of the page, also in an embedded viewer that refuses browser dialogs."""
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1000,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1000,"height":800})
     errors=[];native=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
     page.on("dialog",lambda d:(native.append(d.message),d.accept()))
@@ -3450,7 +3452,7 @@ def page_question_checks(p):
 def resource_observation_ui_checks(p):
     """At a known special point the player checks it on purpose, and plans only with what they last saw."""
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     page.goto(LIVE_HTML.as_uri())
@@ -3505,7 +3507,7 @@ def resource_observation_ui_checks(p):
 def playtest_fix_ui_checks(p):
     """Close-up map is named and can be widened; standing at an entrance says so; gathering shows the known condition."""
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     page.goto(LIVE_HTML.as_uri())
@@ -3578,7 +3580,7 @@ def playtest_fix_ui_checks(p):
 def journey_stress_checks(p):
     """Keyboard-only play keeps its place; long names and full lists fit narrow phones."""
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     focused=lambda:page.evaluate("document.activeElement===document.body?null:(document.activeElement.getAttribute('aria-label')||document.activeElement.textContent).trim()")
@@ -3673,10 +3675,52 @@ def journey_stress_checks(p):
     finally:
         browser.close()
 
+def language_checks(p):
+    """The language switch on the title page and in the settings, and the language a new player starts in."""
+    browser=p.chromium.launch()
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    pref=lambda page:page.evaluate("JSON.parse(localStorage.getItem('wanderer_ui_pref_v1'))?.lang")
+    shown=lambda page:page.evaluate("[document.documentElement.lang,document.title]")
+    chinese,english=["zh-Hant","旅人紀事"],["en","Traveler’s Chronicle"]
+    try:
+        for locale,expected in (("zh-TW",chinese),("zh-CN",chinese),("en-US",english),("ja-JP",english)):
+            page=browser.new_page(locale=locale,viewport={"width":390,"height":760})
+            page.goto(LIVE_HTML.as_uri())
+            assert shown(page)==expected,(locale,shown(page))
+            page.close()
+        page=browser.new_page(locale="en-US",viewport={"width":320,"height":760})
+        attach(page,errors,dialogs)
+        page.goto(LIVE_HTML.as_uri())
+        page.locator("#name").fill("Ada")
+        page.locator("#title-advanced summary").click()
+        page.locator("#seed").fill("42")
+        page.get_by_role("button",name="中文",exact=True).click()
+        assert shown(page)==chinese and pref(page)=="zh-Hant"
+        assert page.locator("#name").input_value()=="Ada" and page.locator("#seed").input_value()=="42"
+        assert page.evaluate("document.activeElement.dataset.lang")=="zh-Hant"
+        page.reload()
+        assert shown(page)==chinese
+        page.get_by_role("button",name="English",exact=True).click()
+        page.locator("#name").fill("Ada")
+        page.get_by_role("button",name="Set Out",exact=True).click()
+        before=state(page)
+        page.evaluate("setTab('set')")
+        for name,expected in (("中文",chinese),("English",english)):
+            page.locator("#settings-panel").get_by_role("button",name=name,exact=True).click()
+            assert shown(page)==expected and state(page)==before
+            assert page.evaluate("document.activeElement.dataset.lang")==expected[0]
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.reload()
+        assert shown(page)==english and state(page)==before
+        assert not errors,errors
+        passed("language switch: first language, title page, settings, reload and an unchanged save")
+    finally:
+        browser.close()
+
 def book_shell_checks(p):
     """Tabs, settings and colours of the book layout, on the released game."""
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={"width":1280,"height":800})
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors,dialogs=[],{"accept":True,"messages":[]}
     attach(page,errors,dialogs)
     shown=lambda:page.locator(".page:visible").evaluate_all("e=>e.map(x=>x.dataset.page)")
@@ -3716,7 +3760,7 @@ def book_shell_checks(p):
         page.get_by_role("button",name="夜間",exact=True).click()
         assert page.evaluate("getComputedStyle(document.body).backgroundColor")!=paper
         page.reload()
-        assert pref()==dict(tab="set",theme="night",size="large",closed=[]) and shown()==["trip","set"]
+        assert pref()==dict(tab="set",theme="night",size="large",lang="zh-Hant",closed=[]) and shown()==["trip","set"]
         for name in ("夜間","大"):
             expect(page.get_by_role("button",name=name,exact=True)).to_have_attribute("aria-pressed","true")
         assert state(page)==storage(page)==before
@@ -3787,7 +3831,7 @@ def book_shell_checks(p):
 
 def selected_release_checks(p, mode):
     browser = p.chromium.launch()
-    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    page = browser.new_page(locale=LOCALE,viewport={"width": 1280, "height": 800})
     errors = []
     dialogs = {"accept": True, "messages": []}
     attach(page, errors, dialogs)
@@ -3862,7 +3906,7 @@ def selected_release_checks(p, mode):
 def material_ui_checks(p):
     """Iron and fur on the real pages, and a stored save this version cannot read."""
     browser = p.chromium.launch()
-    page = browser.new_page(viewport={"width":1280,"height":800})
+    page = browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     def shots(name, target=None):
@@ -4046,6 +4090,7 @@ if __name__ == "__main__":
             selected_release_checks(p, mode)
             if mode == "offline":
                 material_ui_checks(p)
+                language_checks(p)
                 book_shell_checks(p)
                 page_content_checks(p)
                 fight_page_checks(p)

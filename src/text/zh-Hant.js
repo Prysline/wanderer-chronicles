@@ -482,6 +482,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.self.note':'查看技能進度，管理裝備與物品。查看期間時間暫停。',
   // 設定
   'ui.settings.display':'顯示',
+  'ui.settings.language':'語言',
   'ui.settings.theme':'配色',
   'ui.settings.theme-day':'日間',
   'ui.settings.theme-night':'夜間',
