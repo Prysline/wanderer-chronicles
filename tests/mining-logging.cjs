@@ -68,6 +68,47 @@ function player(){
   console.log('PASS: the player cuts wood and mines, with a tool, unfinished work, saves and sale');
 }
 
+// The player may stop once a place's stock turns scarce, whoever took the last of the plenty.
+function scarce(){
+  const g=load(),{run}=g,stop={mode:'condition',condition:'scarce'},id='town-0:wood';
+  const begin=(kind='wood',minutes=null,target=null)=>run('startLifeActivity')(kind,minutes,{...stop},null,'steady','passive',target);
+  const bare=p=>{p.gear.slots.tool=null;p.gear.items=p.gear.items.filter(i=>i.type!=='workTool');};
+  // Eight at most, so three left is the first scarce count: five pieces are cut.
+  let w=quiet(g,0),p=w.player;bare(p);w.placeState.stocks[id]=8;const r0=w.r;
+  assert(begin());assert.equal(w.playerActivity.duration,600);assert(run('validRelease')(copy(w)));
+  run('advanceLifeActivity')(600);let r=w.activityResult;
+  assert.equal(p.wood,5);assert.equal(w.placeState.stocks[id],3);assert.deepEqual([r.outcome,r.reason,r.endMinute-r.startMinute],['completed','resource-scarce',300]);
+  assert(run('validRelease')(copy(w)));run('render()');assert(g.app.innerHTML.includes('資源已變稀少'));
+  // It cannot be chosen again while scarce; time still works, and the screen says so.
+  assert.equal(begin(),false);
+  const plan=o=>run('lifeAdjustmentEstimate')({...run('adjustmentDefaults')('wood'),mode:'condition',...o});
+  assert.equal(plan({}).met,true);assert.equal(run('lifeAdjustmentSummary')({...run('adjustmentDefaults')('wood'),mode:'condition'}),'資源變稀少時');assert(plan({}).text.includes('資源已經稀少'));assert(run("startLifeActivity('wood',60)"));run('finishLifeActivity')('interrupted');
+  // A limit ends it first. The forecast never tells the hidden count.
+  w.placeState.stocks[id]=8;const full=JSON.stringify(plan({}).text);w.placeState.stocks[id]=5;assert.equal(JSON.stringify(plan({}).text),full);
+  assert(begin('wood',60));run('advanceLifeActivity')(60);assert.deepEqual([w.activityResult.outcome,w.activityResult.reason,w.placeState.stocks[id]],['stopped','time-limit',4]);
+  // Somebody else's cutting counts too, before the player's own piece is done.
+  w=quiet(g,0);p=w.player;bare(p);w.placeState.stocks[id]=4;const n=w.npcs.find(x=>!run('isVisitor')(x));n.loc=0;delete n.npcActivity;assert(run('startNpcActivity')(n,'wood','cut-wood'));n.npcProgress.wood=3000;
+  assert(begin());run('advanceLifeActivity')(240);r=w.activityResult;
+  assert.equal(r.reason,'resource-scarce');assert.equal(p.wood,0);assert(r.endMinute-r.startMinute<60&&p.lifeProgress.wood>0);assert.equal(w.placeState.stocks[id],3);
+  // Paused and loaded again it still ends the same way.
+  w=quiet(g,0);bare(w.player);w.placeState.stocks[id]=8;assert(begin());run('advanceLifeActivity')(90);g.s=run('hydrateJourney')(copy(w));assert.equal(g.s.playerActivity.state,'paused');assert(run('resumeWaitActivity()'));
+  assert.deepEqual([g.s.activityResult.reason,g.s.player.wood],['resource-scarce',5]);
+  // Only gathering has this choice, and the choice is remembered beside the others.
+  for(const kind of ['work','rest','explore','wait'])assert(!run('validLifeStop')(kind,stop),kind);
+  assert(!run('validLifeStop')('wood',{...stop,target:1})&&!run('validLifeStop')('wood',{mode:'condition',condition:'both'}));
+  for(const kind of ['food','herb','wood','iron'])assert(run('validLifeStop')(kind,stop),kind);
+  g.s=w=quiet(g,0);w.placeState.stocks[id]=8;run("toggleLifeAdjust('wood')");run("setLifeAdjustMode('condition')");assert(g.app.innerHTML.includes('資源變稀少時停止，最多 10 小時'));
+  assert.equal(run('startRememberedAdjustment')(run('lifeAdjust')),true);assert.deepEqual(w.activityResult.stop,stop);
+  assert.deepEqual([run("readLifeAdjustment('wood')").mode,run("readLifeAdjustment('wood')").condition],['condition','scarce']);
+  // Choices stored before this one carried the resting condition for every activity.
+  g.memory.set('wanderer_life_adjust_v1',JSON.stringify({wood:{mode:'time',minutes:'60',condition:'both'}}));assert.equal(run("readLifeAdjustment('wood')").condition,'scarce');
+  // A herb point is judged by the last sight; a scarce one is found out after a minute.
+  g.s=w=quiet(g,0,'woodland');const point='point-woodland-herb';run('discoverResource')(w,w.player,run('resourceById')(point));w.placeState.stocks[point]=1;
+  assert.equal(w.player.placeKnowledge.resources[point].condition,'available');assert(begin('herb',null,point));run('advanceLifeActivity')(60);
+  r=w.activityResult;assert.deepEqual([r.reason,r.endMinute-r.startMinute],['resource-scarce',1]);assert.equal(begin('herb',null,point),false);
+  console.log('PASS: gathering that stops when the stock turns scarce');
+}
+
 function npcs(){
   const g=load(),{run}=g;
   // The same amounts as for the player, and no shopping for a work tool because of it.
@@ -113,5 +154,5 @@ const woodHeld=()=>s.player.wood+s.towns.reduce((a,t)=>a+t.stock[4],0)+[...s.npc
   console.log('PASS: every piece of wood is accounted for, day by day',JSON.stringify(total));
 }
 
-const parts={places,player,npcs,ledger},chosen=process.argv.slice(2);
+const parts={places,player,scarce,npcs,ledger},chosen=process.argv.slice(2);
 for(const p of chosen.length?chosen:Object.keys(parts))parts[p]();

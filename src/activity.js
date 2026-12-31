@@ -256,19 +256,30 @@ function validLifeStop(kind,stop){
   if(stop.mode==='time')return Object.keys(stop).length===1;
   if(stop.mode==='amount'||stop.mode==='income')return (stop.mode==='income'?kind==='work':LIFE_PRODUCTION.includes(kind))&&Object.keys(stop).length===2&&Number.isSafeInteger(stop.target)&&stop.target>0;
   if(stop.mode==='condition'&&kind==='explore')return Object.keys(stop).length===2&&stop.condition==='points';
+  if(stop.mode==='condition'&&isGatherKind(kind))return gatherRulesEnabled()&&Object.keys(stop).length===2&&stop.condition==='scarce';
   return stop.mode==='condition'&&kind==='rest'&&Object.keys(stop).length===2&&['hp','stamina','both'].includes(stop.condition);
 }
 function lifeGoalMet(a,p=s.player){
   if(a.stop.mode==='income')return a.wage>=a.stop.target;
   if(a.stop.mode==='amount')return (a.kind==='work'?a.produced:a[a.kind])>=a.stop.target;
   if(a.stop.condition==='points')return !uncheckedPoints(a,p).length;
+  if(a.stop.condition==='scarce')return resourceCondition(s,a.resourceId)!=='available';
   if(a.stop.mode==='condition'){
     const hp=p.hp===p.maxhp,stamina=p.stamina===lifeConfig.scale;
     return a.stop.condition==='hp'?hp:a.stop.condition==='stamina'?stamina:hp&&stamina;
   }
   return false;
 }
+// Whether there is no point in starting: for a place's stock, as far as the player knows.
+function lifeStopMet(kind,stop,resourceId=null){
+  if(stop.mode!=='condition')return false;
+  if(stop.condition!=='scarce')return lifeGoalMet({stop});
+  const d=gatherSelection(s,s.player,kind,resourceId);
+  return !!d&&believedCondition(d)!=='available';
+}
 function conditionNode(a){
+  // A point that turns out scarce is noticed after one minute there.
+  if(a.stop.condition==='scarce')return lifeGoalMet(a)?1:Infinity;
   if(a.stop.mode!=='condition'||a.stop.condition==='points')return Infinity;
   const p=s.player,heal=a.stop.condition!=='stamina',stamina=a.stop.condition!=='hp';
   const hpTime=heal&&p.hp<p.maxhp&&p.satiety>0?
@@ -276,10 +287,12 @@ function conditionNode(a){
   const stTime=stamina&&p.stamina<lifeConfig.scale?Math.ceil((lifeConfig.scale-p.stamina)/lifeConfig.staminaRate.rest):Infinity;
   return Math.min(hpTime,stTime);
 }
-function defaultActivityLimit(kind,stop){
+function defaultActivityLimit(kind,stop,resourceId=null){
   if(stop.mode==='time')return lifeConfig.duration[kind];
   if(stop.condition==='points')return Math.max(1,knownSpecialPoints().length);
   if(stop.mode==='amount')return lifeConfig.duration[kind]*stop.target*(s.playerRoad?4:2);
+  // From a full stock to a scarce one, so the limit never tells how much is left.
+  if(stop.condition==='scarce')return lifeConfig.duration[kind]*(Math.floor((gatherSelection(s,s.player,kind,resourceId)?.capacity??1)/2)+1)*(s.playerRoad?4:2);
   if(stop.mode==='income')return lifeConfig.duration.work*Math.ceil(stop.target/Math.max(1,workWage(s.player.loc)))*2;
   const p=s.player,hp=stop.condition==='stamina'?0:(p.maxhp-p.hp)*60,
     stamina=stop.condition==='hp'?0:Math.ceil((lifeConfig.scale-p.stamina)/lifeConfig.staminaRate.rest);
@@ -323,11 +336,11 @@ function hydrateJourney(w){
 }
 function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelMode='steady',contactMode='passive',targetResource=null,securityType=null,entryTarget=null){
   if(!s||blocked()||kind==='localTravel'||!localTravelAllowed(kind)||!Object.hasOwn(lifeConfig.duration,kind)||!validLifeStop(kind,stop))return false;
-  if(duration===null)duration=defaultActivityLimit(kind,stop);
+  if(duration===null)duration=defaultActivityLimit(kind,stop,targetResource);
   if(kind==='garrison'&&(!garrisonEnabled()||duration!==GARRISON.shift||stop.mode!=='time'||!garrisonShiftAvailable(s.player))||kind==='barracks'&&(!garrisonEnabled()||stop.mode!=='time'||!garrisonBarracksAvailable(s.player,duration)))return false;
   if(kind==='guard'&&securityType!=='guard'||securityType&&(!securityEnabled()||!SECURITY_DUTIES[securityType]||kind!==({guard:'guard',search:'explore',patrol:'travel'}[securityType])||stop.mode!=='time'||securityType!=='patrol'&&duration!==SECURITY_DUTIES[securityType].minutes||securityType==='patrol'&&travelMode!=='steady'))return false;
   if(!Number.isSafeInteger(duration)||duration<1||!Number.isSafeInteger(s.worldMinute+duration))return false;
-  if(stop.mode==='condition'&&lifeGoalMet({stop}))return false;
+  if(lifeStopMet(kind,stop,targetResource))return false;
   if(kind==='inn'&&(duration!==lifeConfig.duration.inn||s.player.gold<CONFIG.survival.innCost))return false;
   let road=null;
   if(entryTarget&&(kind!=='travel'||securityType))return false;
@@ -501,6 +514,7 @@ function advanceLifeActivity(minutes,liveFrame=false){
       else if(reachedEntrance){parkPlayerRoad('entrance-reached');}
       else if(localArrived){finishLifeActivity('completed');settleLocalArrival();}
       else if((a.stop.mode==='income'||gatherRulesEnabled()&&isGatherKind(a.kind)&&a.stop.mode==='amount')&&lifeGoalMet(a))finishLifeActivity('completed',reason||'');
+      else if(a.stop.condition==='scarce'&&resourceStock(s,a.resourceId)>0&&lifeGoalMet(a))finishLifeActivity('completed',reason&&reason!=='gather-tie'?reason:'resource-scarce');
       else if(gatherTie&&s.worldMinute<end&&resourceStock(s,a.resourceId)>0){
         s.gatherDecision={kind:'gatherTie',resourceId:a.resourceId,at:s.worldMinute};
         a.state='paused';clearLifePlayback();
@@ -509,7 +523,7 @@ function advanceLifeActivity(minutes,liveFrame=false){
       else if(a.kind==='hunt'&&!banditHuntEnabled()&&s.towns[a.loc].danger===0)finishLifeActivity('stopped','bandits-cleared');
       else if(lifeGoalMet(a))finishLifeActivity('completed');
       else if(a.kind==='work'&&(s.v===6?!workReservationFor(s,s.player):!playerWorkAvailable(a.loc))){if(s.v===6&&s.worldMinute<end)s.workDeniedAt=s.worldMinute;s.player.lifeProgress.work=0;finishLifeActivity(s.worldMinute===end&&a.stop.mode==='time'?'completed':'stopped',s.worldMinute===end&&a.stop.mode==='time'?'':s.v===6?'not-rehired':'work-full');}
-      else if(a.stop.mode==='condition'&&a.stop.condition!=='stamina'&&s.player.hp<s.player.maxhp&&s.player.satiety===0&&s.player.food===0)finishLifeActivity('stopped','starving');
+      else if(a.stop.mode==='condition'&&!['stamina','scarce'].includes(a.stop.condition)&&s.player.hp<s.player.maxhp&&s.player.satiety===0&&s.player.food===0)finishLifeActivity('stopped','starving');
       else if(a.kind==='travel'?roadRemaining(a.road)===0:s.worldMinute===end){
         const adventure=['travel','hunt'].includes(a.kind);
         finishLifeActivity(a.stop.mode==='time'?'completed':'stopped',a.stop.mode==='time'?'':'time-limit');
