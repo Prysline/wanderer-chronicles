@@ -144,6 +144,7 @@ jobs:
           node tests/goods.cjs
           node tests/materials.cjs
           node tests/mining-logging.cjs
+          node tests/simple-crafting.cjs
           node tests/custom-order.cjs
           node tests/offer-reservation.cjs
       - name: Saved text IDs match earlier releases

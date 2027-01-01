@@ -118,7 +118,7 @@ function contractOffers(n){
   // v5 retains its historical non-emergency reserve rule.
   if(s.v===6?!!personFoodDemand(n)?.missing:personalFood(n)>=CONFIG.survival.dailyFood&&personalFood(n)<npcFoodReserve())
     offers.push({kind:'food',g:0,reward:price(n.loc,0)+c.laborBonus});
-  if(n.role==='merchant')for(let g=0;g<goods.length;g++)
+  if(n.role==='merchant')for(let g=0;g<goods.length;g++)if(!isCraft(goodIds[g]))
     offers.push({kind:'cargo',g,reward:price(n.loc,g)+c.laborBonus});
   for(const type of personWantedGear(n)){
     const possible=(s.equipment?.markets||[]).flatMap(m=>m.filter(i=>i.type===type&&i.durability>CONFIG.equipment.npcRepairAt));
