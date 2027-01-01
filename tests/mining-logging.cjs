@@ -4,10 +4,10 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const copy=x=>JSON.parse(JSON.stringify(x)),KEY='wanderer_sandbox_v6';
 const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-assert.equal(source.split("RELEASE_MODEL='world-v28'").length,2);
-function load({model='world-v28',extra=''}={}){
+assert.equal(source.split("RELEASE_MODEL='world-v29'").length,2);
+function load({model='world-v29',extra=''}={}){
   const app={innerHTML:''},memory=new Map(),fields={name:{value:'旅人'},seed:{value:'42'}};
-  const g=new Function('document','localStorage','confirm','alert',source.replace("RELEASE_MODEL='world-v28'",`RELEASE_MODEL='${model}'`)+extra+'\nreturn {run(code){return eval(code)},get s(){return s},set s(v){s=v}};')(
+  const g=new Function('document','localStorage','confirm','alert',source.replace("RELEASE_MODEL='world-v29'",`RELEASE_MODEL='${model}'`)+extra+'\nreturn {run(code){return eval(code)},get s(){return s},set s(v){s=v}};')(
     {getElementById:id=>id==='app'?app:fields[id]??null,querySelector:()=>null,querySelectorAll:()=>[],activeElement:null},
     {getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},()=>true,()=>{});
   return Object.assign(g,{app,memory});
@@ -129,28 +129,31 @@ function npcs(){
   console.log('PASS: NPCs follow the same rules, buy no tool for it, and do not give away the mine');
 }
 
-// Wood only comes from cutting and the two towns that make it, and only leaves by being burned or carried off by a visitor.
+// Wood only comes from cutting and the two towns that make it, and only leaves by being burned, made into barrels or carried off by a visitor.
 function ledger(){
   const g=load({extra:`
-const flow={made:0,used:0,cut:0,out:0,mined:0};
+const flow={made:0,used:0,cut:0,out:0,mined:0,barrels:0};
+{const f=craftStep;craftStep=(n,u)=>{const k=n.craft.kind,r=f(n,u);if(r&&k==='barrel')flow.barrels+=2;return r;};}
 {const f=settleBackgroundGood;settleBackgroundGood=(...a)=>{const r=f(...a);if(r&&a[2]===4){flow.made+=r.produced;flow.used+=r.consumed;}return r;};}
 {const f=settleGatherClaims;settleGatherClaims=c=>{const r=f(c);for(const x of c){const q=x.baseGranted+x.toolGranted;if(/:wood$/.test(x.id))flow.cut+=q;if(/:iron$/.test(x.id))flow.mined+=q;}return r;};}
-const woodHeld=()=>s.player.wood+s.towns.reduce((a,t)=>a+t.stock[4],0)+[...s.npcs,...(s.dormantVisitors??[])].reduce((a,n)=>a+n.cargo[4],0);
+// An unfinished barrel holds its two pieces of wood.
+const inHand=n=>n.craft?.kind==='barrel'?2:0;
+const woodHeld=()=>s.player.wood+inHand(s.player)+s.towns.reduce((a,t)=>a+t.stock[4],0)+[...s.npcs,...(s.dormantVisitors??[])].reduce((a,n)=>a+n.cargo[4]+inHand(n),0);
 {const f=expireVisitors;expireVisitors=()=>{const b=woodHeld(),r=f();flow.out+=b-woodHeld();return r;};}`}),{run}=g,total={};
   run('render=()=>{};commit=()=>{};save=()=>{}');
   for(const seed of ['1','42']){
-    run('newGame')('帳目',seed);const w=g.s,opening=run('woodHeld()');for(const k of ['made','used','cut','out','mined'])run('flow')[k]=0;
+    run('newGame')('帳目',seed);const w=g.s,opening=run('woodHeld()');for(const k of ['made','used','cut','out','mined','barrels'])run('flow')[k]=0;
     for(let day=0;day<90;day++){
       run('advanceWorldDay()');const f=run('flow');
-      assert.equal(run('woodHeld()'),opening+f.made+f.cut-f.used-f.out,`seed ${seed} day ${day}`);
+      assert.equal(run('woodHeld()'),opening+f.made+f.cut-f.used-f.out-f.barrels,`seed ${seed} day ${day}`);
       assert(!w.quests.some(q=>q.type==='delivery'&&q.g===4),'no contracts for wood');
-      assert(w.npcs.every(n=>n.role!=='merchant'||run('isVisitor')(n)||!n.cargo[4]),'merchants carry none');
+      assert(w.npcs.every(n=>n.role!=='merchant'||run('isVisitor')(n)||!n.cargo[4]||n.craftJob?.kind==='barrel'),'merchants only carry wood to make barrels');
       assert(w.externalEconomy.rows.every(r=>r.imports[4]==='0'&&r.exports[4]==='0'),'none beyond the five towns');
       if(day%15===14){assert(run('validRelease')(copy(w)));const x=run('hydrateJourney')(copy(w));g.s=w;assert(run('validRelease')(copy(x)));}
     }
     for(const [k,v] of Object.entries(run('flow')))total[k]=(total[k]??0)+v;
   }
-  assert(total.made>0&&total.used>0&&total.cut>0);
+  assert(total.made>0&&total.used>0&&total.cut>0&&total.barrels>0);
   console.log('PASS: every piece of wood is accounted for, day by day',JSON.stringify(total));
 }
 

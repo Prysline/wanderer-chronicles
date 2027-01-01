@@ -512,7 +512,10 @@ const attributeNames=()=>DATA.attributeNames.map((name,i)=>nameOf('attribute',i,
 const skillNames=()=>DATA.skillNames.map((name,i)=>nameOf('skill',i,name));
 function goodName(id){return upperStart(nameOf('good',id,goods[goodIds.indexOf(id)]));}
 function goodClass(g){return nameOf('goodClass',goodIds[g],DATA.consumableInfo[g].sub);}
-function goodEffect(g){return g===0?textOf('ui.item.food-effect'):g===1?textOf('ui.item.herb-effect',{n:String(CONFIG.survival.herbRecovery)}):''}
+// Materials are what other things are made of; crafted goods are listed with food and herbs.
+function isMaterialGood(g){return !!materialRule(g)&&!isCraft(goodIds[g]);}
+function healing(g){return {herb:CONFIG.survival.herbRecovery,salve:CONFIG.survival.salveRecovery}[goodIds[g]]??0;}
+function goodEffect(g){return g===0?textOf('ui.item.food-effect'):healing(g)?textOf('ui.item.herb-effect',{n:String(healing(g))}):''}
 function detailLink(name,kind,id,owner,context){
   return btn(esc(name),"openItemDetail('"+kind+"',"+id+","+owner+",'"+context+"')",!!s.battle,'item-name');
 }
@@ -539,7 +542,7 @@ function personGearRow(i,n,action,slot=''){
 }
 function stackRow(g,qty,n,context,pc){
   const purpose=pc?'':'<small class="inventory-purpose">'+uiText(context==='cargo'?'ui.trade.cargo':'ui.trade.for-food')+'</small>';
-  return inventoryRow(detailLink(goodName(goodIds[g]),'good',g,n.id,context)+purpose,g===0?'<span class="compact-food-effect" title="'+uiText('ui.item.food-long')+'" aria-label="'+uiText('ui.item.food-long')+'">'+uiText('ui.item.food-short')+'</span>':g===1?uiText('ui.item.herb-short',{n:String(CONFIG.survival.herbRecovery)}):'—','×'+qty,'—');
+  return inventoryRow(detailLink(goodName(goodIds[g]),'good',g,n.id,context)+purpose,g===0?'<span class="compact-food-effect" title="'+uiText('ui.item.food-long')+'" aria-label="'+uiText('ui.item.food-long')+'">'+uiText('ui.item.food-short')+'</span>':healing(g)?uiText('ui.item.herb-short',{n:String(healing(g))}):'—','×'+qty,'—');
 }
 function filterItems(value){
   const panel=document.getElementById('person-items');if(!panel)return;
@@ -592,8 +595,9 @@ function gearPanels(n){
   // Others keep their own rations; everything else they hold is cargo.
   const goodRows=g=>(id=>pc?[stackRow(g,n[id],n,'personal',true)]:
     [...(g===0?[stackRow(g,personalFood(n),n,'personal',false)]:[]),stackRow(g,n.cargo[g],n,'cargo',false)])(goodIds[g]);
-  const all=[...goodIds.keys()],goodsRows=all.filter(g=>!materialRule(g)).map(g=>inventorySub(esc(goodClass(g)),goodRows(g))).join('');
-  const materialRows=all.filter(materialRule).flatMap(goodRows).join('');
+  const all=[...goodIds.keys()],consumables=all.filter(g=>!isMaterialGood(g)),
+    goodsRows=[...new Set(consumables.map(goodClass))].map(c=>inventorySub(esc(c),consumables.filter(g=>goodClass(g)===c).flatMap(goodRows))).join('');
+  const materialRows=all.filter(isMaterialGood).flatMap(goodRows).join('');
   return '<div id="person-gear" role="tabpanel" aria-labelledby="person-gear-tab" hidden>'+readOnly+'<div class="inventory-list equip-list">'+inventoryHeading(true)+equipRows+'</div><div id="gear-picker" hidden></div></div><div id="person-items" role="tabpanel" aria-labelledby="person-items-tab" hidden>'+readOnly+'<div class="item-filter"><label>'+uiText('ui.item.filter')+' <select aria-label="'+uiText('ui.item.filter-label')+'" onchange="filterItems(this.value)"><option value="all">'+uiText('ui.item.all')+'</option><option value="gear">'+uiText('ui.item.gear')+'</option><option value="good">'+uiText('ui.item.goods')+'</option>'+(materialRows?'<option value="material">'+uiText('ui.item.materials')+'</option>':'')+'</select></label></div><div class="gear-list inventory-list">'+inventoryHeading()+inventoryCategory(uiText('ui.item.gear'),equipment,'gear')+inventoryCategory(uiText('ui.item.goods'),goodsRows,'good')+inventoryCategory(uiText('ui.item.materials'),materialRows,'material')+'<small class="item-empty" hidden>'+uiText('ui.item.none')+'</small></div></div>';
 }
 function publicPurchaseMarkup(){
@@ -766,11 +770,11 @@ function itemDetailMarkup(kind,id,owner,context){
   }else if(kind==='good'&&validGood(id)){
     if(context==='personal'&&n!==s.player&&id!==0)return '';
     if(context==='cargo'&&n===s.player)return '';
-    name=goodName(goodIds[id]);category=materialRule(id)?goodClass(id):textOf('ui.item.class-goods',{kind:goodClass(id)});description=nameOf('goodInfo',goodIds[id],DATA.consumableInfo[id].description);
+    name=goodName(goodIds[id]);category=isMaterialGood(id)?goodClass(id):textOf('ui.item.class-goods',{kind:goodClass(id)});description=nameOf('goodInfo',goodIds[id],DATA.consumableInfo[id].description);
     if(goodEffect(id))field(textOf('ui.item.head-effect'),goodEffect(id));
     if(context==='goodsMarket'){field(textOf('ui.item.stock'),s.towns[n.loc].stock[id]);field(textOf('ui.item.buy'),price(n.loc,id)+' G');field(textOf('ui.item.sell'),salePriceFor(n,n.loc,id)+' G')}
     else{field(textOf('ui.item.amount'),context==='cargo'?n.cargo[id]:n===s.player?n[inventory(id)]:personalFood(n));field(textOf('ui.item.use'),textOf(context==='cargo'?'ui.trade.cargo':'ui.item.own-use'))}
-    if(id===1)field(textOf('ui.item.use-cost'),textOf('ui.item.portions',{n:CONFIG.survival.herbCost}));
+    if(healing(id))field(textOf('ui.item.use-cost'),textOf('ui.item.portions',{n:CONFIG.survival[goodIds[id]+'Cost']}));
   }else return '';
   return '<div class="person-modal-heading"><div><h2 id="item-title">'+esc(name)+'</h2><small>'+esc(category)+'</small></div><button type="button" class="alt item-back" onclick="backItemDetail()">'+uiText('ui.trade.back')+'</button></div><dl class="item-detail-fields">'+fields.join('')+'</dl><p class="item-description">'+esc(description)+'</p>';
 }
@@ -1140,7 +1144,7 @@ function readLifeAdjustment(kind){
   if(positive(p.income))d.income=p.income;
   if(positive(p.limit))d.limit=p.limit;
   if(kind==='rest'&&['hp','stamina','both'].includes(p.condition))d.condition=p.condition;
-  if(p.mode==='time'||(p.mode==='amount'&&LIFE_PRODUCTION.includes(kind))||(p.mode==='income'&&kind==='work')||(p.mode==='condition'&&(kind==='rest'||gatherRulesEnabled()&&isGatherKind(kind)||kind==='explore'&&knownSpecialPoints().length)))d.mode=p.mode;
+  if(p.mode==='time'||(p.mode==='amount'&&isProduction(kind))||(p.mode==='income'&&kind==='work')||(p.mode==='condition'&&(kind==='rest'||gatherRulesEnabled()&&isGatherKind(kind)||kind==='explore'&&knownSpecialPoints().length)))d.mode=p.mode;
   return d;
 }
 function rememberLifeAdjustment(a){
@@ -1177,6 +1181,7 @@ function activitySummary(x){
   if(x.discoveries)parts.push(textOf('ui.activity.found',{n:x.discoveries}));
   else if(x.kind==='explore'&&x.stop?.condition!=='points'&&!quiet&&!(banditHuntEnabled()&&banditKnownHere(s,s.player)))parts.push(textOf('ui.activity.found-none'));
   if(isGatherKind(x.kind))parts.push(textOf('ui.activity.gained',{good:x.kind,qty:x[x.kind]}));
+  if(isCraft(x.kind))parts.push(textOf('ui.activity.gained',{good:x.kind,qty:x.produced}));
   if(x.wage&&x.kind!=='work')parts.push(textOf('ui.activity.duty-pay',{wage:x.wage}));
   if(x.kind==='work')parts.push(textOf('ui.activity.jobs',{n:x.produced}),textOf('ui.activity.market-food',{n:s.v===6?x.workGoods:x.produced}),x.stop.mode==='income'&&x.endMinute!==undefined?textOf('ui.activity.pay-target',{wage:x.wage,target:x.stop.target}):textOf('ui.activity.pay',{wage:x.wage}));
   if(['rest','inn','barracks'].includes(x.kind))parts.push(textOf('ui.activity.healed',{n:x.healed}));
@@ -1192,7 +1197,7 @@ function interruptedRemainder(){
   const r=s?.activityResult;
   if(!r||r.reason!=='road-meeting'||r.outcome!=='interrupted'||!s.playerRoad||blocked()||!roadLifeAllowed(s.playerRoad,r.kind))return null;
   const duration=r.duration-(r.endMinute-r.startMinute),stop={...r.stop};
-  if(stop.mode==='amount')stop.target-=r[r.kind];
+  if(stop.mode==='amount')stop.target-=isCraft(r.kind)?r.produced:r[r.kind];
   if(duration<1||!validLifeStop(r.kind,stop)||lifeStopMet(r.kind,stop,r.resourceId)||lifeActionReason(r.kind,r.resourceId))return null;
   return {kind:r.kind,duration,stop,resourceId:r.resourceId??null};
 }
@@ -1222,16 +1227,21 @@ function lifeActionReason(kind,resourceId=null){
   if(kind==='explore'&&!playerExplorationAvailable())return textOf('ui.life.no-explore');
   if(s.playerLocal&&!localTravelAllowed(kind))return textOf('ui.life.no-activity');
   if(gatherRulesEnabled()&&isGatherKind(kind)){const d=gatherSelection(s,s.player,kind,resourceId);if(!d)return textOf('ui.life.no-resource');if(believedCondition(d)==='depleted')return textOf(d.type==='cache'?'reason.cache-empty':'ui.life.resource-gone');}
-  if(s.playerRoad&&kind!=='heal'&&!roadLifeAllowed(s.playerRoad,kind))return textOf('ui.life.not-on-road');
+  if(s.playerRoad&&!['heal','heal-salve'].includes(kind)&&!roadLifeAllowed(s.playerRoad,kind))return textOf('ui.life.not-on-road');
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return '生活活動未啟用';
   if(kind==='work'&&!workAvailable(s.player.loc))return s.v===6?textOf(s.workDeniedAt===s.worldMinute?'ui.life.not-hired':'ui.life.no-jobs'):'工作名額已滿';
   if(kind==='hunt'&&(banditHuntEnabled()?!banditKnownHere(s,s.player):s.towns[s.player.loc].danger===0))return banditHuntEnabled()?textOf('ui.life.find-bandits'):'當地無討伐目標';
   if(kind==='inn'&&s.player.gold<CONFIG.survival.innCost)return textOf('ui.life.no-gold');
+  if(isCraft(kind)&&!craftReady(s.player,kind)){
+    const c=s.player.craft,r=craftRecipe(kind),have=s.player[r.from];
+    return c?textOf('ui.life.other-craft',{good:c.kind}):have<r.need?textOf('ui.life.no-material',{good:r.from,need:r.need,have}):textOf('reason.goods-cap');
+  }
   if(kind==='heal'&&!s.player.herb)return textOf('ui.life.no-herb');
-  if(kind==='heal'&&s.player.hp===s.player.maxhp)return textOf('ui.life.hp-full');
+  if(kind==='heal-salve'&&!s.player.salve)return textOf('ui.life.no-salve');
+  if(['heal','heal-salve'].includes(kind)&&s.player.hp===s.player.maxhp)return textOf('ui.life.hp-full');
   return '';
 }
-function lifeAdjustable(kind){return isGatherKind(kind)||['explore','work','rest','wait'].includes(kind);}
+function lifeAdjustable(kind){return isGatherKind(kind)||isCraft(kind)||['explore','work','rest','wait'].includes(kind);}
 function toggleLifeAdjust(kind){
   if(!lifeAdjustable(kind)||blocked()||lifeActionReason(kind)&&!(isGatherKind(kind)&&gatherRulesEnabled()&&knownGatherTargets(s,s.player,kind).some(d=>believedCondition(d)!=='depleted')))return;
   lifeAdjust=lifeAdjust?.kind===kind?null:readLifeAdjustment(kind);
@@ -1276,6 +1286,15 @@ function lifeAdjustmentEstimate(a){
       if(condition==='scarce')notice=textOf('ui.estimate.scarce');
       if(d&&d.type!=='ordinary'&&playerObservationEnabled())notice=textOf('ui.estimate.seen',{seen:lastSeenText(d)});
     }
+  }else if(isCraft(a.kind)){
+    // As many batches as the time, the goal and the materials in hand allow.
+    const r=craftRecipe(a.kind),c=s.player.craft,done=c?.units??0,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina)),batches=Number(!!c)+Math.floor(s.player[r.from]/r.need);
+    target=stop.mode==='amount'?stop.target:Infinity;
+    const need=Math.min(Math.ceil(target/r.gives),batches);
+    expected=Math.min(limit,Math.max(1,Math.ceil((need*craftUnits(a.kind)-done)/e)));
+    count=Math.min(need,Math.floor((done+expected*e)/craftUnits(a.kind)))*r.gives;zero=count===0;
+    result=textOf('ui.life.sum-craft',{good:a.kind,n:count});short=textOf('ui.estimate.short-gather',{good:a.kind,n:count});
+    if(batches*r.gives<target&&Number.isFinite(target))notice=textOf('ui.estimate.few-materials',{n:batches*r.gives});
   }else if(stop.mode==='condition')expected=Math.min(limit,defaultActivityLimit(a.kind,stop));
   // How long the stock lasts is not known, so only the latest end is told.
   const lead=stop.condition==='scarce'?textOf('ui.estimate.until-scarce',{time:durationText(limit)}):'';
@@ -1300,7 +1319,7 @@ function openLifeWarning(a,est){
   const d=document.getElementById('life-warning-dialog');
   if(!d?.showModal||d.open)return false;
   d._pending={adjustment:{...a},journey:s,minute:s.worldMinute};
-  d.innerHTML='<div class="person-modal-heading"><div><h2 id="life-warning-title">'+uiText('ui.warning.title')+'</h2><small>'+esc(lifeName(a.kind))+'</small></div>'+btn(uiText('ui.dialog.close'),'closeLifeWarning()',false,'alt')+'</div><div class="life-warning-content"><p id="life-warning-estimate">'+uiMarkup(a.kind==='work'?'ui.warning.work':'ui.warning.gather',{time:est.time},'result','<span class="alert">'+esc(est.warningResult)+'</span>')+'</p><p>'+uiText(s.v===6&&a.kind==='work'?'ui.warning.work-ask':'ui.warning.gather-ask')+'</p></div><div class="actions life-warning-actions">'+btn(uiText('ui.dialog.no'),'closeLifeWarning()',false,'alt')+btn(uiText('ui.warning.start'),'confirmLifeWarning()')+'</div>';
+  d.innerHTML='<div class="person-modal-heading"><div><h2 id="life-warning-title">'+uiText('ui.warning.title')+'</h2><small>'+esc(lifeName(a.kind))+'</small></div>'+btn(uiText('ui.dialog.close'),'closeLifeWarning()',false,'alt')+'</div><div class="life-warning-content"><p id="life-warning-estimate">'+uiMarkup(a.kind==='work'?'ui.warning.work':'ui.warning.gather',{time:est.time},'result','<span class="alert">'+esc(est.warningResult)+'</span>')+'</p><p>'+uiText(s.v===6&&a.kind==='work'?'ui.warning.work-ask':isCraft(a.kind)?'ui.warning.craft-ask':'ui.warning.gather-ask')+'</p></div><div class="actions life-warning-actions">'+btn(uiText('ui.dialog.no'),'closeLifeWarning()',false,'alt')+btn(uiText('ui.warning.start'),'confirmLifeWarning()')+'</div>';
   d.showModal();d.querySelector('.life-warning-actions button')?.focus();return true;
 }
 function showGatherDecision(){
@@ -1354,14 +1373,14 @@ function resetLifeAdjustment(){
 function lifeAdjustmentSummary(a){
   const plan=lifeAdjustmentPlan(a);
   if(a.mode==='time')return durationText(Number(a.minutes));
-  let text=a.mode==='condition'?lifeConditionText(a.condition):a.mode==='income'?textOf('ui.life.sum-income',{income:a.income}):a.kind==='work'?textOf('ui.life.sum-work',{n:a.target}):textOf('ui.life.sum-gather',{good:a.kind,n:a.target});
+  let text=a.mode==='condition'?lifeConditionText(a.condition):a.mode==='income'?textOf('ui.life.sum-income',{income:a.income}):a.kind==='work'?textOf('ui.life.sum-work',{n:a.target}):textOf(isCraft(a.kind)?'ui.life.sum-craft':'ui.life.sum-gather',{good:a.kind,n:a.target});
   const scarce=a.mode==='condition'&&a.condition==='scarce';
   if(['amount','income'].includes(a.mode)||(scarce?!plan?.met:a.limit!==''))text+=' · '+textOf('ui.life.sum-limit',{time:plan&&!plan.met?durationText(plan.limit):textOf('duration.unknown')});
   return text;
 }
 function lifeAdjustmentForm(){
   if(!lifeAdjust||blocked())return '';
-  const a=lifeAdjust,modes=[['time',textOf('ui.life.by-time')],...(LIFE_PRODUCTION.includes(a.kind)?[['amount',lifeAmountText(a.kind,'mode')],...(gatherRulesEnabled()&&isGatherKind(a.kind)?[['condition',lifeConditionText('scarce')]]:[])]:a.kind==='rest'?[['condition',textOf('ui.life.by-condition')]]:a.kind==='explore'&&knownSpecialPoints().length?[['condition',lifeConditionText('points')]]:[]),...(a.kind==='work'?[['income',textOf('ui.life.by-income')]]:[])],est=lifeAdjustmentEstimate(a);
+  const a=lifeAdjust,modes=[['time',textOf('ui.life.by-time')],...(isProduction(a.kind)?[['amount',lifeAmountText(a.kind,'mode')],...(gatherRulesEnabled()&&isGatherKind(a.kind)?[['condition',lifeConditionText('scarce')]]:[])]:a.kind==='rest'?[['condition',textOf('ui.life.by-condition')]]:a.kind==='explore'&&knownSpecialPoints().length?[['condition',lifeConditionText('points')]]:[]),...(a.kind==='work'?[['income',textOf('ui.life.by-income')]]:[])],est=lifeAdjustmentEstimate(a);
   const field=(key,label,value,required=true)=>'<label>'+label+'<input type="number" name="'+key+'" min="1" step="1" '+(required?'required':'')+' value="'+esc(value)+'" oninput="updateLifeAdjust(\''+key+'\',this.value)"></label>';
   const choices=gatherRulesEnabled()?knownGatherTargets(s,s.player,a.kind):[],selection=choices.length>1?'<label>'+uiText('ui.life.target')+'<select aria-label="'+uiText('ui.life.target')+'" onchange="updateLifeAdjust(\'resourceId\',this.value)">'+choices.map(d=>'<option value="'+esc(d.id)+'" '+(d.id===a.resourceId?'selected':'')+'>'+esc(d.type!=='ordinary'&&playerObservationEnabled()?textOf('ui.life.target-seen',{target:gatherTargetName(d),seen:lastSeenText(d)}):resourceStock(s,d.id)===0?textOf('ui.life.target-empty',{target:gatherTargetName(d)}):gatherTargetName(d))+'</option>').join('')+'</select></label>':'';
   return '<form id="life-adjust" class="life-adjust" onsubmit="return submitLifeAdjust(event)"><strong>'+uiText('ui.life.adjust-title',{activity:lifeName(a.kind)})+'</strong>'+selection+'<label>'+uiText('ui.life.stop-by')+'<select aria-label="'+uiText('ui.life.stop-by')+'" onchange="setLifeAdjustMode(this.value)">'+modes.map(([v,label])=>'<option value="'+v+'" '+(a.mode===v?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>'+
@@ -1371,7 +1390,7 @@ function lifeAdjustmentForm(){
 }
 function externalEconomyPanel(){
   if(!externalEconomyEnabled()||playerOutsideTown())return '';
-  const i=s.player.loc,x=s.externalEconomy.rows[i],traded=a=>a.filter((_,g)=>!materialRule(g)?.local),sum=a=>a.reduce((v,k)=>v+BigInt(k),0n).toString();
+  const i=s.player.loc,x=s.externalEconomy.rows[i],traded=a=>a.filter((_,g)=>!materialRule(g)?.local&&!materialRule(g)?.noContract),sum=a=>a.reduce((v,k)=>v+BigInt(k),0n).toString();
   return '<details class="panel" id="external-economy"><summary>'+uiText('ui.economy.title')+'</summary><small>'+uiText('ui.economy.note')+'</small><div class="muted">'+uiText('ui.economy.industry',{income:String(x.revenue),upkeep:String(x.maintenance),unpaid:String(x.unmetMaintenance)})+'</div>'+(defenseSupportEnabled()&&i===GARRISON.loc?'<div class="muted">'+uiText('ui.economy.defense',{total:String(s.externalEconomy.defenseSupport),days:String(defenseSupportQuote().period),amount:String(defenseSupportQuote().amount)})+'</div>':'')+'<div class="muted">'+uiText('ui.economy.trade',{out:traded(x.exports).join(textOf('list.slash')),earned:sum(x.exportGold),bought:traded(x.imports).join(textOf('list.slash')),spent:sum(x.importGold)})+'</div></details>';
 }
 function garrisonPanel(){
@@ -1406,7 +1425,7 @@ function checkKnownPoints(){runLifeActivity('explore',Math.max(1,knownSpecialPoi
 function lifeActionOffered(kind){
   if(kind==='hunt'&&banditHuntEnabled()&&!banditKnownHere(s,s.player))return false;
   const trip=s.playerLocal?null:playerTrip();
-  if(trip?.road&&kind!=='heal'&&!roadLifeAllowed(trip,kind))return false;
+  if(trip?.road&&!['heal','heal-salve'].includes(kind)&&!roadLifeAllowed(trip,kind))return false;
   return !gatherRulesEnabled()||(!isGatherKind(kind)||knownGatherTargets(s,s.player,kind).length>0)&&(!s.playerLocal||localTravelAllowed(kind));
 }
 function lifeActionsPanel(){
@@ -1416,20 +1435,22 @@ function lifeActionsPanel(){
     ['food',lifeName('food'),durationText(lifeConfig.duration.food),'gather(0)'],
     ['herb',lifeName('herb'),durationText(lifeConfig.duration.herb),'gather(1)'],
     ...MATERIAL_WORK.map(k=>[k,lifeName(k),durationText(lifeConfig.duration[k]),'gather('+goodIds.indexOf(k)+')']),
+    ...CRAFT_KINDS.map(k=>[k,lifeName(k),durationText(lifeConfig.duration[k]),"runRememberedLifeAdjustment('"+k+"')"]),
     ['work',lifeName('work'),durationText(lifeConfig.duration.work)+' · '+textOf('ui.life.per-job',{wage:workWage(s.player.loc)}),'townWork()'],
     ['hunt',lifeName('hunt'),minuteNpcEnabled()?textOf('ui.life.prepare',{time:durationText(lifeConfig.huntMinutes)}):'暫耗 1 日','hunt()'],
     ['rest',lifeName('rest'),durationText(lifeConfig.duration.rest)+' · '+textOf('ui.life.free'),'freeRest()'],
     ['inn',lifeName('inn')+' · '+CONFIG.survival.innCost+' G',durationText(lifeConfig.duration.inn)+' · '+CONFIG.survival.innCost+' G','rest()'],
     ['wait',lifeName('wait'),durationText(lifeConfig.duration.wait),'waitHour()'],
-    ['heal',lifeName('heal'),textOf('ui.life.heal-note',{n:CONFIG.survival.herbRecovery}),'heal()']
+    ['heal',lifeName('heal'),textOf('ui.life.heal-note',{n:CONFIG.survival.herbRecovery}),'heal()'],
+    ...(CRAFT_GOODS?[['heal-salve',lifeName('heal-salve'),textOf('ui.life.heal-note',{n:CONFIG.survival.salveRecovery}),"heal('salve')"]]:[])
   ];
-  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">'+uiText('ui.life.title')+' <small>'+dateHint(textOf('ui.life.help'),s.v===6?textOf('ui.life.help-text'):'採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>lifeActionOffered(kind)).map(([kind,label,sub,action,plain])=>{
+  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">'+uiText('ui.life.title')+' <small>'+dateHint(textOf('ui.life.help'),s.v===6?joinSentences(textOf('ui.life.help-text'),CRAFT_GOODS&&textOf('ui.life.help-craft')):'採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>lifeActionOffered(kind)).map(([kind,label,sub,action,plain])=>{
     const remembered=lifeAdjustable(kind)?readLifeAdjustment(kind):null,reason=lifeActionReason(kind,remembered?.resourceId),adjust=!plain&&lifeAdjustable(kind),canAdjust=!reason||!blocked()&&gatherRulesEnabled()&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).some(d=>believedCondition(d)!=='depleted');
     let mainReason=reason,warning='',condition='';
     if(adjust&&CONFIG.minuteLife.enabled){
       const a=remembered;
       const d=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,s.player,kind,a.resourceId):null;
-      sub=lifeAdjustmentSummary(a)+(d&&d.type!=='ordinary'?' · '+gatherTargetName(d):'')+(kind==='work'?' · '+textOf('ui.life.per-job',{wage:workWage(s.player.loc)}):kind==='rest'?' · '+textOf('ui.life.free'):'');
+      sub=lifeAdjustmentSummary(a)+(d&&d.type!=='ordinary'?' · '+gatherTargetName(d):'')+(kind==='work'?' · '+textOf('ui.life.per-job',{wage:workWage(s.player.loc)}):kind==='rest'?' · '+textOf('ui.life.free'):isCraft(kind)?' · '+textOf('ui.life.recipe',craftRecipe(kind)):'');
       action="runRememberedLifeAdjustment('"+kind+"')";
       if(!reason){
         const est=lifeAdjustmentEstimate(a);
@@ -1444,7 +1465,11 @@ function lifeActionsPanel(){
     }
     return '<div class="life-action"><button class="life-main" type="button" aria-label="'+esc(label)+'" onclick="'+action+'" '+(mainReason?'disabled':'')+'><strong>'+esc(plain??lifeName(kind))+'</strong><small>'+esc(sub)+condition+'</small>'+(mainReason?'<small class="alert">'+moneyMarkup(mainReason)+'</small>':warning?'<small class="alert">'+moneyMarkup(warning)+'</small>':'')+'</button>'+
       (adjust?'<button class="alt life-adjust-button" type="button" aria-label="'+uiText('ui.life.adjust-label',{activity:lifeName(kind)})+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(canAdjust?'':'disabled')+'>'+uiText('ui.life.adjust')+'</button>':'')+'</div>';
-  }).join('')+'</div>'+lifeAdjustmentForm()+'</div>';
+  }).join('')+'</div>'+unfinishedCraftMarkup()+lifeAdjustmentForm()+'</div>';
+}
+function unfinishedCraftMarkup(){
+  const c=s.player.craft;if(!c||s.playerActivity&&isCraft(s.playerActivity.kind))return '';
+  return '<div class="row unfinished-craft"><div><strong>'+uiText('ui.life.unfinished',{good:c.kind,done:Math.floor(c.units/craftUnits(c.kind)*100)+'%'})+'</strong><small>'+uiText('ui.life.unfinished-note')+'</small></div>'+btn(uiText('ui.life.discard'),'dropCraft()',blocked(),'alt')+'</div>';
 }
 function hudLocation(){if(s.playerLocal)return playerLocalLabel();const a=playerTrip();return a?textOf(s.playerRoad?'place.stopped':'place.moving',{place:roadRouteLabel(a)}):placeName(townId(s.player.loc));}
 function journeyStatusMarkup(){
@@ -1653,7 +1678,7 @@ function trackFight(){
   const b=s?.battle,p=s?.player;
   if(b){
     if(fightView?.world===s&&!fightView.result&&fightView.battle===b)return false;
-    fightView={world:s,battle:b,hunt:b.hunt,banditId:b.banditId??null,fresh:b.hp===b.max&&!s.battleRecord?.lines.length,minute:s.worldMinute,hp:p.hp,gold:p.gold,herb:p.herb,
+    fightView={world:s,battle:b,hunt:b.hunt,banditId:b.banditId??null,fresh:b.hp===b.max&&!s.battleRecord?.lines.length,minute:s.worldMinute,hp:p.hp,gold:p.gold,herb:p.herb,salve:p.salve,
       gear:(p.gear?.items??[]).map(i=>({id:i.id,type:i.type,durability:i.durability,worn:Object.values(p.gear.slots).includes(i.id)})),
       quests:s.quests.filter(q=>q.type==='hunt'&&q.status==='active'&&!q.done).map(q=>q.id),side:null,result:null};
     return true;
@@ -1670,6 +1695,7 @@ function fightResult(f,outcome){
   rows.push([say('ui.stat.hp'),say('ui.fight.of',{now:change(f.hp,p.hp),max:String(p.maxhp)})]);
   if(p.gold>f.gold){const won=(p.gold-f.gold)+' G';rows.push([say('ui.fight.gold'),()=>won]);}
   if(p.herb!==f.herb){const left=f.herb+' → '+p.herb;rows.push([say('ui.stat.herb'),()=>left]);}
+  if(p.salve!==f.salve){const left=f.salve+' → '+p.salve;rows.push([()=>goodName('salve'),()=>left]);}
   for(const g of f.gear.filter(g=>g.worn)){
     const now=items.find(i=>i.id===g.id);
     if(!now)rows.push([()=>gearPlain(g),say('ui.fight.gear-lost'),true]);
@@ -1703,12 +1729,12 @@ function fightMarkup(){
   const b=s.battle,r=fightView?.result;
   if(r)return '<div id="fight-result"><div class="fight-head">'+fightStamp(textOf(r.outcome==='victory'?'ui.fight.stamp-won':'ui.fight.stamp-fled'),r.outcome!=='victory')+'<div><h2 tabindex="-1">'+uiText(r.outcome==='victory'?'ui.fight.won':'ui.fight.fled')+'</h2>'+(r.minutes?'<small>'+uiText('ui.fight.took',{time:durationText(r.minutes)})+'</small>':'')+'</div></div><dl>'+
     r.rows.map(([k,v,bad])=>'<div class="row"><dt>'+esc(k())+'</dt><dd'+(bad?' class="alert"':'')+'>'+esc(v())+'</dd></div>').join('')+'</dl><div class="fight-moves single"><button type="button" class="main" onclick="closeFightResult()">'+uiText('ui.fight.go-on')+'</button></div></div>';
-  const p=s.player,herb=p.hp===p.maxhp?uiText('ui.life.hp-full'):p.herb<CONFIG.survival.herbCost?uiText('ui.fight.no-herb'):'';
-  const move=(name,action,note,reason='',cls='')=>'<button type="button" class="'+cls+'" aria-label="'+name+'" aria-describedby="fight-'+action+'" onclick="'+action+'()" '+(reason?'disabled':'')+'><strong>'+name+'</strong><small id="fight-'+action+'"'+(reason?' class="alert"':'')+'>'+(reason||note)+'</small></button>';
+  const p=s.player,remedy=good=>p.hp===p.maxhp?uiText('ui.life.hp-full'):p[good]<CONFIG.survival[good+'Cost']?uiText('ui.fight.no-'+good):'';
+  const move=(name,action,note,reason='',cls='',call=action+'()')=>'<button type="button" class="'+cls+'" aria-label="'+name+'" aria-describedby="fight-'+action+'" onclick="'+call+'" '+(reason?'disabled':'')+'><strong>'+name+'</strong><small id="fight-'+action+'"'+(reason?' class="alert"':'')+'>'+(reason||note)+'</small></button>';
   return '<div class="fight-head">'+fightStamp(textOf(b.hunt?'ui.fight.stamp-hunt':'ui.fight.stamp-met'))+'<div><h2 tabindex="-1">'+uiText(b.hunt?'ui.fight.title-hunt':'ui.fight.title-met')+'</h2><small>'+uiText(b.hunt?'ui.fight.intro-hunt':'ui.fight.intro-met')+'</small></div></div>'+
     fightBar(textOf('ui.fight.bandits'),b.hp,b.max,'foe')+fightBar(p.name,p.hp,p.maxhp,p.hp*3<=p.maxhp?'low':'',fightGear())+
-    '<div class="fight-moves">'+move(uiText('ui.fight.attack'),'attack',uiText(p.gear?.slots.weapon!=null?'ui.fight.attack-note':'ui.fight.attack-bare'),'','main')+move(esc(lifeName('heal')),'heal',uiText('ui.fight.herb-note',{n:String(CONFIG.survival.herbRecovery),left:String(p.herb)}),herb)+move(uiText('ui.fight.flee'),'flee',uiText('ui.fight.flee-note'))+'</div>'+
-    '<small class="fight-hint">'+esc(joinSentences(textOf('ui.fight.hint'),minuteNpcEnabled()&&textOf('ui.fight.hint-time')))+'</small>';
+    '<div class="fight-moves'+(CRAFT_GOODS?' four':'')+'">'+move(uiText('ui.fight.attack'),'attack',uiText(p.gear?.slots.weapon!=null?'ui.fight.attack-note':'ui.fight.attack-bare'),'','main')+move(esc(lifeName('heal')),'heal',uiText('ui.fight.herb-note',{n:String(CONFIG.survival.herbRecovery),left:String(p.herb)}),remedy('herb'))+(CRAFT_GOODS?move(esc(lifeName('heal-salve')),'heal-salve',uiText('ui.fight.herb-note',{n:String(CONFIG.survival.salveRecovery),left:String(p.salve)}),remedy('salve'),'',"heal('salve')"):'')+move(uiText('ui.fight.flee'),'flee',uiText('ui.fight.flee-note'))+'</div>'+
+    '<small class="fight-hint">'+esc(joinSentences(textOf(CRAFT_GOODS?'ui.fight.hint-salve':'ui.fight.hint'),minuteNpcEnabled()&&textOf('ui.fight.hint-time')))+'</small>';
 }
 function fightPages(){
   return pageMarkup('fight',fightMarkup())+pageMarkup('lines','<h2>'+uiText('ui.fight.lines')+'</h2>'+battleLines(s.battleRecord));

@@ -77,7 +77,7 @@ function playerLocalLabel(){
   return l.path?textOf(s.playerActivity?.kind==='localTravel'?'place.moving':'place.stopped',{place:upperStart(localRouteLabel(l.path))}):placeName(l.placeId);
 }
 function localTravelAllowed(kind){
-  return !s.playerLocal||banditHuntEnabled()&&kind==='hunt'&&!!banditKnownHere(s,s.player)||['wait','rest','heal'].includes(kind)||kind==='explore'&&!s.playerLocal.path&&playerExplorationAvailable()||(!s.playerLocal.path&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).length>0);
+  return !s.playerLocal||banditHuntEnabled()&&kind==='hunt'&&!!banditKnownHere(s,s.player)||['wait','rest','heal','heal-salve'].includes(kind)||isCraft(kind)||kind==='explore'&&!s.playerLocal.path&&playerExplorationAvailable()||(!s.playerLocal.path&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).length>0);
 }
 function validPlayerLocal(w){
   const l=w.playerLocal,a=w.playerActivity;
@@ -97,7 +97,7 @@ function validPlayerLocal(w){
   }
   if(a?.kind==='localTravel')return !!l.path&&a.localLinkId===l.path.roadId&&a.stop?.mode==='time'&&
     w.worldMinute-a.startMinute+localEstimate(l.path,w.player.stamina,actorRoadStatsForSave(w,w.player)).minutes===a.duration;
-  return !a||['wait','rest'].includes(a.kind)||!l.path&&(a.kind==='explore'||banditHuntEnabled(w)&&a.kind==='hunt'||isGatherKind(a.kind)&&validGatherTarget(w,w.player,a));
+  return !a||['wait','rest'].includes(a.kind)||isCraft(a.kind)||!l.path&&(a.kind==='explore'||banditHuntEnabled(w)&&a.kind==='hunt'||isGatherKind(a.kind)&&validGatherTarget(w,w.player,a));
 }
 function clearLocationProduction(){clearProduction(s.player.lifeProgress);}
 function beginLocalMovement(){

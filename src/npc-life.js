@@ -20,16 +20,16 @@ function validNpcLife(w){
     const q=n.npcProgress,a=n.npcActivity;
     if(!int(n.satiety,6000)||!int(n.stamina,6000)||!hasText('goal',n.npcGoal)||!q||typeof q!=='object'||Array.isArray(q)||
       !int(q.loc,towns.length-1)||!validNpcRoadStop(w,n)||!LIFE_PRODUCTION.every(k=>int(q[k],lifeConfig.duration[k]*100-1))||
-      !int(q.gatherPractice,lifeConfig.practiceUnits-1)||!int(q.workPractice,lifeConfig.practiceUnits-1)||!validGatherProgress(w,n,q)||!validNpcLocal(w,n))return false;
+      !int(q.gatherPractice,lifeConfig.practiceUnits-1)||!int(q.workPractice,lifeConfig.practiceUnits-1)||!validGatherProgress(w,n,q)||!validNpcLocal(w,n)||!validCraft(n,a)||!validCraftJob(n))return false;
     if(q.loc!==n.loc&&LIFE_PRODUCTION.some(k=>q[k]!==0))return false;
     if(Object.hasOwn(q,'foodPurpose')&&!['contract','personal'].includes(q.foodPurpose))return false;
     if(Object.hasOwn(q,'herbPurpose')&&!['contract','market'].includes(q.herbPurpose))return false;
     if(Object.hasOwn(q,'herbAbilityDay')&&(!Number.isSafeInteger(q.herbAbilityDay)||q.herbAbilityDay<1||q.herbAbilityDay>w.day))return false;
     if(Object.hasOwn(n,'npcDayKind')&&!['hunt','labor'].includes(n.npcDayKind))return false;
     if(Object.hasOwn(n,'npcActivity')){
-      if(!a||!w.npcs.includes(n)||!isGatherKind(a.kind)&&!['work','rest','travel','localTravel','explore','hunt','wait','guard','garrison','barracks'].includes(a.kind)||
+      if(!a||!w.npcs.includes(n)||!isGatherKind(a.kind)&&!isCraft(a.kind)&&!['work','rest','travel','localTravel','explore','hunt','wait','guard','garrison','barracks'].includes(a.kind)||
         !validGatherTarget(w,n,a)||!int(a.startMinute,w.worldMinute)||!int(a.loc,towns.length-1)||a.loc!==n.loc||!hasText('goal',a.goal))return false;
-      if(LIFE_PRODUCTION.includes(a.kind)){if(Object.hasOwn(a,'endMinute')||Object.hasOwn(a,'to'))return false;}
+      if(isProduction(a.kind)){if(Object.hasOwn(a,'endMinute')||Object.hasOwn(a,'to'))return false;}
       else if(!Number.isSafeInteger(a.endMinute)||a.endMinute<=w.worldMinute||a.endMinute<=a.startMinute)return false;
       if(a.kind==='travel'){
         if(!adj(n.loc).includes(a.to)||!validTripRoad(a.road,a.loc,a.to,n.stamina))return false;
@@ -64,6 +64,7 @@ function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
     n.npcProgress[key]=purpose;
     if(resourceId)n.npcProgress[kind+'Target']=resourceId;
   }
+  if(isCraft(kind)&&!craftBegin(n,kind))return false;
   if(LIFE_PRODUCTION.includes(kind))prepareNpcGear(n,kind);
   if(s.v===6&&kind==='work'&&!workReservationFor(s,n)){
     if(pendingWorkRequests){pendingWorkRequests.push({actor:n,goal});return true;}
@@ -73,8 +74,8 @@ function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
   if(securityEnabled()&&kind==='explore'&&goal===BANDIT_SEARCH_GOAL&&(minutes??lifeConfig.duration.explore)===120)reserveSecurity(n,'search');
   n.npcGoal=goal;
   n.npcActivity={kind,goal,loc:n.loc,startMinute:s.worldMinute,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{})};
-  if(!LIFE_PRODUCTION.includes(kind))n.npcActivity.endMinute=s.worldMinute+(minutes??lifeConfig.duration[kind]);
-  const labels={garrison:'garrison',barracks:'barracks',guard:'guard',explore:'explore',food:goal==='contract'?'gather-contract-food':'gather-food',herb:goal==='contract'?'gather-contract-herb':'gather-herb',...MATERIAL_ACTIONS,work:'work',rest:'rest',hunt:'prepare-hunt',wait:'wait',travel:'travel'};
+  if(!isProduction(kind))n.npcActivity.endMinute=s.worldMinute+(minutes??lifeConfig.duration[kind]);
+  const labels={garrison:'garrison',barracks:'barracks',guard:'guard',explore:'explore',food:goal==='contract'?'gather-contract-food':'gather-food',herb:goal==='contract'?'gather-contract-herb':'gather-herb',...MATERIAL_ACTIONS,salve:'make-salve',barrel:'make-barrel',work:'work',rest:'rest',hunt:'prepare-hunt',wait:'wait',travel:'travel'};
   n.action={id:labels[kind]};return true;
 }
 // The same estimator used for the PC; no random choice or mutations while evaluating.
@@ -168,8 +169,8 @@ function npcSellMaterials(n){
   if(n.role==='merchant'||n.npcLocal||contractActorHeld(n.id))return;
   for(const g of goodIds.keys()){
     if(!materialRule(g)||!n.cargo[g])continue;
-    let sold=0;
-    while(n.cargo[g]>0&&(settlePublicPurchase(n,g,'cargo')||townMarketGood(s,n,g,'cargo',false,1,salePriceFor(n,n.loc,g),marketCap(g,n.loc))&&++sold));
+    let sold=0;const kept=npcCraftKeeps(n,g);
+    while(n.cargo[g]>kept&&(settlePublicPurchase(n,g,'cargo')||townMarketGood(s,n,g,'cargo',false,1,salePriceFor(n,n.loc,g),marketCap(g,n.loc))&&++sold));
     if(sold)log('journal.goods-sold',{who:n,good:goodIds[g],qty:sold});
   }
 }
@@ -266,6 +267,7 @@ function chooseNpcActivity(n){
   if(livelihoodSaleEnabled()&&npcSellReadyPublicGoods(n))n.action={id:'sell-own'};
   if(CONFIG.life.enabled&&personHerbNeed(n))npcUseHerb(n,false);
   if(CONFIG.equipment.enabled)npcEquipmentDecision(n);
+  if(npcCraftJob(n))return;
   npcSellMaterials(n);
   if(s.v===6&&s.quests.some(q=>publicDeliveryNpcPlan(q,n))){
     const p=npcProcurementOpportunity(n);
@@ -284,6 +286,7 @@ function chooseNpcActivity(n){
   if(securityEnabled()&&startNpcSecurity(n,'patrol'))return;
   if(npcPrepareProvisionIncome(n))return;
   if(banditHuntEnabled()&&n.role==='mercenary'&&startNpcBanditExpedition(n))return;
+  if(npcCraftDecision(n))return;
   if((banditHuntEnabled()||!(n.role==='mercenary'&&s.towns[n.loc].danger>0))&&startNpcExpedition(n,'explore'))return;
   if(n.role!=='hunter'&&npcMaterialDecision(n))return;
   if(n.role==='merchant'&&CONFIG.personTrade.enabled){
@@ -321,7 +324,7 @@ function npcMaterialDecision(n){
   if(!npcMaterialFree(n))return false;
   const wage=payableWorkSlots(n.loc,n)>0?workWage(n.loc,n)/2:0,units=CONFIG.materialWork.tripUnits,here='town-'+n.loc;
   // Beside the town: one piece at a time, while there is plenty.
-  if(gatherSelection(s,n,'wood')&&resourceCondition(s,here+':wood')==='available'&&npcMaterialValue('wood',n.loc,1,true)>wage&&startNpcActivity(n,'wood',MATERIAL_ACTIONS.wood))return true;
+  if(gatherSelection(s,n,'wood')&&resourceCondition(s,here+':wood')==='available'&&Math.max(npcMaterialValue('wood',n.loc,1,true),npcBarrelRate(n))>wage&&startNpcActivity(n,'wood',MATERIAL_ACTIONS.wood))return true;
   const options=[],near=npcLocalCandidates(n,here,'wood').find(x=>x.known);
   if(near){
     const minutes=npcLocalRouteEstimate(n,here,near.route.links).minutes*2+materialTripMinutes('wood');
@@ -470,8 +473,8 @@ function nextNpcLifeNode(){
     if(n.satiety<=lifeConfig.mealAt&&personalFood(n)>0)next=Math.min(next,1);
     else if(n.satiety>lifeConfig.mealAt)next=Math.min(next,Math.ceil((n.satiety-lifeConfig.mealAt)/lifeConfig.hungerPerMinute));
     else if(n.satiety>0)next=Math.min(next,Math.ceil(n.satiety/lifeConfig.hungerPerMinute));
-    if(LIFE_PRODUCTION.includes(a.kind)){
-      next=Math.min(next,npcProductionNode(n,a.kind));
+    if(isProduction(a.kind)){
+      next=Math.min(next,isCraft(a.kind)?craftNode(n,lifeEfficiency(n.stamina)):npcProductionNode(n,a.kind));
       if(rate<0){
         const st=n.stamina,loss=-rate;
         if(st>=3000)next=Math.min(next,Math.floor((st-3000)/loss)+1);
@@ -581,6 +584,7 @@ function settleNpcActivities(steps,work,gather){
     if(!s.npcs.includes(n)||n.npcActivity!==a)continue;
     let complete=false;
     if(LIFE_PRODUCTION.includes(a.kind))complete=npcProduce(n,a,units,work,gather);
+    else if(isCraft(a.kind)){complete=craftStep(n,units)>0;if(n.npcDayKind!=='hunt')n.npcDayKind='labor';}
     else if(a.kind==='travel'?roadRemaining(a.road)===0:a.kind==='localTravel'?localRemaining(n.npcLocal.path)===0:s.worldMinute>=a.endMinute){
       complete=true;
       if(securityEnabled())finishSecurity(n,true);

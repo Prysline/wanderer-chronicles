@@ -16,7 +16,7 @@ function validPlayerLife(p,w){
     q&&typeof q==='object'&&!Array.isArray(q)&&Number.isInteger(q.loc)&&q.loc>=0&&q.loc<towns.length&&
     (q.loc===p.loc||LIFE_PRODUCTION.every(k=>q[k]===0))&&
     LIFE_PRODUCTION.every(k=>int(q[k],lifeConfig.duration[k]*100-1))&&
-    int(q.gatherPractice,lifeConfig.practiceUnits-1)&&int(q.workPractice,lifeConfig.practiceUnits-1)&&validGatherProgress(w,p,q)&&
+    int(q.gatherPractice,lifeConfig.practiceUnits-1)&&int(q.workPractice,lifeConfig.practiceUnits-1)&&validGatherProgress(w,p,q)&&validCraft(p,w.playerActivity)&&
     (!Object.hasOwn(q,'herbAbilityDay')||Number.isSafeInteger(q.herbAbilityDay)&&q.herbAbilityDay>=1&&q.herbAbilityDay<=w.day);
 }
 function reconcileLifeProgress(){
@@ -109,7 +109,7 @@ function nextNeedNode(kind){
   const p=s.player,c=lifeConfig,rate=c.hungerPerMinute,staminaRate=c.staminaRate[kind]??0;
   let next=p.satiety<=c.mealAt&&p.food>0?1:p.satiety>c.mealAt?Math.ceil((p.satiety-c.mealAt)/rate):
     p.satiety>0?Math.ceil(p.satiety/rate):c.starvationInterval-p.starvationMinutes;
-  if(staminaRate<0&&LIFE_PRODUCTION.includes(kind)){
+  if(staminaRate<0&&isProduction(kind)){
     const loss=-staminaRate,st=p.stamina;
     if(st>=3000)next=Math.min(next,Math.floor((st-3000)/loss)+1);
     else if(st>=1500)next=Math.min(next,Math.floor((st-1500)/loss)+1);
@@ -185,6 +185,7 @@ function activityTool(kind){
   return tool&&tool.durability>0&&DATA.equipmentTypes[tool.type].action===toolAction(kind)?tool:null;
 }
 function productionNode(kind){
+  if(isCraft(kind))return craftNode(s.player,roadLifeEfficiency(lifeEfficiency(s.player.stamina)));
   if(!LIFE_PRODUCTION.includes(kind))return Infinity;
   const p=s.player,q=p.lifeProgress,e=gatherRate(s,p,kind,roadLifeEfficiency(lifeEfficiency(p.stamina)),s.playerActivity),tool=activityTool(kind),production=s.playerRoad?.production??q;
   const practice=kind==='work'?'workPractice':'gatherPractice';
@@ -254,14 +255,14 @@ function logGathered(n,good,qty){
 function validLifeStop(kind,stop){
   if(!stop||typeof stop!=='object'||Array.isArray(stop))return false;
   if(stop.mode==='time')return Object.keys(stop).length===1;
-  if(stop.mode==='amount'||stop.mode==='income')return (stop.mode==='income'?kind==='work':LIFE_PRODUCTION.includes(kind))&&Object.keys(stop).length===2&&Number.isSafeInteger(stop.target)&&stop.target>0;
+  if(stop.mode==='amount'||stop.mode==='income')return (stop.mode==='income'?kind==='work':isProduction(kind))&&Object.keys(stop).length===2&&Number.isSafeInteger(stop.target)&&stop.target>0;
   if(stop.mode==='condition'&&kind==='explore')return Object.keys(stop).length===2&&stop.condition==='points';
   if(stop.mode==='condition'&&isGatherKind(kind))return gatherRulesEnabled()&&Object.keys(stop).length===2&&stop.condition==='scarce';
   return stop.mode==='condition'&&kind==='rest'&&Object.keys(stop).length===2&&['hp','stamina','both'].includes(stop.condition);
 }
 function lifeGoalMet(a,p=s.player){
   if(a.stop.mode==='income')return a.wage>=a.stop.target;
-  if(a.stop.mode==='amount')return (a.kind==='work'?a.produced:a[a.kind])>=a.stop.target;
+  if(a.stop.mode==='amount')return (a.kind==='work'||isCraft(a.kind)?a.produced:a[a.kind])>=a.stop.target;
   if(a.stop.condition==='points')return !uncheckedPoints(a,p).length;
   if(a.stop.condition==='scarce')return resourceCondition(s,a.resourceId)!=='available';
   if(a.stop.mode==='condition'){
@@ -356,7 +357,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   if(kind==='hunt'&&(duration!==lifeConfig.huntMinutes||(banditHuntEnabled()?!banditId:s.towns[s.player.loc].danger===0)))return false;
   if(LIFE_PRODUCTION.includes(kind)&&!CONFIG.life.enabled)return false;
   if(kind==='work'&&!playerWorkAvailable(s.player.loc))return false;
-  if(kind==='explore'&&!playerExplorationAvailable())return false;
+  if(kind==='explore'&&!playerExplorationAvailable()||isCraft(kind)&&!craftReady(s.player,kind))return false;
   const resourceId=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,s.player,kind,targetResource)?.id??null:null;
   if(gatherRulesEnabled()&&isGatherKind(kind)&&(!resourceId||believedCondition(resourceById(resourceId))==='depleted'))return false;
   const cost=kind==='inn'?CONFIG.survival.innCost:road?.mode==='carriage'?roadFare(roadById(road.roadId).length):0;
@@ -383,6 +384,7 @@ function startLifeActivity(kind,duration=null,stop={mode:'time'},to=null,travelM
   if(securityType&&!reserveSecurity(s.player,securityType,road?.roadId??null))return false;
   if(kind==='travel'&&garrisonEnabled()&&!leaveGarrisonForTravel())return false;
   if(!settleTownCash(s,s.player.loc,s.player,'background',true,cost))throw Error('service payment changed after validation');
+  if(isCraft(kind))craftBegin(s.player,kind);
   delete s.activityResult;
   s.playerActivity={kind,state:'running',startMinute:s.worldMinute,duration,stop:{...stop},loc:s.player.loc,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{}),...(kind==='travel'?{to,road,contactMode,risk:newRoadRisk(),...(road.mode==='carriage'?{carriage:{shortStopMinutes:0}}:{}),...(entryTarget?{entryTarget}:{})}:{}),cost,food:0,herb:0,...noMaterialWork(),wage:0,produced:0,...(s.v===6&&kind==='work'?{workGoods:0}:{}),foodUsed:0,healed:0,staminaChange:0};
   commit();return true;
@@ -500,6 +502,11 @@ function advanceLifeActivity(minutes,liveFrame=false){
         gatherTie=!!gather?.get(s.player.id)?.tied&&(!reason||reason==='gather-tie');
         if(gatherTie&&!reason)reason='gather-tie';
       }
+      if(!s.dead&&isCraft(a.kind)){
+        const made=craftStep(s.player,step*roadLifeEfficiency(efficiency));a.produced+=made;
+        // The next batch starts at once; with nothing left to make it from, the work is over.
+        if(made&&!lifeGoalMet(a)&&s.worldMinute<end&&!craftBegin(s.player,a.kind))reason='no-material';
+      }
       if(!s.dead&&playerObservationEnabled()){
         if(a.kind==='explore')checkSpecialPoint(a);
         else if(isGatherKind(a.kind))observeKnownResource(s,s.player,a.resourceId);
@@ -546,7 +553,7 @@ function resumeWaitActivity(){
   a.state='running';commit();playLifeActivity();return true;
 }
 function endWaitActivity(){
-  if(!s?.playerActivity||s.gatherDecision||s.playerActivity.kind==='travel'||!askConfirm(textOf('ui.confirm.end-activity')))return false;
+  if(!s?.playerActivity||s.gatherDecision||s.playerActivity.kind==='travel'||!askConfirm(textOf(isCraft(s.playerActivity.kind)?'ui.confirm.end-craft':'ui.confirm.end-activity')))return false;
   finishLifeActivity('interrupted');commit();return true;
 }
 function dismissActivityResult(){

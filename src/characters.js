@@ -40,7 +40,7 @@ function expireVisitors(){
     if(s.v===6&&workReservationFor(s,n))closeWorkActivity(n);
     if(securityEnabled())finishSecurity(n);
     if(garrisonEnabled()&&garrisonContract(s,n))closeGarrison(n);
-    withdrawIssuerContracts(n);
+    withdrawIssuerContracts(n);leaveCrafting(n);
     const left={who:n,number:n.id,gold:n.gold,own:personalFood(n)},goods=goodIds.map((good,g)=>({good,qty:n.cargo[g]})).filter(x=>x.qty);
     if(!MATERIAL_GOODS)log('journal.visitor-left',{...left,food:n.cargo[0],herb:n.cargo[1]});
     else if(goods.length)log('journal.visitor-left-goods',{...left,goods});

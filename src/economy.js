@@ -793,7 +793,7 @@ function makeFundedDeliveryQuest(i){
   if(s.quests.some(q=>q.from===i&&q.type==='delivery'&&['open','active'].includes(q.status)))return null;
   const targets=CONFIG.quest.longDistance?towns.map((_,j)=>j).filter(j=>j!==i&&Number.isFinite(roadDistance(i,j))):adj(i),offers=[];
   for(const to of targets)for(const g of goodIds.keys()){
-    if(materialRule(g)?.local)continue;
+    if(materialRule(g)?.local||materialRule(g)?.noContract)continue;
     const d=publicDeliveryDemand(to,g),limit=publicDeliveryLimit(i,to,g,d.uncommitted-d.open);
     if(!limit)continue;
     const terms=publicDeliveryTerms(i,to,g,limit);if(!terms)continue;

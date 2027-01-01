@@ -193,7 +193,7 @@ function validPlayerRoad(w){
   return true;
 }
 function roadLifeAllowed(t,kind){
-  return ['wait','rest','explore'].includes(kind)||['food','herb'].includes(kind)&&roadById(t.road.roadId)[kind];
+  return ['wait','rest','explore'].includes(kind)||isCraft(kind)||['food','herb'].includes(kind)&&roadById(t.road.roadId)[kind];
 }
 function roadLifeEfficiency(e){return s.playerRoad?Math.floor(e/2):e;}
 function roadTripSnapshot(a){

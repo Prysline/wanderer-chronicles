@@ -103,6 +103,8 @@ function personGoodBand(loc,g){
 function personalUse(g){return ['food','herb'].includes(goodIds[g])?goodIds[g]:null;}
 function personGoodCount(n,g,source){
   if(n===s.player)return source==='personal'?n[inventory(g)]:0;
+  // Crafted goods go to towns, not from person to person.
+  if(source==='cargo'&&isCraft(goodIds[g]))return 0;
   if(source==='cargo')return n.personTradeRoute||npcPublicDelivery(s,n.id)?0:n.cargo[g];
   if(source==='food'&&g===0)return Math.max(0,personalFood(n)-npcFoodReserve());
   return 0;
@@ -374,6 +376,7 @@ function npcFundedMerchant(n){
   }else{
     const options=goodIds.flatMap((_,g)=>merchantMarketPlans(n,g,null,true));
     const p=options.sort((a,b)=>b.net-a.net||a.cost-b.cost||a.g-b.g||a.to-b.to)[0];
+    const c=merchantCraftPlan(n);if(c&&c.net>(p?.net??0)&&startMerchantCraft(n,c))return;
     if(p&&merchantPurchaseBatch(n,p)){
       log('journal.stock-bought-for',{who:n,good:goodIds[p.g],qty:p.qty,cost:p.cost,town:townId(p.to)});
       startNpcTravel(n,p.to,'haul-goods',{profit:0});return;
@@ -411,7 +414,7 @@ function personGoodNeed(n,g,purpose,cost){
   return null;
 }
 function personGoodPurposes(n,g){
-  return n===s.player?['personal']:[personalUse(g),'cargo'].filter(Boolean);
+  return n===s.player?['personal']:isCraft(goodIds[g])?[]:[personalUse(g),'cargo'].filter(Boolean);
 }
 function personGoodQuote(seller,buyer,g,source,purpose,side){
   if(!personPair(seller,buyer)||!validGood(g)||!personGoodCount(seller,g,source))return null;
