@@ -15,7 +15,7 @@ askConfirm=()=>true;showNotice=()=>{};playLifeActivity=()=>{};return code=>eval(
 {
   const zh=load(),en=load();en("setLanguage('en')");
 
-  const names=en("TEXT_NAMES.en"),ids={place:en('placeDefinitions.map(p=>p.id)'),good:en('goodIds'),gear:en('Object.keys(Equipment.types)'),
+  const names=en("TEXT_NAMES.en"),ids={place:en('placeDefinitions.map(p=>p.id)'),good:en('goodIds'),gear:en('Object.keys(Equipment.types)'),station:en('Object.keys(DATA.stations)'),
     condition:en('Object.keys(resourceStateNames)'),stamp:en('JOURNEY_GOALS.map(g=>g.id)'),stampGoal:en('JOURNEY_GOALS.map(g=>g.id)')};
   for(const [kind,list] of Object.entries(ids)){
     assert.deepEqual([...Object.keys(names[kind])].sort(),[...list].sort(),kind);

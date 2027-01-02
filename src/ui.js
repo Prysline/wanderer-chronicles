@@ -75,13 +75,16 @@ function localPersonalQuests(){return personalQuests().filter(q=>q.carrier===nul
 function todoMarkup(active){
   const mine=CONFIG.personQuest.enabled?personalQuests().filter(q=>q.carrier===s.player.id):[];
   const orders=customOrderEnabled()?ordersBy(s,s.player.id):[];
+  const rental=rentalOf(s.player);
   const parts=[
     active.length?'<h4>'+esc(textOf('ui.todo.town',{count:active.length,max:CONFIG.quest.activeMax}))+'</h4>'+active.map(quest).join(''):'',
     mine.length?'<h4>'+esc(textOf('ui.todo.personal',{count:mine.length,max:CONFIG.personQuest.playerMax}))+'</h4>'+mine.map(q=>contractRow(q)).join(''):'',
-    orders.length?'<h4>'+esc(textOf('ui.todo.orders',{count:orders.length,max:CONFIG.customOrder.maxOpen}))+'</h4>'+orders.map(orderTodoRow).join(''):''
+    orders.length?'<h4>'+esc(textOf('ui.todo.orders',{count:orders.length,max:CONFIG.customOrder.maxOpen}))+'</h4>'+orders.map(orderTodoRow).join(''):'',
+    rental?'<h4>'+uiText('ui.todo.rental')+'</h4><div class="custom-order" id="todo-rental"><div class="contract-line"><strong>'+uiText('ui.station.row',{place:townId(rental.town),station:rental.kind})+'</strong></div><small>'+rentalTimeText(rental)+'</small></div>':''
   ].filter(Boolean);
-  return foldSection('todo','todo',esc(textOf('ui.todo.title',{count:active.length+mine.length+orders.length})),parts.join('')||'<small>'+esc(textOf('ui.todo.empty'))+'</small>');
+  return foldSection('todo','todo',esc(textOf('ui.todo.title',{count:active.length+mine.length+orders.length+Number(!!rental)})),parts.join('')||'<small>'+esc(textOf('ui.todo.empty'))+'</small>');
 }
+function rentalTimeText(r){return uiText('ui.station.left',{time:worldTimeLabel(r.until),left:durationText(r.until-s.worldMinute)});}
 // Only what the player can tell from where they are (orderSeen). Collecting is in the market window.
 function orderStateText(w,o){
   const seen=orderSeen(w,o);
@@ -667,8 +670,8 @@ function gearNotes(notes){
   const shown=notes.filter(([text])=>text);
   return shown.length?'<div class="gear-notes">'+shown.map(([text,normal])=>'<div class="action-reason'+(normal?' normal':'')+'">'+esc(text)+'</div>').join('')+'</div>':'';
 }
-// The market window has three tabs. The one shown stays while the window is redrawn after an action.
-const MARKET_TABS=['buy','own','order'];let marketTabIndex=0;
+// The market window has four tabs. The one shown stays while the window is redrawn after an action.
+let marketTabIndex=0;
 function marketTab(i){
   const d=document.getElementById('person-dialog');if(!d?.open||!d.querySelector('#equipment-market'))return;
   const tabs=d.querySelectorAll('.market-tabs [role=tab]'),panels=d.querySelectorAll('#equipment-market [role=tabpanel]');
@@ -695,6 +698,19 @@ function orderPanelMarkup(w){
   }).join('');
   return '<h3>'+esc(textOf('ui.order.title'))+'</h3><small>'+esc(textOf('ui.order.intro',{keep:c.keepDays}))+'</small><div class="gear-list">'+rows+'</div><h3>'+esc(textOf('ui.order.local-title',{count,max:c.maxOpen}))+'</h3><div class="gear-list">'+(mine||'<small>'+esc(textOf('ui.order.local-empty'))+'</small>')+'</div>';
 }
+// Places to rent in this town: what each makes, who can still get in, and the player's own time.
+function stationPanelMarkup(w){
+  const p=w.player,c=CONFIG.workshop,i=p.loc,own=rentalOf(p,w),hours=c.minutes/60;
+  const rows=Object.keys(c.stations).filter(k=>stationSlots(i,k)).map(kind=>{
+    const slots=stationSlots(i,kind),taken=rentalsAt(i,kind,w),mine=own&&own.town===i&&own.kind===kind,why=rentRefusal(p,kind);
+    const makes=COMPLEX_KINDS.filter(k=>craftRecipe(k).station===kind).map(k=>TEXT_VARIABLES.product.show(k)).join(textOf('list.separator'));
+    const state=mine?rentalTimeText(own):taken.length<slots?uiText('ui.station.free',{free:slots-taken.length,slots}):uiText('ui.station.full',{time:worldTimeLabel(Math.min(...taken.map(r=>r.until)))});
+    const note=blocked()?blockedReason():why==='elsewhere'?textOf('ui.station.elsewhere',{place:townId(own.town),station:own.kind}):why==='max'?textOf('ui.station.max',{max:c.maxMinutes/60}):why==='gold'?textOf('ui.order.short-gold',{total:c.fee}):'';
+    return '<div class="gear-row order-row station-row" data-station="'+kind+'"><div class="gear-line"><span class="gear-name"><strong>'+esc(upperStart(TEXT_VARIABLES.station.show(kind)))+'</strong></span><span class="gear-effect">'+state+'</span></div><small class="station-makes">'+uiText('ui.station.makes',{products:makes})+'</small>'+gearNotes([[note]])+
+      '<div class="actions">'+btn(uiText(mine?'ui.station.extend':'ui.station.rent',{hours,cost:c.fee}),"runMarketOrder('rent','"+kind+"')",blocked()||!!why)+(mine?btn(uiText('ui.station.leave'),"runMarketOrder('leave')",blocked(),'alt'):'')+'</div></div>';
+  }).join('');
+  return '<h3>'+uiText('ui.station.title')+'</h3>'+(rows?'<small>'+uiText('ui.station.intro',{hours,cost:c.fee,max:c.maxMinutes/60})+'</small><div class="gear-list">'+rows+'</div>':'<small>'+uiText('ui.station.none')+'</small>');
+}
 function equipmentMarketContents(){
   const w=gearWorldView(),market=w.equipment?.markets[w.player.loc]||[],p=w.player,g=p.gear;
   if(!g)return '';
@@ -712,10 +728,11 @@ function equipmentMarketContents(){
   });
   const panels=[['buy',textOf('ui.market.buy'),'<h3>'+esc(textOf('ui.market.stock'))+'</h3><div class="gear-list">'+(rows||'<small>'+esc(textOf('ui.market.stock-empty'))+'</small>')+'</div>'],
     ['own',textOf('ui.market.own'),'<h3>'+esc(textOf('ui.market.own'))+'</h3><div class="gear-list">'+(own||'<small>'+esc(textOf('ui.market.own-empty'))+'</small>')+'</div>'],
-    ...(customOrderEnabled(w)?[['order',textOf('ui.order.title'),orderPanelMarkup(w)]]:[])];
+    ...(customOrderEnabled(w)?[['order',textOf('ui.order.title'),orderPanelMarkup(w)]]:[]),
+    ...(WORKSHOP_GOODS?[['station',textOf('ui.station.title'),stationPanelMarkup(w)]]:[])];
   const shown=Math.min(marketTabIndex,panels.length-1);
   const tabs=panels.map(([k,label],i)=>'<button id="market-'+k+'-tab" role="tab" aria-selected="'+(i===shown)+'" aria-controls="market-'+k+'" tabindex="'+(i===shown?0:-1)+'" onclick="marketTab('+i+')">'+esc(label)+'</button>').join('');
-  return '<div class="person-tabs market-tabs" role="tablist" aria-label="'+esc(textOf('ui.market.tabs'))+'" onkeydown="marketTabKey(event)">'+tabs+'</div><section id="equipment-market"><small>'+esc(textOf('ui.market.summary'))+'</small>'+actionReasons(blocked()?[textOf('ui.gear.view-only',{reason:blockedReason()})]:[])+
+  return '<div class="person-tabs market-tabs'+(panels.length>3?' four':'')+'" role="tablist" aria-label="'+esc(textOf('ui.market.tabs'))+'" onkeydown="marketTabKey(event)">'+tabs+'</div><section id="equipment-market"><small>'+esc(textOf('ui.market.summary'))+'</small>'+actionReasons(blocked()?[textOf('ui.gear.view-only',{reason:blockedReason()})]:[])+
     panels.map(([k,,body],i)=>'<div id="market-'+k+'" role="tabpanel" aria-labelledby="market-'+k+'-tab"'+(i===shown?'':' hidden')+'>'+body+'</div>').join('')+'</section>';
 }
 function openEquipmentMarket(view=null){
@@ -736,12 +753,12 @@ function runMarketGearAction(action,id){
   if(!playerGearAction(action,id))return false;
   return openEquipmentMarket(view);
 }
-// Placing asks first; collecting is free. The window opens again on the same tab.
+// Placing an order and giving up a rental ask first; collecting is free. The window opens again on the same tab.
 function runMarketOrder(action,arg){
   const d=document.getElementById('person-dialog');
   if(!d?.open||!d.querySelector('#equipment-market')||blocked())return false;
   const view=marketView(d);
-  if(!(action==='place'?placeOrder(arg):action==='collect'?collectOrder(arg):false))return false;
+  if(!(action==='place'?placeOrder(arg):action==='collect'?collectOrder(arg):action==='rent'?playerRent(arg):action==='leave'?leaveRental():false))return false;
   if(document.getElementById('person-dialog')?.open)return true;
   return openEquipmentMarket(view);
 }
@@ -1167,12 +1184,14 @@ function lifeName(kind){return textOf('ui.life.'+kind);}
 function activityDisplayName(kind){return textOf(kind==='hunt'?'ui.life.hunt-prepare':'ui.life.'+kind);}
 const lifeConditions=['hp','stamina','both'];
 function lifeConditionText(condition){return textOf('ui.life.until-'+([...lifeConditions,'scarce'].includes(condition)?condition:'points'));}
+// Gear is counted in pieces of its own.
+function gearText(id,kind){return isGearKind(kind)?id+'-gear':id;}
 function activityGoal(a){
   if(a.kind==='travel')return roadRouteLabel(a);
   if(a.kind==='localTravel'&&s.playerLocal?.path)return upperStart(localRouteLabel(s.playerLocal.path));
   if(a.stop.mode==='condition')return lifeConditionText(a.stop.condition);
   if(a.stop.mode==='income')return textOf('ui.activity.goal-income',{wage:a.wage,target:a.stop.target});
-  if(a.stop.mode==='amount')return a.kind==='work'?textOf('ui.activity.goal-work',{done:a.produced,target:a.stop.target}):textOf('ui.activity.goal-gather',{good:a.kind,done:a.produced,target:a.stop.target});
+  if(a.stop.mode==='amount')return a.kind==='work'?textOf('ui.activity.goal-work',{done:a.produced,target:a.stop.target}):textOf(gearText('ui.activity.goal-gather',a.kind),{good:a.kind,done:a.produced,target:a.stop.target});
   return '';
 }
 function activitySummary(x){
@@ -1233,8 +1252,10 @@ function lifeActionReason(kind,resourceId=null){
   if(kind==='hunt'&&(banditHuntEnabled()?!banditKnownHere(s,s.player):s.towns[s.player.loc].danger===0))return banditHuntEnabled()?textOf('ui.life.find-bandits'):'當地無討伐目標';
   if(kind==='inn'&&s.player.gold<CONFIG.survival.innCost)return textOf('ui.life.no-gold');
   if(isCraft(kind)&&!craftReady(s.player,kind)){
-    const c=s.player.craft,r=craftRecipe(kind),have=s.player[r.from];
-    return c?textOf('ui.life.other-craft',{good:c.kind}):have<r.need?textOf('ui.life.no-material',{good:r.from,need:r.need,have}):textOf('reason.goods-cap');
+    const c=s.player.craft,lack=c?null:craftNeeds(kind).find(([g,q])=>goodHeld(s.player,g)<q);
+    if(c&&c.kind!==kind)return textOf('ui.life.other-craft',{good:c.kind});
+    if(lack)return textOf('ui.life.no-material',{good:goodIds[lack[0]],need:lack[1],have:goodHeld(s.player,lack[0])});
+    return isComplex(kind)&&!rentalHere(s.player,kind)?textOf('ui.life.need-station',{station:craftRecipe(kind).station}):textOf('reason.goods-cap');
   }
   if(kind==='heal'&&!s.player.herb)return textOf('ui.life.no-herb');
   if(kind==='heal-salve'&&!s.player.salve)return textOf('ui.life.no-salve');
@@ -1249,7 +1270,7 @@ function toggleLifeAdjust(kind){
 }
 function setLifeAdjustMode(value){if(lifeAdjust){lifeAdjust.mode=value;lifeAdjust.error='';render();}}
 // part is 'mode' for the choice and 'field' for its number.
-function lifeAmountText(kind,part){return kind==='work'?textOf('ui.life.amount-'+part+'-work'):textOf('ui.life.amount-'+part,{good:kind});}
+function lifeAmountText(kind,part){return kind==='work'?textOf('ui.life.amount-'+part+'-work'):textOf(part==='field'?gearText('ui.life.amount-field',kind):'ui.life.amount-'+part,{good:kind});}
 function lifeAdjustmentPlan(a){
   const stop=a.mode==='income'?{mode:'income',target:Number(a.income)}:a.mode==='amount'?{mode:'amount',target:Number(a.target)}:a.mode==='condition'?{mode:'condition',condition:a.condition}:{mode:'time'};
   if(!validLifeStop(a.kind,stop))return null;
@@ -1264,7 +1285,7 @@ function lifeAdjustmentEstimate(a){
   if(!plan)return {text:textOf('ui.estimate.invalid'),zero:false,invalid:true};
   if(plan.met)return {text:textOf(plan.stop.condition==='scarce'?'ui.estimate.already-scarce':'ui.estimate.met'),zero:false,met:true};
   const {stop,limit}=plan;
-  let expected=limit,result='',zero=false,short='',notice='',count=0,pay=0,available=null,target=Infinity;
+  let expected=limit,result='',zero=false,short='',notice='',count=0,pay=0,available=null,target=Infinity,half=false;
   if(LIFE_PRODUCTION.includes(a.kind)){
     const q=s.playerRoad?.production??s.player.lifeProgress,d=gatherRulesEnabled()&&isGatherKind(a.kind)?gatherSelection(s,s.player,a.kind,a.resourceId):null,condition=d?believedCondition(d):null,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina))*(condition==='scarce'&&d.type!=='cache'?.5:condition==='depleted'?0:1),per=lifeConfig.duration[a.kind]*100;
     const remainder=d?playerGatherProgress(a.kind,d.id):q.loc!==undefined&&q.loc!==s.player.loc?0:q[a.kind];
@@ -1288,20 +1309,23 @@ function lifeAdjustmentEstimate(a){
     }
   }else if(isCraft(a.kind)){
     // As many batches as the time, the goal and the materials in hand allow.
-    const r=craftRecipe(a.kind),c=s.player.craft,done=c?.units??0,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina)),batches=Number(!!c)+Math.floor(s.player[r.from]/r.need);
+    const r=craftRecipe(a.kind),c=s.player.craft,done=c?.units??0,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina)),batches=Number(!!c)+Math.min(...craftNeeds(a.kind).map(([g,q])=>Math.floor(goodHeld(s.player,g)/q)));
     target=stop.mode==='amount'?stop.target:Infinity;
     const need=Math.min(Math.ceil(target/r.gives),batches);
-    expected=Math.min(limit,Math.max(1,Math.ceil((need*craftUnits(a.kind)-done)/e)));
+    // Complex work also ends with the rental; half tells that a piece would be left unfinished by it.
+    const wanted=Math.max(1,Math.ceil((need*craftUnits(a.kind)-done)/e)),left=isComplex(a.kind)?rentLeft(s.player,a.kind):Infinity,rental=left<Math.min(limit,wanted);
+    expected=Math.min(limit,left,wanted);half=rental&&(done+expected*e)%craftUnits(a.kind)>0;
     count=Math.min(need,Math.floor((done+expected*e)/craftUnits(a.kind)))*r.gives;zero=count===0;
-    result=textOf('ui.life.sum-craft',{good:a.kind,n:count});short=textOf('ui.estimate.short-gather',{good:a.kind,n:count});
-    if(batches*r.gives<target&&Number.isFinite(target))notice=textOf('ui.estimate.few-materials',{n:batches*r.gives});
+    result=textOf(gearText('ui.life.sum-craft',a.kind),{good:a.kind,n:count});short=textOf(gearText('ui.estimate.short-gather',a.kind),{good:a.kind,n:count});
+    if(rental)notice=textOf('ui.estimate.rental-ends',{left:durationText(left)});
+    else if(batches*r.gives<target&&Number.isFinite(target))notice=textOf(gearText('ui.estimate.few-materials',a.kind),{n:batches*r.gives});
   }else if(stop.mode==='condition')expected=Math.min(limit,defaultActivityLimit(a.kind,stop));
   // How long the stock lasts is not known, so only the latest end is told.
   const lead=stop.condition==='scarce'?textOf('ui.estimate.until-scarce',{time:durationText(limit)}):'';
   const time=durationText(expected),ends=worldTimeLabel(s.worldMinute+expected),detail=a.kind==='work'?textOf('ui.estimate.ends-work',{time:ends,n:available}):textOf('ui.estimate.ends',{time:ends});
   const text=lead?lead+(notice?' '+notice:''):(result?textOf('ui.estimate.time-result',{time,result}):textOf('ui.estimate.time',{time}))+' '+detail+(notice?' '+notice:'');
   const warningResult=a.kind==='work'?textOf('ui.warning.income',{pay}):result;
-  return {text,lead,time,result,detail,notice,zero,short,expected,plan,count,pay,target,warningResult};
+  return {text,lead,time,result,detail,notice,zero,half,short,expected,plan,count,pay,target,warningResult};
 }
 function estimateLifeAdjustment(a){return lifeAdjustmentEstimate(a).text;}
 function lifeEstimateMarkup(est){
@@ -1318,8 +1342,9 @@ function updateLifeAdjust(key,value){
 function openLifeWarning(a,est){
   const d=document.getElementById('life-warning-dialog');
   if(!d?.showModal||d.open)return false;
+  const canExtend=est.half&&!rentRefusal(s.player,craftRecipe(a.kind).station);
   d._pending={adjustment:{...a},journey:s,minute:s.worldMinute};
-  d.innerHTML='<div class="person-modal-heading"><div><h2 id="life-warning-title">'+uiText('ui.warning.title')+'</h2><small>'+esc(lifeName(a.kind))+'</small></div>'+btn(uiText('ui.dialog.close'),'closeLifeWarning()',false,'alt')+'</div><div class="life-warning-content"><p id="life-warning-estimate">'+uiMarkup(a.kind==='work'?'ui.warning.work':'ui.warning.gather',{time:est.time},'result','<span class="alert">'+esc(est.warningResult)+'</span>')+'</p><p>'+uiText(s.v===6&&a.kind==='work'?'ui.warning.work-ask':isCraft(a.kind)?'ui.warning.craft-ask':'ui.warning.gather-ask')+'</p></div><div class="actions life-warning-actions">'+btn(uiText('ui.dialog.no'),'closeLifeWarning()',false,'alt')+btn(uiText('ui.warning.start'),'confirmLifeWarning()')+'</div>';
+  d.innerHTML='<div class="person-modal-heading"><div><h2 id="life-warning-title">'+uiText('ui.warning.title')+'</h2><small>'+esc(lifeName(a.kind))+'</small></div>'+btn(uiText('ui.dialog.close'),'closeLifeWarning()',false,'alt')+'</div><div class="life-warning-content"><p id="life-warning-estimate">'+uiMarkup(a.kind==='work'?'ui.warning.work':'ui.warning.gather',{time:est.time},'result','<span class="alert">'+esc(est.warningResult)+'</span>')+'</p><p>'+(est.half?uiText('ui.warning.rental',{station:craftRecipe(a.kind).station,left:durationText(rentLeft(s.player,a.kind))}):uiText(s.v===6&&a.kind==='work'?'ui.warning.work-ask':isCraft(a.kind)?'ui.warning.craft-ask':'ui.warning.gather-ask'))+'</p></div><div class="actions life-warning-actions">'+btn(uiText('ui.dialog.no'),'closeLifeWarning()',false,'alt')+btn(uiText('ui.warning.start'),'confirmLifeWarning()',false,canExtend?'alt':'')+(canExtend?btn(uiText('ui.warning.extend',{hours:CONFIG.workshop.minutes/60,cost:CONFIG.workshop.fee}),'extendLifeWarning()'):'')+'</div>';
   d.showModal();d.querySelector('.life-warning-actions button')?.focus();return true;
 }
 function showGatherDecision(){
@@ -1341,18 +1366,20 @@ function lifeWarningBackdrop(e){
   const r=e.currentTarget.getBoundingClientRect();
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeLifeWarning();
 }
-function confirmLifeWarning(){
+function confirmLifeWarning(){const a=takeLifeWarning();return !!a&&startRememberedAdjustment(a,true);}
+// More time first, then the same work; it asks again if even that is too short.
+function extendLifeWarning(){const a=takeLifeWarning();return !!a&&playerRent(craftRecipe(a.kind).station)&&startRememberedAdjustment(a);}
+function takeLifeWarning(){
   const d=document.getElementById('life-warning-dialog'),p=d?._pending;
-  if(!d?.open||!p)return false;
+  if(!d?.open||!p)return null;
   closeLifeWarning();
-  if(s!==p.journey||s.worldMinute!==p.minute)return false;
-  return startRememberedAdjustment(p.adjustment,true);
+  return s===p.journey&&s.worldMinute===p.minute?p.adjustment:null;
 }
-function startRememberedAdjustment(a,zeroAccepted=false){
+function startRememberedAdjustment(a,warned=false){
   if(lifeActionReason(a.kind,a.resourceId))return false;
   const est=lifeAdjustmentEstimate(a),plan=est.plan;
   if(!plan||plan.met)return false;
-  if(est.zero&&!zeroAccepted){openLifeWarning(a,est);return false;}
+  if((est.zero||est.half)&&!warned){openLifeWarning(a,est);return false;}
   if(!startLifeActivity(a.kind,plan.duration,plan.stop,null,'steady','passive',a.resourceId||null))return false;
   rememberLifeAdjustment(a);lifeAdjust=null;render();playLifeActivity();return true;
 }
@@ -1373,7 +1400,7 @@ function resetLifeAdjustment(){
 function lifeAdjustmentSummary(a){
   const plan=lifeAdjustmentPlan(a);
   if(a.mode==='time')return durationText(Number(a.minutes));
-  let text=a.mode==='condition'?lifeConditionText(a.condition):a.mode==='income'?textOf('ui.life.sum-income',{income:a.income}):a.kind==='work'?textOf('ui.life.sum-work',{n:a.target}):textOf(isCraft(a.kind)?'ui.life.sum-craft':'ui.life.sum-gather',{good:a.kind,n:a.target});
+  let text=a.mode==='condition'?lifeConditionText(a.condition):a.mode==='income'?textOf('ui.life.sum-income',{income:a.income}):a.kind==='work'?textOf('ui.life.sum-work',{n:a.target}):textOf(isCraft(a.kind)?gearText('ui.life.sum-craft',a.kind):'ui.life.sum-gather',{good:a.kind,n:a.target});
   const scarce=a.mode==='condition'&&a.condition==='scarce';
   if(['amount','income'].includes(a.mode)||(scarce?!plan?.met:a.limit!==''))text+=' · '+textOf('ui.life.sum-limit',{time:plan&&!plan.met?durationText(plan.limit):textOf('duration.unknown')});
   return text;
@@ -1424,6 +1451,7 @@ function checkKnownPoints(){runLifeActivity('explore',Math.max(1,knownSpecialPoi
 // What can never happen here is left out; what is only unavailable right now stays and says why.
 function lifeActionOffered(kind){
   if(kind==='hunt'&&banditHuntEnabled()&&!banditKnownHere(s,s.player))return false;
+  if(isComplex(kind)&&(playerOutsideTown()||!stationSlots(s.player.loc,craftRecipe(kind).station)))return false;
   const trip=s.playerLocal?null:playerTrip();
   if(trip?.road&&!['heal','heal-salve'].includes(kind)&&!roadLifeAllowed(trip,kind))return false;
   return !gatherRulesEnabled()||(!isGatherKind(kind)||knownGatherTargets(s,s.player,kind).length>0)&&(!s.playerLocal||localTravelAllowed(kind));
@@ -1435,7 +1463,7 @@ function lifeActionsPanel(){
     ['food',lifeName('food'),durationText(lifeConfig.duration.food),'gather(0)'],
     ['herb',lifeName('herb'),durationText(lifeConfig.duration.herb),'gather(1)'],
     ...MATERIAL_WORK.map(k=>[k,lifeName(k),durationText(lifeConfig.duration[k]),'gather('+goodIds.indexOf(k)+')']),
-    ...CRAFT_KINDS.map(k=>[k,lifeName(k),durationText(lifeConfig.duration[k]),"runRememberedLifeAdjustment('"+k+"')"]),
+    ...[...CRAFT_KINDS,...COMPLEX_KINDS].map(k=>[k,lifeName(k),durationText(lifeConfig.duration[k]),"runRememberedLifeAdjustment('"+k+"')"]),
     ['work',lifeName('work'),durationText(lifeConfig.duration.work)+' · '+textOf('ui.life.per-job',{wage:workWage(s.player.loc)}),'townWork()'],
     ['hunt',lifeName('hunt'),minuteNpcEnabled()?textOf('ui.life.prepare',{time:durationText(lifeConfig.huntMinutes)}):'暫耗 1 日','hunt()'],
     ['rest',lifeName('rest'),durationText(lifeConfig.duration.rest)+' · '+textOf('ui.life.free'),'freeRest()'],
@@ -1444,13 +1472,13 @@ function lifeActionsPanel(){
     ['heal',lifeName('heal'),textOf('ui.life.heal-note',{n:CONFIG.survival.herbRecovery}),'heal()'],
     ...(CRAFT_GOODS?[['heal-salve',lifeName('heal-salve'),textOf('ui.life.heal-note',{n:CONFIG.survival.salveRecovery}),"heal('salve')"]]:[])
   ];
-  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">'+uiText('ui.life.title')+' <small>'+dateHint(textOf('ui.life.help'),s.v===6?joinSentences(textOf('ui.life.help-text'),CRAFT_GOODS&&textOf('ui.life.help-craft')):'採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>lifeActionOffered(kind)).map(([kind,label,sub,action,plain])=>{
+  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">'+uiText('ui.life.title')+' <small>'+dateHint(textOf('ui.life.help'),s.v===6?joinSentences(textOf('ui.life.help-text'),CRAFT_GOODS&&textOf('ui.life.help-craft'),WORKSHOP_GOODS&&textOf('ui.life.help-station')):'採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>lifeActionOffered(kind)).map(([kind,label,sub,action,plain])=>{
     const remembered=lifeAdjustable(kind)?readLifeAdjustment(kind):null,reason=lifeActionReason(kind,remembered?.resourceId),adjust=!plain&&lifeAdjustable(kind),canAdjust=!reason||!blocked()&&gatherRulesEnabled()&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).some(d=>believedCondition(d)!=='depleted');
     let mainReason=reason,warning='',condition='';
     if(adjust&&CONFIG.minuteLife.enabled){
       const a=remembered;
       const d=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,s.player,kind,a.resourceId):null;
-      sub=lifeAdjustmentSummary(a)+(d&&d.type!=='ordinary'?' · '+gatherTargetName(d):'')+(kind==='work'?' · '+textOf('ui.life.per-job',{wage:workWage(s.player.loc)}):kind==='rest'?' · '+textOf('ui.life.free'):isCraft(kind)?' · '+textOf('ui.life.recipe',craftRecipe(kind)):'');
+      sub=lifeAdjustmentSummary(a)+(d&&d.type!=='ordinary'?' · '+gatherTargetName(d):'')+(kind==='work'?' · '+textOf('ui.life.per-job',{wage:workWage(s.player.loc)}):kind==='rest'?' · '+textOf('ui.life.free'):isCraft(kind)?' · '+recipeText(kind):'');
       action="runRememberedLifeAdjustment('"+kind+"')";
       if(!reason){
         const est=lifeAdjustmentEstimate(a);
@@ -1467,9 +1495,13 @@ function lifeActionsPanel(){
       (adjust?'<button class="alt life-adjust-button" type="button" aria-label="'+uiText('ui.life.adjust-label',{activity:lifeName(kind)})+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(canAdjust?'':'disabled')+'>'+uiText('ui.life.adjust')+'</button>':'')+'</div>';
   }).join('')+'</div>'+unfinishedCraftMarkup()+lifeAdjustmentForm()+'</div>';
 }
+function recipeText(kind){
+  const r=craftRecipe(kind);
+  return isComplex(kind)?textOf('ui.life.recipe-station',{goods:craftNeeds(kind).map(([g,qty])=>({good:goodIds[g],qty})),station:r.station}):textOf('ui.life.recipe',r);
+}
 function unfinishedCraftMarkup(){
   const c=s.player.craft;if(!c||s.playerActivity&&isCraft(s.playerActivity.kind))return '';
-  return '<div class="row unfinished-craft"><div><strong>'+uiText('ui.life.unfinished',{good:c.kind,done:Math.floor(c.units/craftUnits(c.kind)*100)+'%'})+'</strong><small>'+uiText('ui.life.unfinished-note')+'</small></div>'+btn(uiText('ui.life.discard'),'dropCraft()',blocked(),'alt')+'</div>';
+  return '<div class="row unfinished-craft"><div><strong>'+uiText('ui.life.unfinished',{good:c.kind,done:Math.floor(c.units/craftUnits(c.kind)*100)+'%'})+'</strong><small>'+(isComplex(c.kind)?uiText('ui.life.unfinished-note-station',{station:craftRecipe(c.kind).station}):uiText('ui.life.unfinished-note'))+'</small></div>'+btn(uiText('ui.life.discard'),'dropCraft()',blocked(),'alt')+'</div>';
 }
 function hudLocation(){if(s.playerLocal)return playerLocalLabel();const a=playerTrip();return a?textOf(s.playerRoad?'place.stopped':'place.moving',{place:roadRouteLabel(a)}):placeName(townId(s.player.loc));}
 function journeyStatusMarkup(){

@@ -153,7 +153,7 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
   if(minutes&&!s.dead&&minuteNpcEnabled())prepareNpcActivities();
   while(!s.dead&&s.worldMinute<end){
     const roadBefore=minuteNpcEnabled()?roadActors():[];
-    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,nextGarrisonNode(),nextOfferNode(),playerNeeds?nextNeedNode(kind):Infinity,nextExtra(),minuteNpcEnabled()?Math.min(nextNpcLifeNode(),roadMeetingNode(roadBefore)):Infinity);
+    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,nextGarrisonNode(),nextOfferNode(),nextRentalNode(),playerNeeds?nextNeedNode(kind):Infinity,nextExtra(),minuteNpcEnabled()?Math.min(nextNpcLifeNode(),roadMeetingNode(roadBefore)):Infinity);
     if(!Number.isSafeInteger(step)||step<1)throw Error('無效活動結算節點');
     const efficiency=lifeEfficiency(s.player.stamina),food=s.player.food,stamina=s.player.stamina;
     const playerGather=playerNeeds&&isGatherKind(kind)?gatherRate(s,s.player,kind,roadLifeEfficiency(efficiency),s.playerActivity):null;
@@ -166,7 +166,7 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
     after(step,efficiency,healed,food-s.player.food,s.player.stamina-stamina,work,gather);
     if(playerNeeds&&!s.dead){const stock=s.player.food;settlePlayerMeal();before(stock-s.player.food);}
     if(minuteNpcEnabled()){settleNpcActivities(npcSteps,work,gather);refreshHuntObjectives();}
-    expireGarrisons();
+    expireGarrisons();expireRentals();
     if(s.dead){closeNpcWorkOnDeath();if(garrisonEnabled()){for(const n of [s.player,...s.npcs])if(garrisonContract(s,n)){closeGarrison(n);if(n!==s.player&&['garrison','barracks'].includes(n.npcActivity?.kind))delete n.npcActivity;}}}
     if(!s.dead)settlePostedOffers();
     if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();recordPublicNews();reconcileLifeProgress();settlePostedOffers();}
@@ -505,7 +505,11 @@ function advanceLifeActivity(minutes,liveFrame=false){
       if(!s.dead&&isCraft(a.kind)){
         const made=craftStep(s.player,step*roadLifeEfficiency(efficiency));a.produced+=made;
         // The next batch starts at once; with nothing left to make it from, the work is over.
-        if(made&&!lifeGoalMet(a)&&s.worldMinute<end&&!craftBegin(s.player,a.kind))reason='no-material';
+        // A rental that ends stops the work there; the piece and its progress stay with the maker.
+        if(!lifeGoalMet(a)&&s.worldMinute<end){
+          if(isComplex(a.kind)&&!rentalHere(s.player,a.kind))reason='rental-over';
+          else if(made&&!craftBegin(s.player,a.kind))reason='no-material';
+        }
       }
       if(!s.dead&&playerObservationEnabled()){
         if(a.kind==='explore')checkSpecialPoint(a);

@@ -4,7 +4,7 @@ const TEXT_FORMAT=1;
 let textLanguage='zh-Hant';
 function hasText(group,id){return typeof id==='string'&&Object.hasOwn(TEXT_MESSAGES,group+'.'+id);}
 // Saved stocks and cargo keep one number per good, in this order: only add at the end.
-const goodIds=['food','herb',...(MATERIAL_GOODS?['iron','fur']:[]),...(WOOD_GOODS?['wood']:[]),...(CRAFT_GOODS?['salve','barrel']:[])];
+const goodIds=['food','herb',...(MATERIAL_GOODS?['iron','fur']:[]),...(WOOD_GOODS?['wood']:[]),...(CRAFT_GOODS?['salve','barrel']:[]),...(WORKSHOP_GOODS?['pot']:[])];
 // The rules of a material or crafted good; nothing for food and herbs.
 function materialRule(g){return CONFIG.materials[goodIds[g]]??null;}
 function validGood(g){return Number.isSafeInteger(g)&&g>=0&&g<goodIds.length;}
@@ -25,6 +25,9 @@ const TEXT_VARIABLES={
   goal:{valid:v=>hasText('goal',v),show:v=>textOf('goal.'+v)},
   good:{valid:v=>goodIds.includes(v),show:v=>nameOf('good',v,goods[goodIds.indexOf(v)])},
   gear:{valid:v=>typeof v==='string'&&Object.hasOwn(Equipment.types,v),show:v=>nameOf('gear',v,Equipment.types[v].name)},
+  // Something made: a good, or a kind of gear.
+  product:{valid:v=>['good','gear'].some(k=>TEXT_VARIABLES[k].valid(v)),show:v=>TEXT_VARIABLES[isGearKind(v)?'gear':'good'].show(v)},
+  station:{valid:v=>typeof v==='string'&&Object.hasOwn(DATA.stations,v),show:v=>nameOf('station',v,DATA.stations[v])},
   quest:{valid:v=>validCoded('quest',v),show:v=>textOf('quest.'+v.id,v)},
   // The player is an ID alone; others keep the name they had, even after leaving.
   person:{valid:validPersonValue,show:v=>v.nameText??(v.name?textOf('person.'+v.name):s.player.name)},
@@ -85,7 +88,7 @@ function textPieces(id,values={}){
     if(i%2===0)return part;
     const kind=TEXT_MESSAGES[id][part],shown=TEXT_VARIABLES[kind].show(values[part]);
     // Screen text is always a line of its own; other messages may sit inside a sentence.
-    const text=i===1&&!parts[0]&&id.startsWith('ui.')&&['good','gear','place'].includes(kind)?upperStart(shown):shown;
+    const text=i===1&&!parts[0]&&id.startsWith('ui.')&&['good','gear','product','station','place'].includes(kind)?upperStart(shown):shown;
     return kind==='person'?{id:values[part].id,text}:text;
   });
 }
