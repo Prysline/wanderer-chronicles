@@ -4,10 +4,10 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const copy=x=>JSON.parse(JSON.stringify(x));
 const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-assert.equal(source.split("RELEASE_MODEL='world-v29'").length,2);
-function load({model='world-v29',extra=''}={}){
+assert.equal(source.split("RELEASE_MODEL='world-v30'").length,2);
+function load({model='world-v30',extra=''}={}){
   const app={innerHTML:''},memory=new Map(),fields={name:{value:'旅人'},seed:{value:'42'}};
-  const g=new Function('document','localStorage','confirm','alert',source.replace("RELEASE_MODEL='world-v29'",`RELEASE_MODEL='${model}'`)+extra+'\nreturn {run(code){return eval(code)},get s(){return s},set s(v){s=v}};')(
+  const g=new Function('document','localStorage','confirm','alert',source.replace("RELEASE_MODEL='world-v30'",`RELEASE_MODEL='${model}'`)+extra+'\nreturn {run(code){return eval(code)},get s(){return s},set s(v){s=v}};')(
     {getElementById:id=>id==='app'?app:fields[id]??null,querySelector:()=>null,querySelectorAll:()=>[],activeElement:null},
     {getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)},()=>true,()=>{});
   return Object.assign(g,{app,memory});
@@ -121,7 +121,7 @@ function npcs(){
 // Every herb and piece of wood that goes in, and every good that comes out, is accounted for, day by day.
 function ledger(seeds=['1','42']){
   const g=load({extra:`
-const flow={made:0,used:0,out:0};const kinds=[5,6];
+const flow={made:0,used:0,out:0};const kinds=[5,6,7];
 {const f=settleBackgroundGood;settleBackgroundGood=(...a)=>{const r=f(...a);if(r&&kinds.includes(a[2])){flow.used+=r.consumed;if(r.produced)throw Error('towns make none');}return r;};}
 {const f=craftStep;craftStep=(n,u)=>{const r=f(n,u);flow.made+=r;return r;};}
 const craftedHeld=()=>kinds.reduce((t,g)=>t+s.player[goodIds[g]]+s.towns.reduce((a,x)=>a+x.stock[g],0)+[...s.npcs,...(s.dormantVisitors??[])].reduce((a,n)=>a+n.cargo[g],0),0);
@@ -132,7 +132,7 @@ const craftedHeld=()=>kinds.reduce((t,g)=>t+s.player[goodIds[g]]+s.towns.reduce(
     for(let day=0;day<90;day++){
       run('advanceWorldDay()');const f=run('flow');assert.equal(run('craftedHeld()'),opening+f.made-f.used-f.out,`seed ${seed} day ${day}`);
       assert(!w.quests.some(q=>q.type==='delivery'&&q.g>4),'no contracts for crafted goods');
-      assert(w.externalEconomy.rows.every(r=>[5,6].every(i=>r.imports[i]==='0'&&r.exports[i]==='0')),'none beyond the five towns');
+      assert(w.externalEconomy.rows.every(r=>[5,6,7].every(i=>r.imports[i]==='0'&&r.exports[i]==='0')),'none beyond the five towns');
       assert((w.dormantVisitors??[]).every(n=>!n.craft&&!n.craftJob));
       if(day%15===14)assert(run('validRelease')(run('hydrateJourney')(copy(w))));
       g.s=w;

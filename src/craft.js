@@ -1,10 +1,13 @@
-// Simple crafting: herbs into salve and wood into barrels. It needs no equipment, so it can be done
-// wherever somebody can stop. The player and NPCs share one set of recipes and times.
+// Crafting. Simple work, herbs into salve and wood into barrels, needs no equipment, so it can be done
+// wherever somebody can stop; complex work needs a rented place (workshop.js). The player and NPCs
+// share one set of recipes and times.
 const CRAFT_KINDS=CRAFT_GOODS?Object.keys(CONFIG.craft.recipes):[];
-function isCraft(kind){return CRAFT_KINDS.includes(kind);}
+function isCraft(kind){return CRAFT_KINDS.includes(kind)||isComplex(kind);}
 // Work that goes on in effective time: gathering, town work and crafting.
 function isProduction(kind){return LIFE_PRODUCTION.includes(kind)||isCraft(kind);}
-function craftRecipe(kind){return CONFIG.craft.recipes[kind];}
+function craftRecipe(kind){return CONFIG.craft.recipes[kind]??CONFIG.workshop.recipes[kind];}
+// Every material of one piece or batch, as [good, quantity].
+function craftNeeds(kind){const r=craftRecipe(kind);return r.needs?Object.entries(r.needs).map(([k,q])=>[goodIds.indexOf(k),q]):[[goodIds.indexOf(r.from),r.need]];}
 function craftUnits(kind){return lifeConfig.duration[kind]*100;}
 function craftMaterial(kind){return goodIds.indexOf(craftRecipe(kind).from);}
 function goodHeld(n,g){return n===s.player?n[goodIds[g]]:n.cargo[g];}
@@ -12,22 +15,20 @@ function goodAdd(n,g,qty){if(n===s.player)n[goodIds[g]]+=qty;else n.cargo[g]+=qt
 // The materials go into the unfinished piece at once. It stays with its maker, progress and all,
 // through interruptions and journeys. Nobody has more than one.
 function craftReady(n,kind){
-  if(!isCraft(kind))return false;
+  if(!isCraft(kind)||isComplex(kind)&&!rentalHere(n,kind))return false;
   if(n.craft)return n.craft.kind===kind;
-  const r=craftRecipe(kind);
-  return goodHeld(n,craftMaterial(kind))>=r.need&&Number.isSafeInteger(goodHeld(n,goodIds.indexOf(kind))+r.gives);
+  return craftNeeds(kind).every(([g,q])=>goodHeld(n,g)>=q)&&(isGearKind(kind)||Number.isSafeInteger(goodHeld(n,goodIds.indexOf(kind))+craftRecipe(kind).gives));
 }
 function craftBegin(n,kind){
   if(!craftReady(n,kind))return false;
   if(n.craft)return true;
-  const r=craftRecipe(kind),g=craftMaterial(kind);
-  goodAdd(n,g,-r.need);if(n!==s.player)cargoCostRemove(s,n,g,r.need);
+  for(const [g,q] of craftNeeds(kind)){goodAdd(n,g,-q);if(n!==s.player)cargoCostRemove(s,n,g,q);}
   n.craft={kind,units:0};return true;
 }
 // Giving up returns the materials; only the progress is lost.
 function craftCancel(n){
   if(!n.craft)return false;
-  goodAdd(n,craftMaterial(n.craft.kind),craftRecipe(n.craft.kind).need);delete n.craft;return true;
+  for(const [g,q] of craftNeeds(n.craft.kind))goodAdd(n,g,q);delete n.craft;return true;
 }
 function dropCraft(){
   if(blocked()||!s.player.craft||!askConfirm(textOf('ui.confirm.drop-craft',{good:s.player.craft.kind})))return false;
@@ -40,6 +41,10 @@ function craftStep(n,units){
   q.workPractice+=units;if(q.workPractice>=lifeConfig.practiceUnits){q.workPractice-=lifeConfig.practiceUnits;trainAbility(n,c.kind);}
   if(c.units<craftUnits(c.kind))return 0;
   const qty=craftRecipe(c.kind).gives;
+  if(isGearKind(c.kind)){
+    const item=ensureEquipment()&&Equipment.grant(s,n,c.kind);if(!item)throw Error('crafted gear');
+    delete n.craft;log('journal.gear-made-own',{gear:c.kind,item:item.id});return qty;
+  }
   goodAdd(n,goodIds.indexOf(c.kind),qty);delete n.craft;
   log('journal.crafted'+(n===s.player?'-own':''),{who:n,good:c.kind,qty});return qty;
 }
@@ -52,7 +57,7 @@ function validCraft(n,activity){
 function validCraftJob(n){
   if(!Object.hasOwn(n,'craftJob'))return true;
   const j=n.craftJob;
-  return n.role==='merchant'&&!!j&&typeof j==='object'&&!Array.isArray(j)&&Object.keys(j).length===2&&isCraft(j.kind)&&
+  return (n.role==='merchant'||j?.kind==='pot')&&!!j&&typeof j==='object'&&!Array.isArray(j)&&Object.keys(j).length===2&&isCraft(j.kind)&&
     (j.to===null||Number.isSafeInteger(j.to)&&j.to>=0&&j.to<towns.length);
 }
 // A visitor leaves the region with the materials, never with a half-made piece.
@@ -108,9 +113,11 @@ function npcCraftKeeps(n,g){
 }
 function npcCraftDecision(n){
   if(n.npcActivity||!npcCraftFree(n))return false;
+  if(n.craft?.kind==='pot'){if(npcPotJob(n))return true;if(n.craft)return false;}
   if(n.craft)return craftInTime(n,craftMinutes(n,n.craft.kind))&&startNpcActivity(n,n.craft.kind,'make-goods');
   if(n.role==='merchant')return false;
   const best=CRAFT_KINDS.map(k=>npcCraftPlan(n,k)).filter(p=>npcCraftPays(n,p)).sort((a,b)=>b.gain-a.gain)[0];
+  const pots=npcPotPlan(n);if(pots&&(!best||pots.rate>best.rate)&&startNpcPots(n,pots))return true;
   if(!best||best.missing&&!npcBuyMaterials(n,craftMaterial(best.kind),best.missing))return false;
   return startNpcActivity(n,best.kind,'make-goods');
 }
@@ -134,16 +141,19 @@ function merchantCraftPlan(n){
       }
     }
   }
+  plans.push(...merchantPotPlans(n));
   return plans.filter(p=>p.net>0).sort((a,b)=>b.net-a.net||a.b-b.b)[0]??null;
 }
 function startMerchantCraft(n,p){
+  if(p.kind==='pot')return startNpcPots(n,p);
   if(!npcBuyMaterials(n,craftMaterial(p.kind),craftRecipe(p.kind).need*p.b))return false;
   n.craftJob={kind:p.kind,to:p.to};return npcCraftJob(n);
 }
 // Goes on until the materials are used up, then takes the goods to the town they were meant for.
 function npcCraftJob(n){
   const j=n.craftJob;if(!j||n.npcActivity||!npcCraftFree(n))return false;
-  if(craftInTime(n,craftMinutes(n,j.kind))&&craftReady(n,j.kind)&&startNpcActivity(n,j.kind,'make-goods'))return true;
+  if(j.kind==='pot'){if(npcPotJob(n))return true;}
+  else if(craftInTime(n,craftMinutes(n,j.kind))&&craftReady(n,j.kind)&&startNpcActivity(n,j.kind,'make-goods'))return true;
   delete n.craftJob;const g=goodIds.indexOf(j.kind);
   return j.to!==null&&n.cargo[g]>0&&!carriesOtherGood(n,g)&&startNpcTravel(n,j.to,'haul-goods',{profit:0});
 }

@@ -9,7 +9,7 @@ const api=['newGame','validRelease','upgradeRelease','hydrateJourney','startLife
 const page=path.join(__dirname,'../index.html'),twoGoods=process.argv.length>2;
 function load(file,stored={}){
   let source=fs.readFileSync(file,'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-  if(twoGoods&&file===page){assert.equal(source.split("RELEASE_MODEL='world-v29'").length,2);source=source.replace("RELEASE_MODEL='world-v29'","RELEASE_MODEL='bandit-v23'");}
+  if(twoGoods&&file===page){assert.equal(source.split("RELEASE_MODEL='world-v30'").length,2);source=source.replace("RELEASE_MODEL='world-v30'","RELEASE_MODEL='bandit-v23'");}
   const app={innerHTML:''},memory=new Map(Object.entries(stored)),inputs=[];
   const g=new Function('document','localStorage','confirm','alert',source+`
 if(typeof askConfirm!=='undefined'){askConfirm=()=>true;showNotice=()=>{};}playLifeActivity=()=>{};
@@ -264,7 +264,7 @@ async function continueSaves(old,seed,steps,seen){
   assert(continued>1);for(const was of opened)await opening(was);return saves;
 }
 // One value for every kind of variable, as it is saved.
-const SAMPLE={place:'town-1',entry:'road-0-1',good:'food',gear:'sword',quest:{id:'delivery',good:'herb',to:'town-2'},count:12,money:34,stamina:-450,stamp:'afar',stampGoal:'afar',
+const SAMPLE={place:'town-1',entry:'road-0-1',good:'food',gear:'sword',station:'forge',quest:{id:'delivery',good:'herb',to:'town-2'},count:12,money:34,stamina:-450,stamp:'afar',stampGoal:'afar',
   condition:'scarce',point:'cache-cave-inner',role:'hunter',area:'road-0-1',prices:[{good:'food',price:8},{good:'herb',price:null}],resources:[{id:'point-woodland-herb',condition:'scarce'}],goods:[{good:'food',qty:12},{good:'herb',qty:3}]};
 function journal(){
   now.newGame('自取的名字','42');

@@ -204,7 +204,7 @@ html{scroll-padding-top:var(--journey-status-height,98px)}
 
 /* Equipment market shares the native read-only/interaction modal. */
 #person-dialog #equipment-market{border:0;padding:0;margin:0;min-width:0}
-.person-tabs.market-tabs{grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 2px}#person-dialog>.market-tabs{flex-shrink:0}.order-row .gear-line{grid-template-columns:minmax(0,.8fr) minmax(0,2fr)}.custom-order{padding:6px 0;border-bottom:1px solid var(--line)}
+.person-tabs.market-tabs{grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 2px}#person-dialog>.market-tabs{flex-shrink:0}.order-row .gear-line{grid-template-columns:minmax(0,.8fr) minmax(0,2fr)}.person-tabs.market-tabs.four{grid-template-columns:repeat(4,minmax(0,1fr))}.market-tabs.four button{min-width:0;padding-inline:3px}@media(max-width:420px){.person-tabs.market-tabs.four{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:350px){.life-action .life-main{padding-inline:3px}}#person-dialog #equipment-market .station-makes{flex:1 1 100%}.custom-order{padding:6px 0;border-bottom:1px solid var(--line)}
 #person-dialog #equipment-market h3{margin:8px 0 4px}
 #person-dialog #equipment-market .gear-row{flex-wrap:wrap;justify-content:flex-end;gap:4px 8px;padding:9px 0}
 #person-dialog #equipment-market .gear-row>.gear-line{flex:1 1 100%}
@@ -441,6 +441,7 @@ const TEXT_MESSAGES={
   'action.cut-wood':{},
   'action.make-salve':{},
   'action.make-barrel':{},
+  'action.make-pot':{},
   'action.mine-iron':{},
   'action.gather-road-food':{},
   'action.sell-own':{},
@@ -485,6 +486,7 @@ const TEXT_MESSAGES={
   'reason.gold-cap':{},
   'reason.goods-cap':{},
   'reason.no-material':{},
+  'reason.rental-over':{},
   'reason.resource-empty':{},
   'reason.resource-scarce':{},
   'reason.cache-empty':{},
@@ -522,6 +524,12 @@ const TEXT_MESSAGES={
   'journal.crafted':{who:'person',good:'good',qty:'count'},
   'journal.crafted-own':{good:'good',qty:'count'},
   'journal.materials-bought':{who:'person',good:'good',qty:'count',cost:'money'},
+  'journal.gear-made-own':{gear:'gear',item:'count'},
+  'journal.rented':{who:'person',place:'place',station:'station'},
+  'journal.rented-own':{place:'place',station:'station',hours:'count',cost:'money'},
+  'journal.rental-extended-own':{place:'place',station:'station',hours:'count',cost:'money'},
+  'journal.rental-over-own':{place:'place',station:'station'},
+  'journal.rental-left-own':{place:'place',station:'station'},
   'journal.wood-cut-own':{qty:'count'},
   'journal.iron-mined':{who:'person',qty:'count'},
   'journal.iron-mined-own':{qty:'count'},
@@ -746,6 +754,7 @@ const TEXT_MESSAGES={
   'ui.todo.town':{count:'count',max:'count'},
   'ui.todo.personal':{count:'count',max:'count'},
   'ui.todo.orders':{count:'count',max:'count'},
+  'ui.todo.rental':{},
   'ui.board.title':{town:'count',personal:'count'},
   'ui.board.title-town':{count:'count'},
   'ui.board.town':{},
@@ -784,10 +793,24 @@ const TEXT_MESSAGES={
   'ui.order.unknown':{place:'place'},
   'ui.order.row':{place:'place',gear:'gear',item:'count'},
   'ui.order.mine':{},
+  'ui.station.title':{},
+  'ui.station.intro':{hours:'count',cost:'money',max:'count'},
+  'ui.station.none':{},
+  'ui.station.makes':{products:'text'},
+  'ui.station.free':{free:'count',slots:'count'},
+  'ui.station.full':{time:'text'},
+  'ui.station.left':{time:'text',left:'text'},
+  'ui.station.elsewhere':{place:'place',station:'station'},
+  'ui.station.max':{max:'count'},
+  'ui.station.rent':{hours:'count',cost:'money'},
+  'ui.station.extend':{hours:'count',cost:'money'},
+  'ui.station.leave':{},
+  'ui.station.row':{place:'place',station:'station'},
   'ui.life.wood':{},
   'ui.life.iron':{},
-  'ui.life.amount-mode':{good:'good'},
+  'ui.life.amount-mode':{good:'product'},
   'ui.life.amount-field':{good:'good'},
+  'ui.life.amount-field-gear':{good:'gear'},
   'ui.gear.material-label':{},
   'ui.gear.material-effect':{qty:'count'},
   // 共用：時間、名單與原因
@@ -956,6 +979,12 @@ const TEXT_MESSAGES={
   'ui.life.heal-salve':{},
   'ui.life.salve':{},
   'ui.life.barrel':{},
+  'ui.life.pot':{},
+  'ui.life.huntingKnife':{},
+  'ui.life.herbKnife':{},
+  'ui.life.workTool':{},
+  'ui.life.sword':{},
+  'ui.life.armor':{},
   'ui.life.points':{},
   // 採集目標
   'ui.gather.ordinary':{},
@@ -966,6 +995,7 @@ const TEXT_MESSAGES={
   'ui.life.help':{},
   'ui.life.help-text':{},
   'ui.life.help-craft':{},
+  'ui.life.help-station':{},
   'ui.life.points-note':{time:'text'},
   'ui.life.per-job':{wage:'money'},
   'ui.life.prepare':{time:'text'},
@@ -988,10 +1018,13 @@ const TEXT_MESSAGES={
   'ui.life.no-herb':{},
   'ui.life.no-salve':{},
   'ui.life.recipe':{from:'good',need:'count',gives:'count'},
+  'ui.life.recipe-station':{goods:'goods',station:'station'},
   'ui.life.no-material':{good:'good',need:'count',have:'count'},
-  'ui.life.other-craft':{good:'good'},
-  'ui.life.unfinished':{good:'good',done:'text'},
+  'ui.life.need-station':{station:'station'},
+  'ui.life.other-craft':{good:'product'},
+  'ui.life.unfinished':{good:'product',done:'text'},
   'ui.life.unfinished-note':{},
+  'ui.life.unfinished-note-station':{station:'station'},
   'ui.life.discard':{},
   'ui.life.hp-full':{},
   // 調整行動的表單
@@ -1019,6 +1052,7 @@ const TEXT_MESSAGES={
   'ui.life.sum-work':{n:'count'},
   'ui.life.sum-gather':{good:'good',n:'count'},
   'ui.life.sum-craft':{good:'good',n:'count'},
+  'ui.life.sum-craft-gear':{good:'gear',n:'count'},
   'ui.life.sum-limit':{time:'text'},
   // 預估
   'ui.estimate.invalid':{},
@@ -1034,12 +1068,15 @@ const TEXT_MESSAGES={
   'ui.estimate.low-income':{gap:'money'},
   'ui.estimate.scarce':{},
   'ui.estimate.few-materials':{n:'count'},
+  'ui.estimate.few-materials-gear':{n:'count'},
+  'ui.estimate.rental-ends':{left:'text'},
   'ui.estimate.seen':{seen:'text'},
   'ui.seen.undated':{condition:'text'},
   'ui.seen.dated':{condition:'text',time:'text'},
   'ui.seen.unknown':{},
   'ui.estimate.short-work':{n:'count',pay:'money'},
   'ui.estimate.short-gather':{good:'good',n:'count'},
+  'ui.estimate.short-gather-gear':{good:'gear',n:'count'},
   // 產出為零的提醒視窗
   'ui.warning.title':{},
   'ui.dialog.close':{},
@@ -1049,6 +1086,8 @@ const TEXT_MESSAGES={
   'ui.warning.work-ask':{},
   'ui.warning.gather-ask':{},
   'ui.warning.craft-ask':{},
+  'ui.warning.rental':{station:'station',left:'text'},
+  'ui.warning.extend':{hours:'count',cost:'money'},
   'ui.warning.start':{},
   // 採集平手的視窗
   'ui.tie.title':{},
@@ -1065,6 +1104,7 @@ const TEXT_MESSAGES={
   'ui.activity.goal-income':{wage:'money',target:'money'},
   'ui.activity.goal-work':{done:'count',target:'count'},
   'ui.activity.goal-gather':{good:'good',done:'count',target:'count'},
+  'ui.activity.goal-gather-gear':{good:'gear',done:'count',target:'count'},
   'ui.activity.hired-production':{wage:'money',held:'money'},
   'ui.activity.hired-service':{wage:'money',held:'money'},
   'ui.activity.resume':{},
@@ -1083,7 +1123,7 @@ const TEXT_MESSAGES={
   // 活動成果，用「·」連成一行
   'ui.activity.found':{n:'count'},
   'ui.activity.found-none':{},
-  'ui.activity.gained':{good:'good',qty:'count'},
+  'ui.activity.gained':{good:'product',qty:'count'},
   'ui.activity.duty-pay':{wage:'money'},
   'ui.activity.jobs':{n:'count'},
   'ui.activity.market-food':{n:'count'},
@@ -1097,7 +1137,8 @@ const TEXT_MESSAGES={
   'ui.confirm.carriage-stay':{},
   'ui.confirm.end-activity':{},
   'ui.confirm.end-craft':{},
-  'ui.confirm.drop-craft':{good:'good'},
+  'ui.confirm.drop-craft':{good:'product'},
+  'ui.confirm.leave-station':{station:'station'},
   // 地圖
   'ui.map.world':{},
   'ui.map.near':{},
@@ -1615,6 +1656,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'action.cut-wood':'砍柴',
   'action.make-salve':'製作傷藥',
   'action.make-barrel':'製作木桶',
+  'action.make-pot':'製作鐵鍋',
   'action.mine-iron':'採礦',
   'action.gather-road-food':'途中採集糧食',
   'action.sell-own':'出售自有商品',
@@ -1659,6 +1701,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'reason.gold-cap':'財產已達上限',
   'reason.goods-cap':'物資已達上限',
   'reason.no-material':'材料已用完',
+  'reason.rental-over':'租用時間已到',
   'reason.resource-empty':'資源已耗盡',
   'reason.resource-scarce':'資源已變稀少',
   'reason.cache-empty':'殘留物資已取完',
@@ -1696,6 +1739,12 @@ TEXT_LANGUAGES['zh-Hant']={
   'journal.crafted':'{who}製作了{good} ×{qty}。',
   'journal.crafted-own':'你製作了{good} ×{qty}。',
   'journal.materials-bought':'{who}買了{good} ×{qty} 作為材料，花費 {cost} G。',
+  'journal.gear-made-own':'你製作了{gear} #{item}。',
+  'journal.rented':'{who}在{place}租用了{station}。',
+  'journal.rented-own':'你在{place}租用{station} {hours} 小時，花費 {cost} G。',
+  'journal.rental-extended-own':'你續租{place}的{station} {hours} 小時，花費 {cost} G。',
+  'journal.rental-over-own':'你在{place}租用的{station}已到期。',
+  'journal.rental-left-own':'你提前放棄了{place}的{station}，租金不退。',
   'journal.wood-cut-own':'你砍柴，得到木材 ×{qty}。',
   'journal.iron-mined':'{who}挖到礦石，得到鐵料 ×{qty}。',
   'journal.iron-mined-own':'你挖到礦石，得到鐵料 ×{qty}。',
@@ -1919,6 +1968,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.todo.town':'城鎮委託（{count}/{max}）',
   'ui.todo.personal':'個人委託（{count}/{max}）',
   'ui.todo.orders':'訂單（{count}/{max}）',
+  'ui.todo.rental':'租用場所',
   'ui.board.title':'委託（城鎮 {town}・個人 {personal}）',
   'ui.board.title-town':'委託（{count}）',
   'ui.board.town':'可接城鎮委託',
@@ -1933,7 +1983,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.market.stock-empty':'目前沒有裝備可買。',
   'ui.market.own-empty':'沒有可管理的裝備。',
   'ui.market.tabs':'裝備市集分頁',
-  'ui.market.summary':'庫存有限，維修會降低最大耐久，買賣、維修與訂做都不會推進時間。',
+  'ui.market.summary':'庫存有限，維修會降低最大耐久，買賣、維修、訂做與租用都不會推進時間。',
   'ui.order.title':'訂做',
   'ui.order.intro':'訂做需交付材料和工錢。自備材料不足時，差額按市價補買。完成後保留 {keep} 日。逾期後，市集有空位就會上架。售出前仍可免費取回，售出後材料與工錢不退。',
   'ui.order.quote':'{good} ×{qty}，工錢 {fee} G，製作需 {days} 日',
@@ -1957,10 +2007,24 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.order.unknown':'已過取貨期限，回到{place}才能得知訂單狀況。',
   'ui.order.row':'{place}・{gear} #{item}',
   'ui.order.mine':'你的訂單',
+  'ui.station.title':'製作場所',
+  'ui.station.intro':'每次租用 {hours} 小時，租金 {cost} G，剩餘時間最多累積 {max} 小時。同時只能租一處。租期內可以自由進出，時間照算。到期時沒做完，材料與進度都會保留，再租同種場所就能接著做。',
+  'ui.station.none':'這座城沒有可以租用的製作場所。',
+  'ui.station.makes':'可製作：{products}',
+  'ui.station.free':'空位 {free}/{slots}',
+  'ui.station.full':'已租滿，最早 {time} 空出',
+  'ui.station.left':'租到 {time}，剩 {left}',
+  'ui.station.elsewhere':'你已租用{place}的{station}，同時只能租一處',
+  'ui.station.max':'剩餘時間最多累積 {max} 小時',
+  'ui.station.rent':'租用 {hours} 小時 {cost} G',
+  'ui.station.extend':'續租 {hours} 小時 {cost} G',
+  'ui.station.leave':'放棄租用',
+  'ui.station.row':'{place}・{station}',
   'ui.life.wood':'砍柴',
   'ui.life.iron':'採礦',
   'ui.life.amount-mode':'指定{good}數量',
   'ui.life.amount-field':'{good}數量（份）',
+  'ui.life.amount-field-gear':'{good}數量（件）',
   'ui.gear.material-label':'砍柴與採礦',
   'ui.gear.material-effect':'多得 {qty} 份／4h 有效使用',
   // 共用：時間、名單與原因
@@ -2129,6 +2193,12 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.life.heal-salve':'使用傷藥',
   'ui.life.salve':'製作傷藥',
   'ui.life.barrel':'製作木桶',
+  'ui.life.pot':'製作鐵鍋',
+  'ui.life.huntingKnife':'製作獵刀',
+  'ui.life.herbKnife':'製作採藥刀',
+  'ui.life.workTool':'製作勞作工具',
+  'ui.life.sword':'製作短劍',
+  'ui.life.armor':'製作皮甲',
   'ui.life.points':'查看特殊點',
   // 採集目標
   'ui.gather.ordinary':'一般採集',
@@ -2139,6 +2209,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.life.help':'說明',
   'ui.life.help-text':'採集保留符合條件的進度。工作須先受聘並預留報酬，完成一批後重新聘僱；中止按有效工時比例結算整數工資，未完成的商品不入庫。預估依目前效率與需求，實際結果可能改變。旅館固定時長，一次付費。',
   'ui.life.help-craft':'製作開始時投入材料，中斷後可在別處接著做。',
+  'ui.life.help-station':'鐵鍋與裝備要先在裝備市集租用製作場所。',
   'ui.life.points-note':'{time} · 更新已知狀況',
   'ui.life.per-job':'{wage} G／次',
   'ui.life.prepare':'準備 {time}',
@@ -2161,10 +2232,13 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.life.no-herb':'缺少藥草',
   'ui.life.no-salve':'缺少傷藥',
   'ui.life.recipe':'{from} {need} 份 → {gives} 份',
+  'ui.life.recipe-station':'{goods}・{station}',
   'ui.life.no-material':'{good}不足（{have}／{need}）',
+  'ui.life.need-station':'先到裝備市集租用{station}',
   'ui.life.other-craft':'先完成或放棄未完成的{good}',
   'ui.life.unfinished':'未完成：{good} {done}',
   'ui.life.unfinished-note':'材料已投入，換地方也能接著做。',
+  'ui.life.unfinished-note-station':'材料已投入，租用任一城的{station}就能接著做。',
   'ui.life.discard':'放棄',
   'ui.life.hp-full':'生命已滿',
   // 調整行動的表單
@@ -2192,6 +2266,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.life.sum-work':'完成工作 {n} 次',
   'ui.life.sum-gather':'採集{good} {n} 份',
   'ui.life.sum-craft':'製作{good} {n} 份',
+  'ui.life.sum-craft-gear':'製作{good} {n} 件',
   'ui.life.sum-limit':'上限 {time}',
   // 預估
   'ui.estimate.invalid':'請輸入有效的正整數時間、數量或收入目標。',
@@ -2207,12 +2282,15 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.estimate.low-income':'預估低於目標 {gap} G。',
   'ui.estimate.scarce':'資源稀少，實際耗時及成果可能改變。',
   'ui.estimate.few-materials':'現有材料最多做 {n} 份。',
+  'ui.estimate.few-materials-gear':'現有材料最多做 {n} 件。',
+  'ui.estimate.rental-ends':'租期剩 {left}，到時會停下。',
   'ui.estimate.seen':'{seen}，實際耗時及成果可能改變。',
   'ui.seen.undated':'上次看到{condition}',
   'ui.seen.dated':'上次看到{condition}，{time}',
   'ui.seen.unknown':'狀況不明',
   'ui.estimate.short-work':'預估工作 {n} 次 · {pay} G',
   'ui.estimate.short-gather':'預估 {good} {n} 份',
+  'ui.estimate.short-gather-gear':'預估 {good} {n} 件',
   // 產出為零的提醒視窗
   'ui.warning.title':'活動產出提醒',
   'ui.dialog.close':'關閉',
@@ -2222,6 +2300,8 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.warning.work-ask':'未完成的工作依有效工時比例結算整數工資，不保留工作進度，是否繼續？',
   'ui.warning.gather-ask':'未完成的有效進度可保留，是否繼續？',
   'ui.warning.craft-ask':'未完成的進度與材料會保留，是否繼續？',
+  'ui.warning.rental':'{station}的租期只剩 {left}，這次會做到一半。材料與進度會保留，之後再租就能接著做。',
+  'ui.warning.extend':'續租 {hours} 小時（{cost} G）並開始',
   'ui.warning.start':'仍要開始',
   // 採集平手的視窗
   'ui.tie.title':'採集競爭平手',
@@ -2238,6 +2318,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.activity.goal-income':'收入 {wage} / {target} G',
   'ui.activity.goal-work':'工作 {done}/{target} 次',
   'ui.activity.goal-gather':'{good} {done}/{target} 份',
+  'ui.activity.goal-gather-gear':'{good} {done}/{target} 件',
   'ui.activity.hired-production':'已受聘 · 生產 · 本批工資 {wage} G · 尚預留 {held} G',
   'ui.activity.hired-service':'已受聘 · 基礎服務 · 本批工資 {wage} G · 尚預留 {held} G',
   'ui.activity.resume':'續行活動',
@@ -2271,6 +2352,7 @@ TEXT_LANGUAGES['zh-Hant']={
   'ui.confirm.end-activity':'結束目前活動？已經過的時間及消耗不會退回。',
   'ui.confirm.end-craft':'結束製作？未完成的進度與材料會保留，經過的時間不會退回。',
   'ui.confirm.drop-craft':'放棄未完成的{good}？材料會退回，進度歸零。',
+  'ui.confirm.leave-station':'放棄租用{station}？剩餘時間作廢，租金不退。',
   // 地圖
   'ui.map.world':'世界地圖',
   'ui.map.near':'附近地圖',
@@ -2780,6 +2862,7 @@ TEXT_LANGUAGES['en']={
   'action.cut-wood':'Chopping wood',
   'action.make-salve':'Making salve',
   'action.make-barrel':'Making a barrel',
+  'action.make-pot':'Making an iron pot',
   'action.mine-iron':'Mining for iron',
   'action.gather-road-food':'Gathering food along the way',
   'action.sell-own':'Selling personal goods',
@@ -2823,6 +2906,7 @@ TEXT_LANGUAGES['en']={
   'reason.gold-cap':'Wealth limit reached',
   'reason.goods-cap':'Goods limit reached',
   'reason.no-material':'Out of materials',
+  'reason.rental-over':'Rental time is up',
   'reason.resource-scarce':'Resources now scarce',
   'reason.resource-empty':'Resources depleted',
   'reason.cache-empty':'Leftover supplies all taken',
@@ -2859,6 +2943,12 @@ TEXT_LANGUAGES['en']={
   'journal.crafted':'{who} made {good} ×{qty}.',
   'journal.crafted-own':'You made {good} ×{qty}.',
   'journal.materials-bought':'{who} bought {good} ×{qty} as crafting materials for {cost} G.',
+  'journal.gear-made-own':'You made {gear} #{item}.',
+  'journal.rented':'{who} rented a {station} in {place}.',
+  'journal.rented-own':'You rented a {station} in {place} for {hours} hours and paid {cost} G.',
+  'journal.rental-extended-own':'You extended your {station} rental in {place} by {hours} hours and paid {cost} G.',
+  'journal.rental-over-own':'Your {station} rental in {place} ended.',
+  'journal.rental-left-own':'You gave up your {station} rental in {place} early. The rent was not refunded.',
   'journal.wood-cut-own':'You chopped wood ×{qty}.',
   'journal.iron-mined':'{who} mined ore and got iron ×{qty}.',
   'journal.iron-mined-own':'You mined ore and got iron ×{qty}.',
@@ -3077,6 +3167,7 @@ TEXT_LANGUAGES['en']={
   'ui.todo.town':'Town Contracts ({count}/{max})',
   'ui.todo.personal':'Personal Contracts ({count}/{max})',
   'ui.todo.orders':'Orders ({count}/{max})',
+  'ui.todo.rental':'Rented Workshop',
   'ui.board.title':'Contracts (Town {town} · Personal {personal})',
   'ui.board.title-town':'Contracts ({count})',
   'ui.board.town':'Available Town Contracts',
@@ -3091,7 +3182,7 @@ TEXT_LANGUAGES['en']={
   'ui.market.stock-empty':'No gear for sale.',
   'ui.market.own-empty':'No gear to manage.',
   'ui.market.tabs':'Gear Market Tabs',
-  'ui.market.summary':'Stock is limited, and repairs lower maximum durability. Buying, selling, repairing, and ordering do not advance time.',
+  'ui.market.summary':'Stock is limited, and repairs lower maximum durability. Buying, selling, repairing, ordering, and renting do not advance time.',
   'ui.order.title':'Custom Orders',
   'ui.order.intro':'Orders require materials and a labor fee. The town sells you any missing materials at market prices. Pickup window: {keep} days. After the deadline, the item goes on sale when there is room. Pickup is free until it sells. Materials and labor costs are not refunded after a sale.',
   'ui.order.quote':'{good} ×{qty} · Labor {fee} G · Days to make: {days}',
@@ -3115,10 +3206,24 @@ TEXT_LANGUAGES['en']={
   'ui.order.unknown':'Pickup deadline passed. Return to {place} for an update.',
   'ui.order.row':'{place} · {gear} #{item}',
   'ui.order.mine':'Your Order',
+  'ui.station.title':'Workshops',
+  'ui.station.intro':'Each rental lasts {hours} hours and costs {cost} G. You can hold up to {max} hours at a time, in one workshop only. Come and go as you like, but the clock keeps running. If time runs out, you keep your materials and progress and can continue in any workshop of the same kind.',
+  'ui.station.none':'This town has no workshops for rent.',
+  'ui.station.makes':'Makes: {products}',
+  'ui.station.free':'Free: {free}/{slots}',
+  'ui.station.full':'All rented. Next free: {time}',
+  'ui.station.left':'Yours until {time} · {left} left',
+  'ui.station.elsewhere':'You already rent a {station} in {place}. One rental at a time.',
+  'ui.station.max':'You can hold up to {max} hours',
+  'ui.station.rent':'Rent {hours} h · {cost} G',
+  'ui.station.extend':'Add {hours} h · {cost} G',
+  'ui.station.leave':'Give Up Rental',
+  'ui.station.row':'{place} · {station}',
   'ui.life.wood':'Chop Wood',
   'ui.life.iron':'Mine',
   'ui.life.amount-mode':'Set amount of {good}',
   'ui.life.amount-field':'Amount of {good} (units)',
+  'ui.life.amount-field-gear':'Amount of {good} (pieces)',
   'ui.gear.material-label':'Chopping and mining',
   'ui.gear.material-effect':'+{qty} per 4h of active use',
   'time.label':'Day {day} at {clock}',
@@ -3276,6 +3381,12 @@ TEXT_LANGUAGES['en']={
   'ui.life.heal-salve':'Use Salve',
   'ui.life.salve':'Make Salve',
   'ui.life.barrel':'Make Barrels',
+  'ui.life.pot':'Make Iron Pots',
+  'ui.life.huntingKnife':'Make Hunting Knife',
+  'ui.life.herbKnife':'Make Herb Knife',
+  'ui.life.workTool':'Make Work Tool',
+  'ui.life.sword':'Make Short Sword',
+  'ui.life.armor':'Make Leather Armor',
   'ui.life.points':'Check Spots',
   'ui.gather.ordinary':'Regular gathering',
   'ui.gather.special':'Hidden herb patch',
@@ -3284,6 +3395,7 @@ TEXT_LANGUAGES['en']={
   'ui.life.help':'Help',
   'ui.life.help-text':'Eligible gathering progress carries over. For each batch of odd jobs, you must be hired and your pay set aside in advance. You must be hired again after each batch. If you stop early, you earn a share of the pay in whole G based on time worked. Unfinished goods won’t go into stock. Estimates use current work rates and demand. Results may vary. Inn stays have a fixed length and a one-time fee.',
   'ui.life.help-craft':'Crafting uses its materials at the start, and you can finish an interrupted piece elsewhere.',
+  'ui.life.help-station':'Iron pots and gear need a workshop, rented at the gear market.',
   'ui.life.points-note':'{time} · Update known conditions',
   'ui.life.per-job':'{wage} G per job',
   'ui.life.prepare':'Prep: {time}',
@@ -3305,10 +3417,13 @@ TEXT_LANGUAGES['en']={
   'ui.life.no-herb':'No herbs',
   'ui.life.no-salve':'No salve',
   'ui.life.recipe':'{from} ×{need} → ×{gives}',
+  'ui.life.recipe-station':'{goods} · {station}',
   'ui.life.no-material':'Not enough {good} ({have}/{need})',
+  'ui.life.need-station':'Rent a {station} at the gear market first',
   'ui.life.other-craft':'Finish or discard your unfinished {good} first',
   'ui.life.unfinished':'Unfinished: {good}, {done}',
   'ui.life.unfinished-note':'Materials are already used. You can continue anywhere crafting is possible.',
+  'ui.life.unfinished-note-station':'Materials are already used. Rent a {station} in any town to continue.',
   'ui.life.discard':'Discard',
   'ui.life.hp-full':'HP full',
   'ui.life.adjust-title':'Settings for {activity}',
@@ -3335,6 +3450,7 @@ TEXT_LANGUAGES['en']={
   'ui.life.sum-work':{one:'Finish {n} job',other:'Finish {n} jobs'},
   'ui.life.sum-gather':'Gather {good} ×{n}',
   'ui.life.sum-craft':'Make {good} ×{n}',
+  'ui.life.sum-craft-gear':'Make {good} ×{n}',
   'ui.life.sum-limit':'Max {time}',
   'ui.estimate.invalid':'Enter a positive whole number for time, quantity, or target pay.',
   'ui.estimate.met':'Recovery target already met. No need to start.',
@@ -3349,12 +3465,15 @@ TEXT_LANGUAGES['en']={
   'ui.estimate.low-income':'Estimated pay falls {gap} G short of your target.',
   'ui.estimate.scarce':'Resources are scarce. Time and yield may vary.',
   'ui.estimate.few-materials':'Your materials are enough for ×{n} at most.',
+  'ui.estimate.few-materials-gear':'Your materials are enough for ×{n} at most.',
+  'ui.estimate.rental-ends':'Your rental has {left} left, and work stops then.',
   'ui.estimate.seen':'{seen}. Time and yield may vary.',
   'ui.seen.undated':'Last seen: {condition}',
   'ui.seen.dated':'Last seen: {condition} on {time}',
   'ui.seen.unknown':'Unknown condition',
   'ui.estimate.short-work':{one:'Est. {n} job · {pay} G',other:'Est. {n} jobs · {pay} G'},
   'ui.estimate.short-gather':'Est. {good} ×{n}',
+  'ui.estimate.short-gather-gear':'Est. {good} ×{n}',
   'ui.warning.title':'Activity Yield',
   'ui.dialog.close':'Close',
   'ui.warning.work':'Estimated work time: {time} · {result}.',
@@ -3363,6 +3482,8 @@ TEXT_LANGUAGES['en']={
   'ui.warning.work-ask':'Pay for partial work is based on time worked, in whole G. You’ll lose your job progress. Continue?',
   'ui.warning.gather-ask':'Eligible gathering progress carries over. Continue?',
   'ui.warning.craft-ask':'Your progress and materials will be kept. Continue?',
+  'ui.warning.rental':'Your {station} rental has only {left} left, so the work will stop partway. You keep your materials and progress and can continue after renting again.',
+  'ui.warning.extend':'Add {hours} h ({cost} G) and Start',
   'ui.warning.start':'Start Anyway',
   'ui.tie.title':'Gathering Tie',
   'ui.tie.reason':'You and the other gatherers had a chance to gather at the same time. Your abilities and dice rolls matched. The resource is still unassigned.',
@@ -3377,6 +3498,7 @@ TEXT_LANGUAGES['en']={
   'ui.activity.goal-income':'Earnings: {wage} / {target} G',
   'ui.activity.goal-work':'Jobs: {done}/{target}',
   'ui.activity.goal-gather':'{good} ×{done}/{target}',
+  'ui.activity.goal-gather-gear':'{good} ×{done}/{target}',
   'ui.activity.hired-production':'Hired · Production · Batch pay {wage} G · Still reserved {held} G',
   'ui.activity.hired-service':'Hired · Basic services · Batch pay {wage} G · Still reserved {held} G',
   'ui.activity.resume':'Resume',
@@ -3408,6 +3530,7 @@ TEXT_LANGUAGES['en']={
   'ui.confirm.end-activity':'End this activity? Time spent and resources used will not be returned.',
   'ui.confirm.end-craft':'Stop crafting? Your progress and materials will be kept, but time spent will not be returned.',
   'ui.confirm.drop-craft':'Discard your unfinished {good}? You’ll get the materials back but lose the progress.',
+  'ui.confirm.leave-station':'Give up your {station} rental? You’ll lose the remaining time, and the rent is not refunded.',
   'ui.map.world':'World Map',
   'ui.map.near':'Local Map',
   'ui.map.zoom-in':'Nearby',
@@ -3824,8 +3947,9 @@ TEXT_NAMES['en']={
     'town-0':'Bluestone Town','town-1':'Whiteriver Port','town-2':'Redpine Village','town-3':'Grayrock City','town-4':'North Fort',
     woodland:'woodland',stream:'stream',riverbank:'riverbank',cave:'cave','cave-inner':'cave depths','abandoned-mine':'abandoned mine'
   },
-  good:{food:'food',herb:'herbs',iron:'iron',fur:'fur',wood:'wood',salve:'salve',barrel:'barrels'},
+  good:{food:'food',herb:'herbs',iron:'iron',fur:'fur',wood:'wood',salve:'salve',barrel:'barrels',pot:'iron pots'},
   gear:{sword:'short sword',armor:'leather armor',huntingKnife:'hunting knife',herbKnife:'herb knife',workTool:'work tool'},
+  station:{forge:'forge',bench:'leather bench'},
   condition:{available:'Abundant',scarce:'Scarce',depleted:'Depleted'},
   stamp:{afar:'Far Afield',towns:'Five Towns',savings:'Savings',trust:'Trust',work:'Odd Job',duty:'Duty',victory:'Bandits Defeated',wild:'Into the Wild',find:'Discovery',month:'A Month Lived'},
   stampGoal:{
@@ -3835,15 +3959,16 @@ TEXT_NAMES['en']={
   },
   attribute:{0:'Strength',1:'Agility',2:'Endurance',3:'Intellect',4:'Perception',5:'Charisma'},
   skill:{0:'Melee',1:'Defense',2:'Gathering',3:'Trade',4:'Labor'},
-  goodClass:{food:'Food',herb:'Medicine',iron:'Materials',fur:'Materials',wood:'Materials',salve:'Medicine',barrel:'Household'},
+  goodClass:{food:'Food',herb:'Medicine',iron:'Materials',fur:'Materials',wood:'Materials',salve:'Medicine',barrel:'Household',pot:'Household'},
   goodInfo:{
     food:'A staple for everyday life on the road.',
     herb:'A common herb used to treat minor wounds.',
-    iron:'Used to make and repair short swords, hunting knives, herb knives, and work tools.',
+    iron:'Used to make and repair short swords, hunting knives, herb knives, and work tools. It can also be made into iron pots.',
     fur:'Used to make and repair leather armor.',
-    wood:'Towns use wood for fuel. It can also be made into barrels.',
+    wood:'Towns use wood for fuel. It can also be made into barrels and iron pots.',
     salve:'An ointment made from herbs. It heals more than herbs used on their own.',
-    barrel:'A barrel for everyday use in town. Make them to sell.'
+    barrel:'A barrel for everyday use in town. Make them to sell.',
+    pot:'An iron pot for everyday use in town. Rent a forge to make them for sale.'
   },
   gearInfo:{
     sword:'A simple, easy-to-carry short sword for self-defense.',
@@ -3857,12 +3982,12 @@ TEXT_NAMES['en']={
 'use strict';
 // Only the explicit legacy regression fixture changes this release switch.
 const RELEASE_VERSION=6;
-const RELEASE_MODEL='world-v29';
+const RELEASE_MODEL='world-v30';
 const KEY='wanderer_sandbox_v'+RELEASE_VERSION;
 // Every world model, oldest first. A new release adds its model at the end. The number orders
 // them: bandit-v13 and v14 were never used, and v18 to v21 tried rules that later models only
 // partly kept, so those rules still name their models.
-const WORLD_MODELS=['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21','bandit-v22','bandit-v23','bandit-v24','world-v25','world-v26','world-v27','world-v28','world-v29'];
+const WORLD_MODELS=['bandit-v2','bandit-v3','bandit-v4','bandit-v5','bandit-v6','bandit-v7','bandit-v8','bandit-v9','bandit-v10','bandit-v11','bandit-v12','bandit-v15','bandit-v16','bandit-v17','bandit-v18','bandit-v19','bandit-v20','bandit-v21','bandit-v22','bandit-v23','bandit-v24','world-v25','world-v26','world-v27','world-v28','world-v29','world-v30'];
 function modelNumber(model){return Number(model.slice(model.lastIndexOf('-v')+2));}
 // True for a known model that is first or comes after it.
 function modelSince(model,first){return WORLD_MODELS.includes(model)&&modelNumber(model)>=modelNumber(first);}
@@ -3877,6 +4002,8 @@ const MATERIAL_GOODS=RELEASE_VERSION===6&&modelSince(RELEASE_MODEL,'bandit-v24')
 const WOOD_GOODS=RELEASE_VERSION===6&&modelSince(RELEASE_MODEL,'world-v28');
 // Salve, barrels and simple crafting came with world-v29.
 const CRAFT_GOODS=RELEASE_VERSION===6&&modelSince(RELEASE_MODEL,'world-v29');
+// Rented places, iron pots and gear made by the player came with world-v30.
+const WORKSHOP_GOODS=RELEASE_VERSION===6&&modelSince(RELEASE_MODEL,'world-v30');
 // Hourly material work. Each is an activity of its own, named after the good it brings: never
 // town work, so nobody goes shopping for a work tool because of it.
 const MATERIAL_WORK=WOOD_GOODS?['wood','iron']:[];
@@ -3888,8 +4015,8 @@ const CONFIG = {
   survival: { dailyFood: 1, hungerDamage: 4, innCost: 5, herbCost: 1, herbRecovery: 3, salveCost: 1, salveRecovery: 8 },
   // Minute-life prototype. The disabled mode is only for the immutable original baseline adapter.
   minuteLife: {enabled:true,npcEnabled:true,scale:6000,mealAt:2400,mealGain:2400,hungerPerMinute:5,starvationInterval:360,starvationDamage:1,
-    staminaRate:{garrison:-5,barracks:10,guard:-5,wait:-2,explore:-4,food:-4,herb:-4,...(WOOD_GOODS?{wood:-5,iron:-5}:{}),...(CRAFT_GOODS?{salve:-5,barrel:-5}:{}),work:-5,travel:-4,hunt:-5,rest:8,inn:12},
-    duration:{garrison:240,barracks:120,guard:120,wait:60,explore:120,food:120,herb:240,...(WOOD_GOODS?{wood:60,iron:60}:{}),...(CRAFT_GOODS?{salve:120,barrel:120}:{}),work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,serviceJobs:2,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
+    staminaRate:{garrison:-5,barracks:10,guard:-5,wait:-2,explore:-4,food:-4,herb:-4,...(WOOD_GOODS?{wood:-5,iron:-5}:{}),...(CRAFT_GOODS?{salve:-5,barrel:-5}:{}),...(WORKSHOP_GOODS?{pot:-5,huntingKnife:-5,herbKnife:-5,workTool:-5,sword:-5,armor:-5}:{}),work:-5,travel:-4,hunt:-5,rest:8,inn:12},
+    duration:{garrison:240,barracks:120,guard:120,wait:60,explore:120,food:120,herb:240,...(WOOD_GOODS?{wood:60,iron:60}:{}),...(CRAFT_GOODS?{salve:120,barrel:120}:{}),...(WORKSHOP_GOODS?{pot:120,huntingKnife:180,herbKnife:180,workTool:180,sword:360,armor:360}:{}),work:120,rest:120,inn:720,travel:480,localTravel:60,hunt:360},practiceUnits:24000,workDemand:36,serviceJobs:2,npcReserve:6,npcBuyBelow:3,npcRestBelow:1800,npcRestTarget:4800,roadMinutes:480,huntMinutes:360,foodStock:[16,40],foodTarget:24,foodPriceStep:6,foodCap:60,foodCheapProduction:4,foodProduction:2,foodConsumption:[0,4]},
   // Regional economy for the selected v:6 model; legacy v:5 is test-only.
   // Size indices are relative modelling assumptions, not canonical population counts.
   // Seven days of liquidity: historical 200 G/day food spending, 186 G/day work income
@@ -3907,8 +4034,8 @@ const CONFIG = {
   defenseSupport:{periodDays:3,rationReferenceTown:2,rationPay:89},
   externalEconomy:{
     revenue:[6,10,5,8,6],maintenance:[3,5,2,5,4],
-    imports:[[0,1,0,0,0,0,0],[1,1,0,0,0,0,0],[0,0,0,0,0,0,0],[1,1,0,0,0,0,0],[2,1,0,0,0,0,0]],
-    exports:[[2,0,0,0,0,0,0],[1,1,0,1,0,0,0],[1,2,0,0,0,0,0],[0,0,0,0,0,0,0],[0,0,0,0,0,0,0]]
+    imports:[[0,1,0,0,0,0,0,0],[1,1,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[1,1,0,0,0,0,0,0],[2,1,0,0,0,0,0,0]],
+    exports:[[2,0,0,0,0,0,0,0],[1,1,0,1,0,0,0,0],[1,2,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]]
   },
   // Goods used up by gear, wood that towns burn, and crafted goods that towns use. target, cap, priceStep and production follow the same regional scale
   // as other goods; opening is the stock each town starts with, also when an older save is converted.
@@ -3920,13 +4047,19 @@ const CONFIG = {
     wood:{target:6,cap:15,priceStep:2,production:[0,0,1,1,0],opening:[6,8,5,9,6],useEvery:[3,3,3,2,10],local:true},
     // noContract: merchants may carry it, but there are no town delivery contracts.
     salve:{target:3,cap:8,priceStep:1,production:[0,0,0,0,0],opening:[3,4,3,5,3],useEvery:[10,10,10,10,10],noContract:true},
-    barrel:{target:3,cap:8,priceStep:1,production:[0,0,0,0,0],opening:[3,4,3,5,3],useEvery:[10,10,10,10,10],noContract:true}
+    barrel:{target:3,cap:8,priceStep:1,production:[0,0,0,0,0],opening:[3,4,3,5,3],useEvery:[10,10,10,10,10],noContract:true},
+    pot:{target:3,cap:8,priceStep:1,production:[0,0,0,0,0],opening:[3,4,3,5,3],useEvery:[10,10,10,10,10],noContract:true}
   },
   // Cutting wood and mining. An NPC plans tripUnits pieces for one trip outside town. A work tool
   // brings toolBonus more after every four effective hours, as knives do for food and herbs.
   materialWork:{tripUnits:8,toolBonus:1},
   // What one batch takes and gives; the time is in minuteLife.duration. A merchant plans up to merchantBatches at once.
   craft:{merchantBatches:4,recipes:{salve:{from:'herb',need:3,gives:2},barrel:{from:'wood',need:2,gives:1}}},
+  // Places to rent, by town, and what each piece made there takes. A rental costs fee G for minutes, and
+  // no more than maxMinutes may be left. NPCs plan up to npcBatches pots at once. Times are in minuteLife.duration.
+  workshop:{fee:4,minutes:240,maxMinutes:720,npcBatches:4,stations:{forge:[1,0,0,2,0],bench:[0,0,1,0,0]},recipes:{
+    pot:{station:'forge',needs:{iron:1,wood:1},gives:1},huntingKnife:{station:'forge',needs:{iron:1},gives:1},herbKnife:{station:'forge',needs:{iron:1},gives:1},
+    workTool:{station:'forge',needs:{iron:1},gives:1},sword:{station:'forge',needs:{iron:2},gives:1},armor:{station:'bench',needs:{fur:2},gives:1}}},
   // One piece per repair or new item. The repair price includes it: bringing one takes off its local
   // price, at most half the repair, and a town without any charges shortagePercent. A market that
   // needs new gear but has no material is stocked only every other restock.
@@ -3972,7 +4105,7 @@ const CONFIG = {
 };
 // 靜態內容定義（非動態遊戲狀態）。索引順序維持 v0.1。
 const DATA = {
-  towns: [{n:'青石鎮',x:92,y:108,food:5,herb:12,iron:7,fur:8,wood:4,salve:20,barrel:10},{n:'白河港',x:280,y:57,food:8,herb:7,iron:7,fur:9,wood:5,salve:13,barrel:12},{n:'赤松村',x:280,y:174,food:4,herb:5,iron:7,fur:5,wood:3,salve:10,barrel:8},{n:'灰岩城',x:470,y:110,food:10,herb:15,iron:4,fur:9,wood:7,salve:24,barrel:16},{n:'北境要塞',x:465,y:25,food:12,herb:12,iron:8,fur:9,wood:5,salve:20,barrel:14}],
+  towns: [{n:'青石鎮',x:92,y:108,food:5,herb:12,iron:7,fur:8,wood:4,salve:20,barrel:10,pot:20},{n:'白河港',x:280,y:57,food:8,herb:7,iron:7,fur:9,wood:5,salve:13,barrel:12,pot:21},{n:'赤松村',x:280,y:174,food:4,herb:5,iron:7,fur:5,wood:3,salve:10,barrel:8,pot:20},{n:'灰岩城',x:470,y:110,food:10,herb:15,iron:4,fur:9,wood:7,salve:24,barrel:16,pot:20},{n:'北境要塞',x:465,y:25,food:12,herb:12,iron:8,fur:9,wood:5,salve:20,barrel:14,pot:24}],
   roads: [[0,1],[0,2],[1,2],[1,3],[2,3],[3,4],[1,4]],
   // v0.4-C 初始場所配置；距離以遊戲單位表示，非地圖像素。
   placeSites:[
@@ -4004,17 +4137,18 @@ const DATA = {
     {id:'cache-cave-inner',placeId:'cave-inner',kind:'herb',capacity:1},
     {id:'cache-mine',placeId:'abandoned-mine',kind:'food',capacity:2}
   ],
-  goods: ['糧食','藥草',...(MATERIAL_GOODS?['鐵料','毛皮']:[]),...(WOOD_GOODS?['木材']:[]),...(CRAFT_GOODS?['傷藥','木桶']:[])],
+  goods: ['糧食','藥草',...(MATERIAL_GOODS?['鐵料','毛皮']:[]),...(WOOD_GOODS?['木材']:[]),...(CRAFT_GOODS?['傷藥','木桶']:[]),...(WORKSHOP_GOODS?['鐵鍋']:[])],
   roles: ['merchant','hunter','mercenary'],
   names: ['person-01','person-02','person-03','person-04','person-05','person-06','person-07','person-08','person-09','person-10'],
   attributeNames:['力量','敏捷','耐力','智識','感知','魅力'],
   skillNames:['近戰','防禦','採集','交易','勞作'],
   // [skill, primary attribute, secondary attribute]
-  abilityActions:{attack:[0,0,1],defend:[1,2,1],food:[2,4,2],herb:[2,4,3],trade:[3,5,3],work:[4,0,2],wood:[2,0,2],iron:[2,0,2],salve:[4,1,3],barrel:[4,1,3]},
+  abilityActions:{attack:[0,0,1],defend:[1,2,1],food:[2,4,2],herb:[2,4,3],trade:[3,5,3],work:[4,0,2],wood:[2,0,2],iron:[2,0,2],salve:[4,1,3],barrel:[4,1,3],pot:[4,1,3],huntingKnife:[4,1,3],herbKnife:[4,1,3],workTool:[4,1,3],sword:[4,1,3],armor:[4,1,3]},
   abilityRoles:{'merchant':[3,3,5],'hunter':[2,4,2],'mercenary':[0,0,2]},
   consumableInfo: [{sub:'食物',description:'旅途中維持日常生活的基本食物。'},{sub:'藥品',description:'可用於簡易療傷的常見植物。'},
-    {sub:'材料',description:'用來維修和製作短劍、獵刀、採藥刀與勞作工具。'},{sub:'材料',description:'用來維修和製作皮甲。'},{sub:'材料',description:'城鎮用木材當燃料，也能做成木桶。'},
-    {sub:'藥品',description:'用藥草製成的藥膏，療效比直接使用藥草好。'},{sub:'日用品',description:'城鎮日常使用的木桶，可以製作來販售。'}],
+    {sub:'材料',description:'用來維修和製作短劍、獵刀、採藥刀與勞作工具，也能做成鐵鍋。'},{sub:'材料',description:'用來維修和製作皮甲。'},{sub:'材料',description:'城鎮用木材當燃料，也能做成木桶與鐵鍋。'},
+    {sub:'藥品',description:'用藥草製成的藥膏，療效比直接使用藥草好。'},{sub:'日用品',description:'城鎮日常使用的木桶，可以製作來販售。'},{sub:'日用品',description:'城鎮日常使用的鐵鍋，可以租用鍛造爐製作來販售。'}],
+  stations:{forge:'鍛造爐',bench:'皮革台'},
   equipmentTypes: {
     sword:{name:'短劍',description:'構造簡單、便於攜帶的防身短劍。',slot:'weapon',action:'attack',bonus:2,price:32,wear:4},
     armor:{name:'皮甲',description:'以皮革製成的輕便護甲，提供基礎防護。',slot:'armor',action:'defend',bonus:1,price:40,wear:4},
@@ -4031,7 +4165,7 @@ const TEXT_FORMAT=1;
 let textLanguage='zh-Hant';
 function hasText(group,id){return typeof id==='string'&&Object.hasOwn(TEXT_MESSAGES,group+'.'+id);}
 // Saved stocks and cargo keep one number per good, in this order: only add at the end.
-const goodIds=['food','herb',...(MATERIAL_GOODS?['iron','fur']:[]),...(WOOD_GOODS?['wood']:[]),...(CRAFT_GOODS?['salve','barrel']:[])];
+const goodIds=['food','herb',...(MATERIAL_GOODS?['iron','fur']:[]),...(WOOD_GOODS?['wood']:[]),...(CRAFT_GOODS?['salve','barrel']:[]),...(WORKSHOP_GOODS?['pot']:[])];
 // The rules of a material or crafted good; nothing for food and herbs.
 function materialRule(g){return CONFIG.materials[goodIds[g]]??null;}
 function validGood(g){return Number.isSafeInteger(g)&&g>=0&&g<goodIds.length;}
@@ -4052,6 +4186,9 @@ const TEXT_VARIABLES={
   goal:{valid:v=>hasText('goal',v),show:v=>textOf('goal.'+v)},
   good:{valid:v=>goodIds.includes(v),show:v=>nameOf('good',v,goods[goodIds.indexOf(v)])},
   gear:{valid:v=>typeof v==='string'&&Object.hasOwn(Equipment.types,v),show:v=>nameOf('gear',v,Equipment.types[v].name)},
+  // Something made: a good, or a kind of gear.
+  product:{valid:v=>['good','gear'].some(k=>TEXT_VARIABLES[k].valid(v)),show:v=>TEXT_VARIABLES[isGearKind(v)?'gear':'good'].show(v)},
+  station:{valid:v=>typeof v==='string'&&Object.hasOwn(DATA.stations,v),show:v=>nameOf('station',v,DATA.stations[v])},
   quest:{valid:v=>validCoded('quest',v),show:v=>textOf('quest.'+v.id,v)},
   // The player is an ID alone; others keep the name they had, even after leaving.
   person:{valid:validPersonValue,show:v=>v.nameText??(v.name?textOf('person.'+v.name):s.player.name)},
@@ -4112,7 +4249,7 @@ function textPieces(id,values={}){
     if(i%2===0)return part;
     const kind=TEXT_MESSAGES[id][part],shown=TEXT_VARIABLES[kind].show(values[part]);
     // Screen text is always a line of its own; other messages may sit inside a sentence.
-    const text=i===1&&!parts[0]&&id.startsWith('ui.')&&['good','gear','place'].includes(kind)?upperStart(shown):shown;
+    const text=i===1&&!parts[0]&&id.startsWith('ui.')&&['good','gear','product','station','place'].includes(kind)?upperStart(shown):shown;
     return kind==='person'?{id:values[part].id,text}:text;
   });
 }
@@ -6046,7 +6183,7 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
   if(minutes&&!s.dead&&minuteNpcEnabled())prepareNpcActivities();
   while(!s.dead&&s.worldMinute<end){
     const roadBefore=minuteNpcEnabled()?roadActors():[];
-    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,nextGarrisonNode(),nextOfferNode(),playerNeeds?nextNeedNode(kind):Infinity,nextExtra(),minuteNpcEnabled()?Math.min(nextNpcLifeNode(),roadMeetingNode(roadBefore)):Infinity);
+    const step=Math.min(end-s.worldMinute,nextWorldMidnight(s.worldMinute)-s.worldMinute,nextGarrisonNode(),nextOfferNode(),nextRentalNode(),playerNeeds?nextNeedNode(kind):Infinity,nextExtra(),minuteNpcEnabled()?Math.min(nextNpcLifeNode(),roadMeetingNode(roadBefore)):Infinity);
     if(!Number.isSafeInteger(step)||step<1)throw Error('無效活動結算節點');
     const efficiency=lifeEfficiency(s.player.stamina),food=s.player.food,stamina=s.player.stamina;
     const playerGather=playerNeeds&&isGatherKind(kind)?gatherRate(s,s.player,kind,roadLifeEfficiency(efficiency),s.playerActivity):null;
@@ -6059,7 +6196,7 @@ function advancePlayerTime(minutes,kind,{nextExtra=()=>Infinity,before=()=>{},af
     after(step,efficiency,healed,food-s.player.food,s.player.stamina-stamina,work,gather);
     if(playerNeeds&&!s.dead){const stock=s.player.food;settlePlayerMeal();before(stock-s.player.food);}
     if(minuteNpcEnabled()){settleNpcActivities(npcSteps,work,gather);refreshHuntObjectives();}
-    expireGarrisons();
+    expireGarrisons();expireRentals();
     if(s.dead){closeNpcWorkOnDeath();if(garrisonEnabled()){for(const n of [s.player,...s.npcs])if(garrisonContract(s,n)){closeGarrison(n);if(n!==s.player&&['garrison','barracks'].includes(n.npcActivity?.kind))delete n.npcActivity;}}}
     if(!s.dead)settlePostedOffers();
     if(!s.dead&&s.worldMinute%MINUTES_PER_DAY===0){updateWorld();recordPublicNews();reconcileLifeProgress();settlePostedOffers();}
@@ -6398,7 +6535,11 @@ function advanceLifeActivity(minutes,liveFrame=false){
       if(!s.dead&&isCraft(a.kind)){
         const made=craftStep(s.player,step*roadLifeEfficiency(efficiency));a.produced+=made;
         // The next batch starts at once; with nothing left to make it from, the work is over.
-        if(made&&!lifeGoalMet(a)&&s.worldMinute<end&&!craftBegin(s.player,a.kind))reason='no-material';
+        // A rental that ends stops the work there; the piece and its progress stay with the maker.
+        if(!lifeGoalMet(a)&&s.worldMinute<end){
+          if(isComplex(a.kind)&&!rentalHere(s.player,a.kind))reason='rental-over';
+          else if(made&&!craftBegin(s.player,a.kind))reason='no-material';
+        }
       }
       if(!s.dead&&playerObservationEnabled()){
         if(a.kind==='explore')checkSpecialPoint(a);
@@ -6481,13 +6622,16 @@ function skipLifePlayback(){
   if(!a||a.state!=='running'||document.getElementById('person-dialog')?.open)return false;
   clearLifePlayback();return advanceLifeActivity(a.startMinute+a.duration-s.worldMinute);
 }
-// Simple crafting: herbs into salve and wood into barrels. It needs no equipment, so it can be done
-// wherever somebody can stop. The player and NPCs share one set of recipes and times.
+// Crafting. Simple work, herbs into salve and wood into barrels, needs no equipment, so it can be done
+// wherever somebody can stop; complex work needs a rented place (workshop.js). The player and NPCs
+// share one set of recipes and times.
 const CRAFT_KINDS=CRAFT_GOODS?Object.keys(CONFIG.craft.recipes):[];
-function isCraft(kind){return CRAFT_KINDS.includes(kind);}
+function isCraft(kind){return CRAFT_KINDS.includes(kind)||isComplex(kind);}
 // Work that goes on in effective time: gathering, town work and crafting.
 function isProduction(kind){return LIFE_PRODUCTION.includes(kind)||isCraft(kind);}
-function craftRecipe(kind){return CONFIG.craft.recipes[kind];}
+function craftRecipe(kind){return CONFIG.craft.recipes[kind]??CONFIG.workshop.recipes[kind];}
+// Every material of one piece or batch, as [good, quantity].
+function craftNeeds(kind){const r=craftRecipe(kind);return r.needs?Object.entries(r.needs).map(([k,q])=>[goodIds.indexOf(k),q]):[[goodIds.indexOf(r.from),r.need]];}
 function craftUnits(kind){return lifeConfig.duration[kind]*100;}
 function craftMaterial(kind){return goodIds.indexOf(craftRecipe(kind).from);}
 function goodHeld(n,g){return n===s.player?n[goodIds[g]]:n.cargo[g];}
@@ -6495,22 +6639,20 @@ function goodAdd(n,g,qty){if(n===s.player)n[goodIds[g]]+=qty;else n.cargo[g]+=qt
 // The materials go into the unfinished piece at once. It stays with its maker, progress and all,
 // through interruptions and journeys. Nobody has more than one.
 function craftReady(n,kind){
-  if(!isCraft(kind))return false;
+  if(!isCraft(kind)||isComplex(kind)&&!rentalHere(n,kind))return false;
   if(n.craft)return n.craft.kind===kind;
-  const r=craftRecipe(kind);
-  return goodHeld(n,craftMaterial(kind))>=r.need&&Number.isSafeInteger(goodHeld(n,goodIds.indexOf(kind))+r.gives);
+  return craftNeeds(kind).every(([g,q])=>goodHeld(n,g)>=q)&&(isGearKind(kind)||Number.isSafeInteger(goodHeld(n,goodIds.indexOf(kind))+craftRecipe(kind).gives));
 }
 function craftBegin(n,kind){
   if(!craftReady(n,kind))return false;
   if(n.craft)return true;
-  const r=craftRecipe(kind),g=craftMaterial(kind);
-  goodAdd(n,g,-r.need);if(n!==s.player)cargoCostRemove(s,n,g,r.need);
+  for(const [g,q] of craftNeeds(kind)){goodAdd(n,g,-q);if(n!==s.player)cargoCostRemove(s,n,g,q);}
   n.craft={kind,units:0};return true;
 }
 // Giving up returns the materials; only the progress is lost.
 function craftCancel(n){
   if(!n.craft)return false;
-  goodAdd(n,craftMaterial(n.craft.kind),craftRecipe(n.craft.kind).need);delete n.craft;return true;
+  for(const [g,q] of craftNeeds(n.craft.kind))goodAdd(n,g,q);delete n.craft;return true;
 }
 function dropCraft(){
   if(blocked()||!s.player.craft||!askConfirm(textOf('ui.confirm.drop-craft',{good:s.player.craft.kind})))return false;
@@ -6523,6 +6665,10 @@ function craftStep(n,units){
   q.workPractice+=units;if(q.workPractice>=lifeConfig.practiceUnits){q.workPractice-=lifeConfig.practiceUnits;trainAbility(n,c.kind);}
   if(c.units<craftUnits(c.kind))return 0;
   const qty=craftRecipe(c.kind).gives;
+  if(isGearKind(c.kind)){
+    const item=ensureEquipment()&&Equipment.grant(s,n,c.kind);if(!item)throw Error('crafted gear');
+    delete n.craft;log('journal.gear-made-own',{gear:c.kind,item:item.id});return qty;
+  }
   goodAdd(n,goodIds.indexOf(c.kind),qty);delete n.craft;
   log('journal.crafted'+(n===s.player?'-own':''),{who:n,good:c.kind,qty});return qty;
 }
@@ -6535,7 +6681,7 @@ function validCraft(n,activity){
 function validCraftJob(n){
   if(!Object.hasOwn(n,'craftJob'))return true;
   const j=n.craftJob;
-  return n.role==='merchant'&&!!j&&typeof j==='object'&&!Array.isArray(j)&&Object.keys(j).length===2&&isCraft(j.kind)&&
+  return (n.role==='merchant'||j?.kind==='pot')&&!!j&&typeof j==='object'&&!Array.isArray(j)&&Object.keys(j).length===2&&isCraft(j.kind)&&
     (j.to===null||Number.isSafeInteger(j.to)&&j.to>=0&&j.to<towns.length);
 }
 // A visitor leaves the region with the materials, never with a half-made piece.
@@ -6591,9 +6737,11 @@ function npcCraftKeeps(n,g){
 }
 function npcCraftDecision(n){
   if(n.npcActivity||!npcCraftFree(n))return false;
+  if(n.craft?.kind==='pot'){if(npcPotJob(n))return true;if(n.craft)return false;}
   if(n.craft)return craftInTime(n,craftMinutes(n,n.craft.kind))&&startNpcActivity(n,n.craft.kind,'make-goods');
   if(n.role==='merchant')return false;
   const best=CRAFT_KINDS.map(k=>npcCraftPlan(n,k)).filter(p=>npcCraftPays(n,p)).sort((a,b)=>b.gain-a.gain)[0];
+  const pots=npcPotPlan(n);if(pots&&(!best||pots.rate>best.rate)&&startNpcPots(n,pots))return true;
   if(!best||best.missing&&!npcBuyMaterials(n,craftMaterial(best.kind),best.missing))return false;
   return startNpcActivity(n,best.kind,'make-goods');
 }
@@ -6617,18 +6765,148 @@ function merchantCraftPlan(n){
       }
     }
   }
+  plans.push(...merchantPotPlans(n));
   return plans.filter(p=>p.net>0).sort((a,b)=>b.net-a.net||a.b-b.b)[0]??null;
 }
 function startMerchantCraft(n,p){
+  if(p.kind==='pot')return startNpcPots(n,p);
   if(!npcBuyMaterials(n,craftMaterial(p.kind),craftRecipe(p.kind).need*p.b))return false;
   n.craftJob={kind:p.kind,to:p.to};return npcCraftJob(n);
 }
 // Goes on until the materials are used up, then takes the goods to the town they were meant for.
 function npcCraftJob(n){
   const j=n.craftJob;if(!j||n.npcActivity||!npcCraftFree(n))return false;
-  if(craftInTime(n,craftMinutes(n,j.kind))&&craftReady(n,j.kind)&&startNpcActivity(n,j.kind,'make-goods'))return true;
+  if(j.kind==='pot'){if(npcPotJob(n))return true;}
+  else if(craftInTime(n,craftMinutes(n,j.kind))&&craftReady(n,j.kind)&&startNpcActivity(n,j.kind,'make-goods'))return true;
   delete n.craftJob;const g=goodIds.indexOf(j.kind);
   return j.to!==null&&n.cargo[g]>0&&!carriesOtherGood(n,g)&&startNpcTravel(n,j.to,'haul-goods',{profit:0});
+}
+// Rented places for complex crafting: a forge or a leather bench, which iron pots and gear need.
+// Saved as w.rentals=[{by,town,kind,until}], left out when there is none. One place has one renter,
+// and nobody rents two at once. The time runs on wherever the renter goes, and the record ends with it.
+const COMPLEX_KINDS=WORKSHOP_GOODS?Object.keys(CONFIG.workshop.recipes):[];
+function isComplex(kind){return COMPLEX_KINDS.includes(kind);}
+function isGearKind(kind){return Object.hasOwn(DATA.equipmentTypes,kind);}
+function rentalOf(n,w=s){return (w.rentals??[]).find(r=>r.by===n.id)??null;}
+function rentalsAt(i,kind,w=s){return (w.rentals??[]).filter(r=>r.town===i&&r.kind===kind);}
+function setRentals(w,list){if(list.length)w.rentals=list;else delete w.rentals;}
+function stationSlots(i,kind){return WORKSHOP_GOODS?CONFIG.workshop.stations[kind]?.[i]??0:0;}
+function inTownNow(n){return n===s.player?!playerOutsideTown():!npcInTransit(n)&&!n.npcLocal;}
+// The rental that lets this person do complex work where they stand.
+function rentalHere(n,kind){
+  const r=rentalOf(n);
+  return r&&r.until>s.worldMinute&&r.kind===craftRecipe(kind).station&&r.town===n.loc&&inTownNow(n)?r:null;
+}
+function rentLeft(n,kind){const r=rentalHere(n,kind);return r?r.until-s.worldMinute:0;}
+// Why this person cannot rent or extend here now; empty when they can.
+function rentRefusal(n,kind,reserve=0){
+  const c=CONFIG.workshop,i=n.loc,slots=stationSlots(i,kind),own=rentalOf(n);
+  if(!slots||!inTownNow(n))return 'none';
+  if(own&&(own.town!==i||own.kind!==kind))return 'elsewhere';
+  if(own&&own.until-s.worldMinute+c.minutes>c.maxMinutes)return 'max';
+  if(!own&&rentalsAt(i,kind).length>=slots)return 'full';
+  return townCashAvailable(s,i,n,'background',true,c.fee,reserve)?'':'gold';
+}
+// The rent goes to the town. Paying again adds the same time to what is left.
+function rentStation(n,kind,reserve=0){
+  if(rentRefusal(n,kind,reserve))return false;
+  const c=CONFIG.workshop,own=rentalOf(n);
+  if(!settleTownCash(s,n.loc,n,'background',true,c.fee,reserve))return false;
+  if(own)own.until+=c.minutes;else setRentals(s,[...(s.rentals??[]),{by:n.id,town:n.loc,kind,until:s.worldMinute+c.minutes}]);
+  const values={who:n,place:townId(n.loc),station:kind,hours:c.minutes/60,cost:c.fee};
+  if(n===s.player)log(own?'journal.rental-extended-own':'journal.rented-own',values);
+  else if(!own)log('journal.rented',values);
+  return true;
+}
+function playerRent(kind){if(!s||blocked()||!rentStation(s.player,kind))return false;commit();return true;}
+// Leaving early frees the place; the rent is not returned.
+function leaveRental(){
+  const r=s&&!blocked()?rentalOf(s.player):null;
+  if(!r||!askConfirm(textOf('ui.confirm.leave-station',{station:r.kind})))return false;
+  setRentals(s,s.rentals.filter(x=>x!==r));log('journal.rental-left-own',{place:townId(r.town),station:r.kind});commit();return true;
+}
+// The player's own rental ends at its exact minute, whatever they are doing.
+function nextRentalNode(){const r=rentalOf(s.player);return r?r.until-s.worldMinute:Infinity;}
+function expireRentals(){
+  if(!s.rentals?.some(r=>r.until<=s.worldMinute))return;
+  const own=rentalOf(s.player);setRentals(s,s.rentals.filter(r=>r.until>s.worldMinute));
+  if(own&&!rentalOf(s.player)&&!s.dead)log('journal.rental-over-own',{place:townId(own.town),station:own.kind});
+}
+function validRentals(w){
+  const c=CONFIG.workshop,int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b,list=Object.hasOwn(w,'rentals')?w.rentals:[];
+  if(!Array.isArray(list)||Object.hasOwn(w,'rentals')&&(!WORKSHOP_GOODS||!list.length))return false;
+  if(!list.every(r=>r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).length===4&&(r.by===w.player.id||w.npcs.some(n=>n.id===r.by&&!isVisitor(n)))&&
+    int(r.town,0,towns.length-1)&&typeof r.kind==='string'&&Object.hasOwn(c.stations,r.kind)&&int(r.until,w.worldMinute+1,w.worldMinute+c.maxMinutes)))return false;
+  if(new Set(list.map(r=>r.by)).size!==list.length||!Object.entries(c.stations).every(([k,a])=>a.every((n,i)=>rentalsAt(i,k,w).length<=n)))return false;
+  // Nobody does complex work without the place for it.
+  return [[w.player,w.playerActivity],...w.npcs.map(n=>[n,n.npcActivity])].every(([n,a])=>{
+    if(!isComplex(a?.kind))return true;
+    const r=rentalOf(n,w);return !!r&&r.town===n.loc&&r.kind===craftRecipe(a.kind).station;
+  });
+}
+
+// How long this much work takes from this stamina, and the stamina left.
+function workForecast(stamina,units){
+  let minutes=0;const loss=-lifeConfig.staminaRate.work;
+  while(units>0){
+    const e=lifeEfficiency(stamina),edge=stamina>=3000?stamina-2999:stamina>=1500?stamina-1499:stamina>0?stamina:Infinity;
+    const step=Math.max(1,Math.min(Math.ceil(edge/loss),Math.ceil(units/e)));minutes+=step;units-=step*e;stamina=Math.max(0,stamina-step*loss);
+  }
+  return {minutes,stamina};
+}
+// NPCs make only pots, one to npcBatches at a time, from their own materials first; the rest is bought
+// here. The rent must leave them their food money. Visitors are not here long enough to rent.
+function npcPotPlans(n){
+  if(!WORKSHOP_GOODS||isVisitor(n)||n.craft&&n.craft.kind!=='pot'||!npcCraftFree(n))return [];
+  const c=CONFIG.workshop,i=n.loc,slots=stationSlots(i,'forge'),own=rentalOf(n);
+  if(!slots||own&&(own.town!==i||own.kind!=='forge')||!own&&rentalsAt(i,'forge').length>=slots)return [];
+  const out=goodIds.indexOf('pot'),reserve=personReserve(n),wage=craftWage(n),left=own?own.until-s.worldMinute:0,begun=n.craft?1:0,plans=[];
+  for(let b=1;b<=c.npcBatches;b++){
+    const f=workForecast(n.stamina,craftUnits('pot')*b-(n.craft?.units??0));
+    if(f.stamina<lifeConfig.npcRestBelow&&b>1)break;
+    const rents=Math.ceil(Math.max(0,f.minutes-left)/c.minutes);if(rents*c.minutes+left>c.maxMinutes)break;
+    let cost=rents*c.fee,ownValue=0;
+    for(const [g,q] of craftNeeds('pot')){const need=q*(b-begun),have=Math.min(need,n.cargo[g]);cost+=craftPurchase(i,g,need-have);if(have)ownValue+=craftSale(n,g,have);}
+    if(n.gold-cost<reserve)break;
+    const gain=craftSale(n,out,b)-ownValue-cost;
+    plans.push({kind:'pot',b,to:null,rents,cost,reserve,minutes:f.minutes,rate:gain*60/f.minutes,net:gain-wage*f.minutes/60});
+  }
+  return plans;
+}
+function npcPotPlan(n){return npcPotPlans(n).filter(p=>p.net>0).sort((a,b)=>b.net-a.net||a.b-b.b)[0]??null;}
+// A merchant may also take the pots to the next town, by the prices last seen there.
+function merchantPotPlans(n){
+  const here=npcPotPlans(n),all=[...here];
+  for(const p of here)for(const to of adj(n.loc)){
+    const o=n.marketKnowledge?.[to];if(!o||!n.placeKnowledge.routes.includes(roadBetween(n.loc,to).id))continue;
+    const trip=npcTravelChoice(n,to,'haul-goods',{profit:0});
+    if(!trip||trip.fare||s.worldMinute+p.minutes+trip.minutes-o.at>2*MINUTES_PER_DAY)continue;
+    const sales=merchantObservedSales(n,goodIds.indexOf('pot'),to);if(sales.length<p.b)continue;
+    const food=Math.max(p.reserve,Math.max(0,lifeConfig.npcBuyBelow-(personalFood(n)-trip.meals-Math.ceil(p.b/4)))*price(to,0,o.stock[0]));if(n.gold-p.cost<food)continue;
+    const {mealCost,timeCost}=merchantTravelCost(n,trip);
+    all.push({...p,to,net:sales.slice(0,p.b).reduce((a,x)=>a+x,0)-p.cost-craftWage(n)*p.minutes/60-mealCost-timeCost});
+  }
+  return all;
+}
+function startNpcPots(n,p){
+  for(const [g,q] of craftNeeds('pot')){const missing=q*(p.b-(n.craft?1:0))-n.cargo[g];if(missing>0&&!npcBuyMaterials(n,g,missing))return false;}
+  for(let k=0;k<p.rents;k++)if(!rentStation(n,'forge',p.reserve))return false;
+  n.craftJob={kind:'pot',to:p.to};return npcCraftJob(n);
+}
+// A started job goes on while the forge is theirs. A half-done pot is worth one more rental; without
+// one the materials come back. No pot is begun that the time left is too short for.
+function npcPotJob(n){
+  if(!rentalHere(n,'pot')){
+    if(n.craft?.kind!=='pot')return false;
+    if(!rentStation(n,'forge',personReserve(n))){craftCancel(n);return false;}
+  }
+  if(!n.craft&&workForecast(n.stamina,craftUnits('pot')).minutes>rentLeft(n,'pot'))return false;
+  return craftReady(n,'pot')&&startNpcActivity(n,'pot','make-goods');
+}
+// Iron and wood somebody keeps back from the ordinary sale because pots pay better.
+function npcPotKeeps(n,g){
+  if(!WORKSHOP_GOODS||n.role==='merchant'||!['iron','wood'].includes(goodIds[g]))return 0;
+  const p=npcPotPlan(n);return p?Math.min(n.cargo[g],p.b):0;
 }
 // v0.4-A: persistent NPC activities on the same clock as the PC.
 // Legacy helpers remain available only for the original isolated regression.
@@ -6707,7 +6985,7 @@ function startNpcActivity(n,kind,goal,minutes=null,targetResource=null){
   n.npcGoal=goal;
   n.npcActivity={kind,goal,loc:n.loc,startMinute:s.worldMinute,...(banditId?{banditId}:{}),...(resourceId?{resourceId}:{})};
   if(!isProduction(kind))n.npcActivity.endMinute=s.worldMinute+(minutes??lifeConfig.duration[kind]);
-  const labels={garrison:'garrison',barracks:'barracks',guard:'guard',explore:'explore',food:goal==='contract'?'gather-contract-food':'gather-food',herb:goal==='contract'?'gather-contract-herb':'gather-herb',...MATERIAL_ACTIONS,salve:'make-salve',barrel:'make-barrel',work:'work',rest:'rest',hunt:'prepare-hunt',wait:'wait',travel:'travel'};
+  const labels={garrison:'garrison',barracks:'barracks',guard:'guard',explore:'explore',food:goal==='contract'?'gather-contract-food':'gather-food',herb:goal==='contract'?'gather-contract-herb':'gather-herb',...MATERIAL_ACTIONS,salve:'make-salve',barrel:'make-barrel',pot:'make-pot',work:'work',rest:'rest',hunt:'prepare-hunt',wait:'wait',travel:'travel'};
   n.action={id:labels[kind]};return true;
 }
 // The same estimator used for the PC; no random choice or mutations while evaluating.
@@ -6801,7 +7079,7 @@ function npcSellMaterials(n){
   if(n.role==='merchant'||n.npcLocal||contractActorHeld(n.id))return;
   for(const g of goodIds.keys()){
     if(!materialRule(g)||!n.cargo[g])continue;
-    let sold=0;const kept=npcCraftKeeps(n,g);
+    let sold=0;const kept=Math.max(npcCraftKeeps(n,g),npcPotKeeps(n,g));
     while(n.cargo[g]>kept&&(settlePublicPurchase(n,g,'cargo')||townMarketGood(s,n,g,'cargo',false,1,salePriceFor(n,n.loc,g),marketCap(g,n.loc))&&++sold));
     if(sold)log('journal.goods-sold',{who:n,good:goodIds[g],qty:sold});
   }
@@ -7106,7 +7384,7 @@ function nextNpcLifeNode(){
     else if(n.satiety>lifeConfig.mealAt)next=Math.min(next,Math.ceil((n.satiety-lifeConfig.mealAt)/lifeConfig.hungerPerMinute));
     else if(n.satiety>0)next=Math.min(next,Math.ceil(n.satiety/lifeConfig.hungerPerMinute));
     if(isProduction(a.kind)){
-      next=Math.min(next,isCraft(a.kind)?craftNode(n,lifeEfficiency(n.stamina)):npcProductionNode(n,a.kind));
+      next=Math.min(next,isCraft(a.kind)?Math.min(craftNode(n,lifeEfficiency(n.stamina)),isComplex(a.kind)?rentLeft(n,a.kind):Infinity):npcProductionNode(n,a.kind));
       if(rate<0){
         const st=n.stamina,loss=-rate;
         if(st>=3000)next=Math.min(next,Math.floor((st-3000)/loss)+1);
@@ -7216,7 +7494,7 @@ function settleNpcActivities(steps,work,gather){
     if(!s.npcs.includes(n)||n.npcActivity!==a)continue;
     let complete=false;
     if(LIFE_PRODUCTION.includes(a.kind))complete=npcProduce(n,a,units,work,gather);
-    else if(isCraft(a.kind)){complete=craftStep(n,units)>0;if(n.npcDayKind!=='hunt')n.npcDayKind='labor';}
+    else if(isCraft(a.kind)){complete=craftStep(n,units)>0||isComplex(a.kind)&&!rentalHere(n,a.kind);if(n.npcDayKind!=='hunt')n.npcDayKind='labor';}
     else if(a.kind==='travel'?roadRemaining(a.road)===0:a.kind==='localTravel'?localRemaining(n.npcLocal.path)===0:s.worldMinute>=a.endMinute){
       complete=true;
       if(securityEnabled())finishSecurity(n,true);
@@ -10428,13 +10706,16 @@ function localPersonalQuests(){return personalQuests().filter(q=>q.carrier===nul
 function todoMarkup(active){
   const mine=CONFIG.personQuest.enabled?personalQuests().filter(q=>q.carrier===s.player.id):[];
   const orders=customOrderEnabled()?ordersBy(s,s.player.id):[];
+  const rental=rentalOf(s.player);
   const parts=[
     active.length?'<h4>'+esc(textOf('ui.todo.town',{count:active.length,max:CONFIG.quest.activeMax}))+'</h4>'+active.map(quest).join(''):'',
     mine.length?'<h4>'+esc(textOf('ui.todo.personal',{count:mine.length,max:CONFIG.personQuest.playerMax}))+'</h4>'+mine.map(q=>contractRow(q)).join(''):'',
-    orders.length?'<h4>'+esc(textOf('ui.todo.orders',{count:orders.length,max:CONFIG.customOrder.maxOpen}))+'</h4>'+orders.map(orderTodoRow).join(''):''
+    orders.length?'<h4>'+esc(textOf('ui.todo.orders',{count:orders.length,max:CONFIG.customOrder.maxOpen}))+'</h4>'+orders.map(orderTodoRow).join(''):'',
+    rental?'<h4>'+uiText('ui.todo.rental')+'</h4><div class="custom-order" id="todo-rental"><div class="contract-line"><strong>'+uiText('ui.station.row',{place:townId(rental.town),station:rental.kind})+'</strong></div><small>'+rentalTimeText(rental)+'</small></div>':''
   ].filter(Boolean);
-  return foldSection('todo','todo',esc(textOf('ui.todo.title',{count:active.length+mine.length+orders.length})),parts.join('')||'<small>'+esc(textOf('ui.todo.empty'))+'</small>');
+  return foldSection('todo','todo',esc(textOf('ui.todo.title',{count:active.length+mine.length+orders.length+Number(!!rental)})),parts.join('')||'<small>'+esc(textOf('ui.todo.empty'))+'</small>');
 }
+function rentalTimeText(r){return uiText('ui.station.left',{time:worldTimeLabel(r.until),left:durationText(r.until-s.worldMinute)});}
 // Only what the player can tell from where they are (orderSeen). Collecting is in the market window.
 function orderStateText(w,o){
   const seen=orderSeen(w,o);
@@ -11020,8 +11301,8 @@ function gearNotes(notes){
   const shown=notes.filter(([text])=>text);
   return shown.length?'<div class="gear-notes">'+shown.map(([text,normal])=>'<div class="action-reason'+(normal?' normal':'')+'">'+esc(text)+'</div>').join('')+'</div>':'';
 }
-// The market window has three tabs. The one shown stays while the window is redrawn after an action.
-const MARKET_TABS=['buy','own','order'];let marketTabIndex=0;
+// The market window has four tabs. The one shown stays while the window is redrawn after an action.
+let marketTabIndex=0;
 function marketTab(i){
   const d=document.getElementById('person-dialog');if(!d?.open||!d.querySelector('#equipment-market'))return;
   const tabs=d.querySelectorAll('.market-tabs [role=tab]'),panels=d.querySelectorAll('#equipment-market [role=tabpanel]');
@@ -11048,6 +11329,19 @@ function orderPanelMarkup(w){
   }).join('');
   return '<h3>'+esc(textOf('ui.order.title'))+'</h3><small>'+esc(textOf('ui.order.intro',{keep:c.keepDays}))+'</small><div class="gear-list">'+rows+'</div><h3>'+esc(textOf('ui.order.local-title',{count,max:c.maxOpen}))+'</h3><div class="gear-list">'+(mine||'<small>'+esc(textOf('ui.order.local-empty'))+'</small>')+'</div>';
 }
+// Places to rent in this town: what each makes, who can still get in, and the player's own time.
+function stationPanelMarkup(w){
+  const p=w.player,c=CONFIG.workshop,i=p.loc,own=rentalOf(p,w),hours=c.minutes/60;
+  const rows=Object.keys(c.stations).filter(k=>stationSlots(i,k)).map(kind=>{
+    const slots=stationSlots(i,kind),taken=rentalsAt(i,kind,w),mine=own&&own.town===i&&own.kind===kind,why=rentRefusal(p,kind);
+    const makes=COMPLEX_KINDS.filter(k=>craftRecipe(k).station===kind).map(k=>TEXT_VARIABLES.product.show(k)).join(textOf('list.separator'));
+    const state=mine?rentalTimeText(own):taken.length<slots?uiText('ui.station.free',{free:slots-taken.length,slots}):uiText('ui.station.full',{time:worldTimeLabel(Math.min(...taken.map(r=>r.until)))});
+    const note=blocked()?blockedReason():why==='elsewhere'?textOf('ui.station.elsewhere',{place:townId(own.town),station:own.kind}):why==='max'?textOf('ui.station.max',{max:c.maxMinutes/60}):why==='gold'?textOf('ui.order.short-gold',{total:c.fee}):'';
+    return '<div class="gear-row order-row station-row" data-station="'+kind+'"><div class="gear-line"><span class="gear-name"><strong>'+esc(upperStart(TEXT_VARIABLES.station.show(kind)))+'</strong></span><span class="gear-effect">'+state+'</span></div><small class="station-makes">'+uiText('ui.station.makes',{products:makes})+'</small>'+gearNotes([[note]])+
+      '<div class="actions">'+btn(uiText(mine?'ui.station.extend':'ui.station.rent',{hours,cost:c.fee}),"runMarketOrder('rent','"+kind+"')",blocked()||!!why)+(mine?btn(uiText('ui.station.leave'),"runMarketOrder('leave')",blocked(),'alt'):'')+'</div></div>';
+  }).join('');
+  return '<h3>'+uiText('ui.station.title')+'</h3>'+(rows?'<small>'+uiText('ui.station.intro',{hours,cost:c.fee,max:c.maxMinutes/60})+'</small><div class="gear-list">'+rows+'</div>':'<small>'+uiText('ui.station.none')+'</small>');
+}
 function equipmentMarketContents(){
   const w=gearWorldView(),market=w.equipment?.markets[w.player.loc]||[],p=w.player,g=p.gear;
   if(!g)return '';
@@ -11065,10 +11359,11 @@ function equipmentMarketContents(){
   });
   const panels=[['buy',textOf('ui.market.buy'),'<h3>'+esc(textOf('ui.market.stock'))+'</h3><div class="gear-list">'+(rows||'<small>'+esc(textOf('ui.market.stock-empty'))+'</small>')+'</div>'],
     ['own',textOf('ui.market.own'),'<h3>'+esc(textOf('ui.market.own'))+'</h3><div class="gear-list">'+(own||'<small>'+esc(textOf('ui.market.own-empty'))+'</small>')+'</div>'],
-    ...(customOrderEnabled(w)?[['order',textOf('ui.order.title'),orderPanelMarkup(w)]]:[])];
+    ...(customOrderEnabled(w)?[['order',textOf('ui.order.title'),orderPanelMarkup(w)]]:[]),
+    ...(WORKSHOP_GOODS?[['station',textOf('ui.station.title'),stationPanelMarkup(w)]]:[])];
   const shown=Math.min(marketTabIndex,panels.length-1);
   const tabs=panels.map(([k,label],i)=>'<button id="market-'+k+'-tab" role="tab" aria-selected="'+(i===shown)+'" aria-controls="market-'+k+'" tabindex="'+(i===shown?0:-1)+'" onclick="marketTab('+i+')">'+esc(label)+'</button>').join('');
-  return '<div class="person-tabs market-tabs" role="tablist" aria-label="'+esc(textOf('ui.market.tabs'))+'" onkeydown="marketTabKey(event)">'+tabs+'</div><section id="equipment-market"><small>'+esc(textOf('ui.market.summary'))+'</small>'+actionReasons(blocked()?[textOf('ui.gear.view-only',{reason:blockedReason()})]:[])+
+  return '<div class="person-tabs market-tabs'+(panels.length>3?' four':'')+'" role="tablist" aria-label="'+esc(textOf('ui.market.tabs'))+'" onkeydown="marketTabKey(event)">'+tabs+'</div><section id="equipment-market"><small>'+esc(textOf('ui.market.summary'))+'</small>'+actionReasons(blocked()?[textOf('ui.gear.view-only',{reason:blockedReason()})]:[])+
     panels.map(([k,,body],i)=>'<div id="market-'+k+'" role="tabpanel" aria-labelledby="market-'+k+'-tab"'+(i===shown?'':' hidden')+'>'+body+'</div>').join('')+'</section>';
 }
 function openEquipmentMarket(view=null){
@@ -11089,12 +11384,12 @@ function runMarketGearAction(action,id){
   if(!playerGearAction(action,id))return false;
   return openEquipmentMarket(view);
 }
-// Placing asks first; collecting is free. The window opens again on the same tab.
+// Placing an order and giving up a rental ask first; collecting is free. The window opens again on the same tab.
 function runMarketOrder(action,arg){
   const d=document.getElementById('person-dialog');
   if(!d?.open||!d.querySelector('#equipment-market')||blocked())return false;
   const view=marketView(d);
-  if(!(action==='place'?placeOrder(arg):action==='collect'?collectOrder(arg):false))return false;
+  if(!(action==='place'?placeOrder(arg):action==='collect'?collectOrder(arg):action==='rent'?playerRent(arg):action==='leave'?leaveRental():false))return false;
   if(document.getElementById('person-dialog')?.open)return true;
   return openEquipmentMarket(view);
 }
@@ -11520,12 +11815,14 @@ function lifeName(kind){return textOf('ui.life.'+kind);}
 function activityDisplayName(kind){return textOf(kind==='hunt'?'ui.life.hunt-prepare':'ui.life.'+kind);}
 const lifeConditions=['hp','stamina','both'];
 function lifeConditionText(condition){return textOf('ui.life.until-'+([...lifeConditions,'scarce'].includes(condition)?condition:'points'));}
+// Gear is counted in pieces of its own.
+function gearText(id,kind){return isGearKind(kind)?id+'-gear':id;}
 function activityGoal(a){
   if(a.kind==='travel')return roadRouteLabel(a);
   if(a.kind==='localTravel'&&s.playerLocal?.path)return upperStart(localRouteLabel(s.playerLocal.path));
   if(a.stop.mode==='condition')return lifeConditionText(a.stop.condition);
   if(a.stop.mode==='income')return textOf('ui.activity.goal-income',{wage:a.wage,target:a.stop.target});
-  if(a.stop.mode==='amount')return a.kind==='work'?textOf('ui.activity.goal-work',{done:a.produced,target:a.stop.target}):textOf('ui.activity.goal-gather',{good:a.kind,done:a.produced,target:a.stop.target});
+  if(a.stop.mode==='amount')return a.kind==='work'?textOf('ui.activity.goal-work',{done:a.produced,target:a.stop.target}):textOf(gearText('ui.activity.goal-gather',a.kind),{good:a.kind,done:a.produced,target:a.stop.target});
   return '';
 }
 function activitySummary(x){
@@ -11586,8 +11883,10 @@ function lifeActionReason(kind,resourceId=null){
   if(kind==='hunt'&&(banditHuntEnabled()?!banditKnownHere(s,s.player):s.towns[s.player.loc].danger===0))return banditHuntEnabled()?textOf('ui.life.find-bandits'):'當地無討伐目標';
   if(kind==='inn'&&s.player.gold<CONFIG.survival.innCost)return textOf('ui.life.no-gold');
   if(isCraft(kind)&&!craftReady(s.player,kind)){
-    const c=s.player.craft,r=craftRecipe(kind),have=s.player[r.from];
-    return c?textOf('ui.life.other-craft',{good:c.kind}):have<r.need?textOf('ui.life.no-material',{good:r.from,need:r.need,have}):textOf('reason.goods-cap');
+    const c=s.player.craft,lack=c?null:craftNeeds(kind).find(([g,q])=>goodHeld(s.player,g)<q);
+    if(c&&c.kind!==kind)return textOf('ui.life.other-craft',{good:c.kind});
+    if(lack)return textOf('ui.life.no-material',{good:goodIds[lack[0]],need:lack[1],have:goodHeld(s.player,lack[0])});
+    return isComplex(kind)&&!rentalHere(s.player,kind)?textOf('ui.life.need-station',{station:craftRecipe(kind).station}):textOf('reason.goods-cap');
   }
   if(kind==='heal'&&!s.player.herb)return textOf('ui.life.no-herb');
   if(kind==='heal-salve'&&!s.player.salve)return textOf('ui.life.no-salve');
@@ -11602,7 +11901,7 @@ function toggleLifeAdjust(kind){
 }
 function setLifeAdjustMode(value){if(lifeAdjust){lifeAdjust.mode=value;lifeAdjust.error='';render();}}
 // part is 'mode' for the choice and 'field' for its number.
-function lifeAmountText(kind,part){return kind==='work'?textOf('ui.life.amount-'+part+'-work'):textOf('ui.life.amount-'+part,{good:kind});}
+function lifeAmountText(kind,part){return kind==='work'?textOf('ui.life.amount-'+part+'-work'):textOf(part==='field'?gearText('ui.life.amount-field',kind):'ui.life.amount-'+part,{good:kind});}
 function lifeAdjustmentPlan(a){
   const stop=a.mode==='income'?{mode:'income',target:Number(a.income)}:a.mode==='amount'?{mode:'amount',target:Number(a.target)}:a.mode==='condition'?{mode:'condition',condition:a.condition}:{mode:'time'};
   if(!validLifeStop(a.kind,stop))return null;
@@ -11617,7 +11916,7 @@ function lifeAdjustmentEstimate(a){
   if(!plan)return {text:textOf('ui.estimate.invalid'),zero:false,invalid:true};
   if(plan.met)return {text:textOf(plan.stop.condition==='scarce'?'ui.estimate.already-scarce':'ui.estimate.met'),zero:false,met:true};
   const {stop,limit}=plan;
-  let expected=limit,result='',zero=false,short='',notice='',count=0,pay=0,available=null,target=Infinity;
+  let expected=limit,result='',zero=false,short='',notice='',count=0,pay=0,available=null,target=Infinity,half=false;
   if(LIFE_PRODUCTION.includes(a.kind)){
     const q=s.playerRoad?.production??s.player.lifeProgress,d=gatherRulesEnabled()&&isGatherKind(a.kind)?gatherSelection(s,s.player,a.kind,a.resourceId):null,condition=d?believedCondition(d):null,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina))*(condition==='scarce'&&d.type!=='cache'?.5:condition==='depleted'?0:1),per=lifeConfig.duration[a.kind]*100;
     const remainder=d?playerGatherProgress(a.kind,d.id):q.loc!==undefined&&q.loc!==s.player.loc?0:q[a.kind];
@@ -11641,20 +11940,23 @@ function lifeAdjustmentEstimate(a){
     }
   }else if(isCraft(a.kind)){
     // As many batches as the time, the goal and the materials in hand allow.
-    const r=craftRecipe(a.kind),c=s.player.craft,done=c?.units??0,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina)),batches=Number(!!c)+Math.floor(s.player[r.from]/r.need);
+    const r=craftRecipe(a.kind),c=s.player.craft,done=c?.units??0,e=roadLifeEfficiency(lifeEfficiency(s.player.stamina)),batches=Number(!!c)+Math.min(...craftNeeds(a.kind).map(([g,q])=>Math.floor(goodHeld(s.player,g)/q)));
     target=stop.mode==='amount'?stop.target:Infinity;
     const need=Math.min(Math.ceil(target/r.gives),batches);
-    expected=Math.min(limit,Math.max(1,Math.ceil((need*craftUnits(a.kind)-done)/e)));
+    // Complex work also ends with the rental; half tells that a piece would be left unfinished by it.
+    const wanted=Math.max(1,Math.ceil((need*craftUnits(a.kind)-done)/e)),left=isComplex(a.kind)?rentLeft(s.player,a.kind):Infinity,rental=left<Math.min(limit,wanted);
+    expected=Math.min(limit,left,wanted);half=rental&&(done+expected*e)%craftUnits(a.kind)>0;
     count=Math.min(need,Math.floor((done+expected*e)/craftUnits(a.kind)))*r.gives;zero=count===0;
-    result=textOf('ui.life.sum-craft',{good:a.kind,n:count});short=textOf('ui.estimate.short-gather',{good:a.kind,n:count});
-    if(batches*r.gives<target&&Number.isFinite(target))notice=textOf('ui.estimate.few-materials',{n:batches*r.gives});
+    result=textOf(gearText('ui.life.sum-craft',a.kind),{good:a.kind,n:count});short=textOf(gearText('ui.estimate.short-gather',a.kind),{good:a.kind,n:count});
+    if(rental)notice=textOf('ui.estimate.rental-ends',{left:durationText(left)});
+    else if(batches*r.gives<target&&Number.isFinite(target))notice=textOf(gearText('ui.estimate.few-materials',a.kind),{n:batches*r.gives});
   }else if(stop.mode==='condition')expected=Math.min(limit,defaultActivityLimit(a.kind,stop));
   // How long the stock lasts is not known, so only the latest end is told.
   const lead=stop.condition==='scarce'?textOf('ui.estimate.until-scarce',{time:durationText(limit)}):'';
   const time=durationText(expected),ends=worldTimeLabel(s.worldMinute+expected),detail=a.kind==='work'?textOf('ui.estimate.ends-work',{time:ends,n:available}):textOf('ui.estimate.ends',{time:ends});
   const text=lead?lead+(notice?' '+notice:''):(result?textOf('ui.estimate.time-result',{time,result}):textOf('ui.estimate.time',{time}))+' '+detail+(notice?' '+notice:'');
   const warningResult=a.kind==='work'?textOf('ui.warning.income',{pay}):result;
-  return {text,lead,time,result,detail,notice,zero,short,expected,plan,count,pay,target,warningResult};
+  return {text,lead,time,result,detail,notice,zero,half,short,expected,plan,count,pay,target,warningResult};
 }
 function estimateLifeAdjustment(a){return lifeAdjustmentEstimate(a).text;}
 function lifeEstimateMarkup(est){
@@ -11671,8 +11973,9 @@ function updateLifeAdjust(key,value){
 function openLifeWarning(a,est){
   const d=document.getElementById('life-warning-dialog');
   if(!d?.showModal||d.open)return false;
+  const canExtend=est.half&&!rentRefusal(s.player,craftRecipe(a.kind).station);
   d._pending={adjustment:{...a},journey:s,minute:s.worldMinute};
-  d.innerHTML='<div class="person-modal-heading"><div><h2 id="life-warning-title">'+uiText('ui.warning.title')+'</h2><small>'+esc(lifeName(a.kind))+'</small></div>'+btn(uiText('ui.dialog.close'),'closeLifeWarning()',false,'alt')+'</div><div class="life-warning-content"><p id="life-warning-estimate">'+uiMarkup(a.kind==='work'?'ui.warning.work':'ui.warning.gather',{time:est.time},'result','<span class="alert">'+esc(est.warningResult)+'</span>')+'</p><p>'+uiText(s.v===6&&a.kind==='work'?'ui.warning.work-ask':isCraft(a.kind)?'ui.warning.craft-ask':'ui.warning.gather-ask')+'</p></div><div class="actions life-warning-actions">'+btn(uiText('ui.dialog.no'),'closeLifeWarning()',false,'alt')+btn(uiText('ui.warning.start'),'confirmLifeWarning()')+'</div>';
+  d.innerHTML='<div class="person-modal-heading"><div><h2 id="life-warning-title">'+uiText('ui.warning.title')+'</h2><small>'+esc(lifeName(a.kind))+'</small></div>'+btn(uiText('ui.dialog.close'),'closeLifeWarning()',false,'alt')+'</div><div class="life-warning-content"><p id="life-warning-estimate">'+uiMarkup(a.kind==='work'?'ui.warning.work':'ui.warning.gather',{time:est.time},'result','<span class="alert">'+esc(est.warningResult)+'</span>')+'</p><p>'+(est.half?uiText('ui.warning.rental',{station:craftRecipe(a.kind).station,left:durationText(rentLeft(s.player,a.kind))}):uiText(s.v===6&&a.kind==='work'?'ui.warning.work-ask':isCraft(a.kind)?'ui.warning.craft-ask':'ui.warning.gather-ask'))+'</p></div><div class="actions life-warning-actions">'+btn(uiText('ui.dialog.no'),'closeLifeWarning()',false,'alt')+btn(uiText('ui.warning.start'),'confirmLifeWarning()',false,canExtend?'alt':'')+(canExtend?btn(uiText('ui.warning.extend',{hours:CONFIG.workshop.minutes/60,cost:CONFIG.workshop.fee}),'extendLifeWarning()'):'')+'</div>';
   d.showModal();d.querySelector('.life-warning-actions button')?.focus();return true;
 }
 function showGatherDecision(){
@@ -11694,18 +11997,20 @@ function lifeWarningBackdrop(e){
   const r=e.currentTarget.getBoundingClientRect();
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeLifeWarning();
 }
-function confirmLifeWarning(){
+function confirmLifeWarning(){const a=takeLifeWarning();return !!a&&startRememberedAdjustment(a,true);}
+// More time first, then the same work; it asks again if even that is too short.
+function extendLifeWarning(){const a=takeLifeWarning();return !!a&&playerRent(craftRecipe(a.kind).station)&&startRememberedAdjustment(a);}
+function takeLifeWarning(){
   const d=document.getElementById('life-warning-dialog'),p=d?._pending;
-  if(!d?.open||!p)return false;
+  if(!d?.open||!p)return null;
   closeLifeWarning();
-  if(s!==p.journey||s.worldMinute!==p.minute)return false;
-  return startRememberedAdjustment(p.adjustment,true);
+  return s===p.journey&&s.worldMinute===p.minute?p.adjustment:null;
 }
-function startRememberedAdjustment(a,zeroAccepted=false){
+function startRememberedAdjustment(a,warned=false){
   if(lifeActionReason(a.kind,a.resourceId))return false;
   const est=lifeAdjustmentEstimate(a),plan=est.plan;
   if(!plan||plan.met)return false;
-  if(est.zero&&!zeroAccepted){openLifeWarning(a,est);return false;}
+  if((est.zero||est.half)&&!warned){openLifeWarning(a,est);return false;}
   if(!startLifeActivity(a.kind,plan.duration,plan.stop,null,'steady','passive',a.resourceId||null))return false;
   rememberLifeAdjustment(a);lifeAdjust=null;render();playLifeActivity();return true;
 }
@@ -11726,7 +12031,7 @@ function resetLifeAdjustment(){
 function lifeAdjustmentSummary(a){
   const plan=lifeAdjustmentPlan(a);
   if(a.mode==='time')return durationText(Number(a.minutes));
-  let text=a.mode==='condition'?lifeConditionText(a.condition):a.mode==='income'?textOf('ui.life.sum-income',{income:a.income}):a.kind==='work'?textOf('ui.life.sum-work',{n:a.target}):textOf(isCraft(a.kind)?'ui.life.sum-craft':'ui.life.sum-gather',{good:a.kind,n:a.target});
+  let text=a.mode==='condition'?lifeConditionText(a.condition):a.mode==='income'?textOf('ui.life.sum-income',{income:a.income}):a.kind==='work'?textOf('ui.life.sum-work',{n:a.target}):textOf(isCraft(a.kind)?gearText('ui.life.sum-craft',a.kind):'ui.life.sum-gather',{good:a.kind,n:a.target});
   const scarce=a.mode==='condition'&&a.condition==='scarce';
   if(['amount','income'].includes(a.mode)||(scarce?!plan?.met:a.limit!==''))text+=' · '+textOf('ui.life.sum-limit',{time:plan&&!plan.met?durationText(plan.limit):textOf('duration.unknown')});
   return text;
@@ -11777,6 +12082,7 @@ function checkKnownPoints(){runLifeActivity('explore',Math.max(1,knownSpecialPoi
 // What can never happen here is left out; what is only unavailable right now stays and says why.
 function lifeActionOffered(kind){
   if(kind==='hunt'&&banditHuntEnabled()&&!banditKnownHere(s,s.player))return false;
+  if(isComplex(kind)&&(playerOutsideTown()||!stationSlots(s.player.loc,craftRecipe(kind).station)))return false;
   const trip=s.playerLocal?null:playerTrip();
   if(trip?.road&&!['heal','heal-salve'].includes(kind)&&!roadLifeAllowed(trip,kind))return false;
   return !gatherRulesEnabled()||(!isGatherKind(kind)||knownGatherTargets(s,s.player,kind).length>0)&&(!s.playerLocal||localTravelAllowed(kind));
@@ -11788,7 +12094,7 @@ function lifeActionsPanel(){
     ['food',lifeName('food'),durationText(lifeConfig.duration.food),'gather(0)'],
     ['herb',lifeName('herb'),durationText(lifeConfig.duration.herb),'gather(1)'],
     ...MATERIAL_WORK.map(k=>[k,lifeName(k),durationText(lifeConfig.duration[k]),'gather('+goodIds.indexOf(k)+')']),
-    ...CRAFT_KINDS.map(k=>[k,lifeName(k),durationText(lifeConfig.duration[k]),"runRememberedLifeAdjustment('"+k+"')"]),
+    ...[...CRAFT_KINDS,...COMPLEX_KINDS].map(k=>[k,lifeName(k),durationText(lifeConfig.duration[k]),"runRememberedLifeAdjustment('"+k+"')"]),
     ['work',lifeName('work'),durationText(lifeConfig.duration.work)+' · '+textOf('ui.life.per-job',{wage:workWage(s.player.loc)}),'townWork()'],
     ['hunt',lifeName('hunt'),minuteNpcEnabled()?textOf('ui.life.prepare',{time:durationText(lifeConfig.huntMinutes)}):'暫耗 1 日','hunt()'],
     ['rest',lifeName('rest'),durationText(lifeConfig.duration.rest)+' · '+textOf('ui.life.free'),'freeRest()'],
@@ -11797,13 +12103,13 @@ function lifeActionsPanel(){
     ['heal',lifeName('heal'),textOf('ui.life.heal-note',{n:CONFIG.survival.herbRecovery}),'heal()'],
     ...(CRAFT_GOODS?[['heal-salve',lifeName('heal-salve'),textOf('ui.life.heal-note',{n:CONFIG.survival.salveRecovery}),"heal('salve')"]]:[])
   ];
-  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">'+uiText('ui.life.title')+' <small>'+dateHint(textOf('ui.life.help'),s.v===6?joinSentences(textOf('ui.life.help-text'),CRAFT_GOODS&&textOf('ui.life.help-craft')):'採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>lifeActionOffered(kind)).map(([kind,label,sub,action,plain])=>{
+  return '<div class="panel" id="life-actions"><h2 class="life-actions-heading">'+uiText('ui.life.title')+' <small>'+dateHint(textOf('ui.life.help'),s.v===6?joinSentences(textOf('ui.life.help-text'),CRAFT_GOODS&&textOf('ui.life.help-craft'),WORKSHOP_GOODS&&textOf('ui.life.help-station')):'採集及勞作按有效時間累積，未完成進度依原條件保留。預估依目前效率與需求，未計技能／工具額外加成；體力、供需及事件會改變結果。工作需求滿足時提前停止，收入超額全付。旅館固定時長，一次付費。','life-actions')+'</small></h2><div class="life-actions-grid">'+specs.filter(([kind])=>lifeActionOffered(kind)).map(([kind,label,sub,action,plain])=>{
     const remembered=lifeAdjustable(kind)?readLifeAdjustment(kind):null,reason=lifeActionReason(kind,remembered?.resourceId),adjust=!plain&&lifeAdjustable(kind),canAdjust=!reason||!blocked()&&gatherRulesEnabled()&&isGatherKind(kind)&&knownGatherTargets(s,s.player,kind).some(d=>believedCondition(d)!=='depleted');
     let mainReason=reason,warning='',condition='';
     if(adjust&&CONFIG.minuteLife.enabled){
       const a=remembered;
       const d=gatherRulesEnabled()&&isGatherKind(kind)?gatherSelection(s,s.player,kind,a.resourceId):null;
-      sub=lifeAdjustmentSummary(a)+(d&&d.type!=='ordinary'?' · '+gatherTargetName(d):'')+(kind==='work'?' · '+textOf('ui.life.per-job',{wage:workWage(s.player.loc)}):kind==='rest'?' · '+textOf('ui.life.free'):isCraft(kind)?' · '+textOf('ui.life.recipe',craftRecipe(kind)):'');
+      sub=lifeAdjustmentSummary(a)+(d&&d.type!=='ordinary'?' · '+gatherTargetName(d):'')+(kind==='work'?' · '+textOf('ui.life.per-job',{wage:workWage(s.player.loc)}):kind==='rest'?' · '+textOf('ui.life.free'):isCraft(kind)?' · '+recipeText(kind):'');
       action="runRememberedLifeAdjustment('"+kind+"')";
       if(!reason){
         const est=lifeAdjustmentEstimate(a);
@@ -11820,9 +12126,13 @@ function lifeActionsPanel(){
       (adjust?'<button class="alt life-adjust-button" type="button" aria-label="'+uiText('ui.life.adjust-label',{activity:lifeName(kind)})+'" aria-expanded="'+(lifeAdjust?.kind===kind)+'" onclick="toggleLifeAdjust(\''+kind+'\')" '+(canAdjust?'':'disabled')+'>'+uiText('ui.life.adjust')+'</button>':'')+'</div>';
   }).join('')+'</div>'+unfinishedCraftMarkup()+lifeAdjustmentForm()+'</div>';
 }
+function recipeText(kind){
+  const r=craftRecipe(kind);
+  return isComplex(kind)?textOf('ui.life.recipe-station',{goods:craftNeeds(kind).map(([g,qty])=>({good:goodIds[g],qty})),station:r.station}):textOf('ui.life.recipe',r);
+}
 function unfinishedCraftMarkup(){
   const c=s.player.craft;if(!c||s.playerActivity&&isCraft(s.playerActivity.kind))return '';
-  return '<div class="row unfinished-craft"><div><strong>'+uiText('ui.life.unfinished',{good:c.kind,done:Math.floor(c.units/craftUnits(c.kind)*100)+'%'})+'</strong><small>'+uiText('ui.life.unfinished-note')+'</small></div>'+btn(uiText('ui.life.discard'),'dropCraft()',blocked(),'alt')+'</div>';
+  return '<div class="row unfinished-craft"><div><strong>'+uiText('ui.life.unfinished',{good:c.kind,done:Math.floor(c.units/craftUnits(c.kind)*100)+'%'})+'</strong><small>'+(isComplex(c.kind)?uiText('ui.life.unfinished-note-station',{station:craftRecipe(c.kind).station}):uiText('ui.life.unfinished-note'))+'</small></div>'+btn(uiText('ui.life.discard'),'dropCraft()',blocked(),'alt')+'</div>';
 }
 function hudLocation(){if(s.playerLocal)return playerLocalLabel();const a=playerTrip();return a?textOf(s.playerRoad?'place.stopped':'place.moving',{place:roadRouteLabel(a)}):placeName(townId(s.player.loc));}
 function journeyStatusMarkup(){
@@ -12143,7 +12453,7 @@ function valid(x,version=5,securityModel='legacy'){
   if(x.battle&&x.playerRoad&&!Object.hasOwn(x.battle,'district'))return false;
   if(version===6&&(!validEconomyState(x)||!x.quests.every(q=>q.status==='active'?(transportQuest(q,x)&&q.returning?q.escrow===0:q.escrow===q.reward&&q.reward>0):postedOffer(q,x)||(q.escrow??0)===0)||!validPostedOffers(x)))return false;
   if(!validWorkActivityLinks(x)||!validBanditState(x,securityModel))return false;
-  return validPlaceState(x)&&validGatherDecision(x)&&validNpcLife(x)&&validPlayerLife(p,x)&&validPlayerActivity(x)&&validJournal(x)&&validChronicle(x)&&validRumors(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x)&&validRoadContacts(x)&&validCustomOrders(x);
+  return validPlaceState(x)&&validGatherDecision(x)&&validNpcLife(x)&&validPlayerLife(p,x)&&validPlayerActivity(x)&&validJournal(x)&&validChronicle(x)&&validRumors(x)&&validPersonTrade(x)&&Equipment.valid(x)&&validPersonQuests(x)&&validRoadContacts(x)&&validCustomOrders(x)&&validRentals(x);
 }
 
 function validRelease(x){return valid(x,RELEASE_VERSION,RELEASE_VERSION===6?RELEASE_MODEL:'legacy');}

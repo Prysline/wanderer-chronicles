@@ -567,7 +567,7 @@ def custom_order_checks(p):
         town=page.locator("#page-town")
         before=state(page)
         button(page,"裝備市集與維修").click()
-        expect(d.get_by_role("tab")).to_have_text(["購買","我的裝備","訂做"])
+        expect(d.get_by_role("tab")).to_have_text(["購買","我的裝備","訂做","製作場所"])
         expect(d.get_by_role("tab",name="購買",exact=True)).to_have_attribute("aria-selected","true")
         expect(d.locator("#market-own")).to_be_hidden()
         # Arrow keys and End move between tabs, as in the character window.
@@ -576,6 +576,8 @@ def custom_order_checks(p):
         expect(d.get_by_role("tab",name="我的裝備",exact=True)).to_be_focused()
         expect(d.locator("#market-own")).to_be_visible()
         page.keyboard.press("End")
+        expect(d.locator("#market-station")).to_be_visible()
+        page.keyboard.press("ArrowLeft")
         panel=d.locator("#market-order")
         expect(panel).to_be_visible()
         expect(d.locator("#market-buy")).to_be_hidden()
@@ -624,6 +626,69 @@ def custom_order_checks(p):
         assert page.evaluate("validRelease(JSON.parse(JSON.stringify(s)))")
         assert not errors,errors
         passed("market tabs by mouse and keyboard, an order placed after a question, kept tab, to-do row, told when ready, collected free, no overflow at 1280/390/320")
+    finally:
+        browser.close()
+
+
+def workshop_checks(p):
+    """Renting a place and making things in it through real controls: the tab, the reasons, the warning that offers more time, the to-do row and giving up."""
+    browser=p.chromium.launch()
+    page=browser.new_page(locale=LOCALE,viewport={"width":1280,"height":800})
+    errors,dialogs=[],{"accept":True,"messages":[]}
+    attach(page,errors,dialogs)
+    try:
+        page.goto(LIVE_HTML.as_uri())
+        start(page,42)
+        page.evaluate("()=>{for(const n of s.npcs){n.food=30;delete n.npcActivity;startNpcActivity(n,'wait','unknown',20000);}s.player.iron=5;s.player.wood=2;s.player.food=20;commit();}")
+        d,town,actions=page.locator("#person-dialog"),page.locator("#page-town"),page.locator("#life-actions")
+        pot=actions.get_by_role("button",name="製作鐵鍋",exact=True)
+        expect(pot).to_be_disabled()
+        expect(pot).to_contain_text("先到裝備市集租用鍛造爐")
+        expect(actions.get_by_role("button",name="製作皮甲",exact=True)).to_have_count(0)
+        before=state(page)
+        button(page,"裝備市集與維修").click()
+        d.get_by_role("tab",name="製作場所",exact=True).click()
+        panel=d.locator("#market-station")
+        expect(panel).to_contain_text("空位 1/1")
+        panel.get_by_role("button",name="租用 4 小時 4 G",exact=True).click()
+        rented=state(page)
+        assert rented["rentals"]==[dict(by=rented["player"]["id"],town=0,kind="forge",until=before["worldMinute"]+240)],rented["rentals"]
+        assert rented["player"]["gold"]==before["player"]["gold"]-4 and rented["worldMinute"]==before["worldMinute"] and storage(page)==rented
+        expect(d.get_by_role("tab",name="製作場所",exact=True)).to_have_attribute("aria-selected","true")
+        expect(panel).to_contain_text("剩 4 小時")
+        for width in (1280,390,320):
+            page.set_viewport_size({"width":width,"height":700})
+            assert d.evaluate("el=>el.scrollWidth<=el.clientWidth+1"),width
+            d.screenshot(path=OUT / f"workshop-{width}.png")
+        page.set_viewport_size({"width":1280,"height":800})
+        button(page,"關閉裝備市集").click()
+        expect(town.locator("#todo-rental")).to_contain_text("青石鎮・鍛造爐")
+        # A sword takes six hours: the page says so before starting, and offers four more.
+        actions.get_by_role("button",name="製作短劍",exact=True).click()
+        warning=page.locator("#life-warning-dialog")
+        expect(warning).to_contain_text("鍛造爐的租期只剩 4 小時")
+        assert state(page)["player"]["iron"]==5
+        warning.get_by_role("button",name="續租 4 小時（4 G）並開始",exact=True).click()
+        page.evaluate("()=>{if(s.playerActivity)skipLifePlayback();}")
+        page.wait_for_function("!s.playerActivity",timeout=30000)
+        made=state(page)
+        assert made["player"]["iron"]==3 and made["player"]["gear"]["items"][-1]["type"]=="sword" and "craft" not in made["player"],made["player"]
+        assert made["worldMinute"]-before["worldMinute"]==360 and made["rentals"][0]["until"]==before["worldMinute"]+480
+        # Giving up asks first.
+        button(page,"裝備市集與維修").click()
+        d.get_by_role("tab",name="製作場所",exact=True).click()
+        answer(page,dialogs,False)
+        panel.get_by_role("button",name="放棄租用",exact=True).click()
+        assert state(page)==made
+        answer(page,dialogs,True)
+        panel.get_by_role("button",name="放棄租用",exact=True).click()
+        left=state(page)
+        assert "rentals" not in left and left["player"]["gold"]==made["player"]["gold"] and storage(page)==left
+        button(page,"關閉裝備市集").click()
+        expect(town.locator("#todo-rental")).to_have_count(0)
+        assert page.evaluate("validRelease(JSON.parse(JSON.stringify(s)))")
+        assert not errors,errors
+        passed("a forge rented from its tab, a warning that offers more time, a sword made, the to-do row, giving up after a question, no overflow at 1280/390/320")
     finally:
         browser.close()
 
@@ -3849,7 +3914,7 @@ def selected_release_checks(p, mode):
         expect(button(page, "打零工")).to_be_visible()
         # Saved NPC action keeps its identifier; only the displayed wording changes.
         assert page.evaluate("()=>{const n=structuredClone(s.npcs[0]);n.action={id:'work'};const t=npcRow(n,true);return t.includes('打零工並補給')&&!t.includes('城鎮工作')&&!t.includes('>交談<')}")
-        assert page.evaluate("s.v===6 && s.worldModel==='world-v29' && !('model' in s.banditState) && validRelease(s)")
+        assert page.evaluate("s.v===6 && s.worldModel==='world-v30' && !('model' in s.banditState) && validRelease(s)")
         assert page.evaluate("localStorage.getItem('wanderer_sandbox_v5')") == "legacy-v5"
         assert page.evaluate("JSON.parse(localStorage.getItem(KEY)).v") == 6
         for width in (1280,390,320):
@@ -3958,7 +4023,7 @@ def material_ui_checks(p):
 
         # Buy iron, then repair with it; the hint and the price say whose material is used.
         rows = page.locator(".goods-market-row").filter(has_text="買 1")
-        expect(rows).to_have_count(7)
+        expect(rows).to_have_count(8)
         row = rows.filter(has_text="鐵料")
         shots("market", row)
         row.get_by_role("button",name="買 1",exact=True).click()
@@ -4111,6 +4176,7 @@ if __name__ == "__main__":
                 personal_contract_checks(p)
                 fold_section_checks(p)
                 custom_order_checks(p)
+                workshop_checks(p)
                 long_delivery_checks(p)
                 polish_checks(p)
                 interaction_refinement_checks(p)

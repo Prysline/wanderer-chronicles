@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = __dirname;
 const read = name => fs.readFileSync(path.join(root, 'src', name), 'utf8');
-const scriptFiles = ['text/messages.js', 'text/zh-Hant.js', 'text/en.js', 'text/en-names.js', 'config.js', 'text.js', 'save-text.js', 'world-time.js', 'road-travel.js', 'places.js', 'place-state.js', 'state.js', 'activity.js', 'craft.js', 'npc-life.js', 'journal.js', 'chronicle.js', 'rumors.js', 'characters.js', 'equipment.js', 'orders.js', 'economy.js', 'person-trade.js', 'person-quest.js', 'core.js', 'ui.js', 'storage.js'];
+const scriptFiles = ['text/messages.js', 'text/zh-Hant.js', 'text/en.js', 'text/en-names.js', 'config.js', 'text.js', 'save-text.js', 'world-time.js', 'road-travel.js', 'places.js', 'place-state.js', 'state.js', 'activity.js', 'craft.js', 'workshop.js', 'npc-life.js', 'journal.js', 'chronicle.js', 'rumors.js', 'characters.js', 'equipment.js', 'orders.js', 'economy.js', 'person-trade.js', 'person-quest.js', 'core.js', 'ui.js', 'storage.js'];
 // Every language must have the same message IDs and variables as text/messages.js.
 function checkTexts() {
   const files = scriptFiles.filter(f => f.startsWith('text/'));
